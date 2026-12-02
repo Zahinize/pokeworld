@@ -989,6 +989,7 @@ through the same number of spins, the swim is lost for the spell, each spin drai
 whirlpool!" toast says how many turns. **Look** (`WhirlpoolFx`, designed from the games' frames): a
 sleeve of six thin white-cyan helical ribbons spiralling up and outward — narrow at the foot, wide at the mouth —
 turning with the spins, light streaks racing up each ribbon, spray thrown on every spin; eases in over 0.25 s and
-unwinds over the last 0.4 s. Carriers: Seadra (Pokédex: it stirs whirlpools), Starmie (the spinning star),
-Lumineon (a school's guardian that traps what comes for its fish), Tentacruel, Octillery, Gorebyss — all canon
-learners. The Move Dojo shows it: pick Starmie or Seadra and cast at the dummy.
+unwinds over the last 0.4 s. Carriers: Kingdra (Pokédex: its yawns stir whirlpools; in place of Hydro Pump, Dragon Pulse
+stays for the bosses), Seadra, Starmie (the spinning star), Lumineon (a school's guardian that traps what comes
+for its fish), Tentacruel, Gorebyss — all canon learners. Octillery keeps Smokescreen (USER RULING 2026-12-02:
+vanishing from predators is its identity). The Move Dojo shows it: pick Starmie or Seadra and cast at the dummy.

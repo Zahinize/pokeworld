@@ -179,9 +179,9 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   lanturn: ['discharge', 'flash'],
   qwilfish: ['pinMissile', 'harden'],
   remoraid: ['waterGun', 'auroraBeam'],
-  octillery: ['octazooka', 'whirlpool'], // Whirlpool in place of Smokescreen (2026-12-02)
+  octillery: ['octazooka', 'smokescreen'], // Smokescreen stays: vanishing from predators is who Octillery is (USER RULING 2026-12-02)
   mantine: ['bubbleBeam', 'agility'],
-  kingdra: ['dragonPulse', 'hydroPump'],
+  kingdra: ['dragonPulse', 'whirlpool'], // Pokédex: its yawns stir whirlpools — Whirlpool in place of Hydro Pump, Dragon Pulse stays for the bosses (2026-12-02)
   surskit: ['bubble', 'sweetScent'],
   carvanha: ['bite', 'screech'],
   sharpedo: ['crunch', 'aquaJet'],
@@ -291,6 +291,7 @@ export const COMPANION_REPLACEMENTS: Record<string, string> = {
   lanturn: 'bubbleBeam',
   qwilfish: 'poisonSting',
   mantine: 'airSlash',
+  octillery: 'waterGun',
   surskit: 'signalBeam',
   carvanha: 'aquaJet',
   huntail: 'bite',
