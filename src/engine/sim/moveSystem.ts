@@ -4,7 +4,7 @@
  * Design: docs/moves-combat-design.md §3–7.
  */
 import type { Entity, EcoEvent, Vec3 } from '../ai/types';
-import { underSand } from '../ai/types';
+import { underSand, isDiving } from '../ai/types';
 import type { MoveConfig } from '@/data/moves';
 import { getMove, isSupportive, movesFor, type MoveConfig as MC } from '@/data/moves';
 import { CAST_FLOURISH } from '@/data/personality';
@@ -25,7 +25,7 @@ export function kitOf(e: Entity): [MC, MC] {
   if (e.kitOverride) return [getMove(e.kitOverride[0]), getMove(e.kitOverride[1])];
   return movesFor(e.species.id);
 }
-import { COMBAT, WHIRLPOOL } from '@/data/combatConfig';
+import { COMBAT, WHIRLPOOL, DIVE } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { computeDamage } from './combat';
@@ -53,6 +53,8 @@ export interface Projectile {
 interface PendingCast { at: number; casterId: number; moveId: string; target: MoveTarget; slot: number }
 /** A wing-first dive in progress (Wing Attack): the caster flies at the target until it connects. */
 interface Dive { casterId: number; moveId: string; target: MoveTarget; t: number; maxT: number }
+/** A Dive in progress (DIVE): the caster is under the water's skin, crossing to its target for `under` seconds. */
+interface Plunge { casterId: number; moveId: string; target: MoveTarget; t: number; under: number }
 /** The dive lands on contact, or at this age regardless — a Wing Attack never whiffs once committed.
  *  Sky Pokémon dive at a modest boost over cruise, so their window stretches with the distance (≤ DIVE_MAX_SKY). */
 const DIVE_MAX = 0.8;
@@ -87,6 +89,8 @@ export interface CombatHost {
   damagePlayer(amount: number, casterId: number, moveId: string): void;
   /** A Whirlpool closed on the trainer: `dmg` is the per-spin drain (the hit itself already went through damagePlayer). */
   trapPlayer?(casterId: number, moveId: string, dmg: number): void;
+  /** A Dive burst out beneath the trainer (the hit itself already went through damagePlayer): lift them, shake the view. */
+  divePlayer?(casterId: number, moveId: string): void;
   rng(): number;
   /** Casters that are not reef entities (sky birds fight through stand-in entities). */
   externalCaster?(id: number): Entity | undefined;
@@ -136,6 +140,7 @@ export class MoveSystem {
   }
   private pending: PendingCast[] = [];
   private dives: Dive[] = [];
+  private plunges: Plunge[] = [];
   private host: CombatHost;
 
   setTime(t: number) { this.host.time = t; }
@@ -147,6 +152,12 @@ export class MoveSystem {
     return (this.host.byId.get(t.id) ?? this.host.externalCaster?.(t.id))?.species.size ?? 1;
   }
   private skyPos: Vec3 = { x: 0, y: 0, z: 0 };
+
+  /** The move `casterId` is winding up right now, if any (the renderer's per-move cast flourishes). */
+  castingMove(casterId: number): string | null {
+    for (const p of this.pending) if (p.casterId === casterId) return p.moveId;
+    return null;
+  }
 
   /** Live wind-ups for the renderer (charge glow / build-up at the caster). */
   charges(): { casterId: number; moveId: string; color: string; progress: number }[] {
@@ -172,7 +183,7 @@ export class MoveSystem {
   moveOf(e: Entity, slot: 0 | 1): MoveConfig { return kitOf(e)[slot]; }
 
   /** Whether the entity can cast `slot` right now (cooldown + not stunned). */
-  ready(e: Entity, slot: 0 | 1): boolean { return e.mcd[slot] <= 0 && e.stunT <= 0; }
+  ready(e: Entity, slot: 0 | 1): boolean { return e.mcd[slot] <= 0 && e.stunT <= 0 && !isDiving(e); }
 
   /**
    * Pick the best ready move against a target at `dist`: damage preferred; utilities used to open
@@ -197,7 +208,7 @@ export class MoveSystem {
     let windup = move.chargeTime ?? (CONTACT_STYLES.has(move.style) ? MELEE_WINDUP : CAST_WINDUP);
     // species flourish: big signature casts stretch so the choreography reads (Gyarados's double revolve)
     const fl = CAST_FLOURISH[e.species.id];
-    if (fl?.signatureWindup && move.kind === 'damage' && move.power >= 100) windup = Math.max(windup, fl.signatureWindup);
+    if (fl?.signatureWindup && move.kind === 'damage' && move.power >= 100 && (!fl.moves || fl.moves.includes(move.id))) windup = Math.max(windup, fl.signatureWindup);
     const at = this.host.time + windup;
     // anticipation window for the renderer: the sprite rears back until `at`, then whips forward
     e.castFrom = this.host.time; e.castAt = at;
@@ -230,6 +241,11 @@ export class MoveSystem {
           caster.wingT = maxT + 0.25;
           this.dives.push({ casterId: caster.id, moveId: move.id, target: p.target, t: 0, maxT });
         }
+        continue;
+      }
+      if (move.style === 'plunge') {
+        // Dive: the caster goes under on the spot and crosses to its target unseen — the strike lands as it bursts out (below)
+        if (d <= effectiveRange(caster, move) * 1.5 + caster.species.size) this.startPlunge(caster, p.target, move, d);
         continue;
       }
       if (INSTANT_STYLES.has(move.style)) {
@@ -293,6 +309,7 @@ export class MoveSystem {
         this.dives.splice(i, 1);
       }
     }
+    this.updatePlunges(dt);
     // Fly projectiles
     for (const pr of this.projectiles) {
       if (!pr.active) continue;
@@ -328,6 +345,73 @@ export class MoveSystem {
     }
   }
 
+  /** Dive (DIVE), the plunge: the entry pool opens where the caster is and the dive's clock starts — DOWN s sinking through it,
+   *  `under` s crossing (the distance at SPEED, never past UNDER_MAX), UP s bursting out beneath the target. */
+  private startPlunge(caster: Entity, target: MoveTarget, move: MoveConfig, dist: number) {
+    const under = Math.min(DIVE.UNDER_MAX, Math.max(0.15, dist / DIVE.SPEED));
+    const dv = caster.dive;
+    dv.dur = dv.t = DIVE.DOWN + under + DIVE.UP; dv.phase = 1;
+    dv.x0 = caster.x; dv.y0 = caster.y; dv.z0 = caster.z; dv.x1 = dv.y1 = dv.z1 = 0;
+    caster.vx = caster.vy = caster.vz = 0;
+    this.pushVisual('impact', move, caster.x, caster.y, caster.z, caster.x, caster.y, caster.z, 0.4); // the water closes over it
+    this.plunges.push({ casterId: caster.id, moveId: move.id, target, t: 0, under });
+  }
+
+  /** Dive (DIVE) in flight: the caster's position is ours for the whole dive (the Ecosystem skips its think and integrate).
+   *  Plunge → under (sliding toward a point beneath the target's LIVE position, so a swimming target is still met) →
+   *  burst: the exit pool opens under the target, the strike lands, and the caster climbs out through it. A target that is
+   *  gone or unreachable when the dive arrives makes the caster surface where it is, empty-handed. */
+  private updatePlunges(dt: number) {
+    const h = this.host;
+    for (let i = this.plunges.length - 1; i >= 0; i--) {
+      const pl = this.plunges[i];
+      const caster = this.casterOf(pl.casterId);
+      if (!caster || caster.state === 'ko' || caster.state === 'removed' || caster.state === 'caught') {
+        if (caster) { caster.dive.t = 0; caster.dive.phase = 0; }
+        this.plunges.splice(i, 1); continue;
+      }
+      pl.t += dt;
+      const dv = caster.dive, move = getMove(pl.moveId);
+      const size = caster.species.size * caster.scaleMul;
+      const depth = size * DIVE.DEPTH;
+      dv.t = Math.max(0, dv.dur - pl.t);
+      if (pl.t < DIVE.DOWN) {
+        // plunging: straight down through the entry pool
+        dv.phase = 1;
+        caster.x = dv.x0; caster.z = dv.z0; caster.y = dv.y0 - (pl.t / DIVE.DOWN) * depth;
+      } else if (pl.t < DIVE.DOWN + pl.under) {
+        // under: unseen, sliding toward a point beneath wherever the target is now
+        dv.phase = 2;
+        const tp = this.targetPos(pl.target);
+        if (tp) {
+          const k = (pl.t - DIVE.DOWN) / pl.under, fromY = dv.y0 - depth, toY = tp.y - this.targetSize(pl.target) * 0.5 - depth;
+          caster.x = dv.x0 + (tp.x - dv.x0) * k; caster.z = dv.z0 + (tp.z - dv.z0) * k; caster.y = fromY + (toY - fromY) * k;
+        }
+      } else {
+        if (dv.phase !== 3) {
+          // the burst: the exit pool opens beneath the target and the strike lands as the caster breaks through it
+          dv.phase = 3;
+          const tp = this.targetPos(pl.target);
+          if (tp) {
+            dv.x1 = tp.x; dv.z1 = tp.z; dv.y1 = tp.y - this.targetSize(pl.target) * 0.5 - size * 0.3;
+            this.pushVisual('impact', move, tp.x, tp.y, tp.z, tp.x, tp.y, tp.z, 0.5);
+            this.applyHit(caster, pl.target, move);
+            if (pl.target.kind === 'player') h.divePlayer?.(caster.id, move.id);
+          } else { dv.x1 = caster.x; dv.z1 = caster.z; dv.y1 = caster.y + depth * 0.5; } // nothing there any more: surface here
+        }
+        const k = Math.min(1, (pl.t - DIVE.DOWN - pl.under) / DIVE.UP);
+        caster.x = dv.x1; caster.z = dv.z1; caster.y = dv.y1 - depth * (1 - k) + size * 0.9 * k;
+        if (k >= 1) {
+          // out: it keeps a little of the climb and its own mind again
+          dv.t = 0; dv.phase = 0;
+          caster.vx = caster.vz = 0; caster.vy = 2.5; caster.dy = 2.5;
+          caster.nextThink = h.time;
+          this.plunges.splice(i, 1);
+        }
+      }
+    }
+  }
+
   private targetPos(t: MoveTarget): Vec3 | null {
     if (t.kind === 'player') return this.host.player as Vec3;
     if (t.kind === 'sky') {
@@ -337,7 +421,7 @@ export class MoveSystem {
       return this.skyPos;
     }
     const e = this.host.byId.get(t.id) ?? this.host.externalCaster?.(t.id);
-    if (!e || e.state === 'ko' || e.state === 'removed' || e.state === 'caught' || e.state === 'faint' || e.shelterT > 0 || underSand(e)) return null; // fainted = catchable, not hittable; sheltered or under the sand = unreachable
+    if (!e || e.state === 'ko' || e.state === 'removed' || e.state === 'caught' || e.state === 'faint' || e.shelterT > 0 || underSand(e) || isDiving(e)) return null; // fainted = catchable, not hittable; sheltered, under the sand or mid-Dive = unreachable
     return e;
   }
 
@@ -395,7 +479,7 @@ export class MoveSystem {
       } else this.applyEffectTo(caster, ext, move);
       return;
     }
-    if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t)) return; // dug in under the sand: nothing reaches it (an older cast arriving late included)
+    if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t) || isDiving(t)) return; // dug in under the sand or mid-Dive: nothing reaches it (an older cast arriving late included)
     if (move.kind === 'damage') {
       let dmg = computeDamage(offenseOf(caster), t.cs, t.maxHp, move, stagesOf(caster), stagesOf(t), h.rng);
       if (move.airborneMult && t.y > GAME.SURFACE_Y) dmg = Math.round(dmg * move.airborneMult); // Gust vs a flyer

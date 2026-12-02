@@ -260,6 +260,10 @@ class AudioManagerImpl {
         this.tone(420, 0.2, 0.07, 'sine', 900, 0, 0.4);
         this.tone(840, 0.16, 0.035, 'sine', 1500, 0, 0.4);
         this.noiseBurst(0.15, 0.03, 1700, 1.3, 0.4); return;
+      case 'dive': // the plunge: water closing over the body in one deep gulp, then the rush of the dive away
+        this.tone(260, 0.28, 0.1, 'sine', 70, 0, 0.4);
+        this.noiseBurst(0.3, 0.16, 520, 0.6, 0.4);
+        this.noiseBurst(0.35, 0.07, 1400, 0.8, 0.6); return;
       case 'aquaRing': // the healing veil: soft rising chimes inside a watery shimmer
         [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, 0.5, 0.07, 'sine', f * 1.01, 0, 0.4 + i * 0.16));
         this.noiseBurst(1.1, 0.05, 1300, 1.6, 0.4); return;

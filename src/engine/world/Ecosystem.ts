@@ -4,7 +4,7 @@
  * Renderer-agnostic; emits EcoEvents consumed by the game session.
  */
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
-import { underSand, HOLE_OPEN, type Hole } from '../ai/types';
+import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
 import { memberThink, groupThink, guardianThink, predatorThink, curiousThink, bottomThink, defensiveThink, giantThink, soloDrifterThink, ferryRiderThink, nightHunterThink, seatOf, wingSlotOf } from '../ai/behaviors';
 
@@ -77,6 +77,8 @@ export class Ecosystem {
   onPlayerDamage: (amount: number, casterId: number, moveId: string) => void = () => {};
   /** A Whirlpool closed on the trainer (WHIRLPOOL): the session whirls the camera and runs the drain. */
   onPlayerTrap: (casterId: number, moveId: string, dmg: number) => void = () => {};
+  /** A Dive (DIVE) burst out beneath the trainer (the hit itself is reported through onPlayerDamage). */
+  onPlayerDive: (casterId: number, moveId: string) => void = () => {};
   /** Sky birds fight through stand-in entities (SkyCombat): the move system finds them here. */
   externalCaster: (id: number) => Entity | undefined = () => undefined;
   skyHooks: { body(id: number): SkyBodyRef | null; damage(id: number, amount: number, casterId: number, moveId: string): void; damageExternal(e: Entity, amount: number, casterId: number, moveId: string): void } | null = null;
@@ -146,6 +148,7 @@ export class Ecosystem {
         if (src && this.raiderUnderReef(src) && src.duelWith === -1) { const p = this.nearestFreePartner(this.player.x, this.player.y, this.player.z, COMBAT.RAID_DUEL_ASSIST_R); if (p) this.startDuel(p, src); }
       },
       trapPlayer: (casterId, moveId, dmg) => this.onPlayerTrap(casterId, moveId, dmg),
+      divePlayer: (casterId, moveId) => this.onPlayerDive(casterId, moveId),
       rng: rngFn,
       externalCaster: (id) => this.externalCaster(id),
       skyBody: (id) => this.skyHooks?.body(id) ?? null,
@@ -210,6 +213,7 @@ export class Ecosystem {
       retaliateN: 0, retaliateWindowT: 0, retaliateTarget: -1, furyT: 0, furyHp: 0, proxT: 0,
       burrow: { ambushT: 0, lungeT: 0, emergeT: 0 }, // one field, not three: see Entity.burrow
       trap: { t: 0, dur: 1, turns: 0, next: 0, dmg: 0, by: -1, cx: 0, cy: 0, cz: 0 }, // Whirlpool, likewise one field
+      dive: { t: 0, dur: 1, phase: 0, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0 }, // Dive, likewise
       duelWith: -1, faintT: 0, orderTarget: -1, orderMove: -1, partnerSlot: -1, isBoss: false, isShiny: false, pairBossId: -1,
       baitT: 0, shelterT: 0, exposeT: 0, orderT: 0, baitAt: 0, gulpT: 0, gulpAt: 0, gulpN: 0, dumbT: 0,
       souls: 0, respectN: 0, surgeT: 0, surgeAt: 0,
@@ -377,7 +381,7 @@ export class Ecosystem {
     // (Basculegion) out of its charge mid-lunge, so the charge timer never reset and it charged every ~7 s
     if (t.isBoss) return;
     if (this.peaceful && attackerId === -2) return; // the menu reef never answers the camera
-    if (t.state === 'ko' || t.state === 'caught' || t.state === 'removed' || t.state === 'captureAttempt' || t.state === 'retaliate' || t.state === 'faint' || t.state === 'duel' || underSand(t)) return;
+    if (t.state === 'ko' || t.state === 'caught' || t.state === 'removed' || t.state === 'captureAttempt' || t.state === 'retaliate' || t.state === 'faint' || t.state === 'duel' || underSand(t) || isDiving(t)) return;
     if (t.retaliateWindowT <= 0) { t.retaliateWindowT = COMBAT.RETALIATE_WINDOW; t.retaliateN = 0; }
     const vsRaider = attackerId <= -1000; // a sky Pokémon under the reef: every hit it lands draws an answer
     const vsPlayer = attackerId === -2;   // the trainer: every reef Pokémon answers, whatever its temperament
@@ -566,7 +570,7 @@ export class Ecosystem {
 
     // Rebuild spatial hash with live, interactable entities
     this.hash.clear();
-    for (const e of this.alive) if (e.state !== 'ko' && e.state !== 'caught' && !underSand(e)) this.hash.insert(e);
+    for (const e of this.alive) if (e.state !== 'ko' && e.state !== 'caught' && !underSand(e) && !isDiving(e)) this.hash.insert(e); // under the sand or mid-Dive: nobody finds it
     // holes close: an open one starts its countdown the moment its digger is out of the sand (or gone for good)
     for (let i = this.holes.length - 1; i >= 0; i--) {
       const h = this.holes[i];
@@ -676,6 +680,7 @@ export class Ecosystem {
       }
       if (e.state === 'caught') { e.animT += dt; if (e.animT > 0.5) this.remove(e); continue; }
       if (e.state === 'captureAttempt') { e.vx = e.vy = e.vz = 0; continue; }
+      if (isDiving(e)) { e.vx = e.vy = e.vz = 0; continue; } // mid-Dive (DIVE): the MoveSystem owns its position until it bursts out
       if (e.trap.t > 0) this.tickTrap(e, dt); // whirled: the funnel owns its position (it is stunned for the spell, so the stun branch keeps it there)
       if (e.stunT > 0) { e.vx *= 0.9; e.vy *= 0.9; e.vz *= 0.9; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; continue; }
 

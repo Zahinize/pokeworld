@@ -9,7 +9,9 @@ export type MoveStyle =
   | 'bubbles' | 'jet' | 'beam' | 'darts' | 'ink' | 'ring' | 'crescent'
   | 'dash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
   // sky moves: a wing-first dive strike, and a travelling whirl of wind
-  | 'swoop' | 'wind';
+  | 'swoop' | 'wind'
+  // Dive: the caster vanishes into a pool and bursts up beneath the target (the dials live in DIVE)
+  | 'plunge';
 
 export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push'
   /** Whirlpool: held spinning in a funnel for WHIRLPOOL.TURNS spins, drained once per spin (magnitude/duration unused — the dials live in WHIRLPOOL). */
@@ -71,6 +73,8 @@ export const MOVES: Record<string, MoveConfig> = {
   icicleSpear: M({ id: 'icicleSpear', type: 'ice', name: 'Icicle Spear', desc: 'A fan of sharpened icicles launched in quick succession.', kind: 'damage', category: 'physical', power: 55, cooldown: 3, range: 10, style: 'darts', projSpeed: 30, color: '#93c5fd' }),
   bubble: M({ id: 'bubble', type: 'water', name: 'Bubble', desc: 'A spray of bubbles that pops against the foe.', kind: 'damage', category: 'special', power: 40, cooldown: 3, range: 10, style: 'bubbles', color: '#7dd3fc' }),
   // Whirlpool: a sweep of water that closes into a spinning funnel round the foe — 3–5 spins, a drain on every one (WHIRLPOOL)
+  // Dive (DIVE): plunges into a swirling pool, crosses unseen and untouchable, and erupts beneath the target from below
+  dive: M({ id: 'dive', type: 'water', name: 'Dive', desc: 'Vanishes into a swirling pool, then bursts up from beneath the target in a crown of spray.', kind: 'damage', category: 'physical', power: 80, cooldown: 8, range: 11, style: 'plunge', color: '#8fd4ff' }),
   whirlpool: M({ id: 'whirlpool', type: 'water', name: 'Whirlpool', desc: 'Traps the foe in a spinning funnel of water that whirls it round and round, draining it with every turn.', kind: 'damage', category: 'special', power: 30, cooldown: 9, range: 9, style: 'burst', color: '#9fe8ff', effect: { type: 'trap', magnitude: 1, duration: 4.5 } }),
   waterPulse: M({ id: 'waterPulse', type: 'water', name: 'Water Pulse', desc: 'A pulsing ring of water that ripples outward.', kind: 'damage', category: 'special', power: 60, cooldown: 5, range: 11, style: 'ring', color: '#38bdf8' }),
   twister: M({ id: 'twister', type: 'dragon', name: 'Twister', desc: 'Whips up a small vortex to tear at the target.', kind: 'damage', category: 'special', power: 55, cooldown: 3, range: 9, style: 'ring', color: '#5eead4' }),
@@ -184,7 +188,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   kingdra: ['dragonPulse', 'whirlpool'], // Pokédex: its yawns stir whirlpools — Whirlpool in place of Hydro Pump, Dragon Pulse stays for the bosses (2026-12-02)
   surskit: ['bubble', 'sweetScent'],
   carvanha: ['bite', 'screech'],
-  sharpedo: ['crunch', 'aquaJet'],
+  sharpedo: ['crunch', 'dive'], // the ambush from below (Dive, 2026-12-02): Aqua Jet lives on with the barracuda line
   wailmer: ['bodySlam', 'brine'],
   wailord: ['waterSpout', 'bodySlamBoss'],
   feebas: ['tackle', 'flail'],

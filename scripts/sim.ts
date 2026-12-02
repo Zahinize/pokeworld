@@ -1533,7 +1533,7 @@ for (const levelId of [1, 2]) {
     const ambientIds = new Set(solos(eco).filter((e) => e.ambient).map((e) => e.id)); let ambientAtWild = 0;
     for (let i = 0; i < 60 * 300; i++) {
       eco.update(1 / 60, p, 0);
-      if (i % 30 === 0) for (const e of eco.alive) if (e.state === 'burrow') { hiddenChecks++; if (inHash(eco, e)) hiddenInHash++; }
+      if (i % 30 === 0) for (const e of eco.alive) if (e.state === 'burrow' && e.stateT > 0) { hiddenChecks++; if (inHash(eco, e)) hiddenInHash++; } // stateT 0 = it dug in THIS frame, after the frame's hash was built
       for (const ev of eco.drainEvents()) {
         if (ev.type === 'burrow' && ev.phase === 'dig') { digAt.set(ev.entityId, eco.time); radii.add((eco.holes.find((h) => h.by === ev.entityId && h.t >= HOLE_OPEN)!.r / ev.size).toFixed(2)); }
         if (ev.type === 'burrow' && ev.phase === 'emerge' && digAt.has(ev.entityId)) { hides.push(eco.time - digAt.get(ev.entityId)!); digAt.delete(ev.entityId); }
@@ -1755,6 +1755,66 @@ console.log('\nWhirlpool (WHIRLPOOL)');
     countHits();
     if (cast && hit === 1 && trapDmg > 0) ok(`whirlpool: Seadra's funnel closed on the trainer — the hit landed and the session was told to whirl them (${trapDmg} HP per spin)`);
     else fail(`whirlpool trainer: cast ${cast}, hit ${hit}, trapDmg ${trapDmg}`);
+  }
+}
+
+// ===================================================================================== Dive
+console.log('\nDive (DIVE)');
+{
+  const { DIVE: D } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand, isDiving } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Sharpedo companion dives a wild: plunges, crosses unseen (out of the hash, unhittable), bursts out beneath it with ONE hit
+  {
+    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const shark = eco.addPartner('sharpedo', 0);
+    const slot = companionMovesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.behavior !== 'bottom' && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    prey.x = shark.x + 8; prey.y = shark.y; prey.z = shark.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    shark.mcd[slot] = 0;
+    const cast = eco.moves.cast(shark, slot, { kind: 'entity', id: prey.id });
+    const phases: number[] = []; let hits = 0, dmg = 0, hidden = 0, seenInHash = 0, hitGap = -1, hitBelow = false, start = -1, end = -1, t = 0, under = -1, entryMoved = 0;
+    for (let i = 0; i < 60 * 5 && !(start >= 0 && !isDiving(shark)); i++) {
+      eco.update(1 / 60, p, 0); t += 1 / 60;
+      const ph = shark.dive.phase;
+      if (ph && phases[phases.length - 1] !== ph) phases.push(ph);
+      if (isDiving(shark) && start < 0) start = t;
+      if (ph === 1) entryMoved = Math.max(entryMoved, Math.hypot(shark.x - shark.dive.x0, shark.z - shark.dive.z0)); // the plunge goes straight down through the entry pool
+      if (ph === 2) {
+        hidden++;
+        let found = false; eco.hash.query(shark.x, shark.y, shark.z, 3, (e) => { if (e.id === shark.id) found = true; }); if (found) seenInHash++;
+        under = shark.dive.dur - D.DOWN - D.UP;
+      }
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === shark.id && ev.targetId === prey.id && ev.moveId === 'dive') {
+        hits++; dmg = ev.damage; hitGap = Math.hypot(shark.x - prey.x, shark.z - prey.z); hitBelow = shark.y < prey.y;
+      }
+      if (start >= 0 && !isDiving(shark)) end = t;
+    }
+    const dur = end - start, want = D.DOWN + under + D.UP;
+    const afterGap = Math.hypot(shark.x - prey.x, shark.z - prey.z);
+    if (cast && phases.join() === '1,2,3' && hits === 1 && dmg > 0 && hidden > 0 && seenInHash === 0 && hitGap < 1.5 && hitBelow && under > 0 && under <= D.UNDER_MAX && Math.abs(dur - want) < 0.1 && entryMoved < 0.01 && afterGap < 3)
+      ok(`dive: Sharpedo plunged where it stood, crossed ${under.toFixed(2)} s unseen (${hidden} frames out of the hash), burst out ${hitGap.toFixed(2)} m under ${prey.species.name} for ${dmg} HP once, and was back in its own mind after ${dur.toFixed(2)} s`);
+    else fail(`dive wild: cast ${cast}, phases ${phases.join()}, hits ${hits}, dmg ${dmg}, hidden ${hidden}, inHash ${seenInHash}, hitGap ${hitGap.toFixed(2)}, below ${hitBelow}, under ${under}, dur ${dur.toFixed(2)} (want ${want.toFixed(2)}), entryMoved ${entryMoved}, afterGap ${afterGap.toFixed(2)}`);
+  }
+  // b. the trainer can be dived: a wild Sharpedo bursts out beneath them — one hit, and the session is told to lift them
+  {
+    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const shark = eco.spawn({ speciesId: 'sharpedo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
+    let lifted = 0, hit = 0;
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    eco.onPlayerDive = (_c, moveId) => { if (moveId === 'dive') lifted++; };
+    const slot = movesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
+    shark.mcd[slot] = 0;
+    const cast = eco.moves.cast(shark, slot, { kind: 'player' });
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === shark.id && ev.moveId === 'dive') hit++; };
+    for (let i = 0; i < 60 * 3 && lifted === 0; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    for (let i = 0; i < 30; i++) { eco.update(1 / 60, p, 0); countHits(); } // and nothing more lands from that one dive
+    if (cast && hit === 1 && lifted === 1) ok(`dive: Sharpedo burst out beneath the trainer — one hit, and the session was told to lift them`);
+    else fail(`dive trainer: cast ${cast}, hit ${hit}, lifted ${lifted}`);
   }
 }
 

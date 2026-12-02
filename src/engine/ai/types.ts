@@ -54,6 +54,10 @@ export interface Entity {
   /** Caught in a Whirlpool (WHIRLPOOL): seconds left, the whole spell, its spins, time to the next drain, the drain per
    *  spin, who cast it, and the funnel's centre. One object, not nine fields (see burrow). */
   trap: { t: number; dur: number; turns: number; next: number; dmg: number; by: number; cx: number; cy: number; cz: number };
+  /** Diving (DIVE): seconds left in the whole dive, its length, the phase (0 none · 1 plunging into the entry pool · 2 under,
+   *  crossing unseen · 3 bursting up through the exit pool), the entry pool (x0..) and the exit pool (x1..) once it opens.
+   *  One object (see burrow). The MoveSystem drives it; the Ecosystem skips a diver's think and integrate. */
+  dive: { t: number; dur: number; phase: 0 | 1 | 2 | 3; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
 
   state: EntityState;
   stateT: number;
@@ -271,6 +275,8 @@ export const HOLE_OPEN = 1e9;
 
 /** Under the sand (COMBAT.BOTTOM): unseen, out of the spatial hash, nothing reaches it. */
 export const underSand = (e: Pick<Entity, 'state'>): boolean => e.state === 'burrow' || e.state === 'ambush';
+/** Mid-Dive (DIVE): under the water's skin — unseen, out of the spatial hash, nothing reaches it until it bursts out. */
+export const isDiving = (e: Pick<Entity, 'dive'>): boolean => e.dive.t > 0;
 
 export interface PlayerSnapshot {
   x: number; y: number; z: number;

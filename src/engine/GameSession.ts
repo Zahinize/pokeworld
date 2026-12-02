@@ -29,14 +29,14 @@ import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION, WHIRLPOOL } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
 import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { lightingAt, type LightingState } from './world/lighting';
 import { zoneAt, ZONES } from './world/zones';
-import type { Entity } from './ai/types';
+import { isDiving, type Entity } from './ai/types';
 import { len3 } from './ai/steering';
 import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persistence';
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
@@ -245,6 +245,7 @@ export class GameSession {
     this.eco.nightHunterEnabled = !this.arena; // the night hunter walks campaign dives only (the menu reef never calls prepare)
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
+    this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
     this.chest = new ChestSystem(this.gen.chest ? { x: this.gen.chest.x, y: this.gen.chest.y, z: this.gen.chest.z } : null, new RNG(randomSeed()));
     this.chestHudKey = ''; this.chestToastT = 0; this.chestSwarmToastT = 0;
     if (this.chest.present) { this.chest.setLoot(useStore.getState().save.loot); this.lootKey = JSON.stringify(this.chest.lootSnapshot()); } // the bag is the save's: it outlives hearts, resumes and dives
@@ -356,6 +357,18 @@ export class GameSession {
     this.pushNumber('WHIRLED', '#9fe8ff', p.x + fx * 2, p.y + fy * 2, p.z + fz * 2, true);
     Audio.bubble(4);
     this.toast('hunt', { kind: 'warn', title: 'Caught in a whirlpool!', body: `${by?.name ?? 'Something'} has you spinning — ${turns} turns, then it lets go.`, speciesId: by?.id, ttl: 3 });
+  }
+
+  /** A Dive (DIVE) burst out beneath the trainer: the hit already landed — the surge from below lifts them and rocks the view. */
+  private divePlayer(casterId: number) {
+    if (this.phase !== 'playing' || this.recoveringT > 0 || !this.eco) return;
+    const by = this.eco.byId.get(casterId)?.species;
+    this.player.vy += DIVE.PLAYER_LIFT;
+    this.shakeT = Math.max(this.shakeT, 0.45);
+    const p = this.player;
+    this.pushFx('splash', p.x, p.y - 1.2, p.z, 2.2, '#bfefff');
+    Audio.dig(true);
+    this.toast('hunt', { kind: 'warn', title: 'Hit from below!', body: `${by?.name ?? 'Something'} dived under you and burst up through the water.`, speciesId: by?.id, ttl: 3 });
   }
 
   /** A night hunter is out there: the fog turns violet (Environment) while it is. */
@@ -724,7 +737,7 @@ export class GameSession {
     for (const e of eco.alive) {
       if (e.isBoss || e.nightHunter || e.role === 'partner') continue; // the laser never catches a boss or the night hunter
       const st = e.state;
-      if (st === 'ko' || st === 'caught' || st === 'captureAttempt' || st === 'removed' || st === 'ferryRise' || st === 'ferry' || st === 'ferryVoyage' || st === 'ferryDisembark' || st === 'burrow' || st === 'ambush') continue;
+      if (st === 'ko' || st === 'caught' || st === 'captureAttempt' || st === 'removed' || st === 'ferryRise' || st === 'ferry' || st === 'ferryVoyage' || st === 'ferryDisembark' || st === 'burrow' || st === 'ambush' || isDiving(e)) continue;
       const ex = e.x - ox, ey = e.y - oy, ez = e.z - oz;
       const t = ex * dx + ey * dy + ez * dz;
       if (t <= 0 || t > hitT) continue;
@@ -1739,6 +1752,7 @@ export class GameSession {
           const t = eco.byId.get(ev.targetId);
           if (t) this.pushFx('hit', t.x, t.y, t.z, t.species.size, getMove(ev.moveId).color);
           if (t && ev.moveId === 'whirlpool') this.pushFx('splash', t.x, t.y + t.species.size * 0.3, t.z, t.species.size * 0.9, '#bfefff'); // every spin throws spray
+          if (t && ev.moveId === 'dive') { this.pushFx('splash', t.x, t.y - t.species.size * 0.3, t.z, t.species.size * 1.3, '#bfefff'); if (near(t, 45)) Audio.dig(true); } // the burst from below
           if (near(t, 45)) Audio.moveHit();
           const caster = eco.byId.get(ev.casterId);
           if (caster) {

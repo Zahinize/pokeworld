@@ -20,6 +20,7 @@ import { FeedCrumbs } from './env/FeedCrumbs';
 import { BerryLayer } from './env/BerryLayer';
 import { BurrowLayer } from './env/BurrowLayer';
 import { WhirlpoolFx } from './fx/WhirlpoolFx';
+import { DiveFx } from './fx/DiveFx';
 import { ChestLayer } from './env/ChestLayer';
 import { LaserFx } from './fx/LaserFx';
 import { ThrowArc } from './fx/ThrowArc';
@@ -103,6 +104,7 @@ export function Scene() {
         <BerryLayer />
         <BurrowLayer />
         <WhirlpoolFx />
+        <DiveFx />
         <ChestLayer />
         <ThrowArc />
         <LaserFx />

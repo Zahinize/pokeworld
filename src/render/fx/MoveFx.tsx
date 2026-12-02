@@ -42,6 +42,8 @@ const STYLE_VIS: Record<string, MoveVis> = {
   lightning: { s: ST.bolt, w: 1.6, c2: '#fff7cc', blend: 0, impact: 'zap' },
   melee: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
   dash: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Dive: the water flashes shut over the plunge and the burst (the pools themselves are DiveFx)
+  plunge: { s: ST.flash, w: 1.6, c2: '#ffffff', blend: 0, impact: 'splash' },
   // sky: the wing dive leaves a wake of speed lines; the gust flies as a whirl of white strands
   swoop: { s: ST.gale, w: 1.0, c2: '#ffffff', blend: 0, impact: 'gale' },
   wind: { s: ST.vortex, w: 1.4, c2: '#ffffff', blend: 0, impact: 'gale' },

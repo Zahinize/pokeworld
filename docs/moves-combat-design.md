@@ -59,7 +59,8 @@ New module `src/data/moves.ts`:
 ```ts
 type MoveStyle = 'bubbles' | 'jet' | 'beam' | 'darts' | 'ink' | 'ring' | 'crescent'
                | 'dash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
-               | 'swoop' | 'wind';   // sky: wing-first dive strike · travelling whirl of wind
+               | 'swoop' | 'wind'    // sky: wing-first dive strike · travelling whirl of wind
+               | 'plunge';          // Dive: vanish into a pool, burst out beneath the target
 
 interface MoveEffect {
   type: 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'push';  // push: blown back (m/s, s)
@@ -149,7 +150,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Kingdra | Dragon Pulse — D·Sp·85·5s·12m · teal shockwave | Hydro Pump — D·Sp·110·7s·14m · roaring beam | — |
 | Surskit | Bubble — D·Sp·40·3s·9m · bubble stream | Sweet Scent — U·5s·7m · pink motes → atkDrop 30%/5s | Signal Beam — D·Sp·60·5s |
 | Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Screech — U·5s·8m · shock rings → defDrop 30%/5s | Aqua Jet — D·Ph·40·3s |
-| Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Aqua Jet — D·Ph·40·3s·dash 9m · streak lunge | — |
+| Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
 | Wailord | Water Spout — D·Sp·110·7s·12m radial geyser (0.5s charge) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
@@ -993,3 +994,31 @@ unwinds over the last 0.4 s. Carriers: Kingdra (Pokédex: its yawns stir whirlpo
 stays for the bosses), Seadra, Starmie (the spinning star), Lumineon (a school's guardian that traps what comes
 for its fish), Tentacruel, Gorebyss — all canon learners. Octillery keeps Smokescreen (USER RULING 2026-12-02:
 vanishing from predators is its identity). The Move Dojo shows it: pick Starmie or Seadra and cast at the dummy.
+
+## Dive (USER RULING 2026-12-02)
+
+The second common reef move (79 of the 94 reef species learn it). Designed from the Unite reference — two round pools of
+churning blue, one the user vanishes into and one it bursts out of in a crown of spray. A `plunge`-style physical move
+(power 80, 11 m, 8 s cooldown, `DIVE`): at the end of the wind-up the caster **plunges** on the spot — an entry pool opens
+under it and it sinks through over `DOWN` 0.3 s, fading as it goes — then crosses **under** the water's skin toward a
+point beneath its target's *live* position at `SPEED` 22 m/s (never longer than `UNDER_MAX` 0.9 s). Under, it is gone:
+out of the spatial hash (predators lose it, balls and the laser pass through where it was), unreachable by any move
+(`targetPos`/`applyHit` treat `isDiving` like `underSand`), unable to cast, its shadow lifted off the sand. Then the exit
+pool opens `DEPTH` × size beneath the target, the strike lands as the caster **bursts** up through it over `UP` 0.35 s
+(sprite pitched nose-up, levelling as it clears), and it comes out just above the target with a little of the climb
+left and its own mind back. A target gone or unreachable when the dive arrives makes the caster surface where it is,
+empty-handed. The trainer can be dived (`CombatHost.divePlayer` → `GameSession.divePlayer`): the hit lands through the
+level hit cap, the surge from below lifts them `PLAYER_LIFT` 5 m/s, rocks the view and shows "Hit from below!".
+`MoveSystem.updatePlunges` owns the caster's position for the whole dive; the Ecosystem skips a diver's think and
+integrate. **Look** (`DiveFx`): each pool is a flat disc — a dark body with three paler swirl-arms winding inward, a
+bright white-blue rim — turning slowly; the entry pool holds until the dive is over and fades over 0.5 s, the exit pool
+blooms open a touch wide and twelve jagged white spray shards leap up off its rim, lean outward and fall back over
+0.55 s. Carrier: **Sharpedo** (Crunch + Dive — the ambush from below; its Aqua Jet lives on with the barracuda line).
+Sim: `scripts/sim.ts` "Dive". The Move Dojo shows it: pick Sharpedo and cast at the dummy.
+
+### The twirl, shared (USER RULING 2026-12-02)
+
+`CAST_FLOURISH` entries may name `moves`: the flourish then plays for those casts only (the renderer asks
+`MoveSystem.castingMove` which move is winding up). Staryu spins like Starmie for both of its moves; Poliwrath spins
+for Hydro Pump alone, its wind-up stretched to 0.8 s (`signatureWindup`, now also gated on `moves`) so the turns read
+before the blast.

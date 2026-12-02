@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT } from '@/data/combatConfig';
+import { COMBAT, DIVE } from '@/data/combatConfig';
 import { sheetKey } from './sprites';
 import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
@@ -160,9 +160,10 @@ const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, 
  * Pure math on (entity, time); null outside a flourishing wind-up. The release whip after
  * castAt is untouched.
  */
-function flourishPose(e: Entity, now: number, f: number): FlourishPose | null {
+function flourishPose(e: Entity, now: number, f: number, casting: (id: number) => string | null): FlourishPose | null {
   const fl = CAST_FLOURISH[e.species.id];
   if (!fl || e.castAt <= 0 || now >= e.castAt || now < e.castFrom) return null;
+  if (fl.moves && !fl.moves.includes(casting(e.id) ?? '')) return null; // a flourish kept for one move (Poliwrath's Hydro Pump spin)
   const dur = Math.max(e.castAt - e.castFrom, 0.001);
   const p = (now - e.castFrom) / dur;
   flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false;
@@ -243,7 +244,7 @@ export function PokemonShadows() {
     if (eco) {
       for (const e of eco.alive) {
         if (n >= SHADOW_CAP) break;
-        if (e.state === 'caught' || e.state === 'removed') continue;
+        if (e.state === 'caught' || e.state === 'removed' || e.dive.phase === 2) continue; // under on a Dive: no body, no shadow
         const fy = floorY(e.x, e.z);
         const h = e.y - fy;
         if (h > 15) continue;                       // too high up: no shadow reaches the sand
@@ -319,6 +320,7 @@ export function PokemonLayer() {
     const light = session.lighting;
     const night = light.nightness;
     const time = state.clock.elapsedTime;
+    const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
     camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
 
     // Partners show their BACK while swimming with you or idling at your side, but their FRONT while
@@ -379,7 +381,7 @@ export function PokemonLayer() {
       if (dot > 0.25) f = -1; else if (dot < -0.25) f = 1;
       facingMemo.set(e.id, f);
       // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
-      const fl = flourishPose(e, eco.time, f);
+      const fl = flourishPose(e, eco.time, f, castingOf);
       // the reef giants shrink further as companions so they don't wall off the screen
       const partnerScale = e.role === 'partner' ? 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1) : 1;
       let alpha = 1, scale = e.species.size * e.scaleMul * partnerScale, y = e.y;
@@ -391,6 +393,14 @@ export function PokemonLayer() {
       // a bottom dweller in its hole or tunnelling (COMBAT.BOTTOM): sinks out of sight over the dig time, pops back out
       if (e.state === 'burrow' || e.state === 'ambush') { const k = Math.min(1, e.stateT / COMBAT.BOTTOM.BURROW.DIG); alpha *= 1 - k; y -= e.species.size * 0.9 * k; }
       else if (e.burrow.emergeT > 0) { const k = Math.min(1, e.burrow.emergeT / COMBAT.BOTTOM.BURROW.DIG); alpha *= 1 - k * 0.85; y -= e.species.size * 0.9 * k; }
+      // mid-Dive (DIVE): gone into the entry pool over the plunge, unseen under, back as it bursts up through the exit pool
+      let diveK = 0; // how far through the burst (the body pitches up out of the pool)
+      if (e.dive.t > 0) {
+        const dv = e.dive, into = dv.dur - dv.t;
+        if (dv.phase === 1) alpha *= Math.max(0, 1 - into / DIVE.DOWN);
+        else if (dv.phase === 2) alpha = 0;
+        else { diveK = Math.min(1, Math.max(0, (DIVE.UP - dv.t) / DIVE.UP)); alpha *= Math.min(1, diveK * 1.6); }
+      }
       // smokescreen: vanish into the cloud fast, re-emerge gradually as the smoke thins
       if (e.concealT > 0) {
         const into = Math.max(e.concealDur, 0.001) - e.concealT;
@@ -443,7 +453,8 @@ export function PokemonLayer() {
         }
       }
       // whirled (WHIRLPOOL): rolled over on itself once per spin of the funnel, on top of whatever else it is doing
-      const whirl = e.trap.t > 0 ? (1 - e.trap.t / e.trap.dur) * e.trap.turns * Math.PI * 2 : 0;
+      const whirl = (e.trap.t > 0 ? (1 - e.trap.t / e.trap.dur) * e.trap.turns * Math.PI * 2 : 0)
+        + (diveK > 0 ? -f * 0.7 * (1 - diveK) * (1 - diveK) : 0); // bursting out of the exit pool nose-up, levelling as it clears
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
         b.aSize.array[i] = scale * fl.scale;

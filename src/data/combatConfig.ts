@@ -214,6 +214,21 @@ export const WHIRLPOOL = {
   PLAYER_DRAIN_MULT: 0.4,
 };
 
+/**
+ * Dive (USER RULING 2026-12-02, designed from the Unite reference: two swirling blue pools, one where the user vanishes and
+ * one it bursts out of): the caster plunges into a pool that opens under it (DOWN s, fading as it sinks), travels unseen and
+ * untouchable — no ball, move or laser reaches it, predators lose it — straight at its target at SPEED m/s (never longer than
+ * UNDER_MAX s), then a second pool opens beneath the target and the caster erupts through it over UP s, striking as it
+ * breaks out. The trainer can be dived too: the burst from below lifts them PLAYER_LIFT m/s. A target that is gone or
+ * unreachable by the time the dive arrives makes the caster surface where it is, empty-handed.
+ */
+export const DIVE = {
+  DOWN: 0.3, SPEED: 22, UNDER_MAX: 0.9, UP: 0.35,
+  /** The exit pool opens this far (× caster size) under the target; the caster climbs from there to just above it. */
+  DEPTH: 1.1,
+  PLAYER_LIFT: 5,
+};
+
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */
 export const BOSS_FIGHT_SPEED_MULT = 1.5;
