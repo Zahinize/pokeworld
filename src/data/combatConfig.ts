@@ -174,34 +174,6 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
 };
 
 /**
- * The night hunter (USER RULING 2026-11-28): once the reef is dark, sometimes a huge Pokémon that is NOT part of the
- * roster (the surprise is the point) rises out of the fog far away, crosses the reef at twice its burst speed and
- * hunts for CHASE seconds — the trainer on L1/L2, the companions on L3/L4 — striking in passes (close, cast, swing
- * wide, come again), then turns back for the horizon and vanishes. Rendered at SCALE× size, as a black violet-lit
- * silhouette until it is within REVEAL_R, while the night fog itself turns violet. Balls glance off it; on the
- * companion levels the team can knock it out, and a KO is a catch like any other.
- */
-export const NIGHT_HUNTER = {
-  /** Candidate species per level (all hunter-only, never generated into the reef). */
-  POOL: { 1: ['dragonair', 'beartic', 'golisopod'], 2: ['dragonair', 'golisopod', 'beartic', 'eelektross'], 3: ['dragonite', 'dragonair', 'golisopod', 'eelektross', 'beartic'], 4: ['dragonite', 'eelektross', 'golisopod', 'beartic', 'dragonair'] } as Record<number, string[]>,
-  /** One roll per night, FIRST_ROLL seconds after dark; CHANCE that the night has a hunter at all. */
-  FIRST_ROLL: [40, 90] as const, CHANCE: 0.6,
-  /** How long it hunts before it turns back, seconds. Two to three minutes (USER RULING 2026-11-28: it is immune to
-   *  Poké Balls, so a longer visit would simply be a death sentence for a lone trainer). */
-  CHASE: [120, 180] as const,
-  /** It appears SPAWN_R from the trainer (past the night fog's reach) and is gone again LEAVE_R out, or LEAVE_MAX s after turning. */
-  SPAWN_R: 85, LEAVE_R: 95, LEAVE_MAX: 40,
-  /** Twice its burst speed on the approach, the pass and the way out; SCALE× the sprite. */
-  SPEED: 2, SCALE: 2,
-  /** Tougher than its stats: HP ×, Attack/Sp. Atk ×. */
-  HP_MULT: 2, ATK_MULT: 1.5,
-  /** A pass: closes to STRIKE_R, casts, swings SWING_R wide and comes again PASS_EVERY seconds later. */
-  STRIKE_R: 9, SWING_R: 24, PASS_EVERY: [12, 18] as const,
-  /** Closer than this its true colours show (and the reef learns its name); farther it is a shadow in the violet. */
-  REVEAL_R: 30,
-};
-
-/**
  * Whirlpool (USER RULING 2026-12-02): the hit traps the target in a spinning funnel of water for TURNS full spins of
  * TURN_SECONDS each — whirled round the funnel's centre (ORBIT_R_MULT × size), rolled over on itself once per spin,
  * lifted LIFT × size by the end — and drained once per spin for the move's own damage again (so a 4-spin trap lands
