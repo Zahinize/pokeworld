@@ -25,7 +25,7 @@ export function kitOf(e: Entity): [MC, MC] {
   if (e.kitOverride) return [getMove(e.kitOverride[0]), getMove(e.kitOverride[1])];
   return movesFor(e.species.id);
 }
-import { COMBAT } from '@/data/combatConfig';
+import { COMBAT, WHIRLPOOL } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { computeDamage } from './combat';
@@ -85,6 +85,8 @@ export interface CombatHost {
   damageAbs(target: Entity, amount: number, sourceId: number): void;
   /** Apply damage to the player (HP handled by the session). */
   damagePlayer(amount: number, casterId: number, moveId: string): void;
+  /** A Whirlpool closed on the trainer: `dmg` is the per-spin drain (the hit itself already went through damagePlayer). */
+  trapPlayer?(casterId: number, moveId: string, dmg: number): void;
   rng(): number;
   /** Casters that are not reef entities (sky birds fight through stand-in entities). */
   externalCaster?(id: number): Entity | undefined;
@@ -368,6 +370,7 @@ export class MoveSystem {
       if (move.kind === 'damage') {
         const dmg = computeDamage(offenseOf(caster), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, stagesOf(caster), { atk: 1, def: 1 }, h.rng);
         h.damagePlayer(dmg, caster.id, move.id);
+        if (move.effect?.type === 'trap') h.trapPlayer?.(caster.id, move.id, dmg); // Whirlpool: the trainer is whirled too
       }
       return;
     }
@@ -392,7 +395,7 @@ export class MoveSystem {
       } else this.applyEffectTo(caster, ext, move);
       return;
     }
-    if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught') return;
+    if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t)) return; // dug in under the sand: nothing reaches it (an older cast arriving late included)
     if (move.kind === 'damage') {
       let dmg = computeDamage(offenseOf(caster), t.cs, t.maxHp, move, stagesOf(caster), stagesOf(t), h.rng);
       if (move.airborneMult && t.y > GAME.SURFACE_Y) dmg = Math.round(dmg * move.airborneMult); // Gust vs a flyer
@@ -452,6 +455,16 @@ export class MoveSystem {
       }
       // frozen solid: a hard stun wearing a casing of ice (the renderer draws the block)
       case 'freeze': target.stunT = Math.max(target.stunT, fx.duration); target.frozenT = Math.max(target.frozenT, fx.duration); break;
+      // Whirlpool: held spinning in the funnel for TURNS spins, drained for the move's damage again on each (Ecosystem.tickTrap)
+      case 'trap': {
+        const W = WHIRLPOOL;
+        const turns = W.TURNS[0] + Math.floor(h.rng() * (W.TURNS[1] - W.TURNS[0] + 1));
+        const dur = turns * W.TURN_SECONDS;
+        const drain = computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng);
+        target.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: caster.id, cx: target.x, cy: target.y, cz: target.z };
+        target.stunT = Math.max(target.stunT, dur);
+        break;
+      }
     }
     if (fx.type !== 'heal') h.events.push({ type: 'effect', targetId: target.id, effect: fx.type, magnitude: fx.magnitude });
   }

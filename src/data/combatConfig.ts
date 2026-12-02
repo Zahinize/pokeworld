@@ -201,6 +201,19 @@ export const NIGHT_HUNTER = {
   REVEAL_R: 30,
 };
 
+/**
+ * Whirlpool (USER RULING 2026-12-02): the hit traps the target in a spinning funnel of water for TURNS full spins of
+ * TURN_SECONDS each — whirled round the funnel's centre (ORBIT_R_MULT × size), rolled over on itself once per spin,
+ * lifted LIFT × size by the end — and drained once per spin for the move's own damage again (so a 4-spin trap lands
+ * five times). The trainer is whirled too: the view turns through the same spins, the swim is lost, and the drain
+ * runs through the level hit cap. Designed from the games' look: a tall twisting sleeve of white-cyan ribbons.
+ */
+export const WHIRLPOOL = {
+  TURNS: [3, 5] as const, TURN_SECONDS: 0.9, ORBIT_R_MULT: 0.35, LIFT: 0.6,
+  /** The trainer's per-spin drain is this share of the hit: at the full hit a five-spin funnel killed from full HP on its own. */
+  PLAYER_DRAIN_MULT: 0.4,
+};
+
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */
 export const BOSS_FIGHT_SPEED_MULT = 1.5;

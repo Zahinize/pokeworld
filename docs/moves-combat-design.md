@@ -974,3 +974,21 @@ is down it only circles. The first time it closes within `REVEAL_R` it is reveal
 lone trainer) it turns for the point it came from and is removed past `LEAVE_R`. Balls and the laser glance off it (as off a boss); on the companion levels the team can knock it out, and
 that KO is a catch — the trophy joins the collection. `HP_MULT` 2, `ATK_MULT` 1.5. Sprites are vendored GIFs by dex
 number like the roster's; a missing sheet falls back to the coloured blob. Sim: `scripts/sim.ts` "Night hunter".
+
+## Whirlpool (USER RULING 2026-12-02)
+
+The first of the five "common reef moves" (PokeAPI learnsets: 82 of the 94 reef species learn it). A `burst`-style
+water sweep (power 30, special, 9 m, 9 s cooldown) whose hit **traps** the target (`effect.type 'trap'`,
+`WHIRLPOOL`): for `TURNS` 3–5 spins of `TURN_SECONDS` 0.9 s the victim is held in a spinning funnel — whirled one lap
+per spin round the funnel's centre (`ORBIT_R_MULT` × size), rolled over on itself once per spin (`PokemonLayer`
+adds the spin to the sprite's in-plane tilt), lifted `LIFT` × size by the end, stunned throughout — and **drained
+once per spin for the move's damage again** (`Ecosystem.tickTrap` pushes a `moveHit` each spin: a 4-spin trap lands
+five times). The trainer is whirled too (`CombatHost.trapPlayer` → `GameSession.trapPlayer`): the camera turns
+through the same number of spins, the swim is lost for the spell, each spin drains `PLAYER_DRAIN_MULT` 0.4 of the hit
+(the full hit five times over killed from full HP on its own) through the level hit cap, and a "Caught in a
+whirlpool!" toast says how many turns. **Look** (`WhirlpoolFx`, designed from the games' frames): a
+sleeve of six thin white-cyan helical ribbons spiralling up and outward — narrow at the foot, wide at the mouth —
+turning with the spins, light streaks racing up each ribbon, spray thrown on every spin; eases in over 0.25 s and
+unwinds over the last 0.4 s. Carriers: Seadra (Pokédex: it stirs whirlpools), Starmie (the spinning star),
+Lumineon (a school's guardian that traps what comes for its fish), Tentacruel, Octillery, Gorebyss — all canon
+learners. The Move Dojo shows it: pick Starmie or Seadra and cast at the dummy.

@@ -11,7 +11,9 @@ export type MoveStyle =
   // sky moves: a wing-first dive strike, and a travelling whirl of wind
   | 'swoop' | 'wind';
 
-export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push';
+export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push'
+  /** Whirlpool: held spinning in a funnel for WHIRLPOOL.TURNS spins, drained once per spin (magnitude/duration unused — the dials live in WHIRLPOOL). */
+  | 'trap';
 
 export interface MoveEffect {
   type: MoveEffectType;
@@ -68,6 +70,8 @@ export const MOVES: Record<string, MoveConfig> = {
   // Canon: Icicle Spear strikes 2-5 times — a fan of sharpened icicles in quick succession.
   icicleSpear: M({ id: 'icicleSpear', type: 'ice', name: 'Icicle Spear', desc: 'A fan of sharpened icicles launched in quick succession.', kind: 'damage', category: 'physical', power: 55, cooldown: 3, range: 10, style: 'darts', projSpeed: 30, color: '#93c5fd' }),
   bubble: M({ id: 'bubble', type: 'water', name: 'Bubble', desc: 'A spray of bubbles that pops against the foe.', kind: 'damage', category: 'special', power: 40, cooldown: 3, range: 10, style: 'bubbles', color: '#7dd3fc' }),
+  // Whirlpool: a sweep of water that closes into a spinning funnel round the foe — 3–5 spins, a drain on every one (WHIRLPOOL)
+  whirlpool: M({ id: 'whirlpool', type: 'water', name: 'Whirlpool', desc: 'Traps the foe in a spinning funnel of water that whirls it round and round, draining it with every turn.', kind: 'damage', category: 'special', power: 30, cooldown: 9, range: 9, style: 'burst', color: '#9fe8ff', effect: { type: 'trap', magnitude: 1, duration: 4.5 } }),
   waterPulse: M({ id: 'waterPulse', type: 'water', name: 'Water Pulse', desc: 'A pulsing ring of water that ripples outward.', kind: 'damage', category: 'special', power: 60, cooldown: 5, range: 11, style: 'ring', color: '#38bdf8' }),
   twister: M({ id: 'twister', type: 'dragon', name: 'Twister', desc: 'Whips up a small vortex to tear at the target.', kind: 'damage', category: 'special', power: 55, cooldown: 3, range: 9, style: 'ring', color: '#5eead4' }),
   hornAttack: M({ id: 'hornAttack', type: 'normal', name: 'Horn Attack', desc: 'A piercing jab with a sharpened horn.', kind: 'damage', category: 'physical', power: 65, cooldown: 5, range: 2.5, style: 'melee', color: '#fbcfe8' }),
@@ -162,11 +166,11 @@ export const MOVES: Record<string, MoveConfig> = {
 /** Wild kits: exactly two moves per species (≥1 damage, never 2 utility). */
 export const SPECIES_MOVES: Record<string, [string, string]> = {
   tentacool: ['poisonSting', 'supersonic'],
-  tentacruel: ['poisonJab', 'wrap'],
+  tentacruel: ['poisonJab', 'whirlpool'], // its tentacles wrap you in the funnel (Whirlpool, 2026-12-02)
   dewgong: ['auroraBeam', 'iceShard'],
   cloyster: ['icicleSpear', 'withdraw'],
   horsea: ['bubble', 'smokescreen'],
-  seadra: ['waterPulse', 'twister'],
+  seadra: ['whirlpool', 'twister'], // the spinner: Pokédex says it stirs whirlpools (2026-12-02)
   goldeen: ['hornAttack', 'supersonicSlow'],
   seaking: ['waterfall', 'aquaRing'],
   gyarados: ['bite', 'hydroPump'],
@@ -175,7 +179,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   lanturn: ['discharge', 'flash'],
   qwilfish: ['pinMissile', 'harden'],
   remoraid: ['waterGun', 'auroraBeam'],
-  octillery: ['octazooka', 'smokescreen'],
+  octillery: ['octazooka', 'whirlpool'], // Whirlpool in place of Smokescreen (2026-12-02)
   mantine: ['bubbleBeam', 'agility'],
   kingdra: ['dragonPulse', 'hydroPump'],
   surskit: ['bubble', 'sweetScent'],
@@ -185,11 +189,11 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   wailord: ['waterSpout', 'bodySlamBoss'],
   feebas: ['tackle', 'flail'],
   huntail: ['crunch', 'scaryFace'],
-  gorebyss: ['waterPulse', 'amnesia'],
+  gorebyss: ['whirlpool', 'amnesia'], // Whirlpool in place of Water Pulse (2026-12-02)
   luvdisc: ['waterPulse', 'charm'],
   kyogre: ['originPulse', 'thunder'],
   finneon: ['waterGun', 'captivate'],
-  lumineon: ['silverWind', 'aquaRing'],
+  lumineon: ['whirlpool', 'aquaRing'], // the school's guardian traps what comes for its fish (2026-12-02)
   mantyke: ['bubbleBeam', 'agility'],
   phione: ['bubbleBeam', 'acidArmor'],
   tympole: ['round', 'supersonicSlow'],
@@ -204,7 +208,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   // content drop 2
   krabby: ['bubble', 'harden'],
   kingler: ['crabhammer', 'bubbleBeam'],
-  starmie: ['psychic', 'bubbleBeam'],
+  starmie: ['psychic', 'whirlpool'], // the spinning star (2026-12-02)
   magikarp: ['tackle', 'flail'],
   kabutops: ['aquaCutter', 'liquidation'],
   totodile: ['bite', 'aquaJet'],
@@ -278,7 +282,6 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
 /** Companion replacements: species whose wild kit carries a utility swap it for this damage move. */
 export const COMPANION_REPLACEMENTS: Record<string, string> = {
   tentacool: 'waterPulse',
-  tentacruel: 'hydroPump',
   cloyster: 'auroraBeam',
   horsea: 'waterPulse',
   goldeen: 'waterfall',
@@ -287,7 +290,6 @@ export const COMPANION_REPLACEMENTS: Record<string, string> = {
   chinchou: 'bubbleBeam',
   lanturn: 'bubbleBeam',
   qwilfish: 'poisonSting',
-  octillery: 'waterGun',
   mantine: 'airSlash',
   surskit: 'signalBeam',
   carvanha: 'aquaJet',

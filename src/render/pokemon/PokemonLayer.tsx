@@ -442,12 +442,14 @@ export function PokemonLayer() {
           castTilt = f * 0.6 * (1 - (eco.time - e.castAt) / 0.3);
         }
       }
+      // whirled (WHIRLPOOL): rolled over on itself once per spin of the funnel, on top of whatever else it is doing
+      const whirl = e.trap.t > 0 ? (1 - e.trap.t / e.trap.dur) * e.trap.turns * Math.PI * 2 : 0;
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
         b.aSize.array[i] = scale * fl.scale;
-        b.aTilt.array[i] = tNow + castTilt + fl.tilt;
+        b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl;
       } else {
-        b.aTilt.array[i] = tNow + castTilt;
+        b.aTilt.array[i] = tNow + castTilt + whirl;
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
         tmpM.makeTranslation(e.x + (fl?.dx ?? 0), y + (fl?.dy ?? 0), e.z + (fl?.dz ?? 0));

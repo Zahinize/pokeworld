@@ -35,6 +35,7 @@ function effectText(fx: MoveEffect): string {
     conceal: `vanishes into smoke for ${fx.duration}s`,
     freeze: `freezes the target solid for ${fx.duration}s`,
     stun: `stuns the target for ${fx.duration}s`,
+    trap: 'traps the target in a spinning funnel for 3–5 turns, draining it on every turn',
     defDrop: `lowers the target's Defense ${pct} for ${fx.duration}s`,
     atkDrop: `lowers the target's Attack ${pct} for ${fx.duration}s`,
     defUp: `raises Defense ${pct} for ${fx.duration}s`,

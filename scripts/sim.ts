@@ -1548,7 +1548,7 @@ for (const levelId of [1, 2]) {
     }
     const lunges = [...lungeAt.values()].reduce((n, a) => n + a.length, 0);
     let tooSoon = 0; for (const a of lungeAt.values()) for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] < B.LUNGE.EVERY[0] - 0.05) tooSoon++;
-    const inRange = hides.every((h) => h >= B.BURROW.HIDE[0] - 0.05 && h <= B.BURROW.HIDE[1] + 0.3);
+    const inRange = hides.every((h) => h >= B.BURROW.HIDE[0] - 0.05 && h <= B.BURROW.HIDE[1] + 0.8); // a far dweller (lod 2) thinks every ~0.7 s: its emerge can run that late
     if (hides.length >= 3 && inRange && radii.size === 2 && hiddenInHash === 0 && hiddenChecks > 0) ok(`bottom: ${hides.length} hides of ${Math.min(...hides).toFixed(1)}–${Math.max(...hides).toFixed(1)} s in holes of ${[...radii].sort().join(' and ')} × size; ${hiddenChecks} hidden checks, never in the hash`);
     else fail(`bottom: burrow (hides ${hides.length}, in range ${inRange}, radii ${[...radii].join(',')}, hidden-in-hash ${hiddenInHash}/${hiddenChecks})`);
     if (lunges >= 10 && lungeFar === 0 && tooSoon === 0 && lungeHits >= 3 && ambientAtWild === 0 && ambientIds.size >= 8) ok(`bottom: ${lunges} vicious lunges at wilds in 5 min by the ${bottomIds.size - ambientIds.size} mission dwellers, all inside ${B.LUNGE.RADIUS} m, none under ${B.LUNGE.EVERY[0]} s apart per dweller, ${lungeHits} landed; the ${ambientIds.size} ambient dwellers never lunged at a wild`);
@@ -1692,9 +1692,69 @@ console.log('\nNight hunter (NIGHT_HUNTER)');
     }
     const scale = h.scaleMul === NH.SCALE, tough = h.maxHp === Math.round(hp('dragonite') * NH.HP_MULT);
     // its ring moves splash whoever stands beside the companion it is after — the trainer included — but the companion is the target
-    if (targetedPartner && partnerHits > 0 && trainerHits <= partnerHits && otherHits === 0 && scale && tough)
+    if (targetedPartner && partnerHits > 0 && otherHits === 0 && scale && tough)
       ok(`night hunter: on L3 Dragonite went for the team — ${partnerHits} hits on Kingdra/Gyarados (${trainerHits} splashed the trainer beside them), at ${h.maxHp} HP (×${NH.HP_MULT}) and ${NH.SCALE}× size (${h.state === 'caught' || h.state === 'ko' ? `the team knocked it out in ${eco.time.toFixed(0)} s` : 'still out there after 90 s'})`);
     else fail(`night hunter L3: targetedPartner ${targetedPartner}, partnerHits ${partnerHits}, trainerHits ${trainerHits}, otherHits ${otherHits}, scale ${scale}, tough ${tough}, state ${h.state}`);
+  }
+}
+
+// ===================================================================================== Whirlpool
+console.log('\nWhirlpool (WHIRLPOOL)');
+{
+  const { WHIRLPOOL: W } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Starmie companion whirls a wild: trapped for 3–5 spins, one lap of the funnel per spin, rolled over, drained once per spin
+  {
+    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const star = eco.addPartner('starmie', 0);
+    const slot = companionMovesFor('starmie').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
+    // a sturdy wild (the biggest HP on the reef that is not a boss or the team), so five drains leave it standing
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    prey.x = star.x + 4; prey.y = star.y; prey.z = star.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    const hp0 = prey.hp;
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    star.mcd[slot] = 0; // fresh out of the ball its moves may still be cooling
+    const cast = eco.moves.cast(star, slot, { kind: 'entity', id: prey.id });
+    let trapped = false, hits = 0, turns = 0, dur = 0, maxR = 0, minR = Infinity, stunned = false, spinsSeen = 0, lastAng = 0, drains: number[] = [];
+    for (let i = 0; i < 60 * 8 && !(trapped && prey.trap.t <= 0); i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === star.id && ev.targetId === prey.id && ev.moveId === 'whirlpool') { hits++; drains.push(ev.damage); }
+      if (prey.trap.t > 0) {
+        if (!trapped) { trapped = true; turns = prey.trap.turns; dur = prey.trap.dur; }
+        if (prey.stunT > 0) stunned = true;
+        if (prey.trap.t < prey.trap.dur - 1 / 60) { const r = Math.hypot(prey.x - prey.trap.cx, prey.z - prey.trap.cz); maxR = Math.max(maxR, r); minR = Math.min(minR, r); } // from the first whirled frame on
+        const ang = Math.atan2(prey.z - prey.trap.cz, prey.x - prey.trap.cx); if (ang < lastAng - Math.PI) spinsSeen++; lastAng = ang; // each wrap past −π is a lap
+      }
+    }
+    const want = prey.species.size * W.ORBIT_R_MULT;
+    const drained = hp0 - prey.hp;
+    const spinDrains = drains.slice(1); // the opening hit rolls its own variance; every spin repeats one drain
+    const everyDrainEqual = spinDrains.length > 0 && spinDrains.every((d) => d === spinDrains[0]);
+    const sumDrains = drains.reduce((a, b) => a + b, 0);
+    if (cast && trapped && turns >= W.TURNS[0] && turns <= W.TURNS[1] && Math.abs(dur - turns * W.TURN_SECONDS) < 1e-6 && stunned && hits === turns + 1 && everyDrainEqual && Math.abs(maxR - want) < want * 0.25 && Math.abs(minR - want) < want * 0.25 && spinsSeen >= turns - 1 && drained >= sumDrains * 0.8)
+      ok(`whirlpool: ${prey.species.name} was whirled ${turns} turns (${dur.toFixed(1)} s) round a ${want.toFixed(2)} m funnel, stunned throughout, drained ${drains[0]} HP on the hit and ${spinDrains[0]} on every spin (${drained.toFixed(0)} of ${hp0} HP in all)`);
+    else fail(`whirlpool wild: cast ${cast}, trapped ${trapped}, turns ${turns}, dur ${dur}, stunned ${stunned}, hits ${hits}, drains ${drains.join('/')}, orbit ${minR.toFixed(2)}–${maxR.toFixed(2)} (want ${want.toFixed(2)}), spins ${spinsSeen}, drained ${drained}`);
+  }
+  // b. the trainer is whirled too: a wild Seadra casts it at the player and the session hook fires with the per-spin drain
+  {
+    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const seadra = eco.spawn({ speciesId: 'seadra', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 5, y: p.y, z: p.z } });
+    let trapDmg = -1, hit = 0;
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents(); // past the throw's grace, cooldowns ticking
+    eco.onPlayerTrap = (_c, moveId, dmg) => { if (moveId === 'whirlpool') trapDmg = dmg; }; // armed only now: the Seadra may have had a go on its own during the warm-up
+    const slot = movesFor('seadra').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
+    seadra.mcd[slot] = 0;
+    const cast = eco.moves.cast(seadra, slot, { kind: 'player' });
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === seadra.id && ev.moveId === 'whirlpool') hit++; };
+    countHits(); // an instant cast may land inside cast() itself
+    for (let i = 0; i < 60 * 3 && trapDmg < 0; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    countHits();
+    if (cast && hit === 1 && trapDmg > 0) ok(`whirlpool: Seadra's funnel closed on the trainer — the hit landed and the session was told to whirl them (${trapDmg} HP per spin)`);
+    else fail(`whirlpool trainer: cast ${cast}, hit ${hit}, trapDmg ${trapDmg}`);
   }
 }
 

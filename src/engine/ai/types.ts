@@ -51,6 +51,9 @@ export interface Entity {
   /** The night hunter (NIGHT_HUNTER): 0 = not one · 1 = out in the dark, a silhouette · 2 = revealed (within REVEAL_R
    *  once) · 3 = turned back for the horizon. */
   nightHunter: 0 | 1 | 2 | 3;
+  /** Caught in a Whirlpool (WHIRLPOOL): seconds left, the whole spell, its spins, time to the next drain, the drain per
+   *  spin, who cast it, and the funnel's centre. One object, not nine fields (see burrow). */
+  trap: { t: number; dur: number; turns: number; next: number; dmg: number; by: number; cx: number; cy: number; cz: number };
 
   state: EntityState;
   stateT: number;

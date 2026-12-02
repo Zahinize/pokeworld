@@ -29,7 +29,7 @@ import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
@@ -107,6 +107,8 @@ export class GameSession {
   ballsUsed = 0;
   /** This dive's leaderboard tallies (catches, ball catches, lifelines lost, treasures): saved with the run, reported at its end. */
   run: RunCounters = emptyRunCounters();
+  /** The trainer caught in a Whirlpool (WHIRLPOOL): seconds left, the spell, its spins, the next drain, the drain, and who. */
+  playerTrap: { t: number; dur: number; turns: number; next: number; dmg: number; by: string } | null = null;
   lureCooldown = 0;
   playerHp: number = COMBAT.PLAYER_MAX_HP;
   /** This heart's berries: floor drops, the bag, held berries and running effects (see sim/berries.ts). */
@@ -241,6 +243,8 @@ export class GameSession {
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
     this.eco.nightHunterEnabled = !this.arena; // the night hunter walks campaign dives only (the menu reef never calls prepare)
+    this.playerTrap = null;
+    this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
     this.chest = new ChestSystem(this.gen.chest ? { x: this.gen.chest.x, y: this.gen.chest.y, z: this.gen.chest.z } : null, new RNG(randomSeed()));
     this.chestHudKey = ''; this.chestToastT = 0; this.chestSwarmToastT = 0;
     if (this.chest.present) { this.chest.setLoot(useStore.getState().save.loot); this.lootKey = JSON.stringify(this.chest.lootSnapshot()); } // the bag is the save's: it outlives hearts, resumes and dives
@@ -336,6 +340,22 @@ export class GameSession {
       this.chest.markLooted(); this.eco.chestMode = 'off';
     }
     this.eco.update(0.016, this.eco.player, 0); // flush removals
+  }
+
+  /** A Whirlpool closed on the trainer: TURNS spins of camera, no swimming, a drain on every spin (WHIRLPOOL). */
+  private trapPlayer(casterId: number, dmg: number) {
+    if (this.phase !== 'playing' || this.recoveringT > 0 || this.calmT > 0 || !this.eco) return;
+    const W = WHIRLPOOL;
+    const turns = W.TURNS[0] + Math.floor(Math.random() * (W.TURNS[1] - W.TURNS[0] + 1));
+    const dur = turns * W.TURN_SECONDS;
+    const by = this.eco.byId.get(casterId)?.species;
+    this.playerTrap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: Math.max(1, Math.round(dmg * W.PLAYER_DRAIN_MULT)), by: by?.name ?? 'the reef' };
+    this.clearSlingAim();
+    if (this.ride) this.dismount(true);
+    const p = this.player; const [fx, fy, fz] = p.forward();
+    this.pushNumber('WHIRLED', '#9fe8ff', p.x + fx * 2, p.y + fy * 2, p.z + fz * 2, true);
+    Audio.bubble(4);
+    this.toast('hunt', { kind: 'warn', title: 'Caught in a whirlpool!', body: `${by?.name ?? 'Something'} has you spinning — ${turns} turns, then it lets go.`, speciesId: by?.id, ttl: 3 });
   }
 
   /** A night hunter is out there: the fog turns violet (Environment) while it is. */
@@ -1488,7 +1508,17 @@ export class GameSession {
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }
     // Basculegion's Upstream Surge: swept back down the lane unless a reef rock stands between you and it
     { const sg = eco.surgePushAt(this.player.x, this.player.y, this.player.z); this.surgeSwept = !!sg; if (sg) { this.player.vx += sg.dx * LEGION.SURGE_PUSH * dt; this.player.vz += sg.dz * LEGION.SURGE_PUSH * dt; } }
-    this.player.update(dt, inp, eco.obstacles);
+    // Whirlpool on the trainer (WHIRLPOOL): the view turns through the funnel's spins, the swim is lost, each spin drains
+    let swim = inp;
+    if (this.playerTrap) {
+      const tr = this.playerTrap;
+      tr.t -= dt; tr.next -= dt;
+      this.player.yaw += ((Math.PI * 2 * tr.turns) / tr.dur) * dt;
+      swim = { ...inp, forward: 0, strafe: 0, up: 0, lookDX: 0, lookDY: 0 };
+      if (tr.next <= 0 && tr.t > 0) { tr.next += WHIRLPOOL.TURN_SECONDS; this.applyPlayerDamage(tr.dmg, { name: tr.by, sky: false }); }
+      if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
+    }
+    this.player.update(dt, swim, eco.obstacles);
     this.input.lookDX = 0; this.input.lookDY = 0;
     // Simulation
     const p = this.player;
@@ -1708,6 +1738,7 @@ export class GameSession {
         case 'moveHit': {
           const t = eco.byId.get(ev.targetId);
           if (t) this.pushFx('hit', t.x, t.y, t.z, t.species.size, getMove(ev.moveId).color);
+          if (t && ev.moveId === 'whirlpool') this.pushFx('splash', t.x, t.y + t.species.size * 0.3, t.z, t.species.size * 0.9, '#bfefff'); // every spin throws spray
           if (near(t, 45)) Audio.moveHit();
           const caster = eco.byId.get(ev.casterId);
           if (caster) {
@@ -1730,7 +1761,7 @@ export class GameSession {
         case 'effect': {
           const t = eco.byId.get(ev.targetId);
           if (!t) break;
-          const label = ev.effect === 'defDrop' ? 'DEF↓' : ev.effect === 'atkDrop' ? 'ATK↓' : ev.effect === 'defUp' ? 'DEF↑' : ev.effect === 'speedUp' ? 'SPD↑' : ev.effect === 'conceal' ? 'POOF' : ev.effect === 'freeze' ? 'FROZEN' : ev.effect === 'push' ? 'BLOWN' : ev.effect.toUpperCase();
+          const label = ev.effect === 'defDrop' ? 'DEF↓' : ev.effect === 'atkDrop' ? 'ATK↓' : ev.effect === 'defUp' ? 'DEF↑' : ev.effect === 'speedUp' ? 'SPD↑' : ev.effect === 'conceal' ? 'POOF' : ev.effect === 'freeze' ? 'FROZEN' : ev.effect === 'push' ? 'BLOWN' : ev.effect === 'trap' ? 'WHIRLED' : ev.effect.toUpperCase();
           this.pushNumber(label, ev.effect === 'defUp' || ev.effect === 'speedUp' ? '#7ff0c9' : '#ffd166', t.x, t.y + t.species.size * 0.6, t.z, false);
           if (ev.effect === 'freeze' && near(t, 45)) Audio.freezeCrack();
           break;

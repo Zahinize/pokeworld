@@ -16,7 +16,7 @@ import { getSpecies } from '@/data/species';
 import type { BehaviorGroup, ZoneId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyPartnerScale } from '@/data/sky';
-import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, NIGHT_HUNTER } from '@/data/combatConfig';
+import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, NIGHT_HUNTER, WHIRLPOOL } from '@/data/combatConfig';
 import { type SkyBodyRef, MoveSystem, type MoveTarget } from '../sim/moveSystem';
 import { combatStatsOf } from '@/pokeapi/client';
 import { companionMovesFor, isSupportive } from '@/data/moves';
@@ -75,6 +75,8 @@ export class Ecosystem {
   moves!: MoveSystem;
   /** Session hook: apply damage to the player (set by GameSession; no-op headless). */
   onPlayerDamage: (amount: number, casterId: number, moveId: string) => void = () => {};
+  /** A Whirlpool closed on the trainer (WHIRLPOOL): the session whirls the camera and runs the drain. */
+  onPlayerTrap: (casterId: number, moveId: string, dmg: number) => void = () => {};
   /** Sky birds fight through stand-in entities (SkyCombat): the move system finds them here. */
   externalCaster: (id: number) => Entity | undefined = () => undefined;
   skyHooks: { body(id: number): SkyBodyRef | null; damage(id: number, amount: number, casterId: number, moveId: string): void; damageExternal(e: Entity, amount: number, casterId: number, moveId: string): void } | null = null;
@@ -143,6 +145,7 @@ export class Ecosystem {
         const src = this.externalCaster(casterId);
         if (src && this.raiderUnderReef(src) && src.duelWith === -1) { const p = this.nearestFreePartner(this.player.x, this.player.y, this.player.z, COMBAT.RAID_DUEL_ASSIST_R); if (p) this.startDuel(p, src); }
       },
+      trapPlayer: (casterId, moveId, dmg) => this.onPlayerTrap(casterId, moveId, dmg),
       rng: rngFn,
       externalCaster: (id) => this.externalCaster(id),
       skyBody: (id) => this.skyHooks?.body(id) ?? null,
@@ -206,6 +209,7 @@ export class Ecosystem {
       concealT: 0, concealDur: 0, veilT: 0, veilDur: 0, castFrom: -1, castAt: -1, jetT: 0, jetColor: '#7dd3fc', wingT: 0, wakeT: 0, aboardT: 0, talkT: 0, talkDelay: 0, rideK: 0, leapWith: -1, leapDelay: 0, podN: 0, hopT: 0, hopDur: 0, hopH: 0, hx: 0, hy: 0, hz: 0, hx2: 0, hy2: 0, hz2: 0, frozenT: 0, kbx: 0, kby: 0, kbz: 0, kbT: 0,
       retaliateN: 0, retaliateWindowT: 0, retaliateTarget: -1, furyT: 0, furyHp: 0, proxT: 0,
       burrow: { ambushT: 0, lungeT: 0, emergeT: 0 }, // one field, not three: see Entity.burrow
+      trap: { t: 0, dur: 1, turns: 0, next: 0, dmg: 0, by: -1, cx: 0, cy: 0, cz: 0 }, // Whirlpool, likewise one field
       duelWith: -1, faintT: 0, orderTarget: -1, orderMove: -1, partnerSlot: -1, isBoss: false, isShiny: false, pairBossId: -1,
       baitT: 0, shelterT: 0, exposeT: 0, orderT: 0, baitAt: 0, gulpT: 0, gulpAt: 0, gulpN: 0, dumbT: 0,
       souls: 0, respectN: 0, surgeT: 0, surgeAt: 0,
@@ -672,6 +676,7 @@ export class Ecosystem {
       }
       if (e.state === 'caught') { e.animT += dt; if (e.animT > 0.5) this.remove(e); continue; }
       if (e.state === 'captureAttempt') { e.vx = e.vy = e.vz = 0; continue; }
+      if (e.trap.t > 0) this.tickTrap(e, dt); // whirled: the funnel owns its position (it is stunned for the spell, so the stun branch keeps it there)
       if (e.stunT > 0) { e.vx *= 0.9; e.vy *= 0.9; e.vz *= 0.9; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; continue; }
 
       const d = len3(e.x - px, e.y - py, e.z - pz);
@@ -1321,6 +1326,25 @@ export class Ecosystem {
     if (!this.ctx.playerGraceOver || this.player.huntable !== true) return; // not while the trainer is down — it waits for the next tick
     this.nightHunterRolled = true; // one roll a night: CHANCE that tonight has a hunter at all
     if (this.rng.next() < NH.CHANCE) this.spawnNightHunter();
+  }
+
+  /** Whirled (WHIRLPOOL): one lap of the funnel per spin, lifted a little as it goes, rolled over by the renderer,
+   *  and drained for the move's damage again on every spin. Ends with the spell; the stun ends with it too. */
+  private tickTrap(e: Entity, dt: number) {
+    const W = WHIRLPOOL, tr = e.trap;
+    tr.t -= dt; tr.next -= dt;
+    const k = Math.min(1, 1 - tr.t / tr.dur);
+    const ang = k * tr.turns * Math.PI * 2;
+    const r = e.species.size * e.scaleMul * W.ORBIT_R_MULT;
+    e.x = tr.cx + Math.cos(ang) * r; e.z = tr.cz + Math.sin(ang) * r;
+    e.y = Math.min(GAME.SURFACE_Y - 0.5, tr.cy + k * e.species.size * W.LIFT);
+    e.vx = e.vy = e.vz = 0;
+    if (tr.next <= 0 && tr.t > 0) {
+      tr.next += W.TURN_SECONDS;
+      this.events.push({ type: 'moveHit', casterId: tr.by, targetId: e.id, moveId: 'whirlpool', damage: tr.dmg });
+      this.damageAbs(e, tr.dmg, tr.by);
+    }
+    if (tr.t <= 0) { tr.t = 0; e.stunT = Math.min(e.stunT, 0.2); } // let go: it comes to its senses almost at once
   }
 
   /** Raise tonight's hunter SPAWN_R out from the trainer, in the fog, and point it at them. */

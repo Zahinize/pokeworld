@@ -2,7 +2,7 @@ import { useStore } from '@/state/store';
 import { Ic, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
 import { getTrainer } from '@/data/trainers';
 import { getLevel, LEVELS } from '@/data/levels';
-import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
+import { OceanBackdrop, Panel, TrainerAvatar, Tagline } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 
 export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
@@ -22,7 +22,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
       <div className="screen">
         <div className="screen-inner" style={{ maxWidth: 760 }}>
           <div className="center" style={{ marginBottom: 26 }}>
-            <div className="logo"><span className="logo-text">PokeWorld</span><span className="logo-beta">Beta {__APP_VERSION__}</span><small>Where Pokémon live wild</small></div>
+            <div className="logo"><span className="logo-text">PokeWorld</span><span className="logo-beta">Beta {__APP_VERSION__}</span><Tagline className="logo-tagline" text="Where Pokémon live wild" /></div>
           </div>
           <Panel style={{ padding: 22 }}>
             <div className="row between wrap" style={{ marginBottom: 14 }}>

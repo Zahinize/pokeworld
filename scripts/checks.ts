@@ -179,6 +179,21 @@ console.log('Night hunter dials');
   if (!bad) ok(`${ids.size} night hunters (${[...ids].join(', ')}), all hunter-only with two roster damage moves; 2× speed and scale, ${NH.CHASE[0]}–${NH.CHASE[1]} s hunts, rise ${NH.SPAWN_R} m out, revealed within ${NH.REVEAL_R} m`);
 }
 
+console.log('Whirlpool');
+{
+  const { WHIRLPOOL: W } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.whirlpool;
+  // the six that carry it all learn Whirlpool in the games (PokeAPI learnsets, 82 of the 94 reef species do)
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('whirlpool')).map(([id]) => id);
+  const learners = new Set(['seadra', 'octillery', 'gorebyss', 'lumineon', 'tentacruel', 'starmie', 'kingdra', 'horsea', 'milotic', 'gyarados', 'whiscash', 'mantine', 'poliwrath', 'wailmer', 'dewgong', 'lanturn', 'huntail', 'blastoise']);
+  const bad = carriers.filter((id) => !learners.has(id));
+  const dials = W.TURNS[0] >= 3 && W.TURNS[1] <= 5 && W.TURNS[0] <= W.TURNS[1] && W.TURN_SECONDS > 0.5 && W.TURN_SECONDS <= 1.5 && W.ORBIT_R_MULT > 0 && W.ORBIT_R_MULT < 1;
+  if (mv && mv.kind === 'damage' && mv.effect?.type === 'trap' && carriers.length >= 4 && bad.length === 0 && dials)
+    ok(`whirlpool: damage + trap, ${W.TURNS[0]}–${W.TURNS[1]} spins of ${W.TURN_SECONDS} s, carried by ${carriers.join(', ')} — all canon learners`);
+  else fail(`whirlpool: move ${!!mv}, effect ${mv?.effect?.type}, carriers ${carriers.join(',')}, non-learners ${bad.join(',')}, dials ${dials}`);
+}
+
 console.log('Save migration');
 {
   const { migrateSave, createNewSave } = await import('@/persistence');
