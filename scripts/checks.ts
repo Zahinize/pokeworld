@@ -202,10 +202,10 @@ console.log('Dive');
   const mv = MOVES.dive;
   // whoever carries it learns Dive in the games (PokeAPI learnsets, 79 of the 94 reef species do)
   const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('dive')).map(([id]) => id);
-  const learners = new Set(['sharpedo', 'carvanha', 'gyarados', 'lapras', 'wailmer', 'wailord', 'huntail', 'gorebyss', 'kingdra', 'seadra', 'mantine', 'dewgong', 'walrein', 'lanturn', 'relicanth', 'kabutops', 'starmie', 'milotic', 'kyogre', 'dondozo', 'octillery', 'whiscash', 'feraligatr', 'blastoise', 'vaporeon', 'greninja', 'barraskewda', 'arrokuda', 'lumineon', 'finneon', 'luvdisc']);
+  const learners = new Set(['sharpedo', 'carvanha', 'gyarados', 'lapras', 'wailmer', 'wailord', 'huntail', 'gorebyss', 'kingdra', 'seadra', 'mantine', 'dewgong', 'walrein', 'lanturn', 'relicanth', 'kabutops', 'starmie', 'milotic', 'kyogre', 'dondozo', 'octillery', 'whiscash', 'feraligatr', 'blastoise', 'vaporeon', 'greninja', 'barraskewda', 'arrokuda', 'lumineon', 'finneon', 'luvdisc', 'araquanid', 'drednaw', 'crawdaunt', 'spheal', 'seel']);
   const bad = carriers.filter((id) => !learners.has(id));
   const dials = D.DOWN > 0 && D.UP > 0 && D.SPEED >= 10 && D.UNDER_MAX > 0 && D.UNDER_MAX <= 1.5 && D.DEPTH > 0 && D.PLAYER_LIFT > 0;
-  if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'plunge' && carriers.length >= 1 && bad.length === 0 && dials)
+  if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'plunge' && carriers.length >= 11 && bad.length === 0 && dials)
     ok(`dive: physical ${mv.power}, plunge ${D.DOWN} s → under at ${D.SPEED} m/s (≤ ${D.UNDER_MAX} s) → burst ${D.UP} s, carried by ${carriers.join(', ')} — canon learners`);
   else fail(`dive: move ${!!mv}, style ${mv?.style}, carriers ${carriers.join(',')}, non-learners ${bad.join(',')}, dials ${dials}`);
   // the twirl: Starmie's spin, now Staryu's for both moves and Poliwrath's for Hydro Pump alone (USER RULING 2026-12-02)

@@ -139,8 +139,8 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Seadra | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Twister — D·Sp·55·3s·9m · spiral gust | — |
 | Goldeen | Horn Attack — D·Ph·65·5s·melee · lunge + flash | Supersonic — U·7s·8m · sound rings → stun 1.5s | Waterfall — D·Ph·80·5s |
 | Seaking | Waterfall — D·Ph·80·5s·dash 8m · water trail | Aqua Ring — U·7s·self · rings → heal 20% over 5s | Horn Attack — D·Ph·65·3s |
-| Gyarados | Bite — D·Ph·60·3s·melee · fang snap | Hydro Pump — D·Sp·110·7s·14m · roaring beam (0.4s charge) | — |
-| Lapras | Ice Beam — D·Sp·90·7s·13m · crystalline beam | Sing — U·7s·8m · notes → stun 2.5s | Surf — D·Sp·90·5s |
+| Gyarados | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Bite, 2026-12-02) | Hydro Pump — D·Sp·110·7s·14m · roaring beam (0.4s charge) | — |
+| Lapras | Ice Beam — D·Sp·90·7s·13m · crystalline beam | Dive — D·Ph·80·8s·plunge 11m (was Sing, 2026-12-02) | — |
 | Chinchou | Spark — D·Ph·65·5s·melee · electric burst | Flash — U·5s·8m · light flare → blind 3s | Bubble Beam — D·Sp·65·5s |
 | Lanturn | Discharge — D·Sp·80·7s·8m radial · arcing bolts | Flash — U·5s·8m · light flare → blind 3s | Bubble Beam — D·Sp·65·5s |
 | Qwilfish | Pin Missile — D·Ph·50·3s·10m · spine volley | Harden — U·7s·self · glint → defUp 50%/6s | Poison Sting — D·Ph·40·3s |
@@ -149,12 +149,12 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Mantine | Bubble Beam — D·Sp·65·5s·11m · bubble barrage | Agility — U·7s·self · afterimages → speedUp 40%/5s | Air Slash — D·Sp·75·5s |
 | Kingdra | Dragon Pulse — D·Sp·85·5s·12m · teal shockwave | Hydro Pump — D·Sp·110·7s·14m · roaring beam | — |
 | Surskit | Bubble — D·Sp·40·3s·9m · bubble stream | Sweet Scent — U·5s·7m · pink motes → atkDrop 30%/5s | Signal Beam — D·Sp·60·5s |
-| Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Screech — U·5s·8m · shock rings → defDrop 30%/5s | Aqua Jet — D·Ph·40·3s |
+| Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Dive — D·Ph·80·8s·plunge 11m (was Screech, 2026-12-02) | — |
 | Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
 | Wailord | Water Spout — D·Sp·110·7s·12m radial geyser (0.5s charge) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
-| Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Scary Face — U·5s·8m · glare → slow 40%/4s | Bite — D·Ph·60·3s |
+| Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
 | Luvdisc | Water Pulse — D·Sp·60·5s·10m · heart-tinted ring | Charm — U·5s·8m · hearts → atkDrop 30%/5s | Draining Kiss — D·Sp·50·3s |
 | Kyogre | Origin Pulse — D·Sp·110·5s·14m · massive blue barrage (0.5s charge) | Thunder — D·Sp·110·7s·13m · lightning column (20% stun 1.5s) | — |
@@ -186,10 +186,10 @@ canon learnset. No new move definitions were added. *Comp.* as above.
 | Schooling | Poliwag Bubble/Bubble Beam · Basculin Crunch/Aqua Jet · Squirtle Water Gun/Withdraw |
 | Schooling guardians | Poliwrath Body Slam/Hydro Pump (predator, guards Poliwag) · Wartortle Water Pulse/Bite · Blastoise Hydro Pump/Withdraw (curious, guard Squirtle) |
 | Passive | Seel Ice Shard/Icy Wind (Aurora Beam) · Lombre Bubble Beam/Flash (Hydro Pump) · Skrelp Water Gun/Smokescreen (Dragon Pulse) · Dewpider Bubble/Aqua Ring |
-| Passive guardians | Ludicolo Surf/Ice Beam (guards Lotad & Lombre) · Dragalge Poison Jab/Dragon Pulse (guards Skrelp) · Araquanid Liquidation/Crunch (guards Dewpider) · Dewgong now guards Seel |
+| Passive guardians | Ludicolo Surf/Ice Beam (guards Lotad & Lombre) · Dragalge Poison Jab/Dragon Pulse (guards Skrelp) · Araquanid Dive/Crunch (guards Dewpider; Dive in place of Liquidation, 2026-12-02) · Dewgong now guards Seel |
 | Curious | Slowking Psychic/Amnesia · Psyduck Water Gun/Screech (Water Pulse) · Vaporeon Hydro Pump/Aurora Beam · Piplup Bubble Beam/Charm (Brine) · Manaphy Water Pulse/Aqua Ring |
-| Predators | Clawitzer Water Pulse/Dragon Pulse · Feraligatr Crunch/Waterfall · Crawdaunt Crabhammer/Crunch · Greninja Water Pulse/Smokescreen (Hydro Pump) · Drednaw Liquidation/Body Slam · Dracovish Fishious Rend/Crunch |
-| Bottom | Shellder Ice Shard/Withdraw · Staryu Bubble Beam/Harden · Omanyte Mud Shot/Withdraw · Omastar Hydro Pump/Brine · Kabuto Aqua Jet/Harden · Barboach Water Gun/Amnesia · Clamperl Water Gun/Brine · Relicanth Hydro Pump/Harden · Mareanie Poison Sting/Bite · Toxapex Poison Jab/Liquidation |
+| Predators | Clawitzer Water Pulse/Dragon Pulse · Feraligatr Crunch/Dive (was Waterfall, 2026-12-02) · Crawdaunt Crabhammer/Crunch · Greninja Water Pulse/Smokescreen (Hydro Pump) · Drednaw Liquidation/Dive (was Body Slam, 2026-12-02) · Dracovish Fishious Rend/Crunch |
+| Bottom | Shellder Ice Shard/Withdraw · Staryu Bubble Beam/Harden · Omanyte Mud Shot/Withdraw · Omastar Hydro Pump/Brine · Kabuto Aqua Jet/Harden · Barboach Water Gun/Amnesia · Clamperl Water Gun/Brine · Relicanth Dive/Harden (was Hydro Pump, 2026-12-02) · Mareanie Poison Sting/Bite · Toxapex Poison Jab/Liquidation |
 | Defensive | Wimpod Aqua Jet/Harden · Sobble Water Gun/Water Pulse |
 | Giant | Milotic Surf/Aqua Ring |
 | Sky | Cramorant Air Slash/Water Gun |
@@ -1013,7 +1013,7 @@ level hit cap, the surge from below lifts them `PLAYER_LIFT` 5 m/s, rocks the vi
 integrate. **Look** (`DiveFx`): each pool is a flat disc — a dark body with three paler swirl-arms winding inward, a
 bright white-blue rim — turning slowly; the entry pool holds until the dive is over and fades over 0.5 s, the exit pool
 blooms open a touch wide and twelve jagged white spray shards leap up off its rim, lean outward and fall back over
-0.55 s. Carrier: **Sharpedo** (Crunch + Dive — the ambush from below; its Aqua Jet lives on with the barracuda line).
+0.55 s. Carriers (USER RULING 2026-12-02, the eleven best fits — all canon learners, physical attackers whose identity is lurking or striking from below): **Sharpedo** (Crunch + Dive, in place of Aqua Jet, which lives on with the barracuda line), **Feraligatr** (for Waterfall), **Huntail** (for Scary Face), **Carvanha** (for Screech), **Kabutops** (for Liquidation), **Drednaw** (for Body Slam), **Araquanid** (for Liquidation), **Walrein** (for Body Slam), **Lapras** (for Sing — the ferry now fights with two damage moves), **Relicanth** (for Hydro Pump) and **Gyarados** (for Bite; Hydro Pump stays for the bosses). Huntail, Carvanha and Lapras lost their utility, so their companion replacements are gone.
 Sim: `scripts/sim.ts` "Dive". The Move Dojo shows it: pick Sharpedo and cast at the dummy.
 
 ### The twirl, shared (USER RULING 2026-12-02)

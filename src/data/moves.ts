@@ -177,8 +177,8 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   seadra: ['whirlpool', 'twister'], // the spinner: Pokédex says it stirs whirlpools (2026-12-02)
   goldeen: ['hornAttack', 'supersonicSlow'],
   seaking: ['waterfall', 'aquaRing'],
-  gyarados: ['bite', 'hydroPump'],
-  lapras: ['iceBeam', 'sing'],
+  gyarados: ['dive', 'hydroPump'], // the reef's most dramatic diver (Dive in place of Bite, USER RULING 2026-12-02); Hydro Pump stays for the bosses
+  lapras: ['iceBeam', 'dive'], // the classic HM Dive carrier — in place of Sing, so the ferry fights with two damage moves (2026-12-02)
   chinchou: ['spark', 'flash'],
   lanturn: ['discharge', 'flash'],
   qwilfish: ['pinMissile', 'harden'],
@@ -187,12 +187,12 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   mantine: ['bubbleBeam', 'agility'],
   kingdra: ['dragonPulse', 'whirlpool'], // Pokédex: its yawns stir whirlpools — Whirlpool in place of Hydro Pump, Dragon Pulse stays for the bosses (2026-12-02)
   surskit: ['bubble', 'sweetScent'],
-  carvanha: ['bite', 'screech'],
+  carvanha: ['bite', 'dive'], // learns the ambush before it evolves — in place of Screech (2026-12-02)
   sharpedo: ['crunch', 'dive'], // the ambush from below (Dive, 2026-12-02): Aqua Jet lives on with the barracuda line
   wailmer: ['bodySlam', 'brine'],
   wailord: ['waterSpout', 'bodySlamBoss'],
   feebas: ['tackle', 'flail'],
-  huntail: ['crunch', 'scaryFace'],
+  huntail: ['crunch', 'dive'], // the deep-sea ambusher — in place of Scary Face (2026-12-02)
   gorebyss: ['whirlpool', 'amnesia'], // Whirlpool in place of Water Pulse (2026-12-02)
   luvdisc: ['waterPulse', 'charm'],
   kyogre: ['originPulse', 'thunder'],
@@ -214,13 +214,13 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   kingler: ['crabhammer', 'bubbleBeam'],
   starmie: ['psychic', 'whirlpool'], // the spinning star (2026-12-02)
   magikarp: ['tackle', 'flail'],
-  kabutops: ['aquaCutter', 'liquidation'],
+  kabutops: ['aquaCutter', 'dive'], // the fossil hunter strikes from below — in place of Liquidation (2026-12-02)
   totodile: ['bite', 'aquaJet'],
   corsola: ['bubbleBeam', 'aquaRing'],
   lotad: ['bubble', 'sweetScent'],
   whiscash: ['mudShot', 'muddyWater'],
   spheal: ['iceShard', 'brine'],
-  walrein: ['iceBeam', 'bodySlam'],
+  walrein: ['iceBeam', 'dive'], // the heavy diver — in place of Body Slam (2026-12-02)
   frillish: ['waterPulse', 'drainingKiss'],
   jellicent: ['brine', 'drainingKiss'],
   wishiwashi: ['waterGun', 'aquaRing'],
@@ -240,17 +240,17 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   skrelp: ['waterGun', 'smokescreen'],
   dragalge: ['poisonJab', 'dragonPulse'],
   dewpider: ['bubble', 'aquaRing'],
-  araquanid: ['liquidation', 'crunch'],
+  araquanid: ['dive', 'crunch'], // Pokédex: a diving-bell spider — in place of Liquidation (2026-12-02)
   slowking: ['psychic', 'amnesia'],
   psyduck: ['waterGun', 'screech'],
   vaporeon: ['hydroPump', 'auroraBeam'],
   piplup: ['bubbleBeam', 'charm'],
   manaphy: ['waterPulse', 'aquaRing'],
   clawitzer: ['waterPulse', 'dragonPulse'],
-  feraligatr: ['crunch', 'waterfall'],
+  feraligatr: ['crunch', 'dive'], // the crocodile ambush from under the surface — in place of Waterfall (2026-12-02)
   crawdaunt: ['crabhammer', 'crunch'],
   greninja: ['waterPulse', 'smokescreen'],
-  drednaw: ['liquidation', 'bodySlam'],
+  drednaw: ['liquidation', 'dive'], // the snapping turtle lies in wait and lunges up — in place of Body Slam (2026-12-02)
   dracovish: ['fishiousRend', 'crunch'],
   shellder: ['iceShard', 'withdraw'],
   staryu: ['bubbleBeam', 'harden'],
@@ -259,7 +259,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   kabuto: ['aquaJet', 'harden'],
   barboach: ['waterGun', 'amnesia'],
   clamperl: ['waterGun', 'brine'],
-  relicanth: ['hydroPump', 'harden'],
+  relicanth: ['dive', 'harden'], // deep-sea, strong Attack that Hydro Pump wasted — Dive in its place (2026-12-02)
   mareanie: ['poisonSting', 'bite'],
   toxapex: ['poisonJab', 'liquidation'],
   wimpod: ['aquaJet', 'harden'],
@@ -290,15 +290,12 @@ export const COMPANION_REPLACEMENTS: Record<string, string> = {
   horsea: 'waterPulse',
   goldeen: 'waterfall',
   seaking: 'hornAttackFast',
-  lapras: 'surf',
   chinchou: 'bubbleBeam',
   lanturn: 'bubbleBeam',
   qwilfish: 'poisonSting',
   mantine: 'airSlash',
   octillery: 'waterGun',
   surskit: 'signalBeam',
-  carvanha: 'aquaJet',
-  huntail: 'bite',
   gorebyss: 'psychic',
   luvdisc: 'drainingKiss',
   finneon: 'silverWind',

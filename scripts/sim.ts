@@ -636,7 +636,9 @@ for (const levelId of [1, 2]) {
       if (bossEnts.length > 1 && bossEnts[1].pairBossId >= 0) {
         const a = bossEnts[0], b = bossEnts[1];
         const bothAlive = ![a.state, b.state].some((x) => x === 'ko' || x === 'removed' || x === 'caught');
-        if (bothAlive) maxPairSep = Math.max(maxPairSep, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+        // a charge lunge (the bait's ambush included) is a designed departure of 20 m or more that ends back at the commander's
+        // side a second later — the "stays together" rule is about everything else, so those frames are not sampled
+        if (bothAlive && a.state !== 'charging') maxPairSep = Math.max(maxPairSep, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
       }
     }
     if (defeated === bossEnts.length) ok(`L${levelId}: all bosses defeated in ~${rounds}s (charges seen: ${charges})`); else fail(`L${levelId}: bosses not defeated (${defeated}/${bossEnts.length} after ${rounds}s) — ${bossEnts.map((b) => `${b.species.id} ${Math.round(b.hp)}/${b.maxHp} ${b.state}${b.souls ? ` souls ${b.souls}` : ''}`).join(' · ')} | partners ${[partner1, partner2].map((q) => `${q.species.id} ${q.state} hp ${Math.round(q.hp)} duel ${q.duelWith}`).join(', ')}`);
