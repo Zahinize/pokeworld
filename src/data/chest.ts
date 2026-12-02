@@ -63,7 +63,7 @@ export const CHEST = {
   GUARDIANS: ['blastoise', 'feraligatr'] as readonly string[],
   /** Distinct items per chest: a random count in this range (USER RULING 2026-11-22: 2–4, was always 2). */
   LOOT_PER_CHEST: [2, 4] as readonly [number, number],
-  LASER: { ROUNDS: 15, RANGE: 45, HIT_PAD: 0.4, SHOTS_BY_STAGE: [1, 2, 3] as readonly number[] },
+  LASER: { ROUNDS: 20, RANGE: 45, HIT_PAD: 0.4, SHOTS_BY_STAGE: [1, 2, 3] as readonly number[] }, // 15 → 20 shots (USER RULING 2026-12-02)
   GUN: { MAG: { pokeball: 10, greatball: 5, ultraball: 4, masterball: 3 } as Record<BallId, number>, SPEED_MUL: 2, HIT_MUL: 2 },
   /** Each Restock Timer holds TIMER_USES charges; a charge takes TIMER_CUT s off a restock (never under TIMER_MIN s). */
   TIMER_USES: 2,
@@ -92,7 +92,7 @@ const icon = (file: string) => `/sprites/loot/${file}.png`;
 
 export const LOOT: Record<LootId, LootConfig> = {
   ballGun:   { id: 'ballGun',   name: 'Ball Launcher', icon: icon('ballGun'),   color: '#f87171', blurb: 'Fires Poké Balls twice as fast and far · 10 Poké · 5 Great · 4 Ultra · 3 Master' },
-  laserGun:  { id: 'laserGun',  name: 'Catch Laser',   icon: icon('laserGun'),  color: '#fde047', blurb: '15 shots · catches a stage-0 Pokémon in 1 hit, stage-1 in 2, stage-2 in 3' },
+  laserGun:  { id: 'laserGun',  name: 'Catch Laser',   icon: icon('laserGun'),  color: '#fde047', blurb: '20 shots · catches a stage-0 Pokémon in 1 hit, stage-1 in 2, stage-2 in 3' },
   timer:     { id: 'timer',     name: 'Restock Timer', icon: icon('timer'),     color: '#fbbf24', blurb: 'Each of your next two Poké Ball restocks is 30 s shorter · timers stack' },
   blueHeart: { id: 'blueHeart', name: 'Blue Heart',    icon: icon('blueHeart'), color: '#60a5fa', blurb: '+2 lifelines' },
 };

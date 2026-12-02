@@ -83,6 +83,8 @@ a { color: var(--aqua); }
 .logo { font-family: var(--font-display); font-weight: 900; font-size: clamp(42px, 9vw, 96px); line-height: 1.05; filter: drop-shadow(0 .055em 0 #1d3f8c) drop-shadow(0 10px 26px rgba(46,84,162,.35)); }
 .logo .logo-text { display: inline-block; font-family: var(--font-brand); font-weight: 400; padding: .04em .16em 0; letter-spacing: .02em; background: linear-gradient(180deg, #ffe76a 0%, #fcd21a 30%, #fccf00 55%, #f1c300 78%, #d9ad00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: .04em #2e54a2; paint-order: stroke fill; }
 .logo small { display: block; font-size: .22em; letter-spacing: .4em; padding-left: .4em; color: var(--aqua); -webkit-text-fill-color: var(--aqua); font-weight: 800; margin-top: 6px; }
+/* the release tag riding the wordmark's shoulder: "Beta 0.1.0" (package.json's version via __APP_VERSION__) */
+.logo .logo-beta { display: inline-block; vertical-align: top; margin: .22em 0 0 .18em; padding: .28em .75em; border-radius: 999px; font: 800 max(.15em, 10px)/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--aqua); -webkit-text-fill-color: var(--aqua); background: rgba(6,24,44,.7); border: 1px solid rgba(53,208,255,.55); box-shadow: 0 0 14px rgba(53,208,255,.25); white-space: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .row.between { justify-content: space-between; }

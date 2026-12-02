@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
 /**
  * Serve /api/* in dev without the vercel CLI: route each request to the matching
@@ -37,10 +38,13 @@ const apiDev = (): Plugin => ({
 export default defineConfig(({ mode }) => {
   // let .env.local supply SESSION_SECRET / BLOB_READ_WRITE_TOKEN to the dev API
   const env = loadEnv(mode, process.cwd(), '');
+  // the wordmark's "Beta x.y.z" tag reads package.json's version at build time (__APP_VERSION__, see src/vite-env.d.ts)
+  const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
   for (const k of ['SESSION_SECRET', 'BLOB_READ_WRITE_TOKEN', 'DATA_DIR']) {
     if (env[k] && !process.env[k]) process.env[k] = env[k];
   }
   return {
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     plugins: [react(), apiDev()],
     resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
     server: { port: 5173, host: true },
