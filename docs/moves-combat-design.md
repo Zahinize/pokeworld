@@ -442,9 +442,9 @@ shows as its own "Shiny X" card in the Collection and as its own pick in the Mis
 it fields at 2× HP/Attack like every shiny companion (`Ecosystem.addPartner`). Catches made before this
 fix were folded into the plain form and cannot be told apart in the save.
 
-**Fullscreen.** Offered on the start screen ("Play in fullscreen" enters fullscreen and starts the game),
-in the Worlds and Level pickers, in the HUD corner next to Pause, and in the pause menu; `F` toggles it
-anywhere outside a text field. `ui/components/FullscreenButton.tsx` owns the hook and button; the option
+**Fullscreen.** Offered in the Worlds and Level pickers, in the HUD corner next to Pause, and in the pause
+menu; `F` toggles it anywhere outside a text field. The start screen's "Play in fullscreen" button was removed
+(USER RULING 2026-12-03): the title screen is just the logo, the tagline and Game Start. `ui/components/FullscreenButton.tsx` owns the hook and button; the option
 hides itself where the browser has no element fullscreen (iPhone Safari).
 
 **Hostility rules (the reef fights back).** Three overrides sit on top of the retaliation roll below:
