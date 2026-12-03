@@ -169,7 +169,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Arctovish | Fishious Rend — D·Ph·85·5s·melee · jaw snap torrent | Icy Wind — U·5s·9m · frost cone → slow 40%/4s | Freeze-Dry — D·Sp·70·5s |
 | Finizen | Water Pulse — D·Sp·60·5s·10m · pulsing ring | Charm — U·5s·8m · hearts → atkDrop 30%/5s | Aqua Jet — D·Ph·40·3s |
 | Veluza | Aqua Cutter — D·Ph·70·5s·11m · water crescent | Drill Run — D·Ph·80·7s·dash 10m · spiral lunge | — |
-| Dondozo | Wave Crash — D·Ph·100·7s·dash 8m · tidal body check | Heavy Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Dondozo | Wave Crash — D·Ph·120·7s·crash 8m · whole-body breaking wave, ⅓ recoil, ×1.5 with Tatsugiri in its mouth (0.45s charge, §Wave Crash) | Heavy Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Tatsugiri *(new)* | Muddy Water — D·Sp·90·7s·11m · murky wave (20% blind 2s) | Dragon Pulse — D·Sp·85·5s·12m · teal shockwave | — |
 
 Kit-rule audit: every row has ≥1 **D**; no row is U+U. 25 species carry a utility and therefore have a
@@ -1063,3 +1063,31 @@ droplets (the `droplet` shader, 8–24 of them) falls from the surface onto the 
 `RAIN_R_MULT` 0.9 × the target's size (+1 m) wide at the top. The column's width and the rain's density follow the same
 HP share as the damage, so a worn Wailord visibly spouts thinner. **Sound**: a breath drawn through the charge, the
 eruption, then nine patters of rain. The Move Dojo shows it: pick Wailord and cast Water Spout at the dummy.
+
+## Wave Crash — Dondozo (USER RULING 2026-12-03)
+
+Dondozo's signature (Basculegion carries the move too; its own look is still to come), built from canon (USER RULING
+2026-12-03: signature moves are built from Pokémon lore and anime references). **Sources**: Scarlet/Violet's move
+text — *the user shrouds itself in water and slams into the target with its whole body… this also damages the user
+quite a lot* — and the move's numbers there: power 120, a third of the damage dealt back as recoil (Dondozo learns it
+by level-up in those games). Dondozo's Pokédex (Scarlet/Violet): a glutton that is bad at getting food on its own and
+teams up with a Tatsugiri; it treats Tatsugiri like a boss and follows it loyally; powerful but not very smart — and
+its Commander ability raises all its stats while Tatsugiri sits in its mouth, the duo the Horizons anime also brings
+to Paldea's shores. It shipped as a generic `dash` (power 100, no recoil). Now: **mechanics** — style `crash`
+(`WAVE_CRASH` holds the dials): a contact ram like `dash`, but the whole-body surge is stronger (`SURGE` 18 m/s cap),
+and the strike is not instant — the body is committed from the release while a `Crash` record (`MoveSystem.updateCrashes`)
+lands the hit `HIT_AT` 0.7 of the way through the wave's `CREST_FOR` 0.5 s, when the wave reaches the target's live
+position, so the impact flashes where and when the wave breaks; power 120, and canon recoil — `MoveConfig.recoil` ⅓: the caster takes a third of the damage it dealt
+(`MoveSystem.recoil`, event `moveRecoil`), never below `RECOIL_FLOOR_HP` 1, so no move can KO its own user. The
+recoil lands on every carrier, bosses included — a fight-long Wave Crash habit costs a boss real HP, as in the games;
+if the L3/L4 fights shorten too much, `recoil` on the move is the dial. Canon Commander: while a Tatsugiri paired to
+the Dondozo is sheltering in its mouth (`shelterT`), Wave Crash's Attack is × `COMMANDED_MULT` 1.5
+(`MoveSystem.commanded`). **Look** (`MoveFx`): through the wind-up the WHOLE body shrouds itself in water — a shell
+swelling shut round its full length with spray spiralling in — and, when it sits near the floor (`SAND_REACH` 3 m),
+sand lifts off the bottom under the heave; at release a breaking wave (the `wave` wall shader, light blue with a foam
+lip) `CREST_W_MULT` 1.8× the drawn body wide and `CREST_H_MULT` 0.9× tall is driven ahead of the ram for `CREST_FOR`
+0.5 s, two lesser crests echo in the wake, globs of churned sand tumble along the run, white water spreads where the
+wave breaks on the target, and the body lands wrapped in its water sheath (the `jetT` comet). The wave's width follows
+the caster the player sees (`drawnScale`): a companion Dondozo drives a smaller wave than the 5 m boss. **Sound**: the
+bulk heaves and the water gathers through the wind-up, a heavy slam, then the long wash of the wave. The Move Dojo
+shows it: pick Dondozo and cast Wave Crash at the dummy.

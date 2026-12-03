@@ -7,7 +7,7 @@ import { SPECIES_LIST } from './species';
 
 export type MoveStyle =
   | 'bubbles' | 'jet' | 'beam' | 'darts' | 'ink' | 'ring' | 'crescent'
-  | 'dash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
+  | 'dash' | 'crash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
   // sky moves: a wing-first dive strike, and a travelling whirl of wind
   | 'swoop' | 'wind'
   // Dive: the caster vanishes into a pool and bursts up beneath the target (the dials live in DIVE)
@@ -55,6 +55,8 @@ export interface MoveConfig {
   style: MoveStyle;
   /** Canon Water Spout / Eruption: the power listed is at full HP and scales with the user's HP share. */
   hpScaled?: boolean;
+  /** Canon recoil (Wave Crash, Double-Edge): the user takes this fraction of the damage it dealt. */
+  recoil?: number;
   /** Damage multiplier against a target above the waterline (Gust's canon double power on flyers). */
   airborneMult?: number;
   /** Projectile speed override (m/s) — e.g. Hydro Pump extends as a near-instant lance. */
@@ -132,7 +134,8 @@ export const MOVES: Record<string, MoveConfig> = {
   freezeDry: M({ id: 'freezeDry', type: 'ice', name: 'Freeze-Dry', desc: 'Flash-freezes the moisture around the target; may freeze it solid.', kind: 'damage', category: 'special', power: 70, cooldown: 5, range: 10, style: 'beam', color: '#e0f2fe', effect: { type: 'freeze', chance: 0.1, magnitude: 1, duration: 1.2 } }),
   aquaCutter: M({ id: 'aquaCutter', type: 'water', name: 'Aqua Cutter', desc: 'Slices with a pressurized blade of water.', kind: 'damage', category: 'physical', power: 70, cooldown: 5, range: 11, style: 'crescent', color: '#a5f3fc' }),
   drillRun: M({ id: 'drillRun', type: 'ground', name: 'Drill Run', desc: 'Spins like a drill and crashes into the target.', kind: 'damage', category: 'physical', power: 80, cooldown: 7, range: 10, style: 'dash', color: '#d6d3d1' }),
-  waveCrash: M({ id: 'waveCrash', type: 'water', name: 'Wave Crash', desc: 'Rides a wave headlong into the foe.', kind: 'damage', category: 'physical', power: 100, cooldown: 7, range: 8, style: 'dash', color: '#38bdf8' }),
+  // Dondozo's signature (shared with Basculegion), per Scarlet/Violet: shrouded in water, the whole body slams home behind a breaking wave — power 120 and a third of the damage dealt back as recoil, as in the games
+  waveCrash: M({ id: 'waveCrash', type: 'water', name: 'Wave Crash', desc: 'Shrouds itself in water and slams into the foe with its whole body. The user is hurt by the crash too.', kind: 'damage', category: 'physical', power: 120, recoil: 1 / 3, cooldown: 7, range: 8, style: 'crash', color: '#38bdf8', chargeTime: 0.45 }),
   heavySlam: M({ id: 'heavySlam', type: 'steel', name: 'Heavy Slam', desc: 'Drops its enormous bulk on the target, sometimes stunning it.', kind: 'damage', category: 'physical', power: 85, cooldown: 5, range: 3.5, style: 'melee', color: '#94a3b8', effect: { type: 'stun', magnitude: 1, duration: 1.5, chance: 0.2 } }),
   // Canon: "attacks with a wave of muddy water" — a breaking brown WAVE, not a projectile
   muddyWater: M({ id: 'muddyWater', type: 'water', name: 'Muddy Water', desc: 'A churning wave of muddy water crashes over the target.', kind: 'damage', category: 'special', power: 90, cooldown: 7, range: 11, style: 'burst', color: '#92764e', effect: { type: 'blind', magnitude: 1, duration: 2, chance: 0.2 } }),

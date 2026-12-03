@@ -292,6 +292,12 @@ class AudioManagerImpl {
         this.tone(880, 0.4, 0.12, 'sawtooth', 1500, 0, wind);
         this.noiseBurst(0.35, 0.12, 2600, 1.6, wind); return;
       }
+      case 'waveCrash': { // the bulk heaves and the water gathers round it through the wind-up, then the whole body slams home in a breaking wave
+        this.noiseBurst(0.45, 0.05, 320, 0.4, 0.02); this.tone(48, 0.45, 0.06, 'sine', 95, 0, 0.02);
+        this.tone(62, 0.3, 0.16, 'triangle', 28, 0, 0.47); this.noiseBurst(0.3, 0.3, 850, 0.9, 0.47);
+        this.noiseBurst(0.5, 0.16, 1700, 1.3, 0.56);
+        return;
+      }
       case 'waterSpout': { // the blowhole draws breath through the charge, the column ERUPTS, then the rain patters down
         this.noiseBurst(0.5, 0.05, 700, 0.8, 0.02); this.tone(70, 0.5, 0.07, 'sine', 160, 0, 0.02);
         this.noiseBurst(0.5, 0.3, 1100, 0.7, 0.5); this.tone(140, 0.35, 0.12, 'triangle', 60, 0, 0.5);
@@ -343,7 +349,7 @@ class AudioManagerImpl {
       case 'ink': this.tone(220, 0.2, 0.12, 'sine', 110); this.noiseBurst(0.25, 0.12, 400, 0.8); break;
       case 'ring': case 'motes': this.tone(880, 0.25, 0.08, 'sine', 660); this.tone(1320, 0.2, 0.05, 'sine', undefined, 0, 0.08); break;
       case 'crescent': this.noiseBurst(0.18, 0.16, 1800, 1.4); break;
-      case 'dash': case 'melee': case 'swoop': this.noiseBurst(0.2, 0.2, 900, 0.8); this.tone(140, 0.15, 0.1, 'triangle', 90, 0, 0.08); break;
+      case 'dash': case 'crash': case 'melee': case 'swoop': this.noiseBurst(0.2, 0.2, 900, 0.8); this.tone(140, 0.15, 0.1, 'triangle', 90, 0, 0.08); break;
       case 'wind': this.noiseBurst(0.45, 0.16, 1000, 0.5); break;
       case 'burst': this.noiseBurst(0.4, 0.2, 500, 0.6); break;
       case 'lightning': this.noiseBurst(0.3, 0.3, 3000, 0.5); this.tone(90, 0.4, 0.15, 'sawtooth', 45); break;

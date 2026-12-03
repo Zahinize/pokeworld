@@ -236,6 +236,17 @@ export const WATER_SPOUT = {
   RAIN_R_MULT: 0.9,
 };
 
+/** Wave Crash — Dondozo's signature (Basculegion carries it too), built from canon: Scarlet/Violet's move text has the
+ *  user shroud itself in water and slam into the target with its whole body, taking heavy recoil (a third of the
+ *  damage dealt — `MoveConfig.recoil`), and Dondozo's Pokédex has it fight under Tatsugiri's command (the Commander
+ *  ability: its stats rise while Tatsugiri sits in its mouth). SURGE: the whole-body lunge at release (m/s, capped).
+ *  CREST_FOR: how long the breaking wave the body drives ahead of itself lives; the hit lands HIT_AT of the way through
+ *  it, when the wave reaches the target (the body is committed from the release, like a wing dive past its limit).
+ *  CREST_W_MULT / CREST_H_MULT: the wave wall's width and height × the caster's drawn size. SAND_REACH: within this
+ *  of the floor the ram churns up sand. COMMANDED_MULT: the Attack multiplier on Wave Crash while Dondozo's Tatsugiri
+ *  shelters in its mouth. RECOIL_FLOOR_HP: recoil never takes the user below this — no self-KO. */
+export const WAVE_CRASH = { SURGE: 18, CREST_FOR: 0.5, HIT_AT: 0.7, CREST_W_MULT: 2.2, CREST_H_MULT: 1.1, SAND_REACH: 3, COMMANDED_MULT: 1.5, RECOIL_FLOOR_HP: 1 };
+
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */
 export const BOSS_FIGHT_SPEED_MULT = 1.5;

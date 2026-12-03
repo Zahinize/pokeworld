@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, ORIGIN_PULSE, WATER_SPOUT } from '@/data/combatConfig';
+import { COMBAT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
+import { floorY } from '@/engine/world/terrain';
 import { getMove } from '@/data/moves';
 import { drawnScale, drawnCenterY } from '@/render/pokemon/PokemonLayer';
 
@@ -43,6 +44,8 @@ const STYLE_VIS: Record<string, MoveVis> = {
   lightning: { s: ST.bolt, w: 1.6, c2: '#fff7cc', blend: 0, impact: 'zap' },
   melee: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
   dash: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Wave Crash: the breaking wave the body drives ahead of itself (WAVE_CRASH) — drawn by its own wave branch below
+  crash: { s: ST.wave, w: 2.4, c2: '#ffffff', blend: 0, impact: 'splash' },
   // Dive: the water flashes shut over the plunge and the burst (the pools themselves are DiveFx)
   plunge: { s: ST.flash, w: 1.6, c2: '#ffffff', blend: 0, impact: 'splash' },
   // Water Spout: the column, the surface rings and the rain are drawn from the engine's live spouts (WATER_SPOUT) below
@@ -923,6 +926,36 @@ export function MoveProjectiles() {
         } else if (vis.s === ST.geyser) {
           const top = v.y1 + 2.2;
           put(vis.blend, v.x1, (v.y0 + top) / 2, v.z1, 0, 1, 0, vis.s, vis.w, top - v.y0, 1, seed, ease);
+        } else if (v.style === 'crash') {
+          // Wave Crash (WAVE_CRASH), per Scarlet/Violet: the body, shrouded in water, drives a BREAKING WAVE ahead of
+          // itself the whole width of the Pokémon — a curling light-blue crest with a foam lip, two lesser crests
+          // echoing in the wake and, where the run hugs the floor, sand churned up along it (Dondozo is a bottom giant);
+          // the wave breaks white on the target as the body lands. Sized to the caster the player SEES.
+          const WC = WAVE_CRASH, caster = casterOf(v.casterId), size = caster ? drawnScale(caster) : 3;
+          const dx = v.x1 - v.x0, dy = v.y1 - v.y0, dz = v.z1 - v.z0, span = Math.hypot(dx, dz) || 1, ux = dx / span, uz = dz / span;
+          const W = size * WC.CREST_W_MULT, H = size * WC.CREST_H_MULT;
+          // the wave rides on the body the player sees (a shrunken companion's sprite hangs below its sim height) and a little above its back
+          const yOff = (caster ? drawnCenterY(caster) - caster.y : 0) + size * 0.2;
+          const x = v.x0 + dx * ease, y = v.y0 + dy * ease + yOff, z = v.z0 + dz * ease;
+          put(0, x, y, z, dx, 0, dz, ST.wave, H, W, 1, seed, p);
+          put(0, x, y, z, dx, 0, dz, ST.wave, H * 0.9, W * 0.96, 0.7, seed + 0.5, p); // a second churn through the same crest: bolder than Surf's single wall
+          // the body stays shrouded in water through the ram: the wind-up's shell rides with it and sheds as the wave breaks
+          if (caster) { c2.set('#e0f2fe'); const R = size * 1.05 + 0.6; put(0, caster.x, drawnCenterY(caster), caster.z, 0, 1, 0, ST.shield, R, R, (1 - p) * 0.9, seed + 0.07, 0); c2.set(vis.c2); }
+          for (let k = 1; k <= 2; k++) {
+            const lag = Math.max(0, ease - k * 0.14);
+            put(0, v.x0 + dx * lag, v.y0 + dy * lag + yOff, v.z0 + dz * lag, dx, 0, dz, ST.wave, H * (1 - k * 0.28), W * (1 - k * 0.18), 0.65 - k * 0.2, seed + k * 0.17, Math.min(1, p + k * 0.12));
+          }
+          const fy = floorY(x, z);
+          if (y - fy < size * 0.5 + WC.SAND_REACH) {
+            c1.set('#b89b6a'); c2.set('#e7d8b4');
+            for (let k = 0; k < 4; k++) {
+              const lag = Math.max(0, ease - 0.08 - k * 0.12), h1 = ((k * 37 + 11) % 17) / 17;
+              const sx = v.x0 + dx * lag + uz * (h1 - 0.5) * W * 0.8, sz = v.z0 + dz * lag - ux * (h1 - 0.5) * W * 0.8;
+              put(1, sx, floorY(sx, sz) + 0.4 + (p + k * 0.15) * 1.8, sz, 0, 1, 0, ST.mud, 0.45 + size * 0.08, 0.8, Math.max(0, 1 - p) * 0.8, seed + k * 0.19, p);
+            }
+            c1.set(v.color); c2.set(vis.c2);
+          }
+          if (p > 0.7) { const q = (p - 0.7) / 0.3; put(0, v.x1, v.y1, v.z1, 0, 1, 0, ST.waterRing, (size * 0.8 + 1) * (0.5 + q), 1, (1 - q) * 0.8, seed + 0.4, q); }
         } else if (vis.s === ST.wave) {
           const x = v.x0 + (v.x1 - v.x0) * ease, y = v.y0 + (v.y1 - v.y0) * ease + 0.4, z = v.z0 + (v.z1 - v.z0) * ease;
           put(vis.blend, x, y, z, v.x1 - v.x0, 0, v.z1 - v.z0, vis.s, vis.w * 1.45, vis.w * 3.4, 1, seed, p);
@@ -1082,6 +1115,27 @@ export function MoveProjectiles() {
             const a2 = time * (3 + k * 0.5) + k * 2.1 + e.phase * 7;
             const rr = R * (1.6 - ch.progress * 0.7);
             put(0, mx + Math.cos(a2) * rr, my + Math.sin(a2 * 1.3 + k * 2) * rr * 0.4, mz + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.35 + size * 0.04, 0.5, 0.4 + ch.progress * 0.5, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.33) % 1);
+          }
+          continue;
+        }
+        if (getMove(ch.moveId).style === 'crash') {
+          // Wave Crash wind-up, per the S/V move text ("shrouds itself in water"): a water shell swells shut round the
+          // WHOLE length of the body with spray spiralling in — and, when the Pokémon sits near the floor (Dondozo
+          // rarely moves; when it does the reef knows), sand lifts off the bottom under the heave
+          const size = drawnScale(e), cy = drawnCenterY(e), R = (size * 1.05 + 0.6) * (0.5 + ch.progress * 0.55);
+          c2.set('#e0f2fe');
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.shield, R, R, 0.2 + ch.progress * 0.8, (e.id % 11) * 0.09, 0);
+          for (let k = 0; k < 4; k++) {
+            const a2 = time * (3 + k * 0.5) + k * 1.6 + e.phase * 7, rr = R * (1.7 - ch.progress * 0.8);
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(a2 * 1.3 + k * 2) * rr * 0.45, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.4 + size * 0.05, 0.5, 0.4 + ch.progress * 0.6, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.25) % 1);
+          }
+          const fy = floorY(e.x, e.z);
+          if (e.y - fy < size * 0.5 + WAVE_CRASH.SAND_REACH) {
+            c1.set('#b89b6a'); c2.set('#e7d8b4');
+            for (let k = 0; k < 5; k++) {
+              const a2 = k * 1.26 + e.phase * 3, rr = size * 0.6 + k * 0.3, up = (time * 0.8 + k * 0.2) % 1;
+              put(1, e.x + Math.cos(a2) * rr, fy + 0.3 + up * (0.8 + ch.progress * 1.4), e.z + Math.sin(a2) * rr, 0, 1, 0, ST.mud, 0.35 + size * 0.05, 0.6, (1 - up) * ch.progress * 0.8, (e.id % 13) * 0.07 + k * 0.17, up);
+            }
           }
           continue;
         }

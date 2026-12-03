@@ -232,6 +232,8 @@ export type EcoEvent =
   | { type: 'inflate'; entityId: number }
   | { type: 'cast'; casterId: number; moveId: string; style: string }
   | { type: 'moveHit'; casterId: number; targetId: number; moveId: string; damage: number }
+  /** Canon recoil (Wave Crash): the caster hurt itself by `damage` with its own move. */
+  | { type: 'moveRecoil'; entityId: number; moveId: string; damage: number }
   | { type: 'playerHit'; casterId: number; moveId: string; damage: number }
   | { type: 'effect'; targetId: number; effect: string; magnitude: number }
   | { type: 'heal'; targetId: number; amount: number }

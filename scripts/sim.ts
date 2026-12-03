@@ -1732,6 +1732,79 @@ console.log('\nOrigin Pulse (ORIGIN_PULSE)');
   }
 }
 
+console.log('\nWave Crash (WAVE_CRASH)');
+{
+  const { WAVE_CRASH: WC } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor, MOVES } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  const mv = MOVES.waveCrash;
+  // a. a Dondozo companion wave-crashes a wild: one hit, the breaking wave driven ahead of the body (a 'crash' wave visual
+  //    keyed to the caster), the whole-body surge, and canon recoil — a third of the damage dealt comes back on Dondozo.
+  //    Cast again with a Tatsugiri sheltering in its mouth (canon Commander) and the same crash hits harder.
+  {
+    const slot = companionMovesFor('dondozo').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    const crashOnce = (commanded: boolean) => {
+      const gen = generateEcosystem(getLevel(3), 31); const eco = new Ecosystem(gen, hp);
+      const dz0 = eco.addPartner('dondozo', 0);
+      const p = P(dz0.x + 3, dz0.y, dz0.z); // the trainer stands by the companion (a far trainer pulls it away within the first second)
+      const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      const dz = eco.byId.get(dz0.id)!;
+      prey.x = dz.x + 5; prey.y = dz.y; prey.z = dz.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+      prey.mcd[0] = prey.mcd[1] = 99; // no casts of its own: a Gyarados that Dives under the arriving wave is unreachable, by design
+      if (commanded) {
+        const tat = eco.spawn({ speciesId: 'tatsugiri', role: 'solo', groupIndex: -1, ambient: true, zone: dz.zone, pos: { x: dz.x, y: dz.y, z: dz.z } });
+        tat.pairBossId = dz.id; tat.shelterT = 1; // in Dondozo's mouth
+      }
+      dz.mcd[slot] = 0;
+      const hp0 = dz.hp;
+      const cast = eco.moves.cast(dz, slot, { kind: 'entity', id: prey.id });
+      let hits = 0, dmg = 0, recoil = -1, hpAtRecoil = -1, wave = false, surge = 0, released = -1, tHit = -1;
+      for (let i = 0; i < 60 * 2 && hits === 0; i++) { // stop on the hit frame, before the prey can answer
+        eco.update(1 / 60, p, 0);
+        if (released < 0 && eco.moves.visuals.some((v) => v.active && v.kind === 'wave' && v.style === 'crash' && v.casterId === dz.id)) released = i;
+        surge = Math.max(surge, Math.hypot(dz.vx, dz.vy, dz.vz));
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'moveHit' && ev.casterId === dz.id && ev.targetId === prey.id && ev.moveId === 'waveCrash') { hits++; dmg += ev.damage; }
+          if (ev.type === 'moveRecoil' && ev.entityId === dz.id && ev.moveId === 'waveCrash') { recoil = ev.damage; hpAtRecoil = dz.hp; }
+        }
+        if (hits) { wave = eco.moves.visuals.some((v) => v.active && v.kind === 'wave' && v.style === 'crash' && v.casterId === dz.id); tHit = released >= 0 ? (i - released) / 60 : -1; }
+      }
+      return { cast, hits, dmg, recoil, hpDrop: hp0 - hpAtRecoil, wave, surge, prey, tHit };
+    };
+    const plain = crashOnce(false), led = crashOnce(true);
+    const recoilRight = plain.recoil === Math.max(1, Math.round(plain.dmg * (mv.recoil ?? 0))) && plain.hpDrop === plain.recoil;
+    const timing = Math.abs(plain.tHit - WC.CREST_FOR * WC.HIT_AT) < 3 / 60; // the hit lands when the wave arrives, not at the release
+    if (plain.cast && led.cast && plain.hits === 1 && led.hits === 1 && recoilRight && plain.wave && plain.surge > 8 && timing && led.dmg > plain.dmg * 1.2)
+      ok(`wave crash: Dondozo drove its wave into a ${plain.prey.species.name} at ${plain.surge.toFixed(0)} m/s, the hit landing ${plain.tHit.toFixed(2)} s after the release for ${plain.dmg} HP with ${plain.recoil} back in recoil — with Tatsugiri in its mouth the same crash did ${led.dmg}`);
+    else fail(`wave crash wild: cast ${plain.cast}/${led.cast}, hits ${plain.hits}/${led.hits}, dmg ${plain.dmg}/${led.dmg}, recoil ${plain.recoil} (hp drop ${plain.hpDrop}), wave ${plain.wave}, surge ${plain.surge.toFixed(1)}, tHit ${plain.tHit}`);
+  }
+  // b. the trainer is rammed too: a wild Dondozo wave-crashes the player — one hit, recoil taken — and at 1 HP the recoil
+  //    stops at the floor instead of knocking it out (RECOIL_FLOOR_HP)
+  {
+    const gen = generateEcosystem(getLevel(3), 32); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const dz = eco.spawn({ speciesId: 'dondozo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('dondozo').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    const castAt = (hpNow: number) => {
+      for (let i = 0; i < 60 * 3 && eco.moves.charges().some((c) => c.casterId === dz.id); i++) eco.update(1 / 60, p, 0); // let a cast of its own finish first
+      eco.drainEvents();
+      dz.x = p.x + 6; dz.y = p.y; dz.z = p.z; dz.vx = dz.vy = dz.vz = 0; dz.hp = hpNow; dz.mcd[slot] = 0;
+      const cast = eco.moves.cast(dz, slot, { kind: 'player' });
+      let hit = 0, recoil = 0;
+      for (let i = 0; i < 60 * 2 && hit === 0; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) { if (ev.type === 'playerHit' && ev.casterId === dz.id && ev.moveId === 'waveCrash') hit++; if (ev.type === 'moveRecoil' && ev.entityId === dz.id) recoil += ev.damage; } }
+      return { cast, hit, recoil, hp: dz.hp, state: dz.state };
+    };
+    const full = castAt(dz.maxHp), floor = castAt(1);
+    // (a wild regenerates a little HP between the set-up and the hit, so the floor case may lose that sliver and no more)
+    if (full.cast && full.hit === 1 && full.recoil >= 1 && full.hp <= dz.maxHp - full.recoil + 1 && floor.cast && floor.hit === 1 && floor.recoil < full.recoil * 0.5 && floor.hp >= WC.RECOIL_FLOOR_HP && floor.state !== 'ko')
+      ok(`wave crash: a wild Dondozo rammed the trainer — one hit, ${full.recoil} HP of recoil — and at 1 HP the recoil stopped at the floor: no move knocks out its own user`);
+    else fail(`wave crash trainer: ${JSON.stringify({ full, floor })}`);
+  }
+}
+
 console.log('\nWhirlpool (WHIRLPOOL)');
 {
   const { WHIRLPOOL: W } = await import('@/data/combatConfig');

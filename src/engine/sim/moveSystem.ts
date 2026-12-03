@@ -10,9 +10,9 @@ import { getMove, isSupportive, movesFor, type MoveConfig as MC } from '@/data/m
 import { CAST_FLOURISH } from '@/data/personality';
 
 /** Contact styles keep their natural reach; everything that travels scales with the caster's stage. */
-const CONTACT_STYLES = new Set(['melee', 'dash', 'swoop']);
+const CONTACT_STYLES = new Set(['melee', 'dash', 'crash', 'swoop']);
 /** Styles that resolve on the spot at the end of the wind-up (no projectile flies). */
-const INSTANT_STYLES = new Set(['melee', 'dash', 'swoop', 'burst', 'geyser', 'lightning']);
+const INSTANT_STYLES = new Set(['melee', 'dash', 'crash', 'swoop', 'burst', 'geyser', 'lightning']);
 
 /** Range of a move as cast by `e`: projectiles/beams reach further for stage-1 and stage-2 casters. */
 export function effectiveRange(e: Entity, move: MC): number {
@@ -25,7 +25,7 @@ export function kitOf(e: Entity): [MC, MC] {
   if (e.kitOverride) return [getMove(e.kitOverride[0]), getMove(e.kitOverride[1])];
   return movesFor(e.species.id);
 }
-import { COMBAT, WHIRLPOOL, DIVE, WATER_SPOUT } from '@/data/combatConfig';
+import { COMBAT, WHIRLPOOL, DIVE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { computeDamage } from './combat';
@@ -53,6 +53,9 @@ export interface Projectile {
 interface PendingCast { at: number; casterId: number; moveId: string; target: MoveTarget; slot: number }
 /** A Water Spout (WATER_SPOUT) in the air: the column rose from the caster's back at (x, y0, z) to the surface `top` over `rise` s,
  *  and the rain comes down on the target over `fall` s — the strike lands when it does. `hpK` is the caster's HP share at the cast. */
+/** A Wave Crash (WAVE_CRASH) in flight: the body was released at the target and the wave is running ahead of it; the hit
+ *  lands when the wave arrives (t ≥ dur), on the target's live position — committed from the release. */
+export interface Crash { casterId: number; moveId: string; target: MoveTarget; t: number; dur: number }
 export interface Spout { casterId: number; moveId: string; target: MoveTarget; t: number; rise: number; fall: number; x: number; y0: number; z: number; top: number; hpK: number; hit: boolean }
 export interface Charge { casterId: number; moveId: string; color: string; progress: number; tx?: number; ty?: number; tz?: number }
 /** A wing-first dive in progress (Wing Attack): the caster flies at the target until it connects. */
@@ -79,6 +82,8 @@ export interface MoveVisual {
   t: number; dur: number;
   /** impacts: set true by the renderer once particles have been emitted. */
   consumed: boolean;
+  /** Who cast it (−1 when the visual is not body-anchored): Wave Crash's wave is as wide as its caster. */
+  casterId: number;
 }
 const VISUAL_CAP = 24;
 
@@ -137,16 +142,17 @@ export class MoveSystem {
   private visCursor = 0;
 
   /** Claim a pooled visual slot (round-robin; renderer treats inactive/expired as free). */
-  pushVisual(kind: 'wave' | 'impact', move: MoveConfig, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, dur: number) {
+  pushVisual(kind: 'wave' | 'impact', move: MoveConfig, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, dur: number, casterId = -1) {
     const v = this.visuals[this.visCursor]; this.visCursor = (this.visCursor + 1) % VISUAL_CAP;
     v.active = true; v.kind = kind; v.moveId = move.id; v.style = move.style; v.color = move.color;
-    v.x0 = x0; v.y0 = y0; v.z0 = z0; v.x1 = x1; v.y1 = y1; v.z1 = z1; v.t = 0; v.dur = dur; v.consumed = false;
+    v.x0 = x0; v.y0 = y0; v.z0 = z0; v.x1 = x1; v.y1 = y1; v.z1 = z1; v.t = 0; v.dur = dur; v.consumed = false; v.casterId = casterId;
   }
   private pending: PendingCast[] = [];
   private dives: Dive[] = [];
   private plunges: Plunge[] = [];
   /** Live Water Spouts, for the renderer (column, surface rings, rain). */
   spouts: Spout[] = [];
+  crashes: Crash[] = [];
   private host: CombatHost;
 
   setTime(t: number) { this.host.time = t; }
@@ -182,7 +188,7 @@ export class MoveSystem {
     for (let i = 0; i < COMBAT.MAX_PROJECTILES; i++) {
       this.projectiles.push({ active: false, moveId: '', style: 'jet', color: '#fff', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, casterId: -1, target: { kind: 'player' }, t: 0, speed: PROJECTILE_SPEED });
     for (let i = 0; i < VISUAL_CAP; i++)
-      this.visuals.push({ active: false, kind: 'impact', moveId: '', style: '', color: '#fff', x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, t: 0, dur: 0, consumed: false });
+      this.visuals.push({ active: false, kind: 'impact', moveId: '', style: '', color: '#fff', x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, t: 0, dur: 0, consumed: false, casterId: -1 });
     }
   }
 
@@ -265,20 +271,25 @@ export class MoveSystem {
         if (d <= effectiveRange(caster, move) * 1.5 + caster.species.size) {
           if (CONTACT_STYLES.has(move.style) && d > 0.3) {
             // the attacker LUNGES: a surge of velocity carries it onto (and through) the target
-            const surge = move.style === 'melee' ? Math.min(11, d * 2.8 + 4) : Math.min(16, d * 3.5 + 8);
+            const surge = move.style === 'melee' ? Math.min(11, d * 2.8 + 4) : move.style === 'crash' ? Math.min(WAVE_CRASH.SURGE, d * 3.5 + 10) : Math.min(16, d * 3.5 + 8);
             caster.vx += ((tp.x - caster.x) / d) * surge;
             caster.vy += ((tp.y - caster.y) / d) * surge;
             caster.vz += ((tp.z - caster.z) / d) * surge;
           }
           if (move.style === 'dash') {
-            // Aqua Jet family: the caster BECOMES the jet — a water comet wraps it through the ram
+            // Aqua Jet family: the caster BECOMES the jet — a water comet wraps it through the ram (Wave Crash draws its own
+            // water shroud and breaking wave from the 'crash' visual instead)
             caster.jetT = 0.5; caster.jetColor = move.color;
           }
           // canonical travel visuals: bursts sweep a wave at the target, geysers erupt beneath it, lightning drops from above
           if (move.style === 'burst') this.pushVisual('wave', move, caster.x, caster.y, caster.z, tp.x, tp.y, tp.z, 0.45);
+          else if (move.style === 'crash') this.pushVisual('wave', move, caster.x, caster.y, caster.z, tp.x, tp.y, tp.z, WAVE_CRASH.CREST_FOR, caster.id); // the breaking wave the body drives ahead of itself (WAVE_CRASH)
           else if (move.style === 'geyser') this.pushVisual('wave', move, tp.x, tp.y - 2.5, tp.z, tp.x, tp.y, tp.z, 0.7);
           else if (move.style === 'lightning') this.pushVisual('wave', move, tp.x, tp.y + 11, tp.z, tp.x, tp.y, tp.z, 0.5);
-          this.applyHit(caster, p.target, move);
+          // Wave Crash: the body is committed from the release, but the strike lands when the breaking wave it drives
+          // ahead of itself reaches the target (updateCrashes) — the impact shows where and when the wave breaks
+          if (move.style === 'crash') this.crashes.push({ casterId: caster.id, moveId: move.id, target: p.target, t: 0, dur: WAVE_CRASH.CREST_FOR * WAVE_CRASH.HIT_AT });
+          else this.applyHit(caster, p.target, move);
         }
       } else {
         this.launch(caster, p.target, move);
@@ -323,6 +334,7 @@ export class MoveSystem {
     }
     this.updatePlunges(dt);
     this.updateSpouts(dt);
+    this.updateCrashes(dt);
     // Fly projectiles
     for (const pr of this.projectiles) {
       if (!pr.active) continue;
@@ -369,6 +381,19 @@ export class MoveSystem {
     const fall = Math.min(W.FALL[1], Math.max(W.FALL[0], (top - (tp?.y ?? y0)) / W.FALL_SPEED));
     this.pushVisual('impact', move, caster.x, y0, caster.z, caster.x, y0, caster.z, 0.5); // the eruption at the blowhole
     this.spouts.push({ casterId: caster.id, moveId: move.id, target, t: 0, rise, fall, x: caster.x, y0, z: caster.z, top, hpK: caster.hp / Math.max(1, caster.maxHp), hit: false });
+  }
+
+  /** Wave Crash (WAVE_CRASH) in flight: the hit lands when the wave arrives, on the target's live position. A caster
+   *  knocked out, caught or removed in the meantime lands nothing. */
+  private updateCrashes(dt: number) {
+    for (let i = this.crashes.length - 1; i >= 0; i--) {
+      const cr = this.crashes[i];
+      cr.t += dt;
+      if (cr.t < cr.dur) continue;
+      this.crashes.splice(i, 1);
+      const caster = this.casterOf(cr.casterId);
+      if (caster && caster.state !== 'ko' && caster.state !== 'removed' && caster.state !== 'caught' && this.targetPos(cr.target)) this.applyHit(caster, cr.target, getMove(cr.moveId));
+    }
   }
 
   /** Water Spout (WATER_SPOUT) in the air: the strike lands when the rain reaches the target — on its live position, so a
@@ -491,6 +516,9 @@ export class MoveSystem {
   private applyHit(caster: Entity, target: MoveTarget, move: MoveConfig) {
     // canon Water Spout: the listed power is at full HP and falls with the user's HP share
     if (move.hpScaled) move = { ...move, power: Math.max(1, Math.round(move.power * caster.hp / Math.max(1, caster.maxHp))) };
+    // canon Commander: while its Tatsugiri sits in its mouth, Dondozo's Wave Crash hits WAVE_CRASH.COMMANDED_MULT harder
+    const base = stagesOf(caster);
+    const cStages = move.id === 'waveCrash' && this.commanded(caster) ? { atk: base.atk * WAVE_CRASH.COMMANDED_MULT, def: base.def } : base;
     if (INSTANT_STYLES.has(move.style)) {
       const tp = this.targetPos(target);
       if (tp) this.pushVisual('impact', move, tp.x, tp.y, tp.z, tp.x, tp.y, tp.z, 0.5);
@@ -498,8 +526,9 @@ export class MoveSystem {
     const h = this.host;
     if (target.kind === 'player') {
       if (move.kind === 'damage') {
-        const dmg = computeDamage(offenseOf(caster), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, stagesOf(caster), { atk: 1, def: 1 }, h.rng);
+        const dmg = computeDamage(offenseOf(caster), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, cStages, { atk: 1, def: 1 }, h.rng);
         h.damagePlayer(dmg, caster.id, move.id);
+        this.recoil(caster, move, dmg);
         if (move.effect?.type === 'trap') h.trapPlayer?.(caster.id, move.id, dmg); // Whirlpool: the trainer is whirled too
       }
       return;
@@ -508,8 +537,9 @@ export class MoveSystem {
       // a bird of the open sky: damage lands through the sky system (no status effects up there)
       const b = h.skyBody?.(target.id);
       if (!b || move.kind !== 'damage') return;
-      const dmg = computeDamage(offenseOf(caster), b.cs, b.maxHp, move, stagesOf(caster), { atk: 1, def: 1 }, h.rng);
+      const dmg = computeDamage(offenseOf(caster), b.cs, b.maxHp, move, cStages, { atk: 1, def: 1 }, h.rng);
       h.damageSky?.(target.id, dmg, caster.id, move.id);
+      this.recoil(caster, move, dmg);
       return;
     }
     const t = h.byId.get(target.id);
@@ -518,23 +548,43 @@ export class MoveSystem {
       const ext = h.externalCaster?.(target.id);
       if (!ext || !h.damageExternal) return;
       if (move.kind === 'damage') {
-        const dmg = computeDamage(offenseOf(caster), ext.cs, ext.maxHp, move, stagesOf(caster), stagesOf(ext), h.rng);
+        const dmg = computeDamage(offenseOf(caster), ext.cs, ext.maxHp, move, cStages, stagesOf(ext), h.rng);
         h.events.push({ type: 'moveHit', casterId: caster.id, targetId: ext.id, moveId: move.id, damage: dmg });
         h.damageExternal(ext, dmg, caster.id, move.id);
+        this.recoil(caster, move, dmg);
         if (move.effect && (move.effect.chance === undefined || h.rng() < move.effect.chance)) this.applyEffectTo(caster, ext, move);
       } else this.applyEffectTo(caster, ext, move);
       return;
     }
     if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t) || isDiving(t)) return; // dug in under the sand or mid-Dive: nothing reaches it (an older cast arriving late included)
     if (move.kind === 'damage') {
-      let dmg = computeDamage(offenseOf(caster), t.cs, t.maxHp, move, stagesOf(caster), stagesOf(t), h.rng);
+      let dmg = computeDamage(offenseOf(caster), t.cs, t.maxHp, move, cStages, stagesOf(t), h.rng);
       if (move.airborneMult && t.y > GAME.SURFACE_Y) dmg = Math.round(dmg * move.airborneMult); // Gust vs a flyer
       h.events.push({ type: 'moveHit', casterId: caster.id, targetId: t.id, moveId: move.id, damage: dmg });
       h.damageAbs(t, dmg, caster.id);
+      this.recoil(caster, move, dmg);
       if (move.effect && (move.effect.chance === undefined || h.rng() < move.effect.chance)) this.applyEffectTo(caster, t, move);
     } else {
       this.applyEffectTo(caster, t, move);
     }
+  }
+
+  /** Canon Commander (Dondozo + Tatsugiri): true while a Tatsugiri paired to this Dondozo is sheltering in its mouth. */
+  private commanded(caster: Entity): boolean {
+    if (caster.species.id !== 'dondozo') return false;
+    for (const e of this.host.byId.values()) if (e.pairBossId === caster.id && e.shelterT > 0 && e.state !== 'ko' && e.state !== 'removed' && e.state !== 'caught') return true;
+    return false;
+  }
+
+  /** Canon recoil (`MoveConfig.recoil`, Wave Crash's third): the caster takes a share of the damage it just dealt —
+   *  never below WAVE_CRASH.RECOIL_FLOOR_HP, so a move can wound its user but never KO it. */
+  private recoil(caster: Entity, move: MoveConfig, dealt: number) {
+    if (!move.recoil || dealt <= 0) return;
+    const floor = Math.min(caster.hp, WAVE_CRASH.RECOIL_FLOOR_HP);
+    const taken = Math.max(0, Math.min(Math.max(1, Math.round(dealt * move.recoil)), caster.hp - floor));
+    if (taken <= 0) return;
+    caster.hp -= taken;
+    this.host.events.push({ type: 'moveRecoil', entityId: caster.id, moveId: move.id, damage: taken });
   }
 
   private applyEffectTo(caster: Entity, target: Entity, move: MoveConfig) {
