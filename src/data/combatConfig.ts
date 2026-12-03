@@ -176,14 +176,19 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
 /**
  * Whirlpool (USER RULING 2026-12-02): the hit traps the target in a spinning funnel of water for TURNS full spins of
  * TURN_SECONDS each — whirled round the funnel's centre (ORBIT_R_MULT × size), rolled over on itself once per spin,
- * lifted LIFT × size by the end — and drained once per spin for the move's own damage again (so a 4-spin trap lands
- * five times). The trainer is whirled too: the view turns through the same spins, the swim is lost, and the drain
- * runs through the level hit cap. Designed from the games' look: a tall twisting sleeve of white-cyan ribbons.
+ * lifted LIFT × size by the end — and drained once per spin for SPIN_DRAIN_MULT of the move's own damage (so a
+ * 4-spin trap lands the hit three times over). The trainer is whirled too: the view turns through the same spins,
+ * the swim is lost, and the drain runs through the level hit cap. Designed from the games' look: a tall twisting
+ * sleeve of white-cyan ribbons.
+ * Toned down (USER RULING 2026-12-03, "way too strong"): 3–5 spins → 2–4, spin drains halved, trainer drain 0.4 →
+ * 0.25 of the hit, cooldown 9 → 12 s.
  */
 export const WHIRLPOOL = {
-  TURNS: [3, 5] as const, TURN_SECONDS: 0.9, ORBIT_R_MULT: 0.35, LIFT: 0.6,
+  TURNS: [2, 4] as const, TURN_SECONDS: 0.9, ORBIT_R_MULT: 0.35, LIFT: 0.6,
+  /** Each spin drains this share of the hit from a whirled Pokémon. */
+  SPIN_DRAIN_MULT: 0.5,
   /** The trainer's per-spin drain is this share of the hit: at the full hit a five-spin funnel killed from full HP on its own. */
-  PLAYER_DRAIN_MULT: 0.4,
+  PLAYER_DRAIN_MULT: 0.25,
 };
 
 /**

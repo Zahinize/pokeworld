@@ -539,12 +539,12 @@ export class MoveSystem {
       }
       // frozen solid: a hard stun wearing a casing of ice (the renderer draws the block)
       case 'freeze': target.stunT = Math.max(target.stunT, fx.duration); target.frozenT = Math.max(target.frozenT, fx.duration); break;
-      // Whirlpool: held spinning in the funnel for TURNS spins, drained for the move's damage again on each (Ecosystem.tickTrap)
+      // Whirlpool: held spinning in the funnel for TURNS spins, drained for SPIN_DRAIN_MULT of the move's damage on each (Ecosystem.tickTrap)
       case 'trap': {
         const W = WHIRLPOOL;
         const turns = W.TURNS[0] + Math.floor(h.rng() * (W.TURNS[1] - W.TURNS[0] + 1));
         const dur = turns * W.TURN_SECONDS;
-        const drain = computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng);
+        const drain = Math.max(1, Math.round(computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng) * W.SPIN_DRAIN_MULT));
         target.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: caster.id, cx: target.x, cy: target.y, cz: target.z };
         target.stunT = Math.max(target.stunT, dur);
         break;

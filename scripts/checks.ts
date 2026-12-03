@@ -168,9 +168,10 @@ console.log('Whirlpool');
   const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('whirlpool')).map(([id]) => id);
   const learners = new Set(['seadra', 'octillery', 'gorebyss', 'lumineon', 'tentacruel', 'starmie', 'kingdra', 'horsea', 'milotic', 'gyarados', 'whiscash', 'mantine', 'poliwrath', 'wailmer', 'dewgong', 'lanturn', 'huntail', 'blastoise']);
   const bad = carriers.filter((id) => !learners.has(id));
-  const dials = W.TURNS[0] >= 3 && W.TURNS[1] <= 5 && W.TURNS[0] <= W.TURNS[1] && W.TURN_SECONDS > 0.5 && W.TURN_SECONDS <= 1.5 && W.ORBIT_R_MULT > 0 && W.ORBIT_R_MULT < 1;
+  const dials = W.TURNS[0] >= 2 && W.TURNS[1] <= 4 && W.TURNS[0] <= W.TURNS[1] && W.TURN_SECONDS > 0.5 && W.TURN_SECONDS <= 1.5 && W.ORBIT_R_MULT > 0 && W.ORBIT_R_MULT < 1
+    && W.SPIN_DRAIN_MULT > 0 && W.SPIN_DRAIN_MULT <= 0.5 && W.PLAYER_DRAIN_MULT > 0 && W.PLAYER_DRAIN_MULT <= 0.25 && mv.cooldown >= 12 && Math.abs(mv.effect!.duration - W.TURNS[1] * W.TURN_SECONDS) < 1e-6; // toned down 2026-12-03
   if (mv && mv.kind === 'damage' && mv.effect?.type === 'trap' && carriers.length >= 4 && bad.length === 0 && dials)
-    ok(`whirlpool: damage + trap, ${W.TURNS[0]}–${W.TURNS[1]} spins of ${W.TURN_SECONDS} s, carried by ${carriers.join(', ')} — all canon learners`);
+    ok(`whirlpool: damage + trap, ${W.TURNS[0]}–${W.TURNS[1]} spins of ${W.TURN_SECONDS} s draining ${W.SPIN_DRAIN_MULT} of the hit (trainer ${W.PLAYER_DRAIN_MULT}), ${mv.cooldown} s cooldown, carried by ${carriers.join(', ')} — all canon learners`);
   else fail(`whirlpool: move ${!!mv}, effect ${mv?.effect?.type}, carriers ${carriers.join(',')}, non-learners ${bad.join(',')}, dials ${dials}`);
 }
 

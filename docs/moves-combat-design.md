@@ -969,15 +969,18 @@ neighbours) if the idea ever comes back in a catchable form.
 ## Whirlpool (USER RULING 2026-12-02)
 
 The first of the five "common reef moves" (PokeAPI learnsets: 82 of the 94 reef species learn it). A `burst`-style
-water sweep (power 30, special, 9 m, 9 s cooldown) whose hit **traps** the target (`effect.type 'trap'`,
-`WHIRLPOOL`): for `TURNS` 3–5 spins of `TURN_SECONDS` 0.9 s the victim is held in a spinning funnel — whirled one lap
+water sweep (power 30, special, 9 m, 12 s cooldown) whose hit **traps** the target (`effect.type 'trap'`,
+`WHIRLPOOL`): for `TURNS` 2–4 spins of `TURN_SECONDS` 0.9 s the victim is held in a spinning funnel — whirled one lap
 per spin round the funnel's centre (`ORBIT_R_MULT` × size), rolled over on itself once per spin (`PokemonLayer`
 adds the spin to the sprite's in-plane tilt), lifted `LIFT` × size by the end, stunned throughout — and **drained
-once per spin for the move's damage again** (`Ecosystem.tickTrap` pushes a `moveHit` each spin: a 4-spin trap lands
-five times). The trainer is whirled too (`CombatHost.trapPlayer` → `GameSession.trapPlayer`): the camera turns
-through the same number of spins, the swim is lost for the spell, each spin drains `PLAYER_DRAIN_MULT` 0.4 of the hit
-(the full hit five times over killed from full HP on its own) through the level hit cap, and a "Caught in a
-whirlpool!" toast says how many turns. **Look** (`WhirlpoolFx`, designed from the games' frames): a
+once per spin for `SPIN_DRAIN_MULT` 0.5 of the move's damage** (`Ecosystem.tickTrap` pushes a `moveHit` each spin: a
+4-spin trap lands the hit three times over). The trainer is whirled too (`CombatHost.trapPlayer` →
+`GameSession.trapPlayer`): the camera turns through the same number of spins, the swim is lost for the spell, each
+spin drains `PLAYER_DRAIN_MULT` 0.25 of the hit (the full hit five times over killed from full HP on its own) through
+the level hit cap, and a "Caught in a whirlpool!" toast says how many turns. **Toned down (USER RULING 2026-12-03,
+"way too strong")**: it shipped at 3–5 spins, the full hit on every spin, 0.4 of the hit per spin on the trainer and
+a 9 s cooldown — with six carriers on the reef a single funnel could take a wild from full HP and hold the trainer
+helpless for 4.5 s; now the worst case is 3.6 s held and three hits' worth of drain, twelve seconds apart. **Look** (`WhirlpoolFx`, designed from the games' frames): a
 sleeve of six thin white-cyan helical ribbons spiralling up and outward — narrow at the foot, wide at the mouth —
 turning with the spins, light streaks racing up each ribbon, spray thrown on every spin; eases in over 0.25 s and
 unwinds over the last 0.4 s. Carriers: Kingdra (Pokédex: its yawns stir whirlpools; in place of Hydro Pump, Dragon Pulse

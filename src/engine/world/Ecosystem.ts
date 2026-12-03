@@ -1293,7 +1293,7 @@ export class Ecosystem {
   }
 
   /** Whirled (WHIRLPOOL): one lap of the funnel per spin, lifted a little as it goes, rolled over by the renderer,
-   *  and drained for the move's damage again on every spin. Ends with the spell; the stun ends with it too. */
+   *  and drained for SPIN_DRAIN_MULT of the move's damage on every spin. Ends with the spell; the stun ends with it too. */
   private tickTrap(e: Entity, dt: number) {
     const W = WHIRLPOOL, tr = e.trap;
     tr.t -= dt; tr.next -= dt;

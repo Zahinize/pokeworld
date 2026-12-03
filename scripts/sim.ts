@@ -1627,7 +1627,7 @@ console.log('\nWhirlpool (WHIRLPOOL)');
   const { companionMovesFor, movesFor } = await import('@/data/moves');
   const { underSand } = await import('@/engine/ai/types');
   const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
-  // a. a Starmie companion whirls a wild: trapped for 3–5 spins, one lap of the funnel per spin, rolled over, drained once per spin
+  // a. a Starmie companion whirls a wild: trapped for 2–4 spins, one lap of the funnel per spin, rolled over, drained for half the hit once per spin
   {
     const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp);
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
@@ -1655,8 +1655,9 @@ console.log('\nWhirlpool (WHIRLPOOL)');
     const drained = hp0 - prey.hp;
     const spinDrains = drains.slice(1); // the opening hit rolls its own variance; every spin repeats one drain
     const everyDrainEqual = spinDrains.length > 0 && spinDrains.every((d) => d === spinDrains[0]);
+    const spinDrainsHalved = spinDrains.length > 0 && spinDrains[0] <= Math.ceil(drains[0] * W.SPIN_DRAIN_MULT) + 1; // each spin drains SPIN_DRAIN_MULT of a hit (the hit rolls its own variance; +1 for rounding)
     const sumDrains = drains.reduce((a, b) => a + b, 0);
-    if (cast && trapped && turns >= W.TURNS[0] && turns <= W.TURNS[1] && Math.abs(dur - turns * W.TURN_SECONDS) < 1e-6 && stunned && hits === turns + 1 && everyDrainEqual && Math.abs(maxR - want) < want * 0.25 && Math.abs(minR - want) < want * 0.25 && spinsSeen >= turns - 1 && drained >= sumDrains * 0.8)
+    if (cast && trapped && turns >= W.TURNS[0] && turns <= W.TURNS[1] && Math.abs(dur - turns * W.TURN_SECONDS) < 1e-6 && stunned && hits === turns + 1 && everyDrainEqual && spinDrainsHalved && Math.abs(maxR - want) < want * 0.25 && Math.abs(minR - want) < want * 0.25 && spinsSeen >= turns - 1 && drained >= sumDrains * 0.8)
       ok(`whirlpool: ${prey.species.name} was whirled ${turns} turns (${dur.toFixed(1)} s) round a ${want.toFixed(2)} m funnel, stunned throughout, drained ${drains[0]} HP on the hit and ${spinDrains[0]} on every spin (${drained.toFixed(0)} of ${hp0} HP in all)`);
     else fail(`whirlpool wild: cast ${cast}, trapped ${trapped}, turns ${turns}, dur ${dur}, stunned ${stunned}, hits ${hits}, drains ${drains.join('/')}, orbit ${minR.toFixed(2)}–${maxR.toFixed(2)} (want ${want.toFixed(2)}), spins ${spinsSeen}, drained ${drained}`);
   }
