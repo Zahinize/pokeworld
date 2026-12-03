@@ -1741,7 +1741,7 @@ export class GameSession {
         }
         case 'cast': {
           const e = eco.byId.get(ev.casterId) ?? this.skyCombat?.shimById.get(ev.casterId);
-          if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId);
+          if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId, e?.species.id);
           break;
         }
         case 'moveHit': {

@@ -237,7 +237,13 @@ class AudioManagerImpl {
    * Move cast sound — per-move signatures for the redesigned moves (timed to their
    * wind-ups: the cast event fires at wind-up START), falling back to style flavour.
    */
-  moveCast(style: string, moveId?: string) {
+  moveCast(style: string, moveId?: string, speciesId?: string) {
+    if (moveId === 'waveCrash' && speciesId === 'basculegion') { // the upstream surge: a ghostly rising whistle as the souls gather, a sharp rush, the wake hissing away
+      this.tone(620, 0.42, 0.045, 'sine', 1240, 0, 0.02); this.tone(930, 0.42, 0.03, 'sine', 1860, 0, 0.06);
+      this.noiseBurst(0.3, 0.26, 1500, 1.4, 0.45); this.tone(110, 0.22, 0.12, 'triangle', 55, 0, 0.45);
+      this.noiseBurst(0.5, 0.12, 2400, 1.1, 0.6);
+      return;
+    }
     switch (moveId) {
       case 'waterGun': // ONE clear watery squirt at launch — short and done
         this.noiseBurst(0.22, 0.16, 800, 0.8, 0.4); this.tone(420, 0.2, 0.14, 'sine', 230, 0, 0.4); return;

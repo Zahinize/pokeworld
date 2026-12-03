@@ -1780,6 +1780,33 @@ console.log('\nWave Crash (WAVE_CRASH)');
       ok(`wave crash: Dondozo drove its wave into a ${plain.prey.species.name} at ${plain.surge.toFixed(0)} m/s, the hit landing ${plain.tHit.toFixed(2)} s after the release for ${plain.dmg} HP with ${plain.recoil} back in recoil — with Tatsugiri in its mouth the same crash did ${led.dmg}`);
     else fail(`wave crash wild: cast ${plain.cast}/${led.cast}, hits ${plain.hits}/${led.hits}, dmg ${plain.dmg}/${led.dmg}, recoil ${plain.recoil} (hp drop ${plain.hpDrop}), wave ${plain.wave}, surge ${plain.surge.toFixed(1)}, tHit ${plain.tHit}`);
   }
+  // c. Basculegion carries the same move: a Basculegion companion's crash lands once with its 'crash' wave keyed to it
+  //    (its own look reads that key), takes the canon recoil, and the hit arrives with the wave, not at the release
+  {
+    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp);
+    const bg0 = eco.addPartner('basculegion', 0);
+    const p = P(bg0.x + 3, bg0.y, bg0.z);
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const bg = eco.byId.get(bg0.id)!;
+    prey.x = bg.x + 5; prey.y = bg.y; prey.z = bg.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp; prey.mcd[0] = prey.mcd[1] = 99;
+    const slot = companionMovesFor('basculegion').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    bg.mcd[slot] = 0;
+    const cast = eco.moves.cast(bg, slot, { kind: 'entity', id: prey.id });
+    let hits = 0, dmg = 0, recoil = 0, released = -1, tHit = -1, keyed = false;
+    for (let i = 0; i < 60 * 2 && hits === 0; i++) {
+      eco.update(1 / 60, p, 0);
+      const wv = eco.moves.visuals.find((v) => v.active && v.kind === 'wave' && v.style === 'crash');
+      if (wv && released < 0) { released = i; keyed = wv.casterId === bg.id; }
+      for (const ev of eco.drainEvents()) {
+        if (ev.type === 'moveHit' && ev.casterId === bg.id && ev.targetId === prey.id && ev.moveId === 'waveCrash') { hits++; dmg += ev.damage; tHit = released >= 0 ? (i - released) / 60 : -1; }
+        if (ev.type === 'moveRecoil' && ev.entityId === bg.id) recoil += ev.damage;
+      }
+    }
+    if (cast && slot >= 0 && hits === 1 && keyed && recoil === Math.max(1, Math.round(dmg * (mv.recoil ?? 0))) && Math.abs(tHit - WC.CREST_FOR * WC.HIT_AT) < 3 / 60)
+      ok(`wave crash: Basculegion's surge (its own look, keyed to it) hit a ${prey.species.name} ${tHit.toFixed(2)} s after the release for ${dmg} HP, ${recoil} of it back in recoil`);
+    else fail(`wave crash basculegion: cast ${cast}, slot ${slot}, hits ${hits}, keyed ${keyed}, dmg ${dmg}, recoil ${recoil}, tHit ${tHit}`);
+  }
   // b. the trainer is rammed too: a wild Dondozo wave-crashes the player — one hit, recoil taken — and at 1 HP the recoil
   //    stops at the floor instead of knocking it out (RECOIL_FLOOR_HP)
   {

@@ -933,10 +933,43 @@ export function MoveProjectiles() {
           // the wave breaks white on the target as the body lands. Sized to the caster the player SEES.
           const WC = WAVE_CRASH, caster = casterOf(v.casterId), size = caster ? drawnScale(caster) : 3;
           const dx = v.x1 - v.x0, dy = v.y1 - v.y0, dz = v.z1 - v.z0, span = Math.hypot(dx, dz) || 1, ux = dx / span, uz = dz / span;
-          const W = size * WC.CREST_W_MULT, H = size * WC.CREST_H_MULT;
           // the wave rides on the body the player sees (a shrunken companion's sprite hangs below its sim height) and a little above its back
           const yOff = (caster ? drawnCenterY(caster) - caster.y : 0) + size * 0.2;
           const x = v.x0 + dx * ease, y = v.y0 + dy * ease + yOff, z = v.z0 + dz * ease;
+          if (caster?.species.id === 'basculegion') {
+            // Basculegion's UPSTREAM SURGE (WAVE_CRASH.LEGION), per Legends: Arceus — where the move debuted as its own and
+            // where it carries the player across rivers in a surge — and its Pokédex (clad in the souls of comrades that
+            // fell on the journey upstream): a narrow, TALL bow wave riding a thin current, a V-wake peeling off behind it,
+            // violet soul after-images trailing the run under white speed lines, and the souls converging on the strike.
+            const LG = WC.LEGION, Wn = size * LG.W_MULT, Hn = size * LG.H_MULT;
+            put(0, x, y, z, dx, 0, dz, ST.wave, Hn, Wn, 1, seed, p);
+            put(0, x, y + Hn * 0.1, z, dx, 0, dz, ST.wave, Hn * 0.8, Wn * 0.7, 0.8, seed + 0.5, p);
+            // the current it rides: a thin lance of water from the release point to the crest
+            const run = Math.max(0.5, span * ease);
+            put(0, v.x0 + dx * ease * 0.5, v.y0 + dy * ease * 0.5 + yOff - size * 0.1, v.z0 + dz * ease * 0.5, ux, 0, uz, ST.jet, size * 0.35 + 0.2, run, 0.8 * (1 - p * 0.5), seed + 0.11, 0.3);
+            // the V-wake: two slivers of wave angled back from the crest
+            const ca = Math.cos(LG.WAKE_ANGLE), sa = Math.sin(LG.WAKE_ANGLE), lagW = Math.max(0, ease - 0.1);
+            for (const sgn of [-1, 1]) {
+              const wx = ux * ca - sgn * uz * sa, wz = uz * ca + sgn * ux * sa; // the lane rotated by ± the wake angle
+              put(0, v.x0 + dx * lagW - uz * sgn * Wn * 0.9, v.y0 + dy * lagW + yOff - Hn * 0.15, v.z0 + dz * lagW + ux * sgn * Wn * 0.9, wx, 0, wz, ST.wave, Hn * 0.45, Wn * 1.3, 0.6, seed + (sgn + 1) * 0.13 + 0.2, Math.min(1, p + 0.1));
+            }
+            // speed lines streaming along the run behind the crest
+            put(0, v.x0 + dx * ease * 0.55, v.y0 + dy * ease * 0.55 + yOff + size * 0.15, v.z0 + dz * ease * 0.55, ux, 0, uz, ST.gale, size * 1.1 + 0.4, run * 1.1, 0.9, seed + 0.3, p * 0.6);
+            // the souls it wears, after-imaged along the run — and gathering on the strike as the wave breaks
+            c1.set(LG.SOUL_COLOR); c2.set('#ddd6fe'); // violet through and through: the flash shader would otherwise bleach the souls white
+            for (let k = 1; k <= LG.AFTERIMAGES; k++) {
+              const lag = Math.max(0, ease - k * 0.09), h1 = ((k * 53 + 7) % 11) / 11 - 0.5;
+              put(0, v.x0 + dx * lag + uz * h1 * size * 0.9, v.y0 + dy * lag + yOff + Math.sin(k * 2.1 + seed * 9) * size * 0.3, v.z0 + dz * lag - ux * h1 * size * 0.9, 0, 1, 0, ST.flash, size * (0.75 - k * 0.1), 1, (0.8 - k * 0.14) * (1 - p * 0.6), seed + k * 0.17, 0.2);
+            }
+            if (p > 0.6) {
+              const q = (p - 0.6) / 0.4;
+              for (let k = 0; k < 3; k++) { const a2 = k * 2.09 + seed * 6.28, rr = size * 1.4 * (1 - q); put(0, v.x1 + Math.cos(a2) * rr, v.y1 + yOff + Math.sin(a2 * 1.7) * rr * 0.5, v.z1 + Math.sin(a2) * rr, 0, 1, 0, ST.flash, size * 0.6 + q * size * 0.6, 1, 0.9 * (1 - q * 0.5), seed + k * 0.23, q * 0.5); }
+            }
+            c1.set(v.color); c2.set(vis.c2);
+            if (p > 0.7) { const q = (p - 0.7) / 0.3; put(0, v.x1, v.y1, v.z1, 0, 1, 0, ST.waterRing, (size * 0.8 + 1) * (0.5 + q), 1, (1 - q) * 0.8, seed + 0.4, q); }
+            continue;
+          }
+          const W = size * WC.CREST_W_MULT, H = size * WC.CREST_H_MULT;
           put(0, x, y, z, dx, 0, dz, ST.wave, H, W, 1, seed, p);
           put(0, x, y, z, dx, 0, dz, ST.wave, H * 0.9, W * 0.96, 0.7, seed + 0.5, p); // a second churn through the same crest: bolder than Surf's single wall
           // the body stays shrouded in water through the ram: the wind-up's shell rides with it and sheds as the wave breaks
@@ -1115,6 +1148,23 @@ export function MoveProjectiles() {
             const a2 = time * (3 + k * 0.5) + k * 2.1 + e.phase * 7;
             const rr = R * (1.6 - ch.progress * 0.7);
             put(0, mx + Math.cos(a2) * rr, my + Math.sin(a2 * 1.3 + k * 2) * rr * 0.4, mz + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.35 + size * 0.04, 0.5, 0.4 + ch.progress * 0.5, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.33) % 1);
+          }
+          continue;
+        }
+        if (getMove(ch.moveId).style === 'crash' && e.species.id === 'basculegion') {
+          // Basculegion's wind-up (WAVE_CRASH.LEGION): the souls it wears draw in tight round the body as it rears for the
+          // run upstream, and thin streamlines of water gather ahead of its head along the aim
+          const LG = WAVE_CRASH.LEGION, size = drawnScale(e), cy = drawnCenterY(e), R = size * 0.9 + 0.5;
+          const adx = (ch.tx ?? e.x + e.dx) - e.x, adz = (ch.tz ?? e.z + e.dz) - e.z, al = Math.hypot(adx, adz) || 1, aux = adx / al, auz = adz / al;
+          c1.set(LG.SOUL_COLOR); c2.set('#ddd6fe'); // violet through and through: the flash shader would otherwise bleach the souls white
+          for (let k = 0; k < 6; k++) {
+            const a2 = time * (2.2 + k * 0.3) + k * 1.05 + e.phase * 5, rr = R * (2.0 - ch.progress * 1.4);
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(a2 * 1.4 + k) * rr * 0.4, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.flash, 0.5 + size * 0.18, 1, 0.35 + ch.progress * 0.6, k * 0.17 + (e.id % 7) * 0.1, 0.25);
+          }
+          c1.set(ch.color); c2.set('#e0f2fe');
+          for (let k = 0; k < 3; k++) {
+            const off = (k - 1) * size * 0.35, len = size * (1.2 + ch.progress * 1.6);
+            put(0, e.x + aux * (size * 0.6 + len * 0.5) - auz * off, cy + (k - 1) * size * 0.12, e.z + auz * (size * 0.6 + len * 0.5) + aux * off, aux, 0, auz, ST.gale, size * 0.5 + 0.3, len, 0.3 + ch.progress * 0.6, k * 0.21 + (e.id % 5) * 0.1, 0.2);
           }
           continue;
         }

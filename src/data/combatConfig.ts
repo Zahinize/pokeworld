@@ -244,8 +244,16 @@ export const WATER_SPOUT = {
  *  it, when the wave reaches the target (the body is committed from the release, like a wing dive past its limit).
  *  CREST_W_MULT / CREST_H_MULT: the wave wall's width and height × the caster's drawn size. SAND_REACH: within this
  *  of the floor the ram churns up sand. COMMANDED_MULT: the Attack multiplier on Wave Crash while Dondozo's Tatsugiri
- *  shelters in its mouth. RECOIL_FLOOR_HP: recoil never takes the user below this — no self-KO. */
-export const WAVE_CRASH = { SURGE: 18, CREST_FOR: 0.5, HIT_AT: 0.7, CREST_W_MULT: 2.2, CREST_H_MULT: 1.1, SAND_REACH: 3, COMMANDED_MULT: 1.5, RECOIL_FLOOR_HP: 1 };
+ *  shelters in its mouth. RECOIL_FLOOR_HP: recoil never takes the user below this — no self-KO.
+ *  LEGION: Basculegion's own look of the same move — the UPSTREAM SURGE (Wave Crash debuted in Legends: Arceus as its
+ *  move; its Pokédex clads it in the souls of comrades that fell on the journey upstream, and a Basculin only becomes
+ *  one after surviving heavy recoil, so the recoil this move costs IS the journey). W_MULT / H_MULT: a narrow, tall
+ *  bow wave instead of Dondozo's wide wall; WAKE_ANGLE: the V-wake's half-angle (rad); AFTERIMAGES: the soul
+ *  after-images trailing the run; SOUL_COLOR: the wisps' violet (the water itself stays light blue). */
+export const WAVE_CRASH = {
+  SURGE: 18, CREST_FOR: 0.5, HIT_AT: 0.7, CREST_W_MULT: 2.2, CREST_H_MULT: 1.1, SAND_REACH: 3, COMMANDED_MULT: 1.5, RECOIL_FLOOR_HP: 1,
+  LEGION: { W_MULT: 0.9, H_MULT: 1.6, WAKE_ANGLE: 0.6, AFTERIMAGES: 4, SOUL_COLOR: '#b8a8ff' },
+};
 
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */

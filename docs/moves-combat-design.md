@@ -1066,7 +1066,7 @@ eruption, then nine patters of rain. The Move Dojo shows it: pick Wailord and ca
 
 ## Wave Crash — Dondozo (USER RULING 2026-12-03)
 
-Dondozo's signature (Basculegion carries the move too; its own look is still to come), built from canon (USER RULING
+Dondozo's signature (Basculegion carries the move too — its own look is §Wave Crash — Basculegion), built from canon (USER RULING
 2026-12-03: signature moves are built from Pokémon lore and anime references). **Sources**: Scarlet/Violet's move
 text — *the user shrouds itself in water and slams into the target with its whole body… this also damages the user
 quite a lot* — and the move's numbers there: power 120, a third of the damage dealt back as recoil (Dondozo learns it
@@ -1091,3 +1091,26 @@ wave breaks on the target, and the body lands wrapped in its water sheath (the `
 the caster the player sees (`drawnScale`): a companion Dondozo drives a smaller wave than the 5 m boss. **Sound**: the
 bulk heaves and the water gathers through the wind-up, a heavy slam, then the long wash of the wave. The Move Dojo
 shows it: pick Dondozo and cast Wave Crash at the dummy.
+
+## Wave Crash — Basculegion (USER RULING 2026-12-03)
+
+The same move, Basculegion's own look — the **Upstream Surge** — built from canon (USER RULING 2026-12-03: signature
+moves are built from Pokémon lore and anime references). **Sources**: Wave Crash debuted in Legends: Arceus as
+Basculegion's own move (Basculin and Basculegion learn it there before anything else did); in that game Basculegion is
+the ride that carries the player across Hisui's rivers in a surge, bow wave and wake streaming; its Pokédex (Legends:
+Arceus, Scarlet/Violet) has it clad itself in the souls of comrades that perished before finishing the journey
+upstream — "no other species throughout all Hisui's history is as dangerous"; and a white-striped Basculin only
+becomes a Basculegion after surviving a great deal of recoil damage, so the recoil Wave Crash costs IS the journey
+upstream (the souls, the recharge and Last Respects are `LEGION` in combatConfig; the anime has not given this move a
+scene we could cite, so the look leans on the games). **Mechanics**: shared with Dondozo's — style `crash`, power
+120, ⅓ recoil with the 1 HP floor, the hit landing when the wave arrives (§Wave Crash — Dondozo); nothing
+Basculegion-specific beyond what `LEGION` already does. **Look** (`MoveFx`, keyed on the caster's species;
+`WAVE_CRASH.LEGION` holds the dials): through the wind-up the violet soul wisps it wears (`SOUL_COLOR`, the halos'
+colour) draw in tight round the body while three thin white streamlines gather ahead of its head along the aim; at
+release a NARROW, TALL bow wave (`W_MULT` 0.9 × / `H_MULT` 1.6 × the drawn body — Dondozo's is 2.2 × wide and
+1.1 × tall) rides a thin lance of light-blue current from the release point, a V-wake of two wave slivers peels off
+behind it at ± `WAKE_ANGLE` 0.6 rad, white speed lines stream along the run, `AFTERIMAGES` 4 violet soul after-images
+trail the body, and as the wave breaks the souls converge on the strike point with the white water. The water stays
+light blue throughout; violet is only ever the souls. **Sound** (`Audio.moveCast` now takes the caster's species): a
+ghostly rising whistle as the souls gather, a sharp rush, the wake hissing away. The Move Dojo shows it: pick
+Basculegion (Bosses group) and cast Wave Crash at the dummy.

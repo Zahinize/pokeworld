@@ -189,9 +189,10 @@ console.log('Wave Crash');
   const { SPECIES_MOVES } = await import('@/data/moves');
   const mv = MOVES.waveCrash;
   const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('waveCrash')).map(([id]) => id).sort();
-  const dials = WC.SURGE >= 10 && WC.SURGE <= 30 && WC.CREST_FOR > 0.2 && WC.CREST_FOR <= 1 && WC.HIT_AT > 0.3 && WC.HIT_AT <= 1 && WC.CREST_W_MULT >= 1 && WC.CREST_W_MULT <= 3 && WC.CREST_H_MULT > 0.3 && WC.CREST_H_MULT <= 2 && WC.SAND_REACH >= 0 && WC.SAND_REACH <= 6 && WC.COMMANDED_MULT > 1 && WC.COMMANDED_MULT <= 2 && WC.RECOIL_FLOOR_HP >= 1;
+  const dials = WC.SURGE >= 10 && WC.SURGE <= 30 && WC.CREST_FOR > 0.2 && WC.CREST_FOR <= 1 && WC.HIT_AT > 0.3 && WC.HIT_AT <= 1 && WC.CREST_W_MULT >= 1 && WC.CREST_W_MULT <= 3 && WC.CREST_H_MULT > 0.3 && WC.CREST_H_MULT <= 2 && WC.SAND_REACH >= 0 && WC.SAND_REACH <= 6 && WC.COMMANDED_MULT > 1 && WC.COMMANDED_MULT <= 2 && WC.RECOIL_FLOOR_HP >= 1
+    && WC.LEGION.W_MULT > 0.3 && WC.LEGION.W_MULT < WC.CREST_W_MULT && WC.LEGION.H_MULT > WC.CREST_H_MULT && WC.LEGION.H_MULT <= 3 && WC.LEGION.WAKE_ANGLE > 0.2 && WC.LEGION.WAKE_ANGLE < 1.2 && WC.LEGION.AFTERIMAGES >= 2 && WC.LEGION.AFTERIMAGES <= 8 && /^#[0-9a-f]{6}$/i.test(WC.LEGION.SOUL_COLOR); // Basculegion's surge: narrower and taller than Dondozo's wall
   if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'crash' && mv.power === 120 && Math.abs((mv.recoil ?? 0) - 1 / 3) < 1e-9 && (mv.chargeTime ?? 0) >= 0.3 && carriers.join(',') === 'basculegion,dondozo' && dials)
-    ok(`wave crash: a 'crash' of canon power ${mv.power} with a third back in recoil, carried by Dondozo and Basculegion — the body surging at up to ${WC.SURGE} m/s behind a wave ${WC.CREST_W_MULT}× its size wide`);
+    ok(`wave crash: a 'crash' of canon power ${mv.power} with a third back in recoil, carried by Dondozo and Basculegion — the body surging at up to ${WC.SURGE} m/s behind a wave ${WC.CREST_W_MULT}× its size wide (Basculegion's surge ${WC.LEGION.W_MULT}× wide and ${WC.LEGION.H_MULT}× tall)`);
   else fail(`wave crash: move ${!!mv}, style ${mv?.style}, power ${mv?.power}, recoil ${mv?.recoil}, carriers ${carriers.join(',')}, dials ${dials}`);
 }
 
