@@ -159,6 +159,18 @@ console.log('Shiny sprites');
   if (!bad) ok(`${shinyAble.size} shiny-capable species all have shiny front + back sheets`);
 }
 
+console.log('Origin Pulse');
+{
+  const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.originPulse;
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('originPulse')).map(([id]) => id);
+  const dials = OP.ORBS >= 5 && OP.ORBS <= 9 && OP.GAP > 1 && OP.GAP < 4 && OP.SPREAD >= 0 && OP.SPREAD <= 2 && OP.ORB_MULT > 0.1 && OP.ORB_MULT < 0.35 && OP.CRESCENT_R_MULT > 0.2 && OP.CRESCENT_R_MULT < 0.8 && OP.ARC > 1 && OP.ARC < 3 && OP.BURST > 0.2 && OP.BURST < 1;
+  if (mv && mv.kind === 'damage' && mv.category === 'special' && mv.style === 'barrage' && (mv.chargeTime ?? 0) >= 0.5 && carriers.length === 1 && carriers[0] === 'kyogre' && dials)
+    ok(`origin pulse: Kyogre's alone — a 'barrage' of ${OP.ORBS} orbs charged over ${mv.chargeTime} s in a ${(OP.ARC * 180 / Math.PI).toFixed(0)}° crescent, fired ${OP.GAP} m apart`);
+  else fail(`origin pulse: move ${!!mv}, style ${mv?.style}, charge ${mv?.chargeTime}, carriers ${carriers.join(',')}, dials ${dials}`);
+}
+
 console.log('Whirlpool');
 {
   const { WHIRLPOOL: W } = await import('@/data/combatConfig');

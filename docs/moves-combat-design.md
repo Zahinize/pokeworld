@@ -157,7 +157,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
 | Luvdisc | Water Pulse — D·Sp·60·5s·10m · heart-tinted ring | Charm — U·5s·8m · hearts → atkDrop 30%/5s | Draining Kiss — D·Sp·50·3s |
-| Kyogre | Origin Pulse — D·Sp·110·5s·14m · massive blue barrage (0.5s charge) | Thunder — D·Sp·110·7s·13m · lightning column (20% stun 1.5s) | — |
+| Kyogre | Origin Pulse — D·Sp·110·5s·14m · `barrage` of seven water orbs (0.6s charge, §Origin Pulse) | Thunder — D·Sp·110·7s·13m · lightning column (20% stun 1.5s) | — |
 | Finneon | Water Gun — D·Sp·40·3s·10m · water jet | Captivate — U·5s·8m · sparkles → atkDrop 30%/5s | Silver Wind — D·Sp·60·5s |
 | Lumineon | Silver Wind — D·Sp·60·5s·11m · glitter gust | Aqua Ring — U·7s·self · rings → heal 20% over 5s | Water Pulse — D·Sp·60·5s |
 | Mantyke | Bubble Beam — D·Sp·65·5s·10m · bubble barrage | Agility — U·7s·self · afterimages → speedUp 40%/5s | Wing Attack — D·Ph·60·3s |
@@ -1015,3 +1015,24 @@ Sim: `scripts/sim.ts` "Dive". The Move Dojo shows it: pick Sharpedo and cast at 
 `MoveSystem.castingMove` which move is winding up). Staryu spins like Starmie for both of its moves; Poliwrath spins
 for Hydro Pump alone, its wind-up stretched to 0.8 s (`signatureWindup`, now also gated on `moves`) so the turns read
 before the blast.
+
+## Origin Pulse (USER RULING 2026-12-03)
+
+Kyogre's signature, the first of the four boss signatures to get a look of its own (the others — Wailord's Water
+Spout, Dondozo's and Basculegion's Wave Crash — are still drawn by the generic styles). It shipped as the Ice Beam
+shader widened and tinted blue; now it is what the games show: **a barrage of huge glowing water orbs.** Mechanics
+are unchanged — water, special, power 110, 14 m, 5 s cooldown, one hit — but the style is the new `barrage` (a
+projectile style at 30 m/s; `ORIGIN_PULSE` holds the dials) and the wind-up grew from 0.5 to 0.6 s so the crescent
+has time to read. **Charge** (`MoveFx`, the charge loop; `MoveSystem.charges()` now reports where a wind-up is
+aimed): `ORBS` 7 spheres of `ORB_MULT` 0.19 × size radius wink into being one after another in a crescent of
+`CRESCENT_R_MULT` 0.5 × size before the mouth, `ARC` 137° wide and bowed toward the target, each swelling from
+nothing as a flash of water is drawn into it, with streaks spiralling into the crescent. **Flight**: the lead orb
+is the shot (the projectile); every orb behind it waits in its slot until the lead has pulled `GAP` 3.2 m ahead of
+it, then fires down the same line, drifting `SPREAD` 1 m to alternate sides. **Strike**: the lead lands the hit and
+its splash; `MoveFx` remembers where (`OrbTrack`) and flies the rest in from wherever they were — crescent or line —
+to burst on the same point in turn (`OrbBurst`: a starburst, a flash and a spray hoop over `BURST` 0.42 s each).
+**The orb** (`originOrb`, shader style 34, normal blending): a solid sphere of water with a white-hot heart, a deep
+glassy limb, a hard bright rim, one specular glint and pulses rolling outward from the core — it stays Origin
+Pulse's light blue (`#60a5fa`) with a near-white heart. Seven additive orbs stacked into a white blowout, which is
+why they are drawn as matter. **Sound**: a deep hum gathers over the charge, then seven soft thumps leave one after
+another. The Move Dojo shows it: pick Kyogre and cast Origin Pulse at the dummy.

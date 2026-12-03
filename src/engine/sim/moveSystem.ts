@@ -51,6 +51,7 @@ export interface Projectile {
 }
 
 interface PendingCast { at: number; casterId: number; moveId: string; target: MoveTarget; slot: number }
+export interface Charge { casterId: number; moveId: string; color: string; progress: number; tx?: number; ty?: number; tz?: number }
 /** A wing-first dive in progress (Wing Attack): the caster flies at the target until it connects. */
 interface Dive { casterId: number; moveId: string; target: MoveTarget; t: number; maxT: number }
 /** A Dive in progress (DIVE): the caster is under the water's skin, crossing to its target for `under` seconds. */
@@ -103,7 +104,7 @@ export interface CombatHost {
 
 const PROJECTILE_SPEED = 18;
 /** Canonical pacing: beams snap across the reef, streams surge, lobbed globs arc slower. */
-const STYLE_SPEED: Record<string, number> = { beam: 34, jet: 24, darts: 26, bubbles: 14, ring: 16, crescent: 21, ink: 13, motes: 14, wind: 16 };
+const STYLE_SPEED: Record<string, number> = { beam: 34, jet: 24, darts: 26, bubbles: 14, ring: 16, crescent: 21, ink: 13, motes: 14, wind: 16, barrage: 30 };
 const HOMING_RATE = 2.6; // rad/s steering toward the target
 const MELEE_WINDUP = 0.35;
 /** Default wind-up before a move leaves the caster — long enough that the rear-back
@@ -159,13 +160,14 @@ export class MoveSystem {
     return null;
   }
 
-  /** Live wind-ups for the renderer (charge glow / build-up at the caster). */
-  charges(): { casterId: number; moveId: string; color: string; progress: number }[] {
-    const out: { casterId: number; moveId: string; color: string; progress: number }[] = [];
+  /** Live wind-ups for the renderer (charge glow / build-up at the caster), with where the cast is aimed when known. */
+  charges(): Charge[] {
+    const out: Charge[] = [];
     for (const p of this.pending) {
       const m = getMove(p.moveId);
       const total = m.chargeTime ?? 0.2;
-      out.push({ casterId: p.casterId, moveId: p.moveId, color: m.color, progress: Math.min(1, Math.max(0, 1 - (p.at - this.host.time) / total)) });
+      const tp = this.targetPos(p.target);
+      out.push({ casterId: p.casterId, moveId: p.moveId, color: m.color, progress: Math.min(1, Math.max(0, 1 - (p.at - this.host.time) / total)), tx: tp?.x, ty: tp?.y, tz: tp?.z });
     }
     return out;
   }

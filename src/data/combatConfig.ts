@@ -206,6 +206,20 @@ export const DIVE = {
   PLAYER_LIFT: 5,
 };
 
+/**
+ * Origin Pulse (USER RULING 2026-12-03, Kyogre's signature, built from the games' look: a barrage of huge glowing
+ * water orbs): over the move's chargeTime ORBS spheres of ORB_MULT × size radius wink into being one after another
+ * in a crescent of CRESCENT_R_MULT × size bowed toward the target (ARC radians wide), then fire down one line —
+ * the lead orb is the hit, and every orb behind it leaves its slot once the lead has pulled GAP metres ahead,
+ * fanning SPREAD metres to either side. When the lead lands, the rest arrive on its heels and each bursts on the
+ * target in turn: one hit of damage, ORBS splashes of light. Drawn by MoveFx (style 'barrage', shader originOrb).
+ */
+export const ORIGIN_PULSE = {
+  ORBS: 7, GAP: 3.2, SPREAD: 1.0, ORB_MULT: 0.19, CRESCENT_R_MULT: 0.5, ARC: 2.4,
+  /** Each orb's burst on the target lasts this long. */
+  BURST: 0.42,
+};
+
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */
 export const BOSS_FIGHT_SPEED_MULT = 1.5;

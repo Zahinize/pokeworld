@@ -1621,6 +1621,55 @@ for (const levelId of [1, 2]) {
 
 
 // ===================================================================================== Whirlpool
+console.log('\nOrigin Pulse (ORIGIN_PULSE)');
+{
+  const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Kyogre companion fires the barrage at a wild: the wind-up tells the renderer where it is aimed, the shot flies as
+  //    one 'barrage' projectile at the barrage speed, and exactly one hit lands (the trailing orbs are light, not damage)
+  {
+    const gen = generateEcosystem(getLevel(4), 23); const eco = new Ecosystem(gen, hp);
+    const ky0 = eco.addPartner('kyogre', 0);
+    const p = P(ky0.x + 3, ky0.y, ky0.z); // the trainer stands by the companion: a far trainer pulls it (and the shot) 80 m away within the first second
+    const slot = companionMovesFor('kyogre').findIndex((m) => m.id === 'originPulse') as 0 | 1;
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const ky = eco.byId.get(ky0.id)!;
+    prey.x = ky.x + 9; prey.y = ky.y; prey.z = ky.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    ky.mcd[slot] = 0;
+    const cast = eco.moves.cast(ky, slot, { kind: 'entity', id: prey.id });
+    let aimed = false, aimErr = Infinity, styles = new Set<string>(), speed = 0, hits = 0, dmg = 0, tHit = -1;
+    for (let i = 0; i < 60 * 2; i++) {
+      for (const ch of eco.moves.charges()) if (ch.casterId === ky.id && ch.moveId === 'originPulse' && ch.tx !== undefined) { aimed = true; aimErr = Math.min(aimErr, Math.hypot(ch.tx - prey.x, (ch.ty ?? 0) - prey.y, (ch.tz ?? 0) - prey.z)); }
+      for (const pr of eco.moves.projectiles) if (pr.active && pr.casterId === ky.id) { styles.add(pr.style); speed = pr.speed; }
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === ky.id && ev.targetId === prey.id && ev.moveId === 'originPulse') { hits++; dmg += ev.damage; if (tHit < 0) tHit = i / 60; }
+    }
+    const dials = OP.ORBS >= 5 && OP.ORBS <= 9 && OP.GAP > 1 && OP.GAP < 4 && OP.SPREAD >= 0 && OP.SPREAD <= 2 && OP.ORB_MULT > 0.1 && OP.ORB_MULT < 0.35 && OP.ARC > 1 && OP.ARC < 3 && OP.BURST > 0.2 && OP.BURST < 1;
+    if (cast && aimed && aimErr < 1 && styles.size === 1 && styles.has('barrage') && speed === 30 && hits === 1 && dmg > 0 && tHit < 1.2 && dials)
+      ok(`origin pulse: Kyogre's crescent was aimed ${aimErr.toFixed(2)} m off ${prey.species.name} through the wind-up, the barrage flew at ${speed} m/s and landed once for ${dmg} HP at ${tHit.toFixed(2)} s`);
+    else fail(`origin pulse wild: cast ${cast}, aimed ${aimed} (${aimErr.toFixed(2)} m), styles ${[...styles].join('/')}, speed ${speed}, hits ${hits}, dmg ${dmg}, tHit ${tHit}, dials ${dials}`);
+  }
+  // b. the trainer is a target too: a wild Kyogre fires it at the player and exactly one hit lands
+  {
+    const gen = generateEcosystem(getLevel(4), 24); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const ky = eco.spawn({ speciesId: 'kyogre', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 8, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('kyogre').findIndex((m) => m.id === 'originPulse') as 0 | 1;
+    ky.mcd[slot] = 0;
+    const cast = eco.moves.cast(ky, slot, { kind: 'player' });
+    let hit = 0;
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === ky.id && ev.moveId === 'originPulse') hit++; };
+    countHits();
+    for (let i = 0; i < 60 * 2; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    if (cast && hit === 1) ok('origin pulse: a wild Kyogre fired the barrage at the trainer — one hit landed');
+    else fail(`origin pulse trainer: cast ${cast}, hit ${hit}`);
+  }
+}
+
 console.log('\nWhirlpool (WHIRLPOOL)');
 {
   const { WHIRLPOOL: W } = await import('@/data/combatConfig');

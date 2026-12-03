@@ -9,13 +9,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT } from '@/data/combatConfig';
+import { COMBAT, ORIGIN_PULSE } from '@/data/combatConfig';
 import { getMove } from '@/data/moves';
 
 // ------------------------------------------------------------------ per-move visual identity
 
 // Shader style indices (fragment branches)
-const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33 } as const;
+const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33, originOrb: 34 } as const;
 
 export interface MoveVis {
   s: number; w: number; c2: string; blend: 0 | 1; impact: string;
@@ -44,6 +44,8 @@ const STYLE_VIS: Record<string, MoveVis> = {
   dash: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
   // Dive: the water flashes shut over the plunge and the burst (the pools themselves are DiveFx)
   plunge: { s: ST.flash, w: 1.6, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Origin Pulse: a barrage of primordial water orbs (ORIGIN_PULSE) — drawn by its own branch below
+  barrage: { s: ST.originOrb, w: 1.3, c2: '#eaf4ff', blend: 1, impact: 'splash' },
   // sky: the wing dive leaves a wake of speed lines; the gust flies as a whirl of white strands
   swoop: { s: ST.gale, w: 1.0, c2: '#ffffff', blend: 0, impact: 'gale' },
   wind: { s: ST.vortex, w: 1.4, c2: '#ffffff', blend: 0, impact: 'gale' },
@@ -59,7 +61,6 @@ const MOVE_VIS: Record<string, Partial<MoveVis>> = {
   freezeDry: { s: ST.iceBeam, w: 1.3, c2: '#dff4ff', impact: 'ice' },
   auroraBeam: { s: ST.aurora, w: 1.05, impact: 'spark' },
   signalBeam: { s: ST.aurora, w: 1.3, c2: '#f0abfc' },
-  originPulse: { s: ST.iceBeam, w: 2.2, c2: '#bfdbfe', impact: 'splash' },
   hydroPump: { w: 1.3, c2: '#f0f9ff', blend: 1 },
   // Water Gun, per the anime reference: one solid FILLED laminar jet — white-hot core,
   // clean light-blue skin, dead straight (Hydro Pump keeps the churning torrent)
@@ -123,7 +124,7 @@ export function visFor(moveId: string, style: string): MoveVis {
 /** Styles that render as a continuous span from the caster's mouth to the projectile head. */
 const SPAN = new Set<number>([ST.bubbles, ST.jet, ST.iceBeam, ST.aurora, ST.mudRay, ST.lamJet]);
 /** Camera-facing square billboards. */
-const BILLBOARD = new Set<number>([ST.ink, ST.pulse, ST.mud, ST.psy, ST.flash, ST.orb, ST.star, ST.swirl, ST.sound, ST.jaws, ST.shard, ST.vortex, ST.airBlade]);
+const BILLBOARD = new Set<number>([ST.ink, ST.pulse, ST.mud, ST.psy, ST.flash, ST.orb, ST.star, ST.swirl, ST.sound, ST.jaws, ST.shard, ST.vortex, ST.airBlade, ST.originOrb]);
 
 // ------------------------------------------------------------------ the projectile / wave shader
 
@@ -153,7 +154,7 @@ void main(){
     w = c.xyz + sideH * (position.x * aSize) + vec3(0.,1.,0.) * (position.y * aLen);
   } else if (s == 23) { // flat horizontal hoop (Aqua Ring): quad laid in the XZ plane
     w = c.xyz + vec3(position.x * aSize, 0.0, position.y * aSize);
-  } else if (s == 5 || s == 6 || s == 10 || s == 12 || s == 13 || s == 17 || s == 18 || s == 19 || s == 20 || s == 21 || s == 24 || s == 26 || s == 27 || s == 28 || s == 32 || s == 33) { // camera-facing billboard
+  } else if (s == 5 || s == 6 || s == 10 || s == 12 || s == 13 || s == 17 || s == 18 || s == 19 || s == 20 || s == 21 || s == 24 || s == 26 || s == 27 || s == 28 || s == 32 || s == 33 || s == 34) { // camera-facing billboard
     w = c.xyz + camRight * (position.x * aSize) + camUp * (position.y * aSize);
   } else {                  // velocity-oriented ribbon; head-on shots morph to a round bloom
     vec3 axis = normalize(aDir);
@@ -367,6 +368,18 @@ void main(){
     col = mix(vColor, vColor * 0.55, limb * 0.6);                  // deeper blue toward the limb
     col = mix(col, vec3(1.0), cres + glint2);                      // the white crescent
     col = mix(col, vColor, outline * (1.0 - cres));                // rim stays the bubble's own blue
+  } else if (s == 34) { // Origin Pulse orb, per the games: a primordial sphere of water — white-hot heart, deep glassy limb, a hard bright rim, rings pulsing out from the core
+    vec2 p = c * 2.0;
+    float d = length(p);
+    float body = smoothstep(1.0, 0.90, d);                               // hard sphere edge
+    float heart = pow(smoothstep(0.62, 0.0, d), 1.3);                    // the burning core
+    float limb = smoothstep(0.25, 0.92, d);                              // glassy, darker water toward the rim
+    float rim = smoothstep(0.11, 0.0, abs(d - 0.86));                    // bright rim light
+    float ring = 0.5 + 0.5 * sin(d * 16.0 - uTime * 10.0 - vSeed * 25.0); // pulses rolling outward
+    float glint = smoothstep(0.17, 0.0, length(p - vec2(-0.33, 0.36)));  // the one specular glint
+    a = body * (0.72 + heart * 0.28 + ring * 0.08 * (1.0 - limb)) + rim * 0.5 + glint * 0.5; // a solid sphere of water (normal blend)
+    col = mix(vColor * 0.42, vColor, 1.0 - limb * 0.8);                  // deep water at the limb, true blue inside
+    col = mix(col, vColor2, heart * 0.95 + rim * 0.6 + glint * 0.9 + ring * 0.1 * (1.0 - limb));
   } else if (s == 18) { // impact starburst: white petals snapping outward, then gone
     float d = length(c * 2.0);
     float ang = atan(c.y, c.x);
@@ -559,11 +572,31 @@ void main(){
   a *= vAlpha;
   if (a < 0.01) discard;
   // mud / ink are matter, not light: no additive-style brightening, and they build to full opacity
-  bool murky = (s == 1 || s == 5 || s == 10 || s == 12 || s == 15 || s == 16 || s == 17 || s == 21 || s == 22 || s == 25 || s == 26 || s == 27 || s == 29);
+  bool murky = (s == 1 || s == 5 || s == 10 || s == 12 || s == 15 || s == 16 || s == 17 || s == 21 || s == 22 || s == 25 || s == 26 || s == 27 || s == 29 || s == 34);
   gl_FragColor = murky ? vec4(col, min(1.0, a * 1.25)) : vec4(col * (0.72 + a * 0.7), a);
 }`;
 
 const TRAIL = 4; // ghost copies for head-styled projectiles
+
+/** Origin Pulse: where the lead orb was last seen, so the orbs behind it can finish the flight after it lands. */
+interface OrbTrack { x: number; y: number; z: number; dx: number; dy: number; dz: number; vl: number; t: number; S: number; color: string; seed: number; /** where each trailing orb was last drawn (xyz per orb) */ at: number[] }
+/** One trailing orb flying from where it was into the strike point, then bursting there. */
+interface OrbBurst { x: number; y: number; z: number; x0: number; y0: number; z0: number; dx: number; dy: number; dz: number; from: number; arrive: number; S: number; color: string; seed: number }
+/**
+ * Origin Pulse crescent: slot k of n (0 the centre, then alternating right / left outward) on an arc of ARC radians
+ * and radius R about the mouth point (mx,my,mz), bowed toward the facing (fx,fy,fz); writes world xyz into out.
+ */
+function crescentSlot(k: number, n: number, mx: number, my: number, mz: number, fx: number, fy: number, fz: number, R: number, out: number[]) {
+  const sl = Math.hypot(fx, fz) || 1;
+  const sx = fz / sl, sz = -fx / sl;
+  const i = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+  const half = Math.max(1, Math.ceil((n - 1) / 2));
+  const th = (i / half) * (ORIGIN_PULSE.ARC / 2);
+  const s = Math.sin(th), c = Math.cos(th);
+  out[0] = mx + sx * s * R + fx * c * R * 0.35;
+  out[1] = my + fy * c * R * 0.35 + (c - 0.7) * R * 0.3;
+  out[2] = mz + sz * s * R + fz * c * R * 0.35;
+}
 
 function makeLayer(cap: number, blending: THREE.Blending) {
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -587,6 +620,10 @@ export function MoveProjectiles() {
   const m = useMemo(() => new THREE.Matrix4(), []);
   const c1 = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
+  // Origin Pulse bookkeeping: the last seen state of each lead orb (by projectile index), and the orbs still arriving after it
+  const tracks = useMemo(() => new Map<number, OrbTrack>(), []);
+  const bursts = useMemo<OrbBurst[]>(() => [], []);
+  const slot = useMemo(() => [0, 0, 0], []);
 
   useFrame((state) => {
     const eco = session.eco;
@@ -613,11 +650,53 @@ export function MoveProjectiles() {
       // sky birds cast through stand-in entities (SkyCombat): look them up like any caster
       const casterOf = (id: number) => eco.byId.get(id) ?? session.skyCombat?.shimById.get(id);
       // ---- projectiles: span styles stretch mouth→head; head styles fly with ghost trails
-      for (const pr of eco.moves.projectiles) {
+      const now = eco.time;
+      for (let pi = 0; pi < eco.moves.projectiles.length; pi++) {
+        const pr = eco.moves.projectiles[pi];
         if (!pr.active) continue;
         const vis = visFor(pr.moveId, pr.style);
         c1.set(pr.color); c2.set(vis.c2);
         const seed = ((pr.casterId * 13) % 97) / 97;
+        if (vis.s === ST.originOrb) {
+          // Origin Pulse (ORIGIN_PULSE): the lead orb is the shot; the rest of the crescent waits at the mouth and
+          // each orb fires down the same line once the lead has pulled GAP metres ahead of it, fanning out as it goes
+          const OP = ORIGIN_PULSE, n = OP.ORBS;
+          const caster = casterOf(pr.casterId);
+          const size = caster?.species.size ?? 5;
+          const S = size * OP.ORB_MULT * 2;
+          const vl = Math.hypot(pr.vx, pr.vy, pr.vz) || 1;
+          const dx = pr.vx / vl, dy = pr.vy / vl, dz = pr.vz / vl;
+          const grow = Math.min(1, pr.t * 8);
+          const travelled = pr.t * vl;
+          const sl = Math.hypot(dx, dz) || 1;
+          const sxv = dz / sl, szv = -dx / sl;
+          put(1, pr.x, pr.y, pr.z, dx, dy, dz, ST.originOrb, S * grow, S, 1, seed, pr.t);
+          for (let g = 1; g <= 3; g++) { const back = g * 0.04; put(1, pr.x - pr.vx * back, pr.y - pr.vy * back, pr.z - pr.vz * back, dx, dy, dz, ST.originOrb, S * grow * (1 - g * 0.2), S, 0.32 - g * 0.08, seed + g * 0.07, pr.t); }
+          let tr = tracks.get(pi);
+          if (!tr) { tr = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, vl: 1, t: 0, S: 1, color: '', seed: 0, at: new Array<number>(n * 3).fill(NaN) }; tracks.set(pi, tr); }
+          const at = tr.at;
+          if (caster) {
+            const R = size * OP.CRESCENT_R_MULT;
+            const mx = caster.x + dx * size * 0.5, my = caster.y + dy * size * 0.5, mz = caster.z + dz * size * 0.5;
+            for (let k = 1; k < n; k++) {
+              const rel = OP.GAP * k;
+              crescentSlot(k, n, mx, my, mz, dx, dy, dz, R, slot);
+              if (travelled < rel) { put(1, slot[0], slot[1], slot[2], dx, dy, dz, ST.originOrb, S * 0.95, S, 0.95, seed + k * 0.13, pr.t); at[k * 3] = slot[0]; at[k * 3 + 1] = slot[1]; at[k * 3 + 2] = slot[2]; continue; }
+              const blend = Math.min(1, (travelled - rel) / vl / 0.22);
+              const lat = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * OP.SPREAD;
+              const bob = Math.sin(now * 4 + k * 1.7) * 0.15;
+              const back = rel / vl;
+              const tx = pr.x - pr.vx * back + sxv * lat, ty = pr.y - pr.vy * back + bob, tz = pr.z - pr.vz * back + szv * lat;
+              const x = slot[0] + (tx - slot[0]) * blend, y = slot[1] + (ty - slot[1]) * blend, z = slot[2] + (tz - slot[2]) * blend;
+              put(1, x, y, z, dx, dy, dz, ST.originOrb, S * (0.95 - k * 0.03), S, 1, seed + k * 0.13, pr.t);
+              at[k * 3] = x; at[k * 3 + 1] = y; at[k * 3 + 2] = z;
+              put(1, x - dx * S * 0.35, y - dy * S * 0.35, z - dz * S * 0.35, dx, dy, dz, ST.originOrb, S * 0.62, S, 0.28 * blend, seed + k * 0.13 + 0.5, pr.t);
+            }
+          }
+          // remember the lead: when it lands (or dies), the orbs behind it fly on into the same point and burst in turn
+          tr.x = pr.x; tr.y = pr.y; tr.z = pr.z; tr.dx = dx; tr.dy = dy; tr.dz = dz; tr.vl = vl; tr.t = pr.t; tr.S = S; tr.color = pr.color; tr.seed = seed;
+          continue;
+        }
         if (SPAN.has(vis.s)) {
           const caster = casterOf(pr.casterId);
           const ox = caster?.x ?? pr.x - pr.vx * 0.2, oy = caster?.y ?? pr.y, oz = caster?.z ?? pr.z;
@@ -694,6 +773,38 @@ export function MoveProjectiles() {
             }
           }
         }
+      }
+      // ---- Origin Pulse: a lead orb that is gone has landed (or timed out) — the orbs behind it fly on into the same
+      // point and burst there one after another, GAP metres (and the time that takes) apart
+      for (const [pi, tr] of tracks) {
+        const pr = eco.moves.projectiles[pi];
+        if (pr && pr.active && pr.t >= tr.t && visFor(pr.moveId, pr.style).s === ST.originOrb) continue;
+        for (let k = 1; k < ORIGIN_PULSE.ORBS; k++) {
+          // from wherever it was — still waiting in the crescent, or already on the line — into the strike point, keeping the
+          // barrage's rhythm (GAP metres apart) unless it has farther than that to fly
+          const x0 = tr.at[k * 3], y0 = tr.at[k * 3 + 1], z0 = tr.at[k * 3 + 2];
+          if (Number.isNaN(x0)) continue;
+          const dist = Math.max(ORIGIN_PULSE.GAP * k, Math.hypot(tr.x - x0, tr.y - y0, tr.z - z0));
+          bursts.push({ x: tr.x, y: tr.y, z: tr.z, x0, y0, z0, dx: tr.dx, dy: tr.dy, dz: tr.dz, from: now, arrive: now + dist / tr.vl, S: tr.S * (0.95 - k * 0.03), color: tr.color, seed: tr.seed + k * 0.13 });
+        }
+        tracks.delete(pi);
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        c1.set(b.color); c2.set('#eaf4ff');
+        if (now < b.arrive) { // still closing on the point where the lead struck
+          const f = Math.min(1, Math.max(0, (now - b.from) / Math.max(1e-3, b.arrive - b.from)));
+          const ease = f * f * (3 - 2 * f);
+          const x = b.x0 + (b.x - b.x0) * ease, y = b.y0 + (b.y - b.y0) * ease, z = b.z0 + (b.z - b.z0) * ease;
+          put(1, x, y, z, b.dx, b.dy, b.dz, ST.originOrb, b.S, b.S, 1, b.seed, f);
+          put(1, x - b.dx * b.S * 0.35, y - b.dy * b.S * 0.35, z - b.dz * b.S * 0.35, b.dx, b.dy, b.dz, ST.originOrb, b.S * 0.62, b.S, 0.28, b.seed + 0.5, f);
+          continue;
+        }
+        const p = (now - b.arrive) / ORIGIN_PULSE.BURST;
+        if (p >= 1 || now < b.from) { bursts.splice(i, 1); continue; }
+        put(0, b.x, b.y, b.z, 0, 1, 0, ST.star, 0.9 + b.S * 0.5, 1.2, 1, b.seed, p);
+        put(0, b.x, b.y, b.z, 0, 1, 0, ST.flash, b.S * (0.8 + p * 1.6), 1, (1 - p) * 0.8, b.seed + 0.3, p * 0.5);
+        put(0, b.x, b.y + 0.1, b.z, 0, 1, 0, ST.waterRing, b.S * (0.6 + p * 2.4), 1, (1 - p) * 0.85, b.seed + 0.5, p); // spray ring spreading on the water
       }
       // ---- impact punch: every landed move snaps a white starburst + watery swirls
       for (const v of eco.moves.visuals) {
@@ -881,6 +992,32 @@ export function MoveProjectiles() {
             const a2 = time * 2.8 + k * 2.1 + e.phase * 7;
             put(0, e.x + Math.cos(a2) * R * 0.55, e.y + Math.sin(a2 * 1.4 + k) * R * 0.3, e.z + Math.sin(a2) * R * 0.55,
               0, 1, 0, ST.star, 0.3 + ch.progress * 0.25, 0.4, 0.5 + ch.progress * 0.5, k * 0.21 + (e.id % 7) * 0.1, (time * 2 + k * 0.33) % 1);
+          }
+          continue;
+        }
+        if (ch.moveId === 'originPulse') {
+          // Origin Pulse (ORIGIN_PULSE): the orbs wink into being one after another in a crescent before the mouth,
+          // bowed toward the target, each swelling to full size as water is drawn in around it
+          const OP = ORIGIN_PULSE, n = OP.ORBS, size = e.species.size;
+          let fx = ch.tx !== undefined ? ch.tx - e.x : e.facing, fy = ch.ty !== undefined ? ch.ty - e.y : 0, fz = ch.tz !== undefined ? ch.tz - e.z : 0;
+          const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+          const R = size * OP.CRESCENT_R_MULT, S = size * OP.ORB_MULT * 2;
+          const mx = e.x + fx * size * 0.5, my = e.y + fy * size * 0.5, mz = e.z + fz * size * 0.5;
+          c2.set('#eaf4ff');
+          for (let k = 0; k < n; k++) {
+            const pk = Math.min(1, Math.max(0, (ch.progress * 1.25 - k / n) / 0.3)); // one after another, all full by the release
+            if (pk <= 0) continue;
+            const ease = 1 - (1 - pk) * (1 - pk);
+            crescentSlot(k, n, mx, my, mz, fx, fy, fz, R, slot);
+            put(1, slot[0], slot[1], slot[2], fx, fy, fz, ST.originOrb, S * ease, S, ease, (e.id % 11) * 0.09 + k * 0.13, ch.progress);
+            if (pk < 1) put(0, slot[0], slot[1], slot[2], 0, 1, 0, ST.flash, S * (1.6 - ease), 1, (1 - pk) * 0.3, k * 0.21, 0.2); // the water drawing in
+          }
+          // the gathering glow at the mouth, and streaks of water spiralling into the crescent
+          put(0, mx, my, mz, 0, 1, 0, ST.flash, 0.6 + ch.progress * size * 0.3, 1, 0.15 + ch.progress * 0.3, (e.id % 13) * 0.07, 0.2);
+          for (let k = 0; k < 3; k++) {
+            const a2 = time * (3 + k * 0.5) + k * 2.1 + e.phase * 7;
+            const rr = R * (1.6 - ch.progress * 0.7);
+            put(0, mx + Math.cos(a2) * rr, my + Math.sin(a2 * 1.3 + k * 2) * rr * 0.4, mz + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.35 + size * 0.04, 0.5, 0.4 + ch.progress * 0.5, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.33) % 1);
           }
           continue;
         }

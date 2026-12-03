@@ -292,6 +292,12 @@ class AudioManagerImpl {
         this.tone(880, 0.4, 0.12, 'sawtooth', 1500, 0, wind);
         this.noiseBurst(0.35, 0.12, 2600, 1.6, wind); return;
       }
+      case 'originPulse': { // the primordial barrage: a deep hum gathers over the charge, then the orbs leave one after another
+        this.tone(110, 0.6, 0.09, 'sine', 300, 0, 0.02);
+        this.noiseBurst(0.6, 0.05, 900, 1.2, 0.02);
+        for (let k = 0; k < 7; k++) { this.tone(200 - k * 8, 0.16, 0.1, 'triangle', 90, 0, 0.6 + k * 0.107); this.noiseBurst(0.1, 0.06, 1500, 1.3, 0.6 + k * 0.107); } // one thump per orb, GAP / speed apart
+        return;
+      }
       case 'aquaJet': { // 1s of water gathering, then the body FIRES
         this.tone(90, 1.0, 0.1, 'sine', 170, 0, 0.02);
         this.noiseBurst(1.0, 0.1, 480, 0.7, 0.02);

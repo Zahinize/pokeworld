@@ -11,7 +11,9 @@ export type MoveStyle =
   // sky moves: a wing-first dive strike, and a travelling whirl of wind
   | 'swoop' | 'wind'
   // Dive: the caster vanishes into a pool and bursts up beneath the target (the dials live in DIVE)
-  | 'plunge';
+  | 'plunge'
+  // Origin Pulse: a crescent of huge water orbs fired one after another down one line (the dials live in ORIGIN_PULSE)
+  | 'barrage';
 
 export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push'
   /** Whirlpool: held spinning in a funnel for WHIRLPOOL.TURNS spins, drained once per spin (magnitude/duration unused — the dials live in WHIRLPOOL). */
@@ -111,7 +113,7 @@ export const MOVES: Record<string, MoveConfig> = {
   flail: M({ id: 'flail', type: 'normal', name: 'Flail', desc: 'Thrashes about wildly to strike the foe.', kind: 'damage', category: 'physical', power: 55, cooldown: 5, range: 2.5, style: 'melee', color: '#fecaca' }),
   psychic: M({ id: 'psychic', type: 'psychic', name: 'Psychic', desc: 'Crushes the target with telekinetic force.', kind: 'damage', category: 'special', power: 90, cooldown: 7, range: 12, style: 'burst', color: '#f0abfc' }),
   drainingKiss: M({ id: 'drainingKiss', type: 'fairy', name: 'Draining Kiss', desc: 'A kiss that saps strength from the foe.', kind: 'damage', category: 'special', power: 50, cooldown: 3, range: 8, style: 'motes', color: '#f9a8d4' }),
-  originPulse: M({ id: 'originPulse', type: 'water', name: 'Origin Pulse', desc: 'A charged barrage of primordial water orbs.', kind: 'damage', category: 'special', power: 110, cooldown: 5, range: 14, style: 'beam', color: '#60a5fa', chargeTime: 0.5 }),
+  originPulse: M({ id: 'originPulse', type: 'water', name: 'Origin Pulse', desc: 'A charged barrage of primordial water orbs.', kind: 'damage', category: 'special', power: 110, cooldown: 5, range: 14, style: 'barrage', color: '#60a5fa', chargeTime: 0.6 }),
   thunder: M({ id: 'thunder', type: 'electric', name: 'Thunder', desc: 'Calls a massive lightning strike that can stun.', kind: 'damage', category: 'special', power: 110, cooldown: 7, range: 13, style: 'lightning', color: '#fde047', effect: { type: 'stun', magnitude: 1, duration: 1.5, chance: 0.2 } }),
   silverWind: M({ id: 'silverWind', type: 'bug', name: 'Silver Wind', desc: 'A gust of powdery scales carried on the current.', kind: 'damage', category: 'special', power: 60, cooldown: 5, range: 11, style: 'motes', color: '#e2e8f0' }),
   // Canon: "the foe is struck with large, imposing wings spread wide." Per the anime reference
