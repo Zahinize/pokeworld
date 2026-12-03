@@ -222,3 +222,7 @@ export const skyPartnerScale = (size: number) => Math.min(size * SKY.BIRD_RENDER
 
 /** Species that live above the waves (derived flag lives on SpeciesConfig.skyOnly). */
 export const SKY_SPECIES_IDS = ['wingull', 'pelipper', 'ducklett', 'cramorant', 'swanna', 'articuno', 'lugia', 'hooh', 'yveltal'];
+/** The legendaries cross the sky rarely and briefly — their sheets (5–10 MB each) load when one is on its way, not with every level. */
+export const SKY_LEGENDARY_IDS = ['articuno', 'lugia', 'hooh', 'yveltal'];
+/** The everyday sky: small sheets, preloaded with every level. */
+export const SKY_COMMON_SPECIES_IDS = SKY_SPECIES_IDS.filter((id) => !SKY_LEGENDARY_IDS.includes(id));

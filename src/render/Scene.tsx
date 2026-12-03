@@ -1,5 +1,5 @@
 /** The R3F canvas: simulation loop + all render layers. Mounted only while a level is active. */
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { session } from '@/engine/GameSession';
@@ -26,6 +26,7 @@ import { LaserFx } from './fx/LaserFx';
 import { ThrowArc } from './fx/ThrowArc';
 import { CatchConfetti } from './fx/CatchConfetti';
 import { SKY } from '@/data/sky';
+import { usePowerState, batterySaverActive } from './power';
 
 function GameLoop() {
   useFrame((_, dt) => { session.update(dt); }, -1);
@@ -49,31 +50,89 @@ function RendererSetup() {
   return null;
 }
 
-export function resolveQuality(setting: 'auto' | 'high' | 'medium' | 'low', isTouch: boolean): 'high' | 'medium' | 'low' {
+export function resolveQuality(setting: 'auto' | 'high' | 'medium' | 'low', isTouch: boolean, saver = false): 'high' | 'medium' | 'low' {
   if (setting !== 'auto') return setting;
   const cores = navigator.hardwareConcurrency ?? 4;
   const mem = (navigator as any).deviceMemory ?? 8;
-  if (isTouch) return mem >= 6 && cores >= 6 ? 'medium' : 'low';
-  return cores >= 6 ? 'high' : 'medium';
+  const tier = isTouch ? (mem >= 6 && cores >= 6 ? 'medium' : 'low') : cores >= 6 ? 'high' : 'medium';
+  // the battery saver steps Auto down one tier (a chosen tier is the player's call and stays)
+  return saver ? (tier === 'high' ? 'medium' : 'low') : tier;
+}
+
+/** The most pixels the game renders per CSS pixel: 1.5 is where retina text and pixel art stop gaining, at 56% of the dpr-2 pixel count. */
+export const DPR_MAX = 1.5;
+/** Resolution steps AdaptiveDpr walks down and back up. */
+const DPR_STEPS = [1, 1.25, DPR_MAX];
+/** Frame times that mark a struggling / comfortable renderer (averaged over a second). */
+const SLOW_FRAME = 1 / 45, FAST_FRAME = 1 / 58;
+
+/**
+ * Walks the render resolution down a step after two slow seconds and back up after six comfortable
+ * ones — so a hot or throttled GPU (or a battery one) sheds pixels instead of frames. Safari has no
+ * battery API, so this is the one adaptation every browser gets.
+ */
+function AdaptiveDpr({ max }: { max: number }) {
+  const setDpr = useThree((s) => s.setDpr);
+  const r = useRef({ acc: 0, n: 0, slow: 0, fast: 0, cur: max });
+  useEffect(() => { r.current.cur = max; r.current.slow = r.current.fast = 0; setDpr(max); }, [max, setDpr]);
+  useFrame((_, dt) => {
+    const s = r.current;
+    s.acc += Math.min(dt, 0.1); s.n++;
+    if (s.acc < 1) return;
+    const avg = s.acc / s.n; s.acc = 0; s.n = 0;
+    if (avg > SLOW_FRAME) { s.slow++; s.fast = 0; } else if (avg < FAST_FRAME) { s.fast++; s.slow = 0; } else { s.slow = 0; s.fast = 0; }
+    const steps = DPR_STEPS.filter((d) => d <= max);
+    let i = steps.indexOf(s.cur); if (i < 0) i = steps.length - 1;
+    if (s.slow >= 2 && i > 0) { i--; s.slow = 0; } else if (s.fast >= 6 && i < steps.length - 1) { i++; s.fast = 0; } else return;
+    s.cur = steps[i]; setDpr(s.cur);
+  });
+  return null;
+}
+
+/**
+ * Battery saver's frame cap: the canvas renders on demand and this asks for a frame every 1/fps.
+ * The simulation keeps its own pace — GameLoop steps it by the real time between frames.
+ */
+function FrameCap({ fps }: { fps: number | null }) {
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!fps) { setFrameloop('always'); return; }
+    setFrameloop('demand');
+    let raf = 0, last = 0;
+    const minGap = 1000 / fps - 2;
+    const tick = (t: number) => { raf = requestAnimationFrame(tick); if (t - last < minGap) return; last = t; invalidate(); };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); setFrameloop('always'); };
+  }, [fps, setFrameloop, invalidate]);
+  return null;
 }
 
 export function Scene() {
   const qualitySetting = useStore((s) => s.save.settings.quality);
+  const saverSetting = useStore((s) => s.save.settings.batterySaver);
   const isTouch = useStore((s) => s.isTouch);
-  const q = useMemo(() => QUALITY[resolveQuality(qualitySetting, isTouch)], [qualitySetting, isTouch]);
-  const dpr: [number, number] = isTouch ? [1, 1.5] : [1, 2];
+  const saver = batterySaverActive(saverSetting, usePowerState());
+  const tier = resolveQuality(qualitySetting, isTouch, saver);
+  const q = useMemo(() => QUALITY[tier], [tier]);
+  // Pixels are the GPU's main cost (and the framebuffer's memory): never above DPR_MAX, 1× on battery saver,
+  // and AdaptiveDpr walks it down further when frames run long. Multisampling only smooths geometry edges
+  // (sprites are textured quads), and at 1.5× those are already fine — so it stays on for 1× displays only,
+  // where it costs a quarter of what it did on a retina framebuffer at 2×.
+  const dprMax = saver ? 1 : DPR_MAX;
+  const msaa = !isTouch && !saver && (typeof window === 'undefined' || window.devicePixelRatio <= 1);
   useEffect(() => () => bindTextureUploader(null), []);   // the renderer dies with this component
   return (
     <Canvas
       className="game-canvas"
-      dpr={dpr}
+      dpr={dprMax}
       // far 640: the horizon islands span ~270-440m from world center, so a player at the
       // opposite edge of the bounds sees their far slopes at up to ~590m — a 420m far plane
       // sliced them apart as you swam away (the "white overlay" playtest bug). Underwater
       // fog hides everything long before this, so the only cost is a hair of depth precision.
       camera={{ fov: 70, near: 0.1, far: 640, position: [0, -14, 0] }}
-      gl={{ antialias: !isTouch, powerPreference: 'high-performance', alpha: false, stencil: false }}
-      performance={{ min: 0.6 }}
+      // high-performance asks a dual-GPU laptop for its discrete chip, the single costliest thing for its battery
+      gl={{ antialias: msaa, powerPreference: saver ? 'low-power' : 'high-performance', alpha: false, stencil: false }}
       frameloop="always"
       onCreated={({ gl }) => {
         gl.setClearColor('#0b3d66');
@@ -83,6 +142,8 @@ export function Scene() {
       }}
     >
       <RendererSetup />
+      <AdaptiveDpr max={dprMax} />
+      <FrameCap fps={saver ? 30 : null} />
       <GameLoop />
       <FpsMeter />
       <SceneLighting />
@@ -98,7 +159,7 @@ export function Scene() {
         {/* USER RULING 2026-11-22: a third of the bubbles on phones and tablets — the full cloud hid the reef and the sky there */}
         <Particles count={Math.round(q.particles * (isTouch ? 0.07 : 0.22))} bubbles />
         <Surface />
-        <SkyWorld clouds={SKY.CLOUDS[resolveQuality(qualitySetting, isTouch)] ?? 3} />
+        <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} />
         <SkyLifeLayer />
         <FeedCrumbs />
         <BerryLayer />
@@ -117,7 +178,7 @@ export function Scene() {
         <CatchConfetti />
         <MoveProjectiles />
         <MoveMotes />
-        <MoveLights count={resolveQuality(qualitySetting, isTouch) === 'high' ? 4 : resolveQuality(qualitySetting, isTouch) === 'medium' ? 2 : 0} />
+        <MoveLights count={tier === 'high' ? 4 : tier === 'medium' ? 2 : 0} />
         <DamageNumbers />
       </Suspense>
       <CameraRig />

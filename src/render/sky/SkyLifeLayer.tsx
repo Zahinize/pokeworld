@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { getSpecies } from '@/data/species';
 import { SKY } from '@/data/sky';
-import { sheetKey } from '../pokemon/sprites';
+import { sheetKey, SHEET_GLSL, sheetUniforms } from '../pokemon/sprites';
 import type { SpriteSheet } from '../pokemon/sprites';
 
 // ------------------------------------------------------------------ bird sprites
@@ -43,15 +43,14 @@ void main() {
   vAlpha = aAlpha;
 }`;
 
-const FRAG = /* glsl */ `
-uniform sampler2D uMap;
+const FRAG = SHEET_GLSL + /* glsl */ `
 uniform vec3 uFogColor, uWaterFogColor;
 uniform float uFogDensity, uWaterFogDensity;
 uniform float uLight;
 varying vec2 vUv;
 varying float vAlpha, vDepth, vWorldY;
 void main() {
-  vec4 tex = texture2D(uMap, vUv);
+  vec4 tex = sampleSheet(vUv);
   if (tex.a < 0.45) discard;
   vec3 col = tex.rgb * uLight;
   // aerial perspective: only genuinely DISTANT birds melt into the horizon haze —
@@ -89,7 +88,7 @@ function makeBatch(sheet: SpriteSheet, capacity: number): Batch {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide,
     uniforms: {
-      uMap: { value: sheet.texture }, uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
+      ...sheetUniforms(sheet), uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
       uCols: { value: sheet.cols }, uRows: { value: sheet.rows }, uAspect: { value: sheet.aspect },
       uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0.001 }, uWaterFogColor: { value: new THREE.Color() }, uWaterFogDensity: { value: 0.02 }, uLight: { value: 1 },
     },

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE } from '@/data/combatConfig';
-import { sheetKey } from './sprites';
+import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
 import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
@@ -52,8 +52,7 @@ void main() {
   vAlpha = aAlpha; vFlash = aFlash; vGlow = aGlow; vStatus = aStatus;
 }`;
 
-const FRAG = /* glsl */ `
-uniform sampler2D uMap;
+const FRAG = SHEET_GLSL + /* glsl */ `
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform float uLight;
@@ -61,7 +60,7 @@ uniform float uTime;
 varying vec2 vUv;
 varying float vAlpha, vFlash, vGlow, vDepth, vWorldY, vStatus;
 void main() {
-  vec4 tex = texture2D(uMap, vUv);
+  vec4 tex = sampleSheet(vUv);
   if (tex.a < 0.45) discard;
   vec3 col = tex.rgb;
   // 4 = a dormant boss: a black silhouette wrapped in a slow violet-black glow — its colours are
@@ -290,7 +289,7 @@ function makeBatch(sheet: SpriteSheet, capacity: number): SpeciesBatch {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide,
     uniforms: {
-      uMap: { value: sheet.texture }, uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
+      ...sheetUniforms(sheet), uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
       uCols: { value: sheet.cols }, uRows: { value: sheet.rows }, uAspect: { value: sheet.aspect },
       uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0.02 }, uLight: { value: 1 },
     },

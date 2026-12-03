@@ -23,7 +23,7 @@ import { BERRIES, BERRY_KEYS, berrySetKindFor, type BerryId } from '@/data/berri
 import { ChestSystem } from './sim/chest';
 import { CHEST, CHEST_ICONS, LOOT, LOOT_KEYS, LOOT_ORDER, laserFraction, restockFor, type LootId } from '@/data/chest';
 import { maxHpOf, combatStatsOf, preloadSpeciesData } from '@/pokeapi/client';
-import { preloadSprites, disposeSheetsExcept, loadSpriteSheet, sheetKey, type SpriteSheet } from '@/render/pokemon/sprites';
+import { preloadSprites, disposeSheetsExcept, loadSpriteSheet, releaseSheet, sheetKey, type SpriteSheet } from '@/render/pokemon/sprites';
 import { useStore, type Toast, type RunResult } from '@/state/store';
 import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
@@ -40,7 +40,7 @@ import { isDiving, type Entity } from './ai/types';
 import { len3 } from './ai/steering';
 import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persistence';
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
-import { SKY, SKY_SPECIES_IDS } from '@/data/sky';
+import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 
 /** Exit pointer lock if held (desktop). Safe to call anywhere. */
 function releasePointer() {
@@ -214,24 +214,28 @@ export class GameSession {
     this.seed = seed ?? randomSeed();
     this.prepareProgress = 0;
     this.gen = generateEcosystem(this.level, this.seed);
-    // Preload everything this level can show — including boss species, which spawn later via spawnBoss
+    // Species data (HP, stats) for everything this level can show — including the bosses, which spawn later via spawnBoss
     const ids = Array.from(new Set([
       ...this.gen.spawns.map((s) => s.speciesId),
       ...(this.level.bossPhases ?? []).flatMap((ph) => ph.bosses),
       ...SKY_SPECIES_IDS, // the world above the waves is part of every level
     ]));
+    // Sprite sheets only for what the reef shows from the start. The bosses (5–9 MB each) load when their wave
+    // rises and the sky legendaries when one is on its way (ensureSheets) — holding every late arrival from
+    // the first second was a third of the sprite memory of a dive.
+    const spriteIds = Array.from(new Set([...this.gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS]));
     // Release the previous dive's sheets (and any party/shiny variants) before decoding new ones —
     // otherwise the sprite cache grows across levels until it holds the entire roster.
-    const keep = new Set<string>(ids);
+    const keep = new Set<string>(spriteIds);
     for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
     disposeSheetsExcept(keep);
     for (const k of [...this.sheets.keys()]) if (!keep.has(k)) this.sheets.delete(k);
     // Also preload the full roster's HP quietly (cheap, cached) so reinforcements/respawns are instant
     let hpDone = 0, spDone = 0;
-    const prog = () => { this.prepareProgress = (hpDone / ids.length) * 0.3 + (spDone / ids.length) * 0.7; this.emit(); };
+    const prog = () => { this.prepareProgress = (hpDone / ids.length) * 0.3 + (spDone / spriteIds.length) * 0.7; this.emit(); };
     await Promise.all([
       preloadSpeciesData(ids, (d) => { hpDone = d; prog(); }),
-      preloadSprites(ids, (d) => { spDone = d; prog(); }).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
+      preloadSprites(spriteIds, (d) => { spDone = d; prog(); }).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
     ]);
     // the Lapras ferry sails AWAY from the trainer, so it needs its back sheet like a companion does
     if (ids.includes('lapras') && !this.sheets.has(sheetKey('lapras', 'back'))) loadSpriteSheet('lapras', 'back').then((sh) => this.sheets.set(sheetKey('lapras', 'back'), sh));
@@ -464,13 +468,14 @@ export class GameSession {
       this.seed = randomSeed();
       const gen = generateEcosystem(this.level, this.seed);
       const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS]));
-      const keep = new Set<string>(ids);
+      const spriteIds = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS])); // a legendary's sheet loads if one crosses
+      const keep = new Set<string>(spriteIds);
       for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
       disposeSheetsExcept(keep);
       for (const k of [...this.sheets.keys()]) if (!keep.has(k)) this.sheets.delete(k);
       await Promise.all([
         preloadSpeciesData(ids),
-        preloadSprites(ids).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
+        preloadSprites(spriteIds).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
       ]);
       if (!this.demo) return; // the player headed into a real dive while we loaded
       this.gen = gen;
@@ -657,8 +662,29 @@ export class GameSession {
     }
     eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, lureActive: false }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    this.ensureSheets(dt);
     // a display, not a play session: drain and discard everything
     eco.drainEvents(); this.sky?.drainEvents(); this.balls.drainEvents();
+  }
+
+  private sheetTick = 0;
+  /**
+   * Once a second: every Pokémon alive in the reef or the sky has its sheet loading or loaded. Sheets are
+   * loaded on demand now — bosses when their wave rises, legendaries when one crosses, species a resume
+   * brought back — so this is what keeps a late arrival from swimming invisible (the renderer skips a
+   * species whose sheet is missing; `loadSpriteSheet` is a cache hit once a load is under way).
+   */
+  private ensureSheets(dt: number) {
+    this.sheetTick -= dt;
+    if (this.sheetTick > 0) return;
+    this.sheetTick = 1;
+    const want = (id: string, variant: 'front' | 'shiny') => {
+      const key = sheetKey(id, variant);
+      if (this.sheets.has(key) || !SPECIES[id]) return;
+      loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
+    };
+    if (this.eco) for (const e of this.eco.alive) { want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny'); }
+    if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
   }
 
   /** Fire whatever is in hand along `dir`: Poké Balls by hand (at `power`), the chest's Ball Launcher, or the Catch Laser. */
@@ -1499,6 +1525,7 @@ export class GameSession {
     const eco = this.eco!;
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
+    this.ensureSheets(dt);
     // Player HP: recovery countdown, post-respawn calm, regen
     if (this.recoveringT > 0) {
       this.recoveringT -= dt;
@@ -2289,7 +2316,12 @@ export class GameSession {
           store.pushToast({ kind: 'event', title: `A wild ${sp.name} crosses the sky!`, body: "Surface and look up — it won't stay long…", speciesId: sp.id, ttl: 6 });
           break;
         }
-        case 'legendaryVanish': break;
+        case 'legendaryVanish': {
+          // its sheet (5–10 MB) goes with it — unless it is also a mount or a party member of yours
+          const id = ev.speciesId;
+          if (this.ride !== id && !this.party.some((t) => baseSpeciesId(t) === id)) { releaseSheet(id); this.sheets.delete(id); }
+          break;
+        }
         case 'dive': {
           // a sea bird crashes through the surface after prey — splash, panic in the shallows,
           // and sometimes it actually comes up with breakfast

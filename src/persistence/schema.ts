@@ -74,6 +74,8 @@ export interface Settings {
   sensitivity: number;
   invertY: boolean;
   quality: 'auto' | 'high' | 'medium' | 'low';
+  /** Battery saver: render at 1× resolution, 30 fps and a lighter reef. Auto = when discharging at or under 30%. */
+  batterySaver: 'auto' | 'on' | 'off';
   showHints: boolean;
   reducedMotion: boolean;
   /** Collapse the in-game mission panel to a mini pill. */
@@ -123,7 +125,7 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   // New trainers see the reef at its best — 'auto' stays available as an explicit downgrade path.
-  audioEnabled: true, volume: 0.8, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
+  audioEnabled: true, volume: 0.8, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
 };
 
 export function createNewSave(): SaveData {
