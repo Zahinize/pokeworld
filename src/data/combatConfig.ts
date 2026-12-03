@@ -220,6 +220,22 @@ export const ORIGIN_PULSE = {
   BURST: 0.42,
 };
 
+/**
+ * Water Spout (USER RULING 2026-12-03, Wailord's signature, built from canon: the games' animation and the Hoenn-era anime
+ * show a towering geyser erupting from Wailord's back and coming down on the foe; its Pokédex entries have it breathing
+ * through nostrils it raises above the sea; and the move's own rule is that its power follows the user's HP — 150 at full,
+ * fading as it is worn down). On release a column erupts from the blowhole (BACK_MULT × size above the body) and climbs to
+ * the surface at RISE_SPEED m/s (RISE seconds, clamped), breaks the swell into spreading rings over the target, and comes
+ * back down as a cone of rain at FALL_SPEED m/s (FALL seconds, clamped) centred on the target's LIVE position — the strike
+ * lands when the rain does, wherever the target swam to. The column holds through the fall and collapses over LINGER s.
+ * The column's width and the rain's density follow the same HP share as the damage.
+ */
+export const WATER_SPOUT = {
+  BACK_MULT: 0.32, RISE_SPEED: 40, RISE: [0.25, 0.5] as const, FALL_SPEED: 30, FALL: [0.3, 0.6] as const, LINGER: 0.45,
+  /** Rain cone radius on the target: this × the target's size, plus a metre. */
+  RAIN_R_MULT: 0.9,
+};
+
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge
  *  alike (never while dormant in its lair). The charge telegraph is unchanged, so the warning stays fair. */
 export const BOSS_FIGHT_SPEED_MULT = 1.5;

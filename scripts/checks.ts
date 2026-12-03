@@ -159,6 +159,18 @@ console.log('Shiny sprites');
   if (!bad) ok(`${shinyAble.size} shiny-capable species all have shiny front + back sheets`);
 }
 
+console.log('Water Spout');
+{
+  const { WATER_SPOUT: WS } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.waterSpout;
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('waterSpout')).map(([id]) => id);
+  const dials = WS.BACK_MULT > 0 && WS.BACK_MULT < 0.6 && WS.RISE_SPEED > 10 && WS.FALL_SPEED > 10 && WS.RISE[0] > 0 && WS.RISE[0] <= WS.RISE[1] && WS.RISE[1] <= 1 && WS.FALL[0] > 0 && WS.FALL[0] <= WS.FALL[1] && WS.FALL[1] <= 1 && WS.LINGER > 0 && WS.LINGER < 1.5 && WS.RAIN_R_MULT > 0 && WS.RAIN_R_MULT < 2;
+  if (mv && mv.kind === 'damage' && mv.category === 'special' && mv.style === 'spout' && mv.hpScaled === true && mv.power === 150 && (mv.chargeTime ?? 0) >= 0.4 && carriers.length === 1 && carriers[0] === 'wailord' && dials)
+    ok(`water spout: Wailord's alone — a 'spout' of canon power ${mv.power} × HP share, rising at ${WS.RISE_SPEED} m/s and raining down at ${WS.FALL_SPEED} m/s`);
+  else fail(`water spout: move ${!!mv}, style ${mv?.style}, hpScaled ${mv?.hpScaled}, power ${mv?.power}, carriers ${carriers.join(',')}, dials ${dials}`);
+}
+
 console.log('Origin Pulse');
 {
   const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');

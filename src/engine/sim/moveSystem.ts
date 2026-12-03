@@ -25,7 +25,7 @@ export function kitOf(e: Entity): [MC, MC] {
   if (e.kitOverride) return [getMove(e.kitOverride[0]), getMove(e.kitOverride[1])];
   return movesFor(e.species.id);
 }
-import { COMBAT, WHIRLPOOL, DIVE } from '@/data/combatConfig';
+import { COMBAT, WHIRLPOOL, DIVE, WATER_SPOUT } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { computeDamage } from './combat';
@@ -51,6 +51,9 @@ export interface Projectile {
 }
 
 interface PendingCast { at: number; casterId: number; moveId: string; target: MoveTarget; slot: number }
+/** A Water Spout (WATER_SPOUT) in the air: the column rose from the caster's back at (x, y0, z) to the surface `top` over `rise` s,
+ *  and the rain comes down on the target over `fall` s — the strike lands when it does. `hpK` is the caster's HP share at the cast. */
+export interface Spout { casterId: number; moveId: string; target: MoveTarget; t: number; rise: number; fall: number; x: number; y0: number; z: number; top: number; hpK: number; hit: boolean }
 export interface Charge { casterId: number; moveId: string; color: string; progress: number; tx?: number; ty?: number; tz?: number }
 /** A wing-first dive in progress (Wing Attack): the caster flies at the target until it connects. */
 interface Dive { casterId: number; moveId: string; target: MoveTarget; t: number; maxT: number }
@@ -142,6 +145,8 @@ export class MoveSystem {
   private pending: PendingCast[] = [];
   private dives: Dive[] = [];
   private plunges: Plunge[] = [];
+  /** Live Water Spouts, for the renderer (column, surface rings, rain). */
+  spouts: Spout[] = [];
   private host: CombatHost;
 
   setTime(t: number) { this.host.time = t; }
@@ -250,6 +255,11 @@ export class MoveSystem {
         if (d <= effectiveRange(caster, move) * 1.5 + caster.species.size) this.startPlunge(caster, p.target, move, d);
         continue;
       }
+      if (move.style === 'spout') {
+        // Water Spout: the column erupts from the caster's back, and the strike lands when the rain comes down on the target (below)
+        if (d <= effectiveRange(caster, move) * 1.5 + caster.species.size) this.startSpout(caster, p.target, move);
+        continue;
+      }
       if (INSTANT_STYLES.has(move.style)) {
         // instant strike if still in reach (generous 1.5×; dashes carry the caster forward visually via AI)
         if (d <= effectiveRange(caster, move) * 1.5 + caster.species.size) {
@@ -312,6 +322,7 @@ export class MoveSystem {
       }
     }
     this.updatePlunges(dt);
+    this.updateSpouts(dt);
     // Fly projectiles
     for (const pr of this.projectiles) {
       if (!pr.active) continue;
@@ -349,6 +360,37 @@ export class MoveSystem {
 
   /** Dive (DIVE), the plunge: the entry pool opens where the caster is and the dive's clock starts — DOWN s sinking through it,
    *  `under` s crossing (the distance at SPEED, never past UNDER_MAX), UP s bursting out beneath the target. */
+  private startSpout(caster: Entity, target: MoveTarget, move: MoveConfig) {
+    const W = WATER_SPOUT;
+    const tp = this.targetPos(target);
+    const y0 = caster.y + caster.species.size * caster.scaleMul * W.BACK_MULT;
+    const top = GAME.SURFACE_Y;
+    const rise = Math.min(W.RISE[1], Math.max(W.RISE[0], (top - y0) / W.RISE_SPEED));
+    const fall = Math.min(W.FALL[1], Math.max(W.FALL[0], (top - (tp?.y ?? y0)) / W.FALL_SPEED));
+    this.pushVisual('impact', move, caster.x, y0, caster.z, caster.x, y0, caster.z, 0.5); // the eruption at the blowhole
+    this.spouts.push({ casterId: caster.id, moveId: move.id, target, t: 0, rise, fall, x: caster.x, y0, z: caster.z, top, hpK: caster.hp / Math.max(1, caster.maxHp), hit: false });
+  }
+
+  /** Water Spout (WATER_SPOUT) in the air: the strike lands when the rain reaches the target — on its live position, so a
+   *  swimming target is still met (as the old instant geyser always was). The record lingers for the column's collapse. */
+  private updateSpouts(dt: number) {
+    for (let i = this.spouts.length - 1; i >= 0; i--) {
+      const sp = this.spouts[i];
+      sp.t += dt;
+      if (!sp.hit && sp.t >= sp.rise + sp.fall) {
+        sp.hit = true;
+        const caster = this.casterOf(sp.casterId);
+        const tp = this.targetPos(sp.target);
+        const move = getMove(sp.moveId);
+        if (caster && caster.state !== 'ko' && caster.state !== 'removed' && caster.state !== 'caught' && tp) {
+          this.pushVisual('impact', move, tp.x, tp.y, tp.z, tp.x, tp.y, tp.z, 0.5);
+          this.applyHit(caster, sp.target, move);
+        }
+      }
+      if (sp.t > sp.rise + sp.fall + WATER_SPOUT.LINGER) this.spouts.splice(i, 1);
+    }
+  }
+
   private startPlunge(caster: Entity, target: MoveTarget, move: MoveConfig, dist: number) {
     const under = Math.min(DIVE.UNDER_MAX, Math.max(0.15, dist / DIVE.SPEED));
     const dv = caster.dive;
@@ -414,7 +456,7 @@ export class MoveSystem {
     }
   }
 
-  private targetPos(t: MoveTarget): Vec3 | null {
+  targetPos(t: MoveTarget): Vec3 | null {
     if (t.kind === 'player') return this.host.player as Vec3;
     if (t.kind === 'sky') {
       const b = this.host.skyBody?.(t.id);
@@ -447,6 +489,8 @@ export class MoveSystem {
   }
 
   private applyHit(caster: Entity, target: MoveTarget, move: MoveConfig) {
+    // canon Water Spout: the listed power is at full HP and falls with the user's HP share
+    if (move.hpScaled) move = { ...move, power: Math.max(1, Math.round(move.power * caster.hp / Math.max(1, caster.maxHp))) };
     if (INSTANT_STYLES.has(move.style)) {
       const tp = this.targetPos(target);
       if (tp) this.pushVisual('impact', move, tp.x, tp.y, tp.z, tp.x, tp.y, tp.z, 0.5);

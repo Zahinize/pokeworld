@@ -152,7 +152,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Dive — D·Ph·80·8s·plunge 11m (was Screech, 2026-12-02) | — |
 | Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
-| Wailord | Water Spout — D·Sp·110·7s·12m radial geyser (0.5s charge) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
 | Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
@@ -1018,9 +1018,11 @@ before the blast.
 
 ## Origin Pulse (USER RULING 2026-12-03)
 
-Kyogre's signature, the first of the four boss signatures to get a look of its own (the others — Wailord's Water
-Spout, Dondozo's and Basculegion's Wave Crash — are still drawn by the generic styles). It shipped as the Ice Beam
-shader widened and tinted blue; now it is what the games show: **a barrage of huge glowing water orbs.** Mechanics
+Kyogre's signature, the first of the four boss signatures to get a look of its own (Dondozo's and Basculegion's Wave
+Crash are still drawn by the generic styles). **Canon**: ORAS introduced it as Kyogre's move — "countless beams of
+light that glow a deep and brilliant blue" — and its battle animation is a volley of glowing blue spheres loosed from
+before Kyogre's mouth; that volley is what this is. It shipped as the Ice Beam shader widened and tinted blue; now it
+is **a barrage of huge glowing water orbs.** Mechanics
 are unchanged — water, special, power 110, 14 m, 5 s cooldown, one hit — but the style is the new `barrage` (a
 projectile style at 30 m/s; `ORIGIN_PULSE` holds the dials) and the wind-up grew from 0.5 to 0.6 s so the crescent
 has time to read. **Charge** (`MoveFx`, the charge loop; `MoveSystem.charges()` now reports where a wind-up is
@@ -1036,3 +1038,28 @@ glassy limb, a hard bright rim, one specular glint and pulses rolling outward fr
 Pulse's light blue (`#60a5fa`) with a near-white heart. Seven additive orbs stacked into a white blowout, which is
 why they are drawn as matter. **Sound**: a deep hum gathers over the charge, then seven soft thumps leave one after
 another. The Move Dojo shows it: pick Kyogre and cast Origin Pulse at the dummy.
+
+## Water Spout (USER RULING 2026-12-03)
+
+Wailord's signature, built from canon (USER RULING 2026-12-03: signature moves are built from Pokémon lore and anime
+references). **Sources**: the games' animation (Gen III onward) and the Hoenn-era anime both show Water Spout as a
+towering geyser erupting from Wailord's back and crashing down on the foe; Wailord's Pokédex entries have it breathing
+through nostrils it raises above the sea (Ruby) — the blowhole is where the spout comes from; and the move's own rule
+in every game is that **its power follows the user's HP — 150 at full HP, fading as it is worn down.** It shipped as
+the generic `geyser` style (a column under the target, instant hit, flat power 110). Now: **mechanics** — style
+`spout` (`WATER_SPOUT` holds the dials), power 150 × the caster's HP share (`MoveConfig.hpScaled`, applied in
+`applyHit`; every boss move already sits on the per-hit clamp, so the trainer's numbers barely move — the scaling is
+felt on companions and as the fight wears on), and the hit is no longer instant: on release a `Spout` record is born
+(`MoveSystem.startSpout`), the column climbs from the back (`BACK_MULT` 0.32 × size above the body) to the surface at
+`RISE_SPEED` 40 m/s (`RISE` 0.25–0.5 s), the rain comes down at `FALL_SPEED` 30 m/s (`FALL` 0.3–0.6 s), and
+`updateSpouts` lands the strike when the rain arrives — on the target's **live** position, so a swimming target is
+still met, as the instant geyser always was. The record lingers `LINGER` 0.45 s for the collapse. **Look** (`MoveFx`,
+the spout section, reading `eco.moves.spouts`): the sprite dips nose-down through the wind-up so the back rises
+(`PokemonLayer`); a flash and spray at the blowhole as a tapered plume (its own `spoutCol` shader: soft frothing edges, rush bands,
+flaring toward the surface, revealed bottom-up) climbs to the surface — the foot sits on the back of the sprite the
+player *sees* (`drawnScale`/`drawnCenterY` from `PokemonLayer`: a companion Wailord draws at 2.4 m, not its 9 m sim
+size, so the sim's own `y0` would float metres above it); three rings spread on the swell over the target from the moment the column breaks it; a cone of
+droplets (the `droplet` shader, 8–24 of them) falls from the surface onto the target, narrowing as it comes down,
+`RAIN_R_MULT` 0.9 × the target's size (+1 m) wide at the top. The column's width and the rain's density follow the same
+HP share as the damage, so a worn Wailord visibly spouts thinner. **Sound**: a breath drawn through the charge, the
+eruption, then nine patters of rain. The Move Dojo shows it: pick Wailord and cast Water Spout at the dummy.

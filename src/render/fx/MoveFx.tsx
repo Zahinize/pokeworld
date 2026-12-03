@@ -9,13 +9,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, ORIGIN_PULSE } from '@/data/combatConfig';
+import { COMBAT, ORIGIN_PULSE, WATER_SPOUT } from '@/data/combatConfig';
 import { getMove } from '@/data/moves';
+import { drawnScale, drawnCenterY } from '@/render/pokemon/PokemonLayer';
 
 // ------------------------------------------------------------------ per-move visual identity
 
 // Shader style indices (fragment branches)
-const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33, originOrb: 34 } as const;
+const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33, originOrb: 34, spoutCol: 35 } as const;
 
 export interface MoveVis {
   s: number; w: number; c2: string; blend: 0 | 1; impact: string;
@@ -44,6 +45,8 @@ const STYLE_VIS: Record<string, MoveVis> = {
   dash: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
   // Dive: the water flashes shut over the plunge and the burst (the pools themselves are DiveFx)
   plunge: { s: ST.flash, w: 1.6, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Water Spout: the column, the surface rings and the rain are drawn from the engine's live spouts (WATER_SPOUT) below
+  spout: { s: ST.spoutCol, w: 2.3, c2: '#ffffff', blend: 0, impact: 'splash' },
   // Origin Pulse: a barrage of primordial water orbs (ORIGIN_PULSE) — drawn by its own branch below
   barrage: { s: ST.originOrb, w: 1.3, c2: '#eaf4ff', blend: 1, impact: 'splash' },
   // sky: the wing dive leaves a wake of speed lines; the gust flies as a whirl of white strands
@@ -99,7 +102,6 @@ const MOVE_VIS: Record<string, Partial<MoveVis>> = {
   bite: { w: 1.2, c2: '#fecaca', impact: 'jaws' },
   crunch: { w: 1.5, c2: '#ddd6fe', impact: 'jaws' },
   superFang: { w: 1.4, c2: '#fecaca', impact: 'jaws' },
-  waterSpout: { w: 2.3 },
   drainingKiss: { impact: 'psy' },
   healPulse: { impact: 'heal' },
   aquaRing: { impact: 'heal' },
@@ -149,7 +151,7 @@ void main(){
     vec3 axis = normalize(vec3(aDir.x, 0.001, aDir.z));
     vec3 side = normalize(cross(vec3(0.,1.,0.), axis));
     w = c.xyz + side * (position.x * aLen) + vec3(0.,1.,0.) * (position.y * aSize);
-  } else if (s == 9 || s == 14) { // vertical bolt / geyser column: y spans aLen upward
+  } else if (s == 9 || s == 14 || s == 35) { // vertical bolt / geyser / spout column: y spans aLen upward
     vec3 sideH = normalize(vec3(camRight.x, 0.001, camRight.z));
     w = c.xyz + sideH * (position.x * aSize) + vec3(0.,1.,0.) * (position.y * aLen);
   } else if (s == 23) { // flat horizontal hoop (Aqua Ring): quad laid in the XZ plane
@@ -368,6 +370,21 @@ void main(){
     col = mix(vColor, vColor * 0.55, limb * 0.6);                  // deeper blue toward the limb
     col = mix(col, vec3(1.0), cres + glint2);                      // the white crescent
     col = mix(col, vColor, outline * (1.0 - cres));                // rim stays the bubble's own blue
+  } else if (s == 35) { // Water Spout column, per the games and the anime: a tapered plume racing UP from the blowhole, flaring and frothing toward the surface
+    float hgt = vUv.y;                                                   // 0 foot .. 1 top (column quads: x across, y up)
+    if (hgt > vT * 1.02) discard;
+    float acrossH = abs(c.x) * 2.0;                                      // 0 axis .. 1 the quad's side
+    float flare = 0.42 + 0.58 * smoothstep(0.0, 1.0, hgt);              // narrow at the blowhole, wide at the swell
+    float edge = acrossH / max(flare, 1e-3);
+    float cylc = sqrt(max(0.0, 1.0 - min(1.0, edge * edge)));
+    float rush = 0.72 + 0.28 * sin(hgt * vLen * 2.2 - uTime * 30.0 + sin(c.x * 9.0 + vSeed) * 1.6);  // pulses racing up, broken across the width
+    float fibres = 0.85 + 0.15 * sin(c.x * 30.0 + vSeed * 3.0);                                // faint vertical strands
+    float crown = smoothstep(0.12, 0.0, abs(hgt - vT)) * 1.1;                                  // the frothing head as it climbs
+    float froth = smoothstep(1.0, 0.6, edge) * step(0.001, cylc) * (0.5 + 0.5 * sin(hgt * vLen * 6.0 - uTime * 40.0 + vSeed * 9.0));
+    float foot = smoothstep(0.0, 0.08, hgt);
+    float mouthFade = 1.0 - 0.65 * smoothstep(0.78, 1.0, hgt) * step(0.98, vT);               // once risen, the head dissolves into the swell
+    a = (pow(cylc, 1.5) * rush * fibres * 1.1 + froth * 0.45 + crown) * foot * mouthFade;
+    col = mix(vColor, vColor2, pow(cylc, 2.4) * 0.7 + crown * 0.7 + froth * 0.3);
   } else if (s == 34) { // Origin Pulse orb, per the games: a primordial sphere of water — white-hot heart, deep glassy limb, a hard bright rim, rings pulsing out from the core
     vec2 p = c * 2.0;
     float d = length(p);
@@ -805,6 +822,53 @@ export function MoveProjectiles() {
         put(0, b.x, b.y, b.z, 0, 1, 0, ST.star, 0.9 + b.S * 0.5, 1.2, 1, b.seed, p);
         put(0, b.x, b.y, b.z, 0, 1, 0, ST.flash, b.S * (0.8 + p * 1.6), 1, (1 - p) * 0.8, b.seed + 0.3, p * 0.5);
         put(0, b.x, b.y + 0.1, b.z, 0, 1, 0, ST.waterRing, b.S * (0.6 + p * 2.4), 1, (1 - p) * 0.85, b.seed + 0.5, p); // spray ring spreading on the water
+      }
+      // ---- Water Spout (WATER_SPOUT): the column from the blowhole to the surface, rings spreading where it breaks the
+      // swell over the target, and the rain coming down on the target's live position — all scaled by the caster's HP share
+      for (const sp of eco.moves.spouts) {
+        const WS = WATER_SPOUT, mv = getMove(sp.moveId), vis = visFor(sp.moveId, mv.style);
+        const caster = casterOf(sp.casterId);
+        // the column rises from the back the player SEES: a companion Wailord is drawn far smaller than its 9 m sim size
+        const size = caster ? drawnScale(caster) : 9;
+        const footY = caster ? drawnCenterY(caster) + size * WS.BACK_MULT : sp.y0;
+        const seed = ((sp.casterId * 29) % 97) / 97;
+        const total = sp.rise + sp.fall;
+        const after = Math.max(0, sp.t - total);
+        const colA = after > 0 ? Math.max(0, 1 - after / WS.LINGER) : 1;
+        const up = Math.min(1, sp.t / sp.rise);
+        const top = sp.top + 1.2, hgt = Math.max(2, top - footY);
+        const k = 0.55 + sp.hpK * 0.45; // a worn Wailord spouts thinner, sparser
+        c1.set(mv.color); c2.set(vis.c2);
+        put(0, sp.x, (footY + top) / 2, sp.z, 0, 1, 0, ST.spoutCol, (1.6 + size * 0.2) * k, hgt, colA, seed, up);
+        // the blowhole: a flash and spray at the foot while the column climbs
+        if (sp.t < sp.rise + 0.25) {
+          const fa = 1 - sp.t / (sp.rise + 0.25);
+          put(0, sp.x, footY, sp.z, 0, 1, 0, ST.flash, (1.5 + size * 0.25) * fa + 1, 1, fa, seed, 0.2);
+          for (let q = 0; q < 4; q++) { const a2 = seed * 6.28 + q * 1.57 + sp.t * 3; const r = 0.6 + size * 0.12; put(0, sp.x + Math.cos(a2) * r, footY + 0.4 + sp.t * 2, sp.z + Math.sin(a2) * r, 0, 1, 0, ST.swirl, 0.5 + size * 0.04, 0.6, fa * 0.8, seed + q * 0.2, (sp.t * 2 + q * 0.25) % 1); }
+        }
+        const tp = eco.moves.targetPos(sp.target);
+        if (!tp) continue;
+        const rainR = Math.max(1, (sp.target.kind === 'player' ? 1 : (eco.byId.get((sp.target as { id: number }).id)?.species.size ?? 2)) * WS.RAIN_R_MULT + 1);
+        // the swell: rings spreading on the surface over the target from the moment the column breaks it
+        if (sp.t > sp.rise * 0.85 && after < WS.LINGER) {
+          for (let q = 0; q < 3; q++) {
+            const pk = (((sp.t - sp.rise * 0.85) / 0.9) + q * 0.33) % 1;
+            put(0, tp.x, sp.top - 0.05, tp.z, 0, 1, 0, ST.waterRing, (0.6 + pk * rainR) * 2, 1, (1 - pk) * 0.55 * colA, seed + q * 0.21, pk);
+          }
+        }
+        // the rain: a cone of droplets falling from the surface onto the target, narrowing as it comes down
+        if (sp.t > sp.rise && after < 0.25) {
+          const n = Math.round(8 + 16 * sp.hpK);
+          const h = sp.top - tp.y;
+          for (let q = 0; q < n; q++) {
+            const h1 = ((q * 7919) % 97) / 97, h2 = ((q * 104729 + 13) % 89) / 89;
+            const f = ((sp.t - sp.rise) / sp.fall - q * (0.9 / n)) % 1;
+            if (f < 0) continue;
+            const r = rainR * Math.sqrt(h1) * (1.6 - f);
+            const a2 = h2 * Math.PI * 2 + seed * 6.28;
+            put(1, tp.x + Math.cos(a2) * r, sp.top - f * h, tp.z + Math.sin(a2) * r, 0, -1, 0, ST.droplet, (0.22 + size * 0.02) * k, 0.8 + size * 0.06, 0.95, seed + q * 0.1, f);
+          }
+        }
       }
       // ---- impact punch: every landed move snaps a white starburst + watery swirls
       for (const v of eco.moves.visuals) {

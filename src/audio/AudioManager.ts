@@ -292,6 +292,12 @@ class AudioManagerImpl {
         this.tone(880, 0.4, 0.12, 'sawtooth', 1500, 0, wind);
         this.noiseBurst(0.35, 0.12, 2600, 1.6, wind); return;
       }
+      case 'waterSpout': { // the blowhole draws breath through the charge, the column ERUPTS, then the rain patters down
+        this.noiseBurst(0.5, 0.05, 700, 0.8, 0.02); this.tone(70, 0.5, 0.07, 'sine', 160, 0, 0.02);
+        this.noiseBurst(0.5, 0.3, 1100, 0.7, 0.5); this.tone(140, 0.35, 0.12, 'triangle', 60, 0, 0.5);
+        for (let k = 0; k < 9; k++) this.noiseBurst(0.08, 0.05, 2600 + (k % 3) * 400, 2, 0.95 + k * 0.06);
+        return;
+      }
       case 'originPulse': { // the primordial barrage: a deep hum gathers over the charge, then the orbs leave one after another
         this.tone(110, 0.6, 0.09, 'sine', 300, 0, 0.02);
         this.noiseBurst(0.6, 0.05, 900, 1.2, 0.02);

@@ -160,6 +160,19 @@ const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, 
  * Pure math on (entity, time); null outside a flourishing wind-up. The release whip after
  * castAt is untouched.
  */
+/** The height a Pokémon's sprite is drawn at, in metres. Wilds draw at their species size; the reef giants shrink as
+ *  companions (COMBAT.COMPANION_GIANT_SHRINK) and no companion may draw taller than 2.4 m, so it never walls off the
+ *  view; flyers draw at flock scale. Move effects that have to sit on the sprite (Water Spout's blowhole) use this too. */
+export function drawnScale(e: Entity): number {
+  if (e.role !== 'partner') return e.species.size * e.scaleMul;
+  if (e.species.skyOnly) return skyPartnerScale(e.species.size) * e.scaleMul;
+  return Math.min(e.species.size * e.scaleMul * 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1), 2.4);
+}
+
+/** Where the drawn sprite's centre sits: the sprite is anchored so its foot stays at the entity's foot (y − size/2), so a
+ *  shrunken companion's centre sits below e.y. */
+export function drawnCenterY(e: Entity): number { return e.y + drawnScale(e) * 0.5 - e.species.size * 0.5; }
+
 function flourishPose(e: Entity, now: number, f: number, casting: (id: number) => string | null): FlourishPose | null {
   const fl = CAST_FLOURISH[e.species.id];
   if (!fl || e.castAt <= 0 || now >= e.castAt || now < e.castFrom) return null;
@@ -382,11 +395,8 @@ export function PokemonLayer() {
       facingMemo.set(e.id, f);
       // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
       const fl = flourishPose(e, eco.time, f, castingOf);
-      // the reef giants shrink further as companions so they don't wall off the screen
-      const partnerScale = e.role === 'partner' ? 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1) : 1;
-      let alpha = 1, scale = e.species.size * e.scaleMul * partnerScale, y = e.y;
+      let alpha = 1, scale = drawnScale(e), y = e.y;
       if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
-      if (e.role === 'partner') scale = e.species.skyOnly ? skyPartnerScale(e.species.size) * e.scaleMul : Math.min(scale, 2.4); // no companion may wall off the view; flyers draw at flock scale
       if (e.state === 'ko') { alpha = Math.max(0, 1 - e.animT / 1.4); }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
       else if (e.state === 'captureAttempt') { scale *= 0.96 + Math.sin(e.stateT * 30) * 0.03; }
@@ -446,7 +456,8 @@ export function PokemonLayer() {
       if (e.castAt > 0 && eco.time < e.castAt + 0.3) {
         if (eco.time < e.castAt) {
           const wind = Math.min(1, (eco.time - e.castFrom) / Math.max(e.castAt - e.castFrom, 0.001));
-          castTilt = -f * 0.55 * wind * wind;
+          // Water Spout (WATER_SPOUT): the nose dips through the wind-up so the back and the blowhole rise toward the surface
+          castTilt = castingOf(e.id) === 'waterSpout' ? f * 0.4 * wind : -f * 0.55 * wind * wind;
         } else {
           castTilt = f * 0.6 * (1 - (eco.time - e.castAt) / 0.3);
         }

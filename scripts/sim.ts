@@ -1621,6 +1621,68 @@ for (const levelId of [1, 2]) {
 
 
 // ===================================================================================== Whirlpool
+console.log('\nWater Spout (WATER_SPOUT)');
+{
+  const { WATER_SPOUT: WS } = await import('@/data/combatConfig');
+  const { GAME } = await import('@/data/gameConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Wailord companion spouts at a wild: the column rises from its back to the surface, the strike lands when the rain does
+  //    (rise + fall after the release) on the target's LIVE position — the prey swims 4 m during the fall and is still hit —
+  //    and canon power: at a fifth of its HP the same spout hurts far less
+  {
+    const slot = companionMovesFor('wailord').findIndex((m) => m.id === 'waterSpout') as 0 | 1;
+    let wl!: Entity, prey!: Entity;
+    // a fresh reef per cast: the first spout's victim fights back, and a Wailord at a fifth of its HP would not survive the duel
+    const spoutOnce = (hpShare: number) => {
+      const gen = generateEcosystem(getLevel(4), 25); const eco = new Ecosystem(gen, hp);
+      const wl0 = eco.addPartner('wailord', 0);
+      const p = P(wl0.x + 3, wl0.y, wl0.z);
+      prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      wl = eco.byId.get(wl0.id)!;
+      prey.x = wl.x + 8; prey.y = wl.y; prey.z = wl.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+      wl.hp = Math.round(wl.maxHp * hpShare); wl.mcd[slot] = 0;
+      const cast = eco.moves.cast(wl, slot, { kind: 'entity', id: prey.id });
+      let spout: (typeof eco.moves.spouts)[number] | undefined, released = -1, hits = 0, dmg = 0, tHit = -1, moved = false;
+      for (let i = 0; i < 60 * 3; i++) {
+        eco.update(1 / 60, p, 0);
+        const sp = eco.moves.spouts.find((q) => q.casterId === wl.id);
+        if (sp && !spout) { spout = { ...sp }; released = i; }
+        if (sp && !moved && sp.t > sp.rise) { prey.x += 4; moved = true; } // swims off under the falling rain
+        for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === wl.id && ev.targetId === prey.id && ev.moveId === 'waterSpout') { hits++; dmg += ev.damage; if (tHit < 0) tHit = (i - released) / 60; }
+      }
+      return { cast, spout, hits, dmg, tHit, moved };
+    };
+    const full = spoutOnce(1), worn = spoutOnce(0.2);
+    const sp = full.spout;
+    const geometry = !!sp && sp.top === GAME.SURFACE_Y && sp.y0 > wl.y && sp.rise >= WS.RISE[0] && sp.rise <= WS.RISE[1] && sp.fall >= WS.FALL[0] && sp.fall <= WS.FALL[1];
+    const timing = !!sp && Math.abs(full.tHit - (sp.rise + sp.fall)) < 3 / 60;
+    if (full.cast && worn.cast && geometry && timing && full.hits === 1 && worn.hits === 1 && full.moved && worn.dmg < full.dmg * 0.6)
+      ok(`water spout: the column rose ${(sp!.top - sp!.y0).toFixed(1)} m from Wailord's back to the surface in ${sp!.rise.toFixed(2)} s, the rain came down ${sp!.fall.toFixed(2)} s later on a ${prey.species.name} that had swum 4 m (one hit, ${full.dmg} HP) — and at a fifth of its HP the same spout did ${worn.dmg}`);
+    else fail(`water spout wild: cast ${full.cast}/${worn.cast}, spout ${JSON.stringify(sp)}, geometry ${geometry}, timing ${timing} (tHit ${full.tHit}), hits ${full.hits}/${worn.hits}, dmg ${full.dmg}/${worn.dmg}, moved ${full.moved}`);
+  }
+  // b. the trainer is rained on too: a wild Wailord spouts at the player and exactly one hit lands, when the rain arrives
+  {
+    const gen = generateEcosystem(getLevel(4), 26); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const wl = eco.spawn({ speciesId: 'wailord', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 9, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('wailord').findIndex((m) => m.id === 'waterSpout') as 0 | 1;
+    for (let i = 0; i < 60 * 3 && (eco.moves.charges().some((c) => c.casterId === wl.id) || eco.moves.spouts.some((q) => q.casterId === wl.id)); i++) eco.update(1 / 60, p, 0); // let a cast of its own finish first
+    eco.drainEvents();
+    wl.mcd[slot] = 0;
+    const cast = eco.moves.cast(wl, slot, { kind: 'player' });
+    let hit = 0, early = 0;
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === wl.id && ev.moveId === 'waterSpout') { hit++; const sp = eco.moves.spouts.find((q) => q.casterId === wl.id); if (!sp || sp.t < sp.rise + sp.fall - 1e-6) early++; } };
+    countHits();
+    for (let i = 0; i < 60 * 3; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    if (cast && hit === 1 && early === 0) ok('water spout: a wild Wailord spouted at the trainer — one hit, and only once the rain had come down');
+    else fail(`water spout trainer: cast ${cast}, hit ${hit}, early ${early}`);
+  }
+}
+
 console.log('\nOrigin Pulse (ORIGIN_PULSE)');
 {
   const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');
