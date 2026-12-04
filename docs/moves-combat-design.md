@@ -884,6 +884,21 @@ treasure-chest toast, the swarm warning included) and `hunt` ("X is hunting you!
 it; `store.pushToast` drops any toast without one, so lore events (ferry, Wishiwashi, Mantine, flocks, boss
 flavour, legendaries, restocks, ball catches — the catch card still shows) are silent.
 
+### The boss truce (USER RULING 2026-12-04)
+For an L3/L4 boss fight the wild reef and sky stand down from the TEAM: from the moment a wave rises (`unleashWave`,
+the bosses still dormant in their lair) until it is down, no wild reef or sky Pokémon attacks the trainer or a
+companion. The session sets `eco.truce` / `sky.truce` every frame from `bossPhaseActive`, and the trainer is no
+longer `huntable`, which switches off the posse, predator hunts and bottom-dweller lunges at them. Under the truce,
+besides: a predator's hunt on a companion breaks off (`predatorThink`), proximity hostility (`trainerTooClose`),
+retaliation against the trainer or a companion (`maybeRetaliate`) and breakout ambushes (`startAmbush`) are off, a
+retaliation already under way is dropped at the next think, no wild↔companion duel starts and a running one breaks
+off (`duelWildThink`), and — as the backstop — `ctx.cast` refuses a wild's cast at the trainer or a companion and the
+move system's `damagePlayer` only lands a BOSS's hit. In the sky, dives never come down on the team (`SkyLife`), a
+raider picks neither the trainer nor a companion (`SkyCombat.pickVictim`), a struck bird's flock does not sortie
+(`retaliate`), a sortie at the trainer breaks off, and a legendary's rampage blast never aims at the trainer and
+spares the trainer and the companions. Wild-on-wild life (hunts for fish, schools, Cramorant's fishing) goes on, the
+bosses fight as ever, and between waves (the next catch phase) the reef is as hostile as before.
+
 ### No predator tension drone (USER RULING 2026-11-19)
 The soundscape's "predator tension" layer — a 41 Hz pulsing sub tone that swelled while a predator hunted the
 trainer within 50 m — is gone. It surfaced as "a weird sound that starts playing" against the SHINY Basculegion

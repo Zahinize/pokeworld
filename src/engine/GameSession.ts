@@ -1560,7 +1560,10 @@ export class GameSession {
     const p = this.player;
     eco.playerYaw = p.yaw;
     eco.wildSpeedMul = this.berries.wildSpeedMul; // Nanab Berry
-    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena, lureActive: eco.lureRemaining > 0 }, this.lighting.nightness);
+    // the boss truce (USER RULING 2026-12-04): from the wave's rise to its fall the wild reef and sky leave the team alone
+    eco.truce = this.bossPhaseActive;
+    if (this.sky) this.sky.truce = this.bossPhaseActive;
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena && !this.bossPhaseActive, lureActive: eco.lureRemaining > 0 }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
     if (this.sky) {
       if (!this.skyCombat || this.skyCombat.sky !== this.sky) this.bindSkyCombat(eco, this.sky);
@@ -2259,14 +2262,14 @@ export class GameSession {
       const sb = skyPrey[Math.floor(Math.random() * skyPrey.length)];
       tx = sb.x; ty = sb.y + sb.vis * 0.45; tz = sb.z;
     } else if (best && Math.random() < 0.75) { const b2 = best as Entity; tx = b2.x; ty = b2.y; tz = b2.z; }
-    else if (Math.random() < 0.35) { tx = p.x; ty = p.y; tz = p.z; } // sometimes it aims at YOU
+    else if (!eco.truce && Math.random() < 0.35) { tx = p.x; ty = p.y; tz = p.z; } // sometimes it aims at YOU (never under the boss truce)
     const dist = len3(tx - bx, ty - by, tz - bz);
     eco.moves.pushVisual('wave', move, bx, by - sp.size * 0.2, bz, tx, ty, tz, Math.max(0.16, dist / 30));
     eco.moves.pushVisual('impact', move, tx, ty, tz, tx, ty, tz, 0.6);
     // area damage at the strike point — water Pokémon AND any sky Pokémon caught in it
     const R = SKY.RAMPAGE_BLAST_RADIUS;
     eco.hash.query(tx, ty, tz, R, (e) => {
-      if (e.state === 'ko' || e.state === 'caught' || e.state === 'captureAttempt') return;
+      if (e.state === 'ko' || e.state === 'caught' || e.state === 'captureAttempt' || (eco.truce && e.role === 'partner')) return;
       const dmg = Math.max(1, Math.round(e.maxHp * SKY.RAMPAGE_BLAST_DMG_FRAC));
       eco.damageAbs(e, dmg, -1);
       this.pushNumber(`-${dmg}`, '#ff8091', e.x, e.y + e.species.size * 0.5, e.z, true);
@@ -2290,7 +2293,7 @@ export class GameSession {
         }
       }
     }
-    if (len3(p.x - tx, p.y - ty, p.z - tz) < R + 1.5) this.applyPlayerDamage(SKY.RAMPAGE_PLAYER_DMG, { name: sp.name, sky: true });
+    if (!eco.truce && len3(p.x - tx, p.y - ty, p.z - tz) < R + 1.5) this.applyPlayerDamage(SKY.RAMPAGE_PLAYER_DMG, { name: sp.name, sky: true });
     this.shakeT = Math.max(this.shakeT, 0.6);
     Audio.breach();
   }

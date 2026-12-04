@@ -49,6 +49,11 @@ export class Ecosystem {
    *  retaliation, no chest guard or swarm — the menu must not look like a game that only bites. Hunting the trainer is
    *  already off there (the demo never marks the player huntable). */
   peaceful = false;
+  /** The boss truce (L3/L4, USER RULING 2026-12-04): from the moment a boss wave rises until it is down, the wild reef
+   *  stands down from the TEAM — no hunts, lunges, ambushes, proximity hostility, retaliation or duels against the
+   *  trainer or a companion, and no wild cast or hit lands on them; wild-on-wild life goes on and the bosses fight as
+   *  ever. The session sets it every frame from its boss phase; `ctx.truce` mirrors it for the behaviours. */
+  truce = false;
   /** Holes in the sand (COMBAT.BOTTOM): a resting dweller's closes BURROW.FADE s after it leaves; an ambush's stays
    *  AMBUSH.HOLE_SECONDS (ten minutes, saved with the run). Oldest dropped past MAX_HOLES. */
   holes: Hole[] = [];
@@ -108,10 +113,11 @@ export class Ecosystem {
     this.ctx = {
       time: 0, isNight: false, nightness: 0, player: this.player, rng: rngFn, obstacles: this.obstacles,
       groups: this.groups, byId: this.byId, hash: this.hash, events: this.events,
-      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null,
+      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], truce: false, current: this.current, ferry: null,
       damage: (t, f, by, src) => this.damage(t, f, by, src),
       devour: (p, f) => this.devour(p, f),
       cast: (e, slot, target) => {
+        if (this.truce && this.wildAtTeam(e, target)) return false; // the boss truce: no wild cast at the team
         // predators share one cast gap at the trainer (COMBAT.PREDATOR_HUNT.TRAINER_CAST_GAP)
         // the chest's defence has its own, shorter shared gap at the trainer — for EVERY caster around the chest,
         // schools included (the predators' gap never covered them): a swarm the trainer can still survive
@@ -141,6 +147,7 @@ export class Ecosystem {
       player: this.player,
       damageAbs: (t, amount, sourceId) => this.damageAbs(t, amount, sourceId),
       damagePlayer: (amount, casterId, moveId) => {
+        if (this.truce && !this.byId.get(casterId)?.isBoss) return; // the boss truce: only a boss can hurt the trainer
         this.events.push({ type: 'playerHit', casterId, moveId, damage: amount });
         this.onPlayerDamage(amount, casterId, moveId);
         // a raiding bird that strikes the trainer is met by the nearest free companion (L3/L4)
@@ -278,14 +285,14 @@ export class Ecosystem {
     // Companions auto-defend: getting hit locks a duel with the attacker (bosses brawl, never 1v1-lock).
     // A sky raider under the reef is a duel opponent too (L3/L4): its stand-in mirrors the bird, so the
     // companion circles and fires at the bird itself until it bolts for the sky.
-    if (t.role === 'partner' && src && (this.byId.has(src.id) || this.raiderUnderReef(src)) && !src.isBoss && t.duelWith === -1 && src.duelWith === -1 && (t.state as EntityState) !== 'ko') this.startDuel(t, src);
+    if (t.role === 'partner' && src && !this.truce && (this.byId.has(src.id) || this.raiderUnderReef(src)) && !src.isBoss && t.duelWith === -1 && src.duelWith === -1 && (t.state as EntityState) !== 'ko') this.startDuel(t, src);
     // …and a raider that strikes a reef Pokémon right next to a companion is answered by that companion
-    if (src && t.role !== 'partner' && this.raiderUnderReef(src) && src.duelWith === -1) {
+    if (src && t.role !== 'partner' && !this.truce && this.raiderUnderReef(src) && src.duelWith === -1) { // (not under the boss truce: the team stays on the bosses)
       const p = this.nearestFreePartner(t.x, t.y, t.z, COMBAT.RAID_DUEL_ASSIST_R);
       if (p) this.startDuel(p, src);
     }
     // A wild that strikes a companion gets dueled right back
-    if (src?.role === 'partner' && t.role !== 'partner' && t.behavior !== 'predator' && !t.isBoss && (t.state as EntityState) !== 'ko' && (t.state as EntityState) !== 'faint' && t.duelWith === -1 && src.duelWith === -1) this.startDuel(src, t);
+    if (src?.role === 'partner' && !this.truce && t.role !== 'partner' && t.behavior !== 'predator' && !t.isBoss && (t.state as EntityState) !== 'ko' && (t.state as EntityState) !== 'faint' && t.duelWith === -1 && src.duelWith === -1) this.startDuel(src, t);
     // Group revenge: a guardian-less group swarms any predator that attacks a member (design §7)
     if (src && src.behavior === 'predator' && t.groupId >= 0) {
       const g = this.groups[t.groupId];
@@ -380,6 +387,7 @@ export class Ecosystem {
     // (Basculegion) out of its charge mid-lunge, so the charge timer never reset and it charged every ~7 s
     if (t.isBoss) return;
     if (this.peaceful && attackerId === -2) return; // the menu reef never answers the camera
+    if (this.truce && (attackerId === -2 || this.byId.get(attackerId)?.role === 'partner')) return; // the boss truce: the team is not answered
     if (t.state === 'ko' || t.state === 'caught' || t.state === 'removed' || t.state === 'captureAttempt' || t.state === 'retaliate' || t.state === 'faint' || t.state === 'duel' || underSand(t) || isDiving(t)) return;
     if (t.retaliateWindowT <= 0) { t.retaliateWindowT = COMBAT.RETALIATE_WINDOW; t.retaliateN = 0; }
     const vsRaider = attackerId <= -1000; // a sky Pokémon under the reef: every hit it lands draws an answer
@@ -471,7 +479,7 @@ export class Ecosystem {
   /** A solo bottom dweller that just broke out of a ball digs in on the spot and tunnels at the trainer with
    *  STAT_MULT× speed and Attack (COMBAT.BOTTOM.AMBUSH); bottomThink runs the tunnel and the strike. */
   startAmbush(e: Entity): boolean {
-    if (e.behavior !== 'bottom' || e.role !== 'solo' || e.isBoss || this.peaceful) return false;
+    if (e.behavior !== 'bottom' || e.role !== 'solo' || e.isBoss || this.peaceful || this.truce) return false;
     const A = COMBAT.BOTTOM.AMBUSH;
     e.state = 'ambush'; e.stateT = 0; e.targetId = -2; e.t1 = A.MAX_SECONDS;
     e.vx = e.vy = e.vz = 0; e.dx = e.dy = e.dz = 0;
@@ -558,6 +566,7 @@ export class Ecosystem {
     const ctx = this.ctx;
     ctx.time = this.time; ctx.nightness = nightness; ctx.isNight = nightness > 0.55; ctx.predatorGraceOver = this.time > GAME.PREDATOR_GRACE;
     ctx.playerGraceOver = this.time > COMBAT.PREDATOR_HUNT.PLAYER_GRACE;
+    ctx.truce = this.truce;
     // the trainer's living companions: prey for the posse and for raiders, exactly like the trainer
     ctx.partners.length = 0;
     for (const e of this.alive) if (e.role === 'partner' && e.state !== 'ko' && e.state !== 'removed' && e.state !== 'caught') ctx.partners.push(e);
@@ -705,7 +714,7 @@ export class Ecosystem {
 
   /** Keep the level's quota of predators on the trainer's trail (COMBAT.PREDATOR_HUNT.HUNTERS_MIN). */
   private enforcePosse() {
-    if (this.hunterQuota <= 0 || this.ctx.player.huntable !== true || !this.ctx.playerGraceOver) return;
+    if (this.hunterQuota <= 0 || this.truce || this.ctx.player.huntable !== true || !this.ctx.playerGraceOver) return;
     const H = COMBAT.PREDATOR_HUNT;
     const p = this.player;
     // the prey is the TEAM: the trainer and every living companion (companion levels) — the posse grows by
@@ -865,7 +874,7 @@ export class Ecosystem {
     const partner = this.byId.get(e.duelWith);
     if (!partner || partner.state === 'removed' || partner.state === 'ko') { e.duelWith = -1; e.state = 'flee'; e.stateT = 0; return; }
     const d = len3(partner.x - e.x, partner.y - e.y, partner.z - e.z);
-    if (d > COMBAT.DUEL_BREAK_DIST) { this.endDuel(partner, 'separated'); return; }
+    if (d > COMBAT.DUEL_BREAK_DIST || this.truce) { this.endDuel(partner, 'separated'); return; } // (the boss truce breaks every duel off)
     // flee roll when badly hurt
     if (e.hp < e.maxHp * COMBAT.DUEL_FLEE_HP_FRAC && this.rng.next() < COMBAT.DUEL_FLEE_CHANCE * dt * 2) { this.endDuel(partner, 'fled'); return; }
     this.orbitOpponent(e, partner, dt);
@@ -901,7 +910,7 @@ export class Ecosystem {
   /** The trainer has come close: a wild answers (any behaviour), unless it is busy with something that
    *  must not break — a ferry, a ride, a leap, a lure, a feed, the nurse's rounds, a capture, a duel. */
   private trainerTooClose(e: Entity): boolean {
-    if (e.role === 'partner' || e.isBoss || e.id === this.immortalId || e.lured || e.rideK > 0 || e.aboardT > 0 || e.leapWith >= 0) return false;
+    if (this.truce || e.role === 'partner' || e.isBoss || e.id === this.immortalId || e.lured || e.rideK > 0 || e.aboardT > 0 || e.leapWith >= 0) return false;
     const st = e.state;
     // a predator already on the trainer's trail keeps hunting — a retaliation would only break its hunt
     if (e.behavior === 'predator' && e.targetId === -2 && (st === 'approach' || st === 'circle' || st === 'rush')) return false;
@@ -978,7 +987,8 @@ export class Ecosystem {
     const g0 = guardian ? this.groups[e.groupId] : undefined;
     const leashed = !!g0 && Math.hypot(e.x - g0.anchor.x, e.z - g0.anchor.z) > g0.radius + GAME.GUARDIAN_LEASH; // a guardian never chases past its leash
     const defending = guardian && tgt === -2; // a guardian answering the trainer: a real fight, then home
-    if (!pos || leashed || e.stateT > (vsRaider ? COMBAT.FURY.FIGHT_DURATION : defending ? COMBAT.GUARDIAN_DEFEND_DURATION : 3.5)) {
+    const truced = this.truce && (tgt === -2 || (tgt >= 0 && this.byId.get(tgt)?.role === 'partner')); // the boss truce: an answer to the team is dropped at once
+    if (!pos || leashed || truced || e.stateT > (vsRaider ? COMBAT.FURY.FIGHT_DURATION : defending ? COMBAT.GUARDIAN_DEFEND_DURATION : 3.5)) {
       e.state = guardian ? 'orbit' : e.behavior === 'predator' ? 'patrol' : e.groupId >= 0 ? 'scatter' : 'flee';
       e.stateT = 0; e.threatId = tgt; e.threatT = 0;
       // the school takes the alarm — except a guardian's own answer to the trainer, which is the guardian's
@@ -1752,6 +1762,12 @@ export class Ecosystem {
       // a bird's stand-in is flown by the sky, not by the reef's states
       if (wild.state === 'duel') { if (wild.id <= -1000) { wild.state = 'wander'; } else { wild.state = 'flee'; wild.stateT = 0; wild.threatId = partner.id; wild.threatT = 0; } }
     }
+  }
+
+  /** A wild (not a boss, not a companion) casting at the trainer or a companion — what the boss truce forbids. */
+  private wildAtTeam(e: Entity, target: MoveTarget): boolean {
+    if (e.isBoss || e.role === 'partner') return false;
+    return target.kind === 'player' || (target.kind === 'entity' && this.byId.get(target.id)?.role === 'partner');
   }
 
   /** A sky raider's stand-in while the bird is in the water (ids below -1000 are the sky's). */

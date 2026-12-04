@@ -132,8 +132,9 @@ export class SkyCombat {
     return n;
   }
 
-  /** A ball struck this bird: its group turns on the trainer. */
+  /** A ball struck this bird: its group turns on the trainer — unless the boss truce holds (L3/L4, USER RULING 2026-12-04). */
   retaliate(b: SkyBird, now: number): number {
+    if (this.eco.truce) return 0;
     const members = this.sky.groupOf(b).filter((m) => m.id !== b.id); // the struck one is in the ball's grip
     return this.sortie(members, { kind: 'player' }, now + SKY.RETALIATE_DURATION);
   }
@@ -180,8 +181,9 @@ export class SkyCombat {
   private pickVictim(b: SkyBird, player: Vec3): MoveTarget | null {
     const R = SKY.RAID.RADIUS;
     // locked in a duel with a companion: that is its fight until one of them breaks
+    const truce = this.eco.truce; // the boss truce: a raider leaves the trainer and the companions alone
     const s = this.shims.get(b.id);
-    if (s && s.duelWith !== -1) {
+    if (s && s.duelWith !== -1 && !truce) {
       const p = this.eco.byId.get(s.duelWith);
       if (p && p.state !== 'ko' && p.state !== 'removed' && p.duelWith === s.id) return { kind: 'entity', id: p.id };
     }
@@ -189,14 +191,14 @@ export class SkyCombat {
     for (const e of this.eco.alive) {
       // a sky companion fighting at its trainer's side is fair game; wild flyers are the sky's own business
       if ((e.species.skyOnly && e.role !== 'partner') || e.state === 'ko' || e.state === 'removed' || e.state === 'caught' || e.state === 'captureAttempt' || e.state === 'faint') continue;
-      if (e.y < -SKY.RAID.MAX_DEPTH) continue;
+      if (e.y < -SKY.RAID.MAX_DEPTH || (truce && e.role === 'partner')) continue;
       const d = Math.hypot(e.x - b.x, e.y - b.y, e.z - b.z);
       if (d > R) continue;
       // a companion draws a raider exactly as the trainer does; a duel in progress pulls it in too
       const score = d - (e.role === 'partner' ? SKY.RAID.TRAINER_PULL : e.duelWith !== -1 ? SKY.RAID.DUEL_PULL : 0);
       if (score < bestScore) { bestScore = score; best = { kind: 'entity', id: e.id }; }
     }
-    if (player.y > -SKY.RAID.MAX_DEPTH) {
+    if (player.y > -SKY.RAID.MAX_DEPTH && !truce) {
       const d = Math.hypot(player.x - b.x, player.y - b.y, player.z - b.z);
       if (d <= R && d - SKY.RAID.TRAINER_PULL < bestScore) best = { kind: 'player' };
     }
@@ -248,7 +250,8 @@ export class SkyCombat {
       }
       const tp = this.targetPoint(a.target, player);
       const legendDone = a.mode === 'sortie' && a.target?.kind === 'sky' && !tp;
-      if (a.mode === 'sortie' && (now >= a.until || legendDone)) {
+      const truced = this.eco.truce && a.target?.kind === 'player'; // a sortie at the trainer breaks off when a boss wave rises
+      if (a.mode === 'sortie' && (now >= a.until || legendDone || truced)) {
         b.state = a.returnState; b.stateT = 0; if (a.returnState === 'flying') b.vy = 3;
         this.attackers.splice(i, 1); continue;
       }
