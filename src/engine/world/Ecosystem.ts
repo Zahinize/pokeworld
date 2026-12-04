@@ -1520,19 +1520,27 @@ export class Ecosystem {
         e.maxSpeed = sp;
         // contact damage
         const pr = e.species.size * 0.55 + 1.1;
+        let landed = false;
         if (len3(p.x - e.x, p.y - e.y, p.z - e.z) < pr && this.time > e.t1) {
           const [lo, hi] = COMBAT.CHARGE_PLAYER_DAMAGE;
           const dmg = Math.round((lo + this.rng.next() * (hi - lo)) * respect * BOSS_ATK_MULT);
           this.events.push({ type: 'playerHit', casterId: e.id, moveId: 'charge', damage: dmg });
           this.onPlayerDamage(dmg, e.id, 'charge');
           e.t1 = this.time + 1; // one player hit per charge
+          landed = true;
         }
         for (const pt of this.alive) {
           if (pt.role !== 'partner' || pt.state === 'ko') continue;
           if (len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) < pr && pt.flashT <= 0) {
             this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * respect * BOSS_ATK_MULT), e.id);
+            landed = true;
           }
         }
+        // the lunge ends a few metres beyond whoever it hit, or CHARGE_OVERSHOOT m past its mark when it missed — straight
+        // into the recovery (the punish window opens right beside you, and the boss is back in the fight sooner)
+        if (landed) e.t2 = -1; // (t2 is idle while charging: it marks the hit)
+        const past = (e.x - focus.x) * e.wander.x + (e.y - focus.y) * e.wander.y + (e.z - focus.z) * e.wander.z;
+        if (past > (e.t2 === -1 ? COMBAT.CHARGE_LANDED_PAST : COMBAT.CHARGE_OVERSHOOT)) e.stateT = COMBAT.CHARGE_TELEGRAPH + 1.3;
       } else if (e.stateT < COMBAT.CHARGE_TELEGRAPH + 1.3 + COMBAT.CHARGE_RECOVERY) {
         // recovery: slow drift, softened defenses — the punish window (and the commander's shelter opens)
         e.dx = e.vx * 0.2; e.dy = 0; e.dz = e.vz * 0.2; e.maxSpeed = 1;
@@ -1639,9 +1647,18 @@ export class Ecosystem {
       this.events.push({ type: 'bossCharge', entityId: e.id, targetKind: focusEnt ? 'partner' : 'player' });
       return;
     }
-    const hold = 7 + e.species.size * 0.6;
+    let hold = 7 + e.species.size * 0.6;
+    // Closing in (2026-12-04): when no READY move reaches from the hold — Heavy Slam, Crunch and Body Slam are contact
+    // moves — the boss comes in to the nearest ready move's reach, and drifts back out once it has used it
+    {
+      const kit = kitOf(e); let near = Infinity, fromHold = false;
+      for (const i of [0, 1] as const) { if (!this.moves.ready(e, i)) continue; const r = effectiveRange(e, kit[i]) + e.species.size * 0.5 + 0.5; if (r >= hold) fromHold = true; near = Math.min(near, r); }
+      if (!fromHold && near < hold) hold = Math.max(1.5, near - 0.5);
+    }
     const k = (d - hold) / (d || 1);
-    const sp = e.species.speed * 1.5 * BOSS_FIGHT_SPEED_MULT * (dumb ? C.DUMB_SPEED_MULT : 1); // swagger: a boss in a fight moves half again as fast
+    // swagger: a boss in a fight moves half again as fast — and one far out of position (back from a charge) closes at its burst
+    const cruise = e.species.speed * 1.5;
+    const sp = (d > hold + 5 ? Math.max(cruise, e.species.burst) : cruise) * BOSS_FIGHT_SPEED_MULT * (dumb ? C.DUMB_SPEED_MULT : 1);
     e.dx = (focus.x - e.x) * k * 0.35 + Math.sin(this.time * 0.7 + e.phase) * 0.4;
     e.dy = (focus.y - e.y) * k * 0.25;
     e.dz = (focus.z - e.z) * k * 0.35 + Math.cos(this.time * 0.6 + e.phase) * 0.4;

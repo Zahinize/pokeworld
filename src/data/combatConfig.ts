@@ -154,6 +154,10 @@ export const COMBAT = {
   /** Boss charge: telegraph → lunge → recovery. */
   CHARGE_TELEGRAPH: 1.0,
   CHARGE_RECOVERY: 4,
+  /** A charge's lunge ends CHARGE_LANDED_PAST m beyond whoever it hit, or CHARGE_OVERSHOOT m past its mark when it
+   *  missed (2026-12-04): the boss recovers right there instead of carrying on for the full 1.3 s and crawling back
+   *  from thirty metres out — the punish window opens beside you, and the boss is back in the fight sooner. */
+  CHARGE_LANDED_PAST: 3, CHARGE_OVERSHOOT: 8,
   CHARGE_PLAYER_DAMAGE: [30, 40] as const,
   CHARGE_COMPANION_MULT: 1.5,
 } as const;
@@ -169,7 +173,7 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
   dondozo: { hp: 2, atk: 2, def: 1.3, spDef: 1, chargeEvery: 20, chargeSpeed: 9 },
   tatsugiri: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 26, chargeSpeed: 7 },
   basculegion: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 18, chargeSpeed: 10 },
-  wailord: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 25, chargeSpeed: 8 },
+  wailord: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss
   kyogre: { hp: 2, atk: 2, def: 1.5, spDef: 1.5, chargeEvery: 15, chargeSpeed: 11 },
 };
 

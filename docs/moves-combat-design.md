@@ -884,6 +884,24 @@ treasure-chest toast, the swarm warning included) and `hunt` ("X is hunting you!
 it; `store.pushToast` drops any toast without one, so lore events (ferry, Wishiwashi, Mantine, flocks, boss
 flavour, legendaries, restocks, ball catches — the catch card still shows) are silent.
 
+### Boss pacing — the lunge ends where it lands, bosses close in for contact moves (USER RULING 2026-12-04)
+The fights felt slow, and the numbers said why: the move cooldowns were never the long pole (5–7 s in data, ticking at
+2.25× in a fight, so 2.2–3.1 s). Measured headless over two minutes against a stationary trainer, Dondozo cast 11
+times and Basculegion 8 — because (1) a charge's lunge ran its full 1.3 s whether or not it had landed, carrying the
+boss 30+ m past the trainer, after which it crawled back at its cruise speed (Dondozo: 1.4 m/s), and (2) the brawl hold
+(7 m + 0.6 × size) left Heavy Slam, Crunch and Body Slam out of reach, so three bosses had one usable move. Three
+changes in `bossThink` (`COMBAT.CHARGE_LANDED_PAST` 3 m, `CHARGE_OVERSHOOT` 8 m):
+- **The lunge ends where it lands** — 3 m beyond whoever it hit, or 8 m past its mark on a miss — and the recovery
+  (still 4 s, still the punish window) opens right there. Telegraph and recovery are untouched.
+- **Closing in**: when no READY move reaches from the hold, the boss comes in to the nearest ready move's reach and
+  drifts back out once it has used it — so the contact move alternates with the ranged one.
+- **Back at its burst**: a boss more than 5 m out of position closes at its burst speed rather than its cruise.
+- Wailord's `chargeEvery` 25 → 20 (it charged the least). The other gaps and `BOSS_ATTACK_RATE_MULT` are unchanged.
+Measured (casts + charges per 120 s, 3 seeds): Dondozo 11 + 9 → 29 + 10, Basculegion 8 + 11 → 35 + 11, Wailord 53 + 7
+→ 61 + 8, Kyogre 57 + 10 → 57 + 10 (already fine); every boss now attacks at least every 3 s on average, and
+`npm run sim` asserts ≥ 30 attacks in two minutes for each. Hits on the trainer rose with it (the duo's from 112 to 131
+per two stationary minutes) — the per-level hit cap (36 / 40) is the lever if that is too much.
+
 ### No predator tension drone (USER RULING 2026-11-19)
 The soundscape's "predator tension" layer — a 41 Hz pulsing sub tone that swelled while a predator hunted the
 trainer within 50 m — is gone. It surfaced as "a weird sound that starts playing" against the SHINY Basculegion

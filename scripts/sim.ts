@@ -1952,5 +1952,34 @@ console.log('\nDive (DIVE)');
   }
 }
 
+console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it lands, bosses close in for contact moves)');
+{
+  // two minutes against a stationary trainer: every boss attacks (a cast or a charge) at least every 4 s on average,
+  // and both of its moves see use — before the pacing pass Dondozo managed 11 casts and Basculegion 8
+  const fights: [number, string[], boolean][] = [[3, ['dondozo', 'tatsugiri'], false], [4, ['basculegion'], true], [4, ['wailord'], false], [4, ['kyogre'], false]];
+  for (const [levelId, ids, shiny] of fights) {
+    const gen = generateEcosystem(getLevel(levelId), 11);
+    const eco = new Ecosystem(gen, hp);
+    const spawned = ids.map((id, i) => eco.spawnBoss(id, 20 + i * 6, (i % 2) * 4, shiny));
+    for (let i = 1; i < spawned.length; i++) spawned[i].pairBossId = spawned[0].id;
+    eco.bossesActive = true;
+    const lead = spawned[0];
+    const p = { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
+    const casts = new Map<string, number>(); let charges = 0;
+    for (let i = 0; i < 120 * 60; i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) {
+        if (ev.type === 'cast' && ev.casterId === lead.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
+        if (ev.type === 'bossCharge' && ev.entityId === lead.id) charges++;
+      }
+    }
+    const total = [...casts.values()].reduce((a, b) => a + b, 0) + charges;
+    const both = [...casts.values()].filter((n) => n >= 5).length >= 2;
+    const detail = `${[...casts].map(([m, n]) => `${m} ${n}`).join(', ')}, charges ${charges}`;
+    if (total >= 30 && both) ok(`${lead.species.name}: ${total} attacks in 120 s (${detail})`);
+    else fail(`${lead.species.name} pacing: ${total} attacks in 120 s, both moves used: ${both} (${detail})`);
+  }
+}
+
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');
