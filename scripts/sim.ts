@@ -1952,51 +1952,5 @@ console.log('\nDive (DIVE)');
   }
 }
 
-console.log('\nThe boss truce (L3/L4, USER RULING 2026-12-04)');
-{
-  // Two minutes of a hostile reef and sky with the trainer at the surface and two companions at their side, the
-  // truce on from the start: no wild hunt, lunge, retaliation, duel, raid or dive at the team, and no wild hit
-  // on the trainer. (With the truce off the same minutes land hundreds of hits — see the level loops above.)
-  const { SkyLife } = await import('@/engine/sky/SkyLife');
-  const { SkyCombat } = await import('@/engine/sky/SkyCombat');
-  const L = { nightness: 0, eveningness: 0, sunIntensity: 1, ambient: 0.5, fogDensity: 0.01 } as unknown as import('@/engine/world/lighting').LightingState;
-  for (const levelId of [3, 4]) {
-    const gen = generateEcosystem(getLevel(levelId), 7);
-    const eco = new Ecosystem(gen, hp);
-    const sky = new SkyLife(7 ^ 0x51ab1e, (sid) => combatStatsOfSim(sid).maxHp);
-    const sc = new SkyCombat(sky, eco, combatStatsOfSim);
-    eco.externalCaster = (id) => sc.shimById.get(id);
-    let teamAims = 0;
-    sky.diveSpots = (maxDepth) => eco.alive.filter((e) => e.species.secondary.includes('guardian') && e.role !== 'partner' && e.y > -maxDepth && e.state !== 'ko' && e.state !== 'caught').map((e) => ({ x: e.x, z: e.z }));
-    sky.teamSpots = () => { teamAims++; return eco.alive.filter((e) => e.role === 'partner' && e.state !== 'ko' && e.state !== 'removed' && e.y < -0.5).map((e) => ({ x: e.x, z: e.z })); };
-    eco.skyHooks = {
-      body: (id) => { const b = sky.birds.find((x) => x.id === id); return b && b.fade >= 0.5 ? { x: b.x, y: b.y + b.vis * 0.45, z: b.z, size: b.vis, cs: combatStatsOfSim(b.speciesId), maxHp: b.maxHp } : null; },
-      damage: (id, amount) => sky.applyDamage(id, amount, false),
-      damageExternal: (e, amount, casterId) => { const b = sky.birds.find((x) => x.id === sc.birdIdOf(e.id)); if (b) sky.applyDamage(b.id, amount, eco.byId.get(casterId)?.role === 'partner'); },
-    };
-    const partners = [eco.addPartner('lapras', 0), eco.addPartner('gyarados', 1)];
-    const team = new Set(partners.map((e) => e.id));
-    const p = { x: gen.playerStart.x, y: -2.5, z: gen.playerStart.z, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false };
-    eco.truce = true; sky.truce = true;
-    let hunts = 0, hits = 0, duels = 0, answering = 0, raids = 0;
-    for (let i = 0; i < 120 * 60; i++) {
-      for (const pt of partners) { pt.x = p.x + (pt.partnerSlot ? 3 : -3); pt.z = p.z + 2; pt.y = -3; }
-      eco.update(1 / 60, p, 0); sky.update(1 / 60, L, 0.4, p.x, p.z); sc.update(1 / 60, p, eco.time);
-      for (const ev of eco.drainEvents()) {
-        if (ev.type === 'huntStart' && (ev.targetId === -2 || team.has(ev.targetId))) hunts++;
-        if (ev.type === 'playerHit') hits++;
-        if (ev.type === 'duelStart') duels++;
-      }
-      sky.drainEvents();
-      if (i % 60 === 0) {
-        for (const e of eco.alive) if (e.state === 'retaliate' && (e.retaliateTarget === -2 || team.has(e.retaliateTarget))) answering++;
-        for (const a of (sc as unknown as { attackers: { target: { kind: string; id?: number } | null }[] }).attackers) if (a.target && (a.target.kind === 'player' || (a.target.kind === 'entity' && team.has(a.target.id!)))) raids++;
-      }
-    }
-    if (hunts === 0 && hits === 0 && duels === 0 && answering === 0 && raids === 0 && teamAims === 0) ok(`L${levelId}: under the truce the wild reef and sky left the team alone for two minutes`);
-    else fail(`L${levelId} truce: hunts ${hunts}, trainer hits ${hits}, duels ${duels}, retaliation-seconds ${answering}, raid-seconds at the team ${raids}, dives aimed at the team ${teamAims}`);
-  }
-}
-
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');

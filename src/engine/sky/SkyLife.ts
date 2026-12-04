@@ -93,8 +93,6 @@ export class SkyLife {
   teamSpots: (() => { x: number; z: number }[]) | null = null;
   /** Attract mode: dives never come down on the camera (USER RULING 2026-11-22). */
   peaceful = false;
-  /** The boss truce (L3/L4, USER RULING 2026-12-04): while a boss wave is up, no dive comes down on the team. */
-  truce = false;
   /** Cramorant's fishing grounds: small ambient fish no deeper than `maxDepth` (the bird prefers `prefer`, Arrokuda). */
   fishSpots: ((prefer: string[], maxDepth: number) => { id: number; speciesId: string; x: number; y: number; z: number }[]) | null = null;
   /** Where a fish is right now (null once it is gone), and the bite: true when the reef gave the fish up. */
@@ -258,7 +256,7 @@ export class SkyLife {
           // aggressive: a trainer in range is the dive's target (always, for a shiny flock); otherwise the
           // nearest schooling guardian in range — the raid starts on its school; otherwise the shallows
           let tx: number | null = null, tz = 0;
-          const chance = this.peaceful || this.truce ? 0 : f.shinyN > 0 ? SKY.SHINY.AT_TRAINER_CHANCE : SKY.DIVE.AT_TRAINER_CHANCE;
+          const chance = this.peaceful ? 0 : f.shinyN > 0 ? SKY.SHINY.AT_TRAINER_CHANCE : SKY.DIVE.AT_TRAINER_CHANCE;
           if (Math.hypot(b.x - px, b.z - pz) < SKY.DIVE.AT_TRAINER_R && this.rng.chance(chance)) {
             // the dive comes down on the TEAM: the trainer, or (companion levels) one of their companions
             const team = this.teamSpots ? this.teamSpots() : [];

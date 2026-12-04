@@ -33,9 +33,6 @@ export interface SimContext {
   nasty: number;
   /** The trainer's living companions (companion levels): hunted exactly like the trainer. */
   partners: Entity[];
-  /** The boss truce (L3/L4, USER RULING 2026-12-04): while a boss wave is up, no wild hunts, lunges at, retaliates
-   *  against or duels the trainer or a companion — the fight is the bosses'. `player.huntable` is already false. */
-  truce: boolean;
   current: Vec3;
   /** A Lapras currently idling at the surface as the reef's ferry (small species bob alongside). */
   ferry: Entity | null;
@@ -623,8 +620,7 @@ export function predatorThink(e: Entity, ctx: SimContext, dt: number) {
   const target: Prey | undefined = huntingPlayer ? playerPrey(ctx) : e.targetId >= 0 ? ctx.byId.get(e.targetId) : undefined;
   // the trainer's TEAM is hunted as one: a companion gets the same relentless treatment as the trainer
   const huntingTeam = huntingPlayer || (!!target && (target as Entity).role === 'partner');
-  const targetOk = huntingPlayer ? ctx.player.huntable === true
-    : (!!target && target.state !== 'removed' && target.state !== 'ko' && target.state !== 'caught' && target.state !== 'captureAttempt' && !(ctx.truce && huntingTeam)); // the boss truce breaks a hunt on a companion off
+  const targetOk = huntingPlayer ? ctx.player.huntable === true : (!!target && target.state !== 'removed' && target.state !== 'ko' && target.state !== 'caught' && target.state !== 'captureAttempt');
   const tdist = targetOk ? len3(target!.x - e.x, target!.y - e.y, target!.z - e.z) : Infinity;
   const targetRef = (): MoveTarget => (huntingPlayer ? { kind: 'player' } : { kind: 'entity', id: target!.id });
   /** Would pack-mate `o` join this hunt? (the trainer is fair game for every predator) */
@@ -692,7 +688,7 @@ export function predatorThink(e: Entity, ctx: SimContext, dt: number) {
         let best: Entity | null = null, bestW = 0, bestIsPlayer = false;
         const R = 34;
         if ((ctx.predatorGraceOver || shiny) && !calmed) ctx.hash.query(e.x, e.y, e.z, R, (o, d2) => {
-          if (o === e || (ctx.truce && o.role === 'partner')) return; // (the boss truce: a companion is not prey, not even a shiny's)
+          if (o === e) return;
           let pw = preyWeight(e, o);
           // a shiny eats anything that is not its own pack — other predators, giants, guardians, all of it
           if (shiny && pw <= 0 && o.species.id !== s.id && !o.isBoss && o.state !== 'ko' && o.state !== 'caught' && o.state !== 'removed' && o.state !== 'captureAttempt') pw = H.SHINY_ANY_W;
