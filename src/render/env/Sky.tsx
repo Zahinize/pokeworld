@@ -71,12 +71,14 @@ function Clouds({ count }: { count: number }) {
   const p = useMemo(() => new THREE.Vector3(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const sc = useMemo(() => new THREE.Vector3(), []);
+  const storm = useRef(0);
 
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const mesh = ref.current;
     if (!mesh) return;
     const L = session.lighting;
     const t = state.clock.elapsedTime;
+    storm.current += (session.storm - storm.current) * Math.min(1, dt * 1.6);
     for (let i = 0; i < seeds.length; i++) {
       const c = seeds[i];
       // slow eastward drift, wrapped in a wide box around the camera
@@ -91,8 +93,9 @@ function Clouds({ count }: { count: number }) {
     mesh.instanceMatrix.needsUpdate = true;
     // sky-blue translucent by day, warmed at dusk, fading into the night
     const u = mat.uniforms;
-    (u.uTint.value as THREE.Color).copy(L.skyHorizon).lerp(WHITE, 0.55);
-    u.uAlpha.value = 0.55 * (1 - L.nightness * 0.75) + L.eveningness * 0.08;
+    // …and slate-dark, thick, under the Primordial Sea (PRIMAL)
+    (u.uTint.value as THREE.Color).copy(L.skyHorizon).lerp(WHITE, 0.55).multiplyScalar(1 - 0.5 * storm.current);
+    u.uAlpha.value = 0.55 * (1 - L.nightness * 0.75) + L.eveningness * 0.08 + 0.3 * storm.current;
     u.uTime.value = t;
   });
   return <instancedMesh ref={ref} args={[geo, mat, count]} frustumCulled={false} renderOrder={-8} />;
@@ -320,9 +323,53 @@ function Islands() {
   return <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={-9} />;
 }
 
+// ------------------------------------------------------------------ rain
+
+/**
+ * The Primordial Sea's rain (PRIMAL.RAIN): a fixed pool of thin streaks falling from 14 m onto the swell within 40 m of
+ * the camera, wrapped around it as it moves, fading in and out with the storm. Nothing is allocated after mount; the
+ * mesh hides when the storm is gone.
+ */
+function Rain({ count }: { count: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const { geo, mat, seeds } = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(0.07, 2.0);
+    const mat = new THREE.MeshBasicMaterial({ color: '#c3d6ea', transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const rng = new RNG(0x5a1e);
+    const seeds = Array.from({ length: count }, () => ({ x: rng.range(-40, 40), z: rng.range(-40, 40), phase: rng.next() * 14, speed: rng.range(15, 21) }));
+    return { geo, mat, seeds };
+  }, [count]);
+  useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const p = useMemo(() => new THREE.Vector3(), []);
+  const q = useMemo(() => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.12)), []);
+  const sc = useMemo(() => new THREE.Vector3(1, 1, 1), []);
+  const storm = useRef(0);
+  useFrame((state, dt) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    storm.current += (session.storm - storm.current) * Math.min(1, dt * 1.6);
+    mat.opacity = 0.6 * storm.current;
+    mesh.visible = storm.current > 0.02 && count > 0;
+    if (!mesh.visible) return;
+    const t = state.clock.elapsedTime, cx = state.camera.position.x, cz = state.camera.position.z, wrap = 80;
+    for (let i = 0; i < seeds.length; i++) {
+      const r = seeds[i];
+      const x = ((r.x - cx + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cx;
+      const z = ((r.z - cz + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cz;
+      const y = 14 - ((t * r.speed + r.phase) % 14);
+      p.set(x + (14 - y) * 0.12, y, z);
+      m.compose(p, q, sc);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[geo, mat, Math.max(1, count)]} frustumCulled={false} renderOrder={-7} />;
+}
+
 // ------------------------------------------------------------------ the group
 
-export function SkyWorld({ clouds }: { clouds: number }) {
+export function SkyWorld({ clouds, rain = 0 }: { clouds: number; rain?: number }) {
   const group = useRef<THREE.Group>(null);
   useFrame((state) => {
     const g = group.current;
@@ -331,6 +378,7 @@ export function SkyWorld({ clouds }: { clouds: number }) {
   return (
     <group ref={group}>
       <Clouds count={clouds} />
+      {rain > 0 && <Rain count={rain} />}
       <Islands />
     </group>
   );

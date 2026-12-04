@@ -100,6 +100,8 @@ export interface CombatHost {
   trapPlayer?(casterId: number, moveId: string, dmg: number): void;
   /** A Dive burst out beneath the trainer (the hit itself already went through damagePlayer): lift them, shake the view. */
   divePlayer?(casterId: number, moveId: string): void;
+  /** The weather's rule on a move's damage (Primal Kyogre's Primordial Sea: Water ×1.25, Fire ×0); 1 when absent. */
+  weatherMult?(move: MoveConfig): number;
   rng(): number;
   /** Casters that are not reef entities (sky birds fight through stand-in entities). */
   externalCaster?(id: number): Entity | undefined;
@@ -524,9 +526,11 @@ export class MoveSystem {
       if (tp) this.pushVisual('impact', move, tp.x, tp.y, tp.z, tp.x, tp.y, tp.z, 0.5);
     }
     const h = this.host;
+    const wm = h.weatherMult?.(move) ?? 1; // the Primordial Sea (PRIMAL): Water up, Fire out
     if (target.kind === 'player') {
       if (move.kind === 'damage') {
-        const dmg = computeDamage(offenseOf(caster), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, cStages, { atk: 1, def: 1 }, h.rng);
+        const dmg = Math.round(computeDamage(offenseOf(caster), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, cStages, { atk: 1, def: 1 }, h.rng) * wm);
+        if (dmg <= 0) return; // fizzled in the rain
         h.damagePlayer(dmg, caster.id, move.id);
         this.recoil(caster, move, dmg);
         if (move.effect?.type === 'trap') h.trapPlayer?.(caster.id, move.id, dmg); // Whirlpool: the trainer is whirled too
@@ -537,7 +541,8 @@ export class MoveSystem {
       // a bird of the open sky: damage lands through the sky system (no status effects up there)
       const b = h.skyBody?.(target.id);
       if (!b || move.kind !== 'damage') return;
-      const dmg = computeDamage(offenseOf(caster), b.cs, b.maxHp, move, cStages, { atk: 1, def: 1 }, h.rng);
+      const dmg = Math.round(computeDamage(offenseOf(caster), b.cs, b.maxHp, move, cStages, { atk: 1, def: 1 }, h.rng) * wm);
+      if (dmg <= 0) return;
       h.damageSky?.(target.id, dmg, caster.id, move.id);
       this.recoil(caster, move, dmg);
       return;
@@ -548,9 +553,9 @@ export class MoveSystem {
       const ext = h.externalCaster?.(target.id);
       if (!ext || !h.damageExternal) return;
       if (move.kind === 'damage') {
-        const dmg = computeDamage(offenseOf(caster), ext.cs, ext.maxHp, move, cStages, stagesOf(ext), h.rng);
+        const dmg = Math.round(computeDamage(offenseOf(caster), ext.cs, ext.maxHp, move, cStages, stagesOf(ext), h.rng) * wm);
         h.events.push({ type: 'moveHit', casterId: caster.id, targetId: ext.id, moveId: move.id, damage: dmg });
-        h.damageExternal(ext, dmg, caster.id, move.id);
+        if (dmg > 0) h.damageExternal(ext, dmg, caster.id, move.id);
         this.recoil(caster, move, dmg);
         if (move.effect && (move.effect.chance === undefined || h.rng() < move.effect.chance)) this.applyEffectTo(caster, ext, move);
       } else this.applyEffectTo(caster, ext, move);
@@ -558,10 +563,10 @@ export class MoveSystem {
     }
     if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t) || isDiving(t)) return; // dug in under the sand or mid-Dive: nothing reaches it (an older cast arriving late included)
     if (move.kind === 'damage') {
-      let dmg = computeDamage(offenseOf(caster), t.cs, t.maxHp, move, cStages, stagesOf(t), h.rng);
+      let dmg = Math.round(computeDamage(offenseOf(caster), t.cs, t.maxHp, move, cStages, stagesOf(t), h.rng) * wm);
       if (move.airborneMult && t.y > GAME.SURFACE_Y) dmg = Math.round(dmg * move.airborneMult); // Gust vs a flyer
-      h.events.push({ type: 'moveHit', casterId: caster.id, targetId: t.id, moveId: move.id, damage: dmg });
-      h.damageAbs(t, dmg, caster.id);
+      h.events.push({ type: 'moveHit', casterId: caster.id, targetId: t.id, moveId: move.id, damage: dmg }); // a 0 shows the fizzle
+      if (dmg > 0) h.damageAbs(t, dmg, caster.id);
       this.recoil(caster, move, dmg);
       if (move.effect && (move.effect.chance === undefined || h.rng() < move.effect.chance)) this.applyEffectTo(caster, t, move);
     } else {
@@ -640,7 +645,7 @@ export class MoveSystem {
         const W = WHIRLPOOL;
         const turns = W.TURNS[0] + Math.floor(h.rng() * (W.TURNS[1] - W.TURNS[0] + 1));
         const dur = turns * W.TURN_SECONDS;
-        const drain = Math.max(1, Math.round(computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng) * W.SPIN_DRAIN_MULT));
+        const drain = Math.max(1, Math.round(computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng) * (h.weatherMult?.(move) ?? 1) * W.SPIN_DRAIN_MULT));
         target.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: caster.id, cx: target.x, cy: target.y, cz: target.z };
         target.stunT = Math.max(target.stunT, dur);
         break;

@@ -1956,14 +1956,15 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
 {
   // two minutes against a stationary trainer: every boss attacks (a cast or a charge) at least every 4 s on average,
   // and both of its moves see use — before the pacing pass Dondozo managed 11 casts and Basculegion 8
-  const fights: [number, string[], boolean][] = [[3, ['dondozo', 'tatsugiri'], false], [4, ['basculegion'], true], [4, ['wailord'], false], [4, ['kyogre'], false]];
-  for (const [levelId, ids, shiny] of fights) {
+  const fights: [number, string[], boolean, boolean?][] = [[3, ['dondozo', 'tatsugiri'], false], [4, ['basculegion'], true], [4, ['wailord'], false], [4, ['kyogre'], false], [4, ['kyogre'], false, true]];
+  for (const [levelId, ids, shiny, primal] of fights) {
     const gen = generateEcosystem(getLevel(levelId), 11);
     const eco = new Ecosystem(gen, hp);
-    const spawned = ids.map((id, i) => eco.spawnBoss(id, 20 + i * 6, (i % 2) * 4, shiny));
+    const spawned = ids.map((id, i) => eco.spawnBoss(id, 20 + i * 6, (i % 2) * 4, shiny, { primal: !!primal }));
     for (let i = 1; i < spawned.length; i++) spawned[i].pairBossId = spawned[0].id;
     eco.bossesActive = true;
     const lead = spawned[0];
+    if (primal) { lead.hp = Math.floor(lead.maxHp * 0.49); for (let i = 0; i < 5 * 60; i++) { eco.update(1 / 60, { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false }, 0); } eco.drainEvents(); if (lead.primal?.state !== 'primal') fail('pacing: the primal Kyogre never reverted'); }
     const p = { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
     const casts = new Map<string, number>(); let charges = 0;
     for (let i = 0; i < 120 * 60; i++) {
@@ -1976,9 +1977,85 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
     const total = [...casts.values()].reduce((a, b) => a + b, 0) + charges;
     const both = [...casts.values()].filter((n) => n >= 5).length >= 2;
     const detail = `${[...casts].map(([m, n]) => `${m} ${n}`).join(', ')}, charges ${charges}`;
-    if (total >= 30 && both) ok(`${lead.species.name}: ${total} attacks in 120 s (${detail})`);
-    else fail(`${lead.species.name} pacing: ${total} attacks in 120 s, both moves used: ${both} (${detail})`);
+    const who = `${primal ? 'Primal ' : ''}${lead.species.name}`;
+    if (total >= 30 && both) ok(`${who}: ${total} attacks in 120 s (${detail})`);
+    else fail(`${who} pacing: ${total} attacks in 120 s, both moves used: ${both} (${detail})`);
   }
+}
+
+console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at half HP, drains the reef, surges to 65%, the Primordial Sea, whirlpools)');
+{
+  const { PRIMAL, BOSS_TUNING, BOSS_ATK_MULT, WHIRLPOOL } = await import('@/data/combatConfig');
+  const { toCombatStats } = await import('@/pokeapi/hp');
+  const gen = generateEcosystem(getLevel(4), 11);
+  const eco = new Ecosystem(gen, hp);
+  const partner = eco.addPartner('hooh', 0);
+  const k = eco.spawnBoss('kyogre', 20, 0, false, { primal: true });
+  eco.bossesActive = true;
+  // the reef around the fight: wilds within DRAIN_R of Kyogre are what it will drain
+  const p = { x: 0, y: k.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false, trapped: false };
+  partner.x = 4; partner.y = k.y; partner.z = 0;
+  let traps = 0; eco.onPlayerTrap = () => { traps++; };
+  const step = (n: number, evs?: ReturnType<typeof eco.drainEvents>) => { for (let i = 0; i < n; i++) { eco.update(1 / 60, p, 0); if (evs) evs.push(...eco.drainEvents()); } };
+  step(60); eco.drainEvents();
+  const wildsNear = eco.alive.filter((w) => !w.isBoss && w.role !== 'partner' && Math.hypot(w.x - k.x, w.y - k.y, w.z - k.z) < PRIMAL.DRAIN_R).length;
+  const atk0 = k.cs.spAtk, max0 = k.maxHp;
+  // the trigger: the first tick under half HP begins the reversion, and it attacks nothing while it reverts
+  k.hp = Math.floor(k.maxHp * 0.49);
+  const evs: ReturnType<typeof eco.drainEvents> = [];
+  step(1, evs);
+  const began = evs.some((ev) => ev.type === 'bossPrimal' && ev.phase === 'begin');
+  if (began && k.primal?.state === 'reverting') ok('under half HP the fated Kyogre begins its reversion within a tick'); else fail(`reversion did not begin: ${JSON.stringify(k.primal)}`);
+  step(Math.round(PRIMAL.REVERT_T * 60) - 1, evs);
+  const castsDuring = evs.filter((ev) => ev.type === 'cast' && ev.casterId === k.id).length;
+  const drains = evs.filter((ev) => ev.type === 'bossPrimal' && ev.phase === 'drain');
+  const koIds = new Set(evs.filter((ev) => ev.type === 'ko' && ev.bySpeciesId === 'kyogre').map((ev) => (ev as { entityId: number }).entityId));
+  const allFainted = drains.every((d) => d.type === 'bossPrimal' && koIds.has(d.victimId!));
+  const partnerDrained = drains.some((d) => d.type === 'bossPrimal' && d.victimId === partner.id) || partner.state === 'ko';
+  if (castsDuring === 0) ok('it casts nothing through the telegraph'); else fail(`cast ${castsDuring} times while reverting`);
+  if (drains.length >= 1 && drains.length <= PRIMAL.DRAIN_MAX && allFainted && !partnerDrained) ok(`drained ${drains.length} of the ${wildsNear} wilds in reach (each fainted, the companion untouched)`);
+  else fail(`drains ${drains.length}, all fainted ${allFainted}, wilds near ${wildsNear}, partner drained ${partnerDrained}`);
+  step(2, evs);
+  const done = evs.some((ev) => ev.type === 'bossPrimal' && ev.phase === 'done');
+  const t = BOSS_TUNING.kyogre, prim = toCombatStats(PRIMAL.STATS);
+  const wantAtk = combatStatsOfSim('kyogre').spAtk * (PRIMAL.STATS.spAtk / SPECIES.kyogre.fallbackStats.spAtk) * t.atk * BOSS_ATK_MULT, wantMax = Math.round(prim.maxHp * t.hp);
+  if (done && k.primal?.state === 'primal') ok('the true form after REVERT_T'); else fail(`not primal after the telegraph: ${JSON.stringify(k.primal)}`);
+  if (Math.abs(k.scaleMul - PRIMAL.SCALE) < 1e-6) ok(`drawn ${PRIMAL.SCALE}× (${(k.species.size * PRIMAL.SCALE).toFixed(1)} m)`); else fail(`scaleMul ${k.scaleMul}`);
+  if (Math.abs(k.cs.spAtk - wantAtk) < 1e-6 && k.maxHp === wantMax && k.cs.spAtk > atk0 && k.maxHp > max0) ok(`primal stats through the boss tuning: Sp. Atk ${Math.round(atk0)} → ${Math.round(k.cs.spAtk)}, max HP ${max0} → ${k.maxHp}`);
+  else fail(`stats: spAtk ${k.cs.spAtk} (want ${wantAtk}), maxHp ${k.maxHp} (want ${wantMax})`);
+  if (k.hp >= Math.round(k.maxHp * PRIMAL.HEAL_TO) && k.hp <= Math.round(k.maxHp * 0.75)) ok(`HP surged to ${Math.round(100 * k.hp / k.maxHp)}% of the primal pool (${k.hp}/${k.maxHp}, from ${Math.round(100 * 0.49 * max0 / max0)}% of ${max0})`); else fail(`hp ${k.hp}/${k.maxHp} (was ${Math.floor(max0 * 0.49)}/${max0})`);
+  if (eco.primordialSea) ok('the Primordial Sea is up'); else fail('no Primordial Sea');
+  // the whirlpools: 3–5, on the ring, none on top of the trainer, all gone after VORTEX_DUR
+  const vs = eco.vortices.map((v) => ({ ...v }));
+  const dists = vs.map((v) => Math.hypot(v.x - p.x, v.z - p.z));
+  if (vs.length >= PRIMAL.VORTEX_N[0] && vs.length <= PRIMAL.VORTEX_N[1] && dists.every((d) => d >= PRIMAL.VORTEX_NEAR - 0.01 && d <= PRIMAL.VORTEX_FAR + 0.01 && d >= PRIMAL.VORTEX_MIN_D)) ok(`${vs.length} whirlpools opened ${dists.map((d) => d.toFixed(1)).join(', ')} m from the trainer`);
+  else fail(`vortices ${vs.length}: ${dists.map((d) => d.toFixed(1)).join(', ')}`);
+  // the Primordial Sea's rule: Water ×1.25, Fire ×0
+  const op = getMove('originPulse'), sf = getMove('sacredFire');
+  if (eco.weatherMult(op) === PRIMAL.RAIN_WATER_MULT && eco.weatherMult(sf) === 0 && eco.weatherMult(getMove('thunder')) === 1) ok('Water ×1.25, Fire ×0, the rest as cast'); else fail('weatherMult');
+  // the trainer swims into a whirlpool: caught once, then left alone for the grace after release
+  step(60); // past the opening breath
+  const v0 = eco.vortices[0];
+  p.x = v0.x; p.y = v0.y; p.z = v0.z;
+  step(1); const t1 = traps; p.trapped = true; step(60); p.trapped = false; step(1); const t2 = traps; step(Math.round(PRIMAL.VORTEX_GRACE * 60) - 2); const t3 = traps; step(10); const t4 = traps;
+  if (t1 === 1 && t2 === 1 && t3 === 1 && t4 === 2) ok(`the trainer is caught once, released, left alone for ${PRIMAL.VORTEX_GRACE} s, then caught again`); else fail(`trainer traps: ${t1} ${t2} ${t3} ${t4}`);
+  // a wild inside one is whirled about its centre
+  p.x = 100; p.z = 100;
+  const w = eco.alive.find((e) => !e.isBoss && e.role !== 'partner' && e.state !== 'ko' && e.trap.t <= 0)!;
+  const v1 = eco.vortices[eco.vortices.length - 1];
+  w.x = v1.x; w.y = v1.y; w.z = v1.z; w.stunT = 0;
+  step(1);
+  if (w.trap.t > 0 && w.trap.cx === v1.x && w.trap.by === k.id && w.trap.dmg >= 1) ok(`a wild inside a whirlpool is whirled (${w.trap.turns} spins, ${w.trap.dmg}/spin from Kyogre)`); else fail(`wild trap ${JSON.stringify(w.trap)}`);
+  step(Math.round(PRIMAL.VORTEX_DUR * 60));
+  if (eco.vortices.length === 0) ok(`the whirlpools close after ${PRIMAL.VORTEX_DUR} s`); else fail(`${eco.vortices.length} vortices left`);
+  void WHIRLPOOL;
+  // the un-fated Kyogre never reverts
+  const eco2 = new Ecosystem(generateEcosystem(getLevel(4), 12), hp);
+  const k2 = eco2.spawnBoss('kyogre', 20, 0, false, { primal: false });
+  eco2.bossesActive = true; k2.hp = Math.floor(k2.maxHp * 0.1);
+  const p2 = { x: 0, y: k2.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
+  for (let i = 0; i < 120 * 60 && k2.state !== 'ko'; i++) { eco2.update(1 / 60, p2, 0); }
+  if (k2.primal?.state === 'none' && !eco2.primordialSea && k2.scaleMul === 1) ok('an un-fated Kyogre at 10% HP never reverts'); else fail(`un-fated: ${JSON.stringify(k2.primal)}`);
 }
 
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }

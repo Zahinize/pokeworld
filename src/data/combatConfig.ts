@@ -178,6 +178,33 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
 };
 
 /**
+ * Primal Reversion (USER DECISIONS 2026-12-04): on half of L4 dives (CHANCE, rolled when its wave rises) the boss Kyogre
+ * takes back its true form mid-fight. Lore (Omega Ruby dex, Primordial Sea ability, ORAS Cave of Origin): drawing in
+ * nature's energy it reverts to Primal Kyogre — 9.8 m to the base form's 4.5, stats 100/150/90/180/160/90 — and its
+ * Primordial Sea sets heavy rain that boosts Water moves and makes Fire moves fail. Here: the first time it drops under
+ * HP_TRIGGER it stops for REVERT_T s, shuddering and lit like Chinchou, and drains the nearest wild Pokémon (they faint,
+ * their life streams into it: DRAIN_*), growing over the last GROW_T s to SCALE× (9.5 m, Wailord-class — the canon 2.2×
+ * would swamp the trench). Then: primal stats through the same boss tuning, HP surged to HEAL_TO of the new pool, the
+ * Primordial Sea (every Water move ×RAIN_WATER_MULT, Fire moves ×0, storm gloom, rain, swells, lightning) for the rest
+ * of the fight, the current up to CURRENT, and VORTEX_N free whirlpools opened around the trainer (VORTEX_*). A form of
+ * the same species: same collection token, dex entry and Origin Pulse carrier.
+ */
+export const PRIMAL = {
+  CHANCE: 0.5, HP_TRIGGER: 0.5, REVERT_T: 3.5, GROW_T: 1.2, SCALE: 1.46, HEAL_TO: 0.65,
+  /** PokeAPI pokemon/10077 (kyogre-primal) base stats; the base form is 100/100/90/150/140/90. The combat stats come
+   *  from Kyogre's own by the raw ratios (Atk ×1.5, Sp. Atk ×1.2, Sp. Def ×1.14), because the 20–140 stat curve
+   *  (pokeapi/hp.ts) already clips Kyogre's 150 Sp. Atk and 140 Sp. Def — put through the curve, the primal gains would
+   *  vanish. Max HP is the curve's bulk of these stats, as for every species. */
+  STATS: { hp: 100, atk: 150, def: 90, spAtk: 180, spDef: 160, speed: 90 },
+  RAIN_WATER_MULT: 1.25, CURRENT: 2.8, SHAKE: 3,
+  /** Rain streaks drawn above the surface per graphics tier (fixed pools at mount). */
+  RAIN: { high: 600, medium: 300, low: 0 } as Record<string, number>,
+  DRAIN_R: 28, DRAIN_MAX: 8, DRAIN_EVERY: 0.35,
+  /** Free whirlpools on completion: how many, catch radius, life, placement ring around the trainer, re-catch grace. */
+  VORTEX_N: [3, 5] as const, VORTEX_R: 3.5, VORTEX_DUR: 12, VORTEX_NEAR: 6, VORTEX_FAR: 14, VORTEX_MIN_D: 3, VORTEX_GRACE: 2,
+};
+
+/**
  * Whirlpool (USER RULING 2026-12-02): the hit traps the target in a spinning funnel of water for TURNS full spins of
  * TURN_SECONDS each — whirled round the funnel's centre (ORBIT_R_MULT × size), rolled over on itself once per spin,
  * lifted LIFT × size by the end — and drained once per spin for SPIN_DRAIN_MULT of the move's own damage (so a

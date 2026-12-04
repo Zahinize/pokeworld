@@ -29,7 +29,7 @@ import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
@@ -140,6 +140,13 @@ export class GameSession {
   bossIds: number[] = [];
   /** Camera shake seconds remaining (Kyogre arrival). */
   shakeT = 0;
+  /** Kyogre's Primal Reversion (PRIMAL): the dive's roll, forced for E2E / tuning (`pw.forcePrimal = true`). */
+  forcePrimal: boolean | undefined = undefined;
+  /** Reversion visuals for the renderer: a drained wild's life streaming into Kyogre (stream, from x/y/z to the boss
+   *  `toId`) and the burst of the true form (burst, at the boss). */
+  primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
+  /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
+  get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
@@ -148,6 +155,8 @@ export class GameSession {
 
   /** Collection/party token for an entity (shiny variants tracked separately). */
   private tok(e: Entity): string { return makeToken(e.species.id, e.isShiny); }
+  /** What the HUD calls a boss: its token's label, "Primal " in front once Kyogre has taken its true form. */
+  private bossLabel(e: Entity): string { return (e.primal?.state === 'primal' ? 'Primal ' : '') + tokenLabel(this.tok(e)); }
 
   private statsOf(speciesId: string) {
     let st = this.battleStats.get(speciesId);
@@ -352,8 +361,8 @@ export class GameSession {
     const W = WHIRLPOOL;
     const turns = W.TURNS[0] + Math.floor(Math.random() * (W.TURNS[1] - W.TURNS[0] + 1));
     const dur = turns * W.TURN_SECONDS;
-    const by = this.eco.byId.get(casterId)?.species;
-    this.playerTrap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: Math.max(1, Math.round(dmg * W.PLAYER_DRAIN_MULT)), by: by?.name ?? 'the reef' };
+    const byE = this.eco.byId.get(casterId); const by = byE?.species;
+    this.playerTrap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: Math.max(1, Math.round(dmg * W.PLAYER_DRAIN_MULT)), by: byE ? this.bossLabel(byE) : 'the reef' };
     this.clearSlingAim();
     if (this.ride) this.dismount(true);
     const p = this.player; const [fx, fy, fz] = p.forward();
@@ -1161,13 +1170,14 @@ export class GameSession {
       this.bossEncounter = 'none';
       this.bossIds = [];
       eco.bossCurrent = 0;
+      eco.primordialSea = false; eco.vortices.length = 0; // the Primordial Sea lifts with its Kyogre
       this.bossWave++;
       Audio.stopBossMusic(2);
       useStore.getState().setHud({ bossBar: null });
     } else {
       // strongest living boss on the bar
       let bar: { name: string; hp: number; maxHp: number } | null = null;
-      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: tokenLabel(this.tok(e)), hp: Math.round(e.hp), maxHp: e.maxHp }; }
+      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp }; }
       useStore.getState().setHud({ bossBar: bar });
     }
   }
@@ -1186,7 +1196,10 @@ export class GameSession {
     this.bossIds = wave.bosses.map((b, i) => {
       const shiny = !!wave.shiny || partyHasBoss || partyFullShiny || Math.random() < 0.2;
       if (shiny) loadSpriteSheet(b, 'shiny').then((sh) => { this.sheets.set(sheetKey(b, 'shiny'), sh); });
-      return eco.spawnBoss(b, site.cx + (i - (wave.bosses.length - 1) / 2) * 6, site.cz + (i % 2) * 4, shiny).id;
+      // Kyogre's Primal Reversion (PRIMAL): half of all dives — rolled here like shiny, the primal sheet loaded only then
+      const primal = b === 'kyogre' && (this.forcePrimal ?? Math.random() < PRIMAL.CHANCE);
+      if (primal) { const v = shiny ? 'primalshiny' : 'primal'; if (!this.sheets.has(sheetKey(b, v))) loadSpriteSheet(b, v).then((sh) => { this.sheets.set(sheetKey(b, v), sh); }); }
+      return eco.spawnBoss(b, site.cx + (i - (wave.bosses.length - 1) / 2) * 6, site.cz + (i % 2) * 4, shiny, { primal }).id;
     });
     // Commander duos fight as one: later bosses stay glued to the first (Tatsugiri rides Dondozo)
     for (let i = 1; i < this.bossIds.length; i++) { const e = eco.byId.get(this.bossIds[i]); if (e) e.pairBossId = this.bossIds[0]; }
@@ -1560,7 +1573,7 @@ export class GameSession {
     const p = this.player;
     eco.playerYaw = p.yaw;
     eco.wildSpeedMul = this.berries.wildSpeedMul; // Nanab Berry
-    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena, lureActive: eco.lureRemaining > 0 }, this.lighting.nightness);
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena, lureActive: eco.lureRemaining > 0, trapped: !!this.playerTrap }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
     if (this.sky) {
       if (!this.skyCombat || this.skyCombat.sky !== this.sky) this.bindSkyCombat(eco, this.sky);
@@ -1577,6 +1590,7 @@ export class GameSession {
     // camera shake always decays (rampages shake on any level, not just boss waves)
     // and is hard-capped so no event can ever leave the camera trembling for long
     if (this.shakeT > 0) this.shakeT = Math.min(5, this.shakeT) - dt;
+    for (let i = this.primalFx.length - 1; i >= 0; i--) { const f = this.primalFx[i]; f.t += dt; if (f.t >= f.dur) this.primalFx.splice(i, 1); }
     if (this.lureCooldown > 0) this.lureCooldown = Math.max(0, this.lureCooldown - dt);
     if (this.swapCooldownT > 0) this.swapCooldownT -= dt;
     if (this.bossWave >= 0 || this.bossPhaseActive) this.updateBossPhase(dt);
@@ -2044,6 +2058,31 @@ export class GameSession {
           if (near(e, 80) && this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'event', title: 'Dondozo snaps at empty water', body: "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: 'dondozo', ttl: 5 }); }
           break;
         }
+        // ---- Kyogre's Primal Reversion (PRIMAL)
+        case 'bossPrimal': {
+          const e = eco.byId.get(ev.entityId);
+          if (!e) break;
+          const top = e.y + e.species.size * e.scaleMul * 0.6;
+          if (ev.phase === 'begin') {
+            this.shakeT = Math.max(this.shakeT, PRIMAL.SHAKE);
+            Audio.primalReversion();
+            Audio.playCry(e.species.dexId, 1, 0, 0.8); // a deeper roar
+            this.pushNumber('PRIMAL', '#67e8f9', e.x, top, e.z, true);
+            this.pushNumber('REVERSION', '#67e8f9', e.x, top - 1.2, e.z, true);
+          } else if (ev.phase === 'drain') {
+            this.primalFx.push({ kind: 'stream', x: ev.x ?? e.x, y: ev.y ?? e.y, z: ev.z ?? e.z, toId: e.id, t: 0, dur: 0.7 });
+            if (ev.x !== undefined) this.pushNumber('DRAINED', '#9fe8ff', ev.x, (ev.y ?? 0) + 0.8, ev.z ?? 0, false);
+            if (near(e, 70)) Audio.bubble(2);
+          } else {
+            this.primalFx.push({ kind: 'burst', x: e.x, y: e.y, z: e.z, toId: e.id, t: 0, dur: 1.2 });
+            Audio.playCry(e.species.dexId, 1, 0.1, 0.75);
+            Audio.bubble(4);
+            this.pushNumber('PRIMORDIAL', '#67e8f9', e.x, top + 1.0, e.z, true);
+            this.pushNumber('SEA', '#67e8f9', e.x, top - 0.4, e.z, true);
+            this.shakeT = Math.max(this.shakeT, 1.5);
+          }
+          break;
+        }
         case 'bossDefeated': {
           const sp = getSpecies(ev.speciesId);
           const token = makeToken(sp.id, ev.shiny);
@@ -2058,7 +2097,8 @@ export class GameSession {
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();
           Audio.playCry(sp.dexId, 0.25, 0.4); // a last, low cry as it sinks
-          store.pushToast({ channel: 'ko', kind: 'catch', title: `${tokenLabel(token)} defeated — added to your collection!`, body: ev.shiny ? 'A SHINY trophy — its full power now fights for you.' : 'Wear it proudly: defeated bosses can join your party in future dives.', speciesId: sp.id, shiny: ev.shiny, missionTarget: true, ttl: 6 });
+          const primal = eco.byId.get(ev.entityId)?.primal?.state === 'primal';
+          store.pushToast({ channel: 'ko', kind: 'catch', title: `${primal ? 'Primal ' : ''}${tokenLabel(token)} defeated — added to your collection!`, body: ev.shiny ? 'A SHINY trophy — its full power now fights for you.' : 'Wear it proudly: defeated bosses can join your party in future dives.', speciesId: sp.id, shiny: ev.shiny, missionTarget: true, ttl: 6 });
           this.pushFx('catch', eco.byId.get(ev.entityId)?.x ?? 0, eco.byId.get(ev.entityId)?.y ?? 0, eco.byId.get(ev.entityId)?.z ?? 0, sp.size);
           if (this.mission?.complete && this.phase === 'playing') { this.phase = 'completing'; this.completeTimer = 2.2; }
           // the commander falls first: Dondozo is lost without it (COMBAT.COMMANDER — slow, dumb, aimless)

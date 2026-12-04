@@ -172,6 +172,10 @@ export interface Entity {
   /** Basculegion (COMBAT LEGION): soul wisps orbiting it, souls absorbed for its next attack, the Upstream
    *  Surge's push (s left) and the next surge time (0 = the fight has not opened yet). */
   souls: number; respectN: number; surgeT: number; surgeAt: number;
+  /** Kyogre's Primal Reversion (PRIMAL): set on the boss alone in spawnBoss, never in the spawn literal (see burrow).
+   *  fated = this dive's roll came up; state none → reverting (t s left; drainT to the next drained wild; drained so
+   *  far; hp0 = HP when it began, for the surge shares) → primal. */
+  primal?: { fated: boolean; state: 'none' | 'reverting' | 'primal'; t: number; drainT: number; drained: number; hp0: number };
 }
 
 export type GroupKind = 'school' | 'passive' | 'ambientSchool' | 'drifters' | 'companions' | 'pack' | 'chestGuard';
@@ -259,6 +263,9 @@ export type EcoEvent =
   | { type: 'bossRespects'; entityId: number; fallen: string; stacks: number }
   | { type: 'bossSurge'; entityId: number; phase: 'start' | 'rush' }
   | { type: 'bossDefeated'; entityId: number; speciesId: string; how: 'ko' | 'caught'; shiny: boolean }
+  /** Kyogre's Primal Reversion (PRIMAL): begin = it stops and gathers · drain = a wild's life streamed into it (victimId,
+   *  where it was) · done = the true form, the Primordial Sea and the whirlpools. */
+  | { type: 'bossPrimal'; entityId: number; phase: 'begin' | 'drain' | 'done'; victimId?: number; x?: number; y?: number; z?: number }
   /** A bottom dweller and the sand (COMBAT.BOTTOM): dig = hides in a hole · ambush = dug in after a failed ball and
    *  tunnelling at the trainer · trail = a sand puff along the tunnel · erupt = bursts out to strike · emerge = climbs out. */
   | { type: 'burrow'; entityId: number; speciesId: string; phase: 'dig' | 'ambush' | 'trail' | 'erupt' | 'emerge'; x: number; y: number; z: number; size: number };
@@ -281,4 +288,6 @@ export interface PlayerSnapshot {
   lureActive: boolean;
   /** True while predators may hunt the trainer (playing, not recovering, not in the dojo). */
   huntable?: boolean;
+  /** True while the trainer is whirled in a Whirlpool (a free vortex does not catch them twice). */
+  trapped?: boolean;
 }

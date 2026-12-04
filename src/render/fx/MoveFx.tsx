@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
+import { COMBAT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH, PRIMAL } from '@/data/combatConfig';
 import { floorY } from '@/engine/world/terrain';
 import { getMove } from '@/data/moves';
 import { drawnScale, drawnCenterY } from '@/render/pokemon/PokemonLayer';
@@ -1033,6 +1033,27 @@ export function MoveProjectiles() {
           // the protection: a translucent water dome sealed over the Pokémon
           put(0, e.x, e.y, e.z, 0, 1, 0, ST.shield, R * 1.3, R * 1.3, 0.9 * fade, (e.id % 11) * 0.09, 0);
         }
+        if (pass === 0 && e.primal?.state === 'reverting') {
+          // Kyogre's Primal Reversion (PRIMAL): nature's energy drawn in — motes spiralling inward from three body
+          // radii, hoops of water rising up the body, a dome tightening around it, a heart of light growing at its
+          // centre — all light blue, climbing with the telegraph
+          const k = 1 - Math.max(0, e.primal.t) / PRIMAL.REVERT_T;
+          const R = drawnScale(e) * 0.6 + 0.6, cy = drawnCenterY(e);
+          c1.set('#8fd4ff'); c2.set('#e0f2fe');
+          for (let j = 0; j < 12; j++) {
+            const ph = ((time * 0.9 + j * 0.37 + e.phase) % 1);           // 0 far out → 1 arrived
+            const rr = R * (3.0 - 2.7 * ph), a2 = j * 2.1 + time * (1.2 + j * 0.05) + ph * 4;
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(j * 1.7 + time * 0.8) * rr * 0.45, e.z + Math.sin(a2) * rr, 0, 1, 0,
+              ST.swirl, 0.35 + 0.35 * ph, 0.5, (0.35 + 0.65 * k) * Math.min(1, ph * 3), j * 0.17 + (e.id % 7) * 0.1, (time * 1.6 + j * 0.3) % 1);
+          }
+          for (let j = 0; j < 3; j++) {
+            const h = (time * 0.7 + j / 3) % 1;                               // foot → crown
+            const rr = R * (1.25 - 0.5 * h);
+            put(0, e.x, cy - R + h * 2 * R, e.z, 0, 1, 0, ST.waterRing, rr, rr, (0.4 + 0.5 * k) * Math.sin(h * Math.PI), j * 0.31 + (e.id % 7) * 0.13, 0);
+          }
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.shield, R * 1.3 * (1.15 - 0.3 * k), R * 1.3 * (1.15 - 0.3 * k), 0.45 + 0.45 * k, (e.id % 11) * 0.09, 0);
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.flash, R * (0.3 + 0.8 * k), 1, 0.3 + 0.6 * k, (e.id % 13) * 0.07, 0.2);
+        }
         if (e.wingT > 0) {
           // Wing Attack, per the reference (Taillow, Charizard): the wings blaze pure white for the
           // strike — two feathered lobes of light spread wide either side of the body, with speed
@@ -1102,6 +1123,32 @@ export function MoveProjectiles() {
             const rr = k === 0 ? 0 : R * (0.6 + 0.4 * Math.sin(k * 3.7 + e.phase * 11));
             put(1, e.x + Math.cos(a2) * rr, e.y + Math.sin(a2 * 1.7 + k) * rr * 0.55, e.z + Math.sin(a2) * rr, 0, 1, 0,
               ST.ink, (0.9 + k * 0.14) * (0.6 + p * 0.9) * e.species.size * 0.8 + 0.5, 1, smoke, k * 0.13 + (e.id % 5) * 0.2, p);
+          }
+        }
+      }
+      // ---- Primal Reversion (PRIMAL): the drained wilds' life streaming into Kyogre, and the burst of its true form
+      for (const f of session.primalFx) {
+        const e = eco.byId.get(f.toId);
+        if (!e) continue;
+        const p = Math.min(1, f.t / f.dur);
+        const cy = drawnCenterY(e), R = drawnScale(e) * 0.6 + 0.6;
+        c1.set('#8fd4ff'); c2.set('#e0f2fe');
+        if (f.kind === 'stream') {
+          // a chain of motes along a bowed path from where the wild fell into Kyogre's body, brightening as they arrive
+          const mx = (f.x + e.x) / 2, my = (f.y + cy) / 2 + 2.2, mz = (f.z + e.z) / 2;
+          for (let j = 0; j < 8; j++) {
+            const q = Math.max(0, p * 1.3 - j * 0.06); if (q <= 0 || q > 1) continue;
+            const u = 1 - q, bx = u * u * f.x + 2 * u * q * mx + q * q * e.x, by = u * u * f.y + 2 * u * q * my + q * q * cy, bz = u * u * f.z + 2 * u * q * mz + q * q * e.z;
+            put(0, bx, by, bz, 0, 1, 0, j % 2 ? ST.flash : ST.swirl, 0.28 + 0.3 * q, 0.5, 0.35 + 0.65 * q, j * 0.19 + (f.toId % 7) * 0.1, (time * 2 + j * 0.3) % 1);
+          }
+          if (p < 0.5) put(0, f.x, f.y, f.z, 0, 1, 0, ST.pulse, 0.6 + p * 2.4, 0.6 + p * 2.4, 1 - p * 2, (f.toId % 11) * 0.09, p * 2);
+        } else {
+          // the true form: a flash, three rings racing out, spray thrown up
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.flash, R * (0.8 + 3 * p), 1, (1 - p) * 0.9, (f.toId % 13) * 0.07, 0.2);
+          for (let j = 0; j < 3; j++) { const rr = R * (1 + 4.5 * p * (1 + j * 0.3)); put(0, e.x, cy + (j - 1) * R * 0.5, e.z, 0, 1, 0, ST.waterRing, rr, rr, (1 - p) * 0.8, j * 0.31, 0); }
+          for (let j = 0; j < 14; j++) {
+            const a2 = j * (Math.PI * 2 / 14) + e.phase, rr = R * (0.8 + 3.5 * p);
+            put(1, e.x + Math.cos(a2) * rr, cy + R * 0.3 + p * (3 + (j % 3)) - p * p * 6, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.droplet, 0.3, 0.6, (1 - p) * 0.8, j * 0.13, p);
           }
         }
       }

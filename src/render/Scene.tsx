@@ -26,6 +26,7 @@ import { LaserFx } from './fx/LaserFx';
 import { ThrowArc } from './fx/ThrowArc';
 import { CatchConfetti } from './fx/CatchConfetti';
 import { SKY } from '@/data/sky';
+import { PRIMAL } from '@/data/combatConfig';
 import { usePowerState, batterySaverActive } from './power';
 
 function GameLoop() {
@@ -159,7 +160,7 @@ export function Scene() {
         {/* USER RULING 2026-11-22: a third of the bubbles on phones and tablets — the full cloud hid the reef and the sky there */}
         <Particles count={Math.round(q.particles * (isTouch ? 0.07 : 0.22))} bubbles />
         <Surface />
-        <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} />
+        <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} rain={PRIMAL.RAIN[tier] ?? 0} />
         <SkyLifeLayer />
         <FeedCrumbs />
         <BerryLayer />

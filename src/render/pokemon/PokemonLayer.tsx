@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, DIVE } from '@/data/combatConfig';
+import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
 import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
@@ -358,6 +358,8 @@ export function PokemonLayer() {
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
+      // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
+      if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -395,6 +397,18 @@ export function PokemonLayer() {
       // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
       const fl = flourishPose(e, eco.time, f, castingOf);
       let alpha = 1, scale = drawnScale(e), y = e.y;
+      // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
+      // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
+      // the end — and glows with Chinchou's bioluminescent pulse, climbing as it gathers; the true form keeps a steadier
+      // version of that pulse on its markings
+      const prK = e.primal?.state === 'reverting' ? 1 - Math.max(0, e.primal.t) / PRIMAL.REVERT_T : -1;
+      let shX = 0, shY = 0, shZ = 0, shTilt = 0, primalGlow = 0;
+      if (prK >= 0) {
+        const a = 0.12 * (0.4 + 0.6 * prK), tt = time * 1.0;
+        shTilt = 0.05 * Math.sin(tt * 23) + 0.035 * Math.sin(tt * 37 + 1.3) + 0.02 * Math.sin(tt * 61);
+        shX = a * Math.sin(tt * 29 + 0.7); shY = a * Math.sin(tt * 41 + 2.1) * 0.7; shZ = a * Math.sin(tt * 53 + 4.2);
+        primalGlow = (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9)) * (0.6 + 0.6 * prK);
+      } else if (e.primal?.state === 'primal') primalGlow = 0.35 + 0.15 * Math.sin(time * 2 + e.phase * 9);
       if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
       if (e.state === 'ko') { alpha = Math.max(0, 1 - e.animT / 1.4); }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
@@ -419,7 +433,7 @@ export function PokemonLayer() {
       }
       // gentle idle bob so even resting Pokémon breathe
       y += Math.sin(time * 1.3 + e.phase * 7) * 0.06 * Math.min(1.5, e.species.size);
-      tmpM.makeTranslation(e.x + (fl?.dx ?? 0), y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0), e.z + (fl?.dz ?? 0));
+      tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
       b.mesh.setMatrixAt(i, tmpM);
       b.aPhase.array[i] = e.phase * 10;
       b.aFlip.array[i] = f;
@@ -427,7 +441,7 @@ export function PokemonLayer() {
       b.aFlash.array[i] = e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0;
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
       const shinyGlow = e.isShiny ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;
-      const glow = Math.max(shinyGlow, fl?.glow ?? 0, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
+      const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
         : e.species.bioluminescent ? night * (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9))
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
 
@@ -467,14 +481,14 @@ export function PokemonLayer() {
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
         b.aSize.array[i] = scale * fl.scale;
-        b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl;
+        b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.aTilt.array[i] = tNow + castTilt + whirl;
+        b.aTilt.array[i] = tNow + castTilt + whirl + shTilt;
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
-        tmpM.makeTranslation(e.x + (fl?.dx ?? 0), y + (fl?.dy ?? 0), e.z + (fl?.dz ?? 0));
+        tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
         halo.mesh.setMatrixAt(haloN, tmpM);
-        halo.aSize.array[haloN] = e.species.size * 3.5 + 1.5;
+        halo.aSize.array[haloN] = e.species.size * e.scaleMul * 3.5 + 1.5;
         const c3 = haloN * 3;
         if (shadow) {
           // the shadow's aura: a deep violet breath around the silhouette

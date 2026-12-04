@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { session } from '@/engine/GameSession';
 
-const POOL = 6;      // funnels at once
+const POOL = 12;     // funnels at once (Primal Kyogre's free whirlpools, PRIMAL.VORTEX_N, join the cast ones)
 const STRANDS = 8;   // ribbons per funnel
 const SEG = 40;      // points along a ribbon
 const WINDS = 1.7;   // helical turns a ribbon makes from foot to mouth
@@ -87,13 +87,21 @@ export function WhirlpoolFx() {
     const t = eco?.time ?? 0;
     // who is caught this frame: trapped Pokémon (key = entity id) and the trainer (key = -2)
     const live: { key: number; x: number; y: number; z: number; size: number; k: number; left: number; turns: number }[] = [];
+    // Primal Kyogre's free whirlpools (PRIMAL): standing funnels, each turning on through its life
+    const vs = eco?.vortices ?? [];
+    for (let i = 0; i < vs.length && live.length < POOL; i++) {
+      const v = vs[i];
+      live.push({ key: -100 - i, x: v.x, y: v.y, z: v.z, size: v.r * 0.65, k: 1 - v.t / v.dur, left: v.t, turns: v.dur / 0.9 }); // the mouth (1.7 × size) matches the catch radius
+    }
     if (eco) for (const e of eco.alive) {
       if (e.trap.t <= 0) continue;
+      // whirled inside a free vortex: its funnel is already there
+      if (vs.some((v) => Math.hypot(v.x - e.trap.cx, v.z - e.trap.cz) < 0.5)) continue;
       live.push({ key: e.id, x: e.trap.cx, y: e.trap.cy + (1 - e.trap.t / e.trap.dur) * e.species.size * 0.3, z: e.trap.cz, size: e.species.size * e.scaleMul, k: 1 - e.trap.t / e.trap.dur, left: e.trap.t, turns: e.trap.turns });
       if (live.length >= POOL) break;
     }
     const pt = session.playerTrap;
-    if (pt && live.length < POOL) { const p = session.player; live.push({ key: -2, x: p.x, y: p.y - 0.2, z: p.z, size: 1.7, k: 1 - pt.t / pt.dur, left: pt.t, turns: pt.turns }); }
+    if (pt && live.length < POOL && !vs.some((v) => Math.hypot(v.x - session.player.x, v.z - session.player.z) < v.r + 0.5)) { const p = session.player; live.push({ key: -2, x: p.x, y: p.y - 0.2, z: p.z, size: 1.7, k: 1 - pt.t / pt.dur, left: pt.t, turns: pt.turns }); }
     // keep a funnel on the same victim between frames (so its ease-in does not restart); free the rest
     const used = new Set<Funnel>();
     for (const L of live) {

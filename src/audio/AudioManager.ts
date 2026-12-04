@@ -205,6 +205,10 @@ class AudioManagerImpl {
   dig(erupt = false) { this.noiseBurst(erupt ? 0.28 : 0.35, erupt ? 0.26 : 0.16, erupt ? 700 : 380, 0.6); this.tone(erupt ? 110 : 80, 0.22, erupt ? 0.14 : 0.08, 'sine', 50); }
   lure() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.5, 0.1, 'sine', f * 0.98, 0, i * 0.25)); }
   legendary() { this.tone(36, 4, 0.35, 'sine', 48); this.tone(54, 3.5, 0.2, 'triangle', 40, 0, 0.5); this.noiseBurst(3, 0.15, 200, 0.5); }
+  /** Kyogre's Primal Reversion (PRIMAL): a sub-bass rising through the telegraph under a swelling wash of water. */
+  primalReversion() { this.tone(32, 3.6, 0.4, 'sine', 64); this.tone(48, 3.2, 0.22, 'triangle', 96, 0, 0.3); this.noiseBurst(3.4, 0.2, 260, 0.5, 0.2); this.noiseBurst(1.2, 0.3, 900, 0.7, 2.6); this.tone(120, 1.4, 0.18, 'sine', 60, 0, 3.0); }
+  /** The Primordial Sea's thunder: a low rumble rolling off a short crack. */
+  thunderRumble() { this.noiseBurst(0.12, 0.22, 1600, 0.9); this.noiseBurst(1.6, 0.28, 110, 0.6, 0.08); this.tone(44, 1.4, 0.16, 'sine', 30, 0, 0.1); }
   levelComplete() {
     const seq = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
     seq.forEach((f, i) => this.tone(f, 0.45, 0.16, 'triangle', undefined, 0, i * 0.13));

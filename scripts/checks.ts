@@ -159,6 +159,19 @@ console.log('Shiny sprites');
   if (!bad) ok(`${shinyAble.size} shiny-capable species all have shiny front + back sheets`);
 }
 
+console.log('Primal Reversion (PRIMAL)');
+{
+  const { PRIMAL } = await import('@/data/combatConfig');
+  const { existsSync } = await import('node:fs');
+  const dex = SPECIES.kyogre.dexId;
+  let bad = 0;
+  for (const path of [`public/sprites/pokemon/primal/${dex}.gif`, `public/sprites/pokemon/primal/shiny/${dex}.gif`]) if (!existsSync(path)) { bad++; fail(`missing ${path}`); }
+  if (!bad) ok('Primal Kyogre front + shiny sheets vendored');
+  const total = Object.values(PRIMAL.STATS).reduce((a, b) => a + b, 0);
+  if (total === 770 && PRIMAL.STATS.atk === 150 && PRIMAL.STATS.spAtk === 180 && PRIMAL.STATS.spDef === 160) ok('PRIMAL.STATS are PokeAPI 10077 (total 770)'); else fail(`PRIMAL.STATS total ${total}`);
+  if (PRIMAL.CHANCE === 0.5 && PRIMAL.HP_TRIGGER === 0.5 && PRIMAL.HEAL_TO === 0.65) ok('PRIMAL: 50% of dives, at half HP, surge to 65%'); else fail('PRIMAL decisions drifted');
+}
+
 console.log('Water Spout');
 {
   const { WATER_SPOUT: WS } = await import('@/data/combatConfig');

@@ -16,11 +16,14 @@ import { getSpecies } from '@/data/species';
 import type { BehaviorGroup, ZoneId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyPartnerScale } from '@/data/sky';
-import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, WHIRLPOOL } from '@/data/combatConfig';
+import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, WHIRLPOOL, PRIMAL, type BossTuning } from '@/data/combatConfig';
+import { normalizeHp, type CombatStats } from '@/pokeapi/hp';
+import { computeDamage } from '../sim/combat';
+import { getMove, type MoveConfig } from '@/data/moves';
 import { type SkyBodyRef, MoveSystem, type MoveTarget } from '../sim/moveSystem';
 import { combatStatsOf } from '@/pokeapi/client';
 import { companionMovesFor, isSupportive } from '@/data/moves';
-import { kitOf, effectiveRange } from '../sim/moveSystem';
+import { kitOf, effectiveRange, offenseOf, stagesOf, PLAYER_STATS } from '../sim/moveSystem';
 import { floorY } from './terrain';
 import type { Obstacle } from './terrain';
 import { ZONES, zoneAt } from './zones';
@@ -149,6 +152,7 @@ export class Ecosystem {
       },
       trapPlayer: (casterId, moveId, dmg) => this.onPlayerTrap(casterId, moveId, dmg),
       divePlayer: (casterId, moveId) => this.onPlayerDive(casterId, moveId),
+      weatherMult: (move) => this.weatherMult(move),
       rng: rngFn,
       externalCaster: (id) => this.externalCaster(id),
       skyBody: (id) => this.skyHooks?.body(id) ?? null,
@@ -681,6 +685,9 @@ export class Ecosystem {
       if (isDiving(e)) { e.vx = e.vy = e.vz = 0; continue; } // mid-Dive (DIVE): the MoveSystem owns its position until it bursts out
       if (e.trap.t > 0) this.tickTrap(e, dt); // whirled: the funnel owns its position (it is stunned for the spell, so the stun branch keeps it there)
       if (e.stunT > 0) { e.vx *= 0.9; e.vy *= 0.9; e.vz *= 0.9; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; continue; }
+      // Kyogre's Primal Reversion (PRIMAL) runs every frame, not at the think rate: the trigger lands on the tick it drops
+      // under half, the telegraph is timed in real seconds, and the body holds fast while it gathers
+      if (e.primal && this.bossesActive && this.primalTick(e, dt)) { e.vx *= 0.8; e.vy *= 0.8; e.vz *= 0.8; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; continue; }
 
       const d = len3(e.x - px, e.y - py, e.z - pz);
       e.lod = d < GAME.AI_NEAR_DIST ? 0 : d < GAME.AI_MID_DIST ? 1 : 2;
@@ -694,6 +701,7 @@ export class Ecosystem {
     }
 
     this.moves.update(dt);
+    this.tickVortices(dt, !!player.trapped);
 
     // Housekeeping (~every 5s)
     this.reinforceAcc += dt;
@@ -1261,6 +1269,15 @@ export class Ecosystem {
 
   /** Extra current force applied to everything while a boss event rages (set by the session). */
   bossCurrent = 0;
+  /** Primal Kyogre's Primordial Sea (PRIMAL): heavy rain over the reef — Water moves ×RAIN_WATER_MULT, Fire moves fail. */
+  primordialSea = false;
+  /** Free whirlpools (PRIMAL.VORTEX_*): where, catch radius, seconds left, life, who opened them, the per-spin drain. */
+  vortices: { x: number; y: number; z: number; r: number; t: number; dur: number; by: number; dmg: number }[] = [];
+  /** Vortex re-catch grace by victim id (-2 = the trainer): sim time until which a vortex leaves them alone. */
+  private vortexGrace = new Map<number, number>();
+  private playerWasTrapped = false;
+  /** The Primordial Sea's rule on a move's damage: Water ×RAIN_WATER_MULT, Fire ×0, anything else as cast. */
+  weatherMult(move: MoveConfig): number { return this.primordialSea ? (move.type === 'water' ? PRIMAL.RAIN_WATER_MULT : move.type === 'fire' ? 0 : 1) : 1; }
   /** Nanab Berry: every wild (non-partner) reef Pokémon swims at this fraction of its speed; the ferry Lapras is exempt. */
   wildSpeedMul = 1;
   /** Bosses fight only when awakened (the session flips this after the challenge dialog). */
@@ -1272,8 +1289,20 @@ export class Ecosystem {
   /** The level's stage-catch objective, if any: every wild at or above this stage is a mission Pokémon (a hunter on L3/L4). */
   missionMinStage: number | null = null;
 
-  /** Spawn a boss at a site with its stat multipliers applied. Shiny bosses carry 2× HP & Attack. */
-  spawnBoss(speciesId: string, x: number, z: number, shiny = false): Entity {
+  /** A boss's stats from a base (the species' combat stats and HP, or the primal form's): HP × tuning × shiny, Attack and
+   *  Sp. Atk × tuning × shiny × BOSS_ATK_MULT (rage: half again on top of the tuning), armour per side — physical moves
+   *  meet def, special ones spDef. Returns the new max HP. */
+  private applyBossTuning(e: Entity, base: CombatStats, baseHp: number, t: BossTuning, shiny: boolean): number {
+    const shinyMult = shiny ? BOSS_SHINY_MULT : 1;
+    const atkMult = t.atk * shinyMult * BOSS_ATK_MULT;
+    e.maxHp = Math.round(baseHp * t.hp * shinyMult);
+    e.cs = { ...base, atk: base.atk * atkMult, spAtk: base.spAtk * atkMult, def: base.def * t.def, spDef: base.spDef * t.spDef };
+    return e.maxHp;
+  }
+
+  /** Spawn a boss at a site with its stat multipliers applied. Shiny bosses carry 2× HP & Attack. `primal` marks the
+   *  Kyogre whose dive rolled the Primal Reversion (PRIMAL). */
+  spawnBoss(speciesId: string, x: number, z: number, shiny = false, opts?: { primal?: boolean }): Entity {
     const s = getSpecies(speciesId);
     const fy = floorY(x, z);
     const y = Math.max(fy + s.size * 0.7 + 1.5, -(s.depth[0] + s.depth[1]) / 2);
@@ -1281,15 +1310,143 @@ export class Ecosystem {
     const t = BOSS_TUNING[speciesId] ?? { hp: 1, atk: 1, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 };
     e.isBoss = true;
     e.isShiny = shiny;
-    const shinyMult = shiny ? BOSS_SHINY_MULT : 1;
-    const atkMult = t.atk * shinyMult * BOSS_ATK_MULT; // rage: half again on top of the tuning
-    e.maxHp = Math.round(e.maxHp * t.hp * shinyMult); e.hp = e.maxHp;
-    e.cs = { ...e.cs, atk: e.cs.atk * atkMult, spAtk: e.cs.spAtk * atkMult, def: e.cs.def * t.def, spDef: e.cs.spDef * t.spDef }; // armour per side: physical moves meet def, special ones spDef
+    e.hp = this.applyBossTuning(e, e.cs, e.maxHp, t, shiny);
+    if (speciesId === 'kyogre') e.primal = { fated: !!opts?.primal, state: 'none', t: 0, drainT: 0, drained: 0, hp0: 0 };
     e.home = { x, y, z };
     e.state = 'wander'; e.stateT = 0;
     e.t2 = (3 + this.rng.next() * 2) / BOSS_ATTACK_RATE_MULT; // bosses open aggressively — first charge comes fast
     this.events.push({ type: 'bossSpawn', entityId: e.id, speciesId });
     return e;
+  }
+
+  // ---- Primal Reversion (PRIMAL)
+
+  /** Kyogre's reversion, run every frame while the fight is on. Returns true when it owns the boss this tick (the
+   *  telegraph): the first time a fated Kyogre drops under HP_TRIGGER it stops where it is for REVERT_T s — hit it all you
+   *  like — drains the nearest wild Pokémon every DRAIN_EVERY s (they faint; their life is its surge, a share each), grows
+   *  over the last GROW_T s, and at the end takes the primal form: primal stats through the boss tuning, HP surged to
+   *  HEAL_TO of the new pool, the Primordial Sea, and VORTEX_N whirlpools opened around the trainer. */
+  private primalTick(e: Entity, dt: number): boolean {
+    const pr = e.primal!;
+    if (pr.state === 'none') {
+      if (!pr.fated || e.hp > e.maxHp * PRIMAL.HP_TRIGGER || e.state === 'ko' || e.state === 'caught' || e.state === 'removed') return false;
+      pr.state = 'reverting'; pr.t = PRIMAL.REVERT_T; pr.drainT = 0.4; pr.drained = 0; pr.hp0 = e.hp;
+      e.state = 'wander'; e.stateT = 0; // a charge in flight ends here
+      this.bossCurrent = Math.max(this.bossCurrent, PRIMAL.CURRENT);
+      this.events.push({ type: 'bossPrimal', entityId: e.id, phase: 'begin' });
+    }
+    if (pr.state !== 'reverting') return false;
+    // held fast: nature's energy pours in
+    e.dx = e.dy = e.dz = 0; e.maxSpeed = 0;
+    if (((pr.t * 2.5) | 0) !== (((pr.t - dt) * 2.5) | 0)) e.flashT = Math.max(e.flashT, 0.12);
+    pr.drainT -= dt;
+    if (pr.drainT <= 0 && pr.drained < PRIMAL.DRAIN_MAX) {
+      pr.drainT = PRIMAL.DRAIN_EVERY;
+      const w = this.nearestDrainable(e);
+      if (w) {
+        pr.drained++;
+        const target = this.primalSurgeTarget(e, pr.hp0);
+        e.hp = Math.min(e.maxHp, e.hp + Math.max(0, (target - pr.hp0) / PRIMAL.DRAIN_MAX));
+        this.events.push({ type: 'bossPrimal', entityId: e.id, phase: 'drain', victimId: w.id, x: w.x, y: w.y, z: w.z });
+        this.damageAbs(w, w.hp + 1, e.id);
+      }
+    }
+    if (pr.t <= PRIMAL.GROW_T) e.scaleMul = 1 + (PRIMAL.SCALE - 1) * (1 - Math.max(0, pr.t) / PRIMAL.GROW_T);
+    pr.t -= dt;
+    if (pr.t > 0) return true;
+    // the true form
+    pr.state = 'primal'; pr.t = 0; e.scaleMul = PRIMAL.SCALE;
+    const t = BOSS_TUNING[e.species.id] ?? { hp: 1, atk: 1, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 };
+    const frac = e.hp / e.maxHp;
+    const newMax = this.applyBossTuning(e, this.primalBaseStats(e), normalizeHp(PRIMAL.STATS), t, e.isShiny);
+    e.hp = Math.min(newMax, Math.max(Math.round(frac * newMax), Math.round(newMax * PRIMAL.HEAL_TO)));
+    e.hpBarT = 2;
+    this.primordialSea = true;
+    this.spawnVortices(e);
+    this.events.push({ type: 'bossPrimal', entityId: e.id, phase: 'done' });
+    e.t2 = 1 / BOSS_ATTACK_RATE_MULT; // and it comes back swinging: the next charge is near
+    return true;
+  }
+
+  /** The primal form's un-tuned combat stats: the species' own, scaled per stat by the raw primal/base ratio (see
+   *  PRIMAL.STATS on why not the curve). */
+  private primalBaseStats(e: Entity): CombatStats {
+    const base = combatStatsOf(e.species.id), raw = e.species.fallbackStats, pr = PRIMAL.STATS;
+    return { maxHp: normalizeHp(pr), atk: base.atk * pr.atk / raw.atk, def: base.def * pr.def / raw.def, spAtk: base.spAtk * pr.spAtk / raw.spAtk, spDef: base.spDef * pr.spDef / raw.spDef, speed: base.speed * pr.speed / raw.speed };
+  }
+
+  /** The HP the surge aims at: HEAL_TO of the primal pool this boss will have. */
+  private primalSurgeTarget(e: Entity, hp0: number): number {
+    const t = BOSS_TUNING[e.species.id] ?? { hp: 1, atk: 1, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 };
+    const newMax = Math.round(normalizeHp(PRIMAL.STATS) * t.hp * (e.isShiny ? BOSS_SHINY_MULT : 1));
+    return Math.max(hp0, newMax * PRIMAL.HEAL_TO);
+  }
+
+  /** The nearest wild Kyogre may drain: alive, in the open, within DRAIN_R — never a companion, a boss, the dojo dummy,
+   *  a caught or fainted one, or one mid-capture. */
+  private nearestDrainable(e: Entity): Entity | null {
+    let best: Entity | null = null, bestD = PRIMAL.DRAIN_R;
+    for (const w of this.alive) {
+      if (w === e || w.isBoss || w.role === 'partner' || w.id === this.immortalId) continue;
+      if (w.state === 'ko' || w.state === 'caught' || w.state === 'removed' || w.state === 'faint' || w.state === 'captureAttempt' || underSand(w) || isDiving(w)) continue;
+      const d = len3(w.x - e.x, w.y - e.y, w.z - e.z);
+      if (d < bestD) { bestD = d; best = w; }
+    }
+    return best;
+  }
+
+  /** VORTEX_N free whirlpools around the trainer (PRIMAL): on a ring VORTEX_NEAR–VORTEX_FAR m out, spread about the
+   *  trainer→Kyogre axis so they open between you and it and at your flanks, never within VORTEX_MIN_D of you, at your
+   *  depth. Each catches like a cast Whirlpool, with Kyogre's offense (and the rain's boost) behind the drain. */
+  private spawnVortices(e: Entity) {
+    const p = this.player;
+    const n = PRIMAL.VORTEX_N[0] + Math.floor(this.rng.next() * (PRIMAL.VORTEX_N[1] - PRIMAL.VORTEX_N[0] + 1));
+    const base = Math.atan2(e.z - p.z, e.x - p.x);
+    const move = getMove('whirlpool');
+    const dmg = Math.max(1, Math.round(computeDamage(offenseOf(e), PLAYER_STATS, COMBAT.PLAYER_MAX_HP, move, stagesOf(e), { atk: 1, def: 1 }, () => this.rng.next()) * this.weatherMult(move)));
+    this.vortices.length = 0;
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * (Math.PI * 2 / Math.max(n, 3)) * 0.9 + (this.rng.next() - 0.5) * 0.4;
+      const r = PRIMAL.VORTEX_NEAR + this.rng.next() * (PRIMAL.VORTEX_FAR - PRIMAL.VORTEX_NEAR);
+      const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      const y = Math.min(GAME.SURFACE_Y - 2.5, Math.max(floorY(x, z) + 2.5, p.y));
+      this.vortices.push({ x, y, z, r: PRIMAL.VORTEX_R, t: PRIMAL.VORTEX_DUR, dur: PRIMAL.VORTEX_DUR, by: e.id, dmg });
+    }
+    this.vortexGrace.clear();
+    this.vortexGrace.set(-2, this.time + 0.6); // a breath to see them open
+  }
+
+  /** The free whirlpools' tick: anyone inside one — trainer, companion or wild — not already whirled and past their
+   *  grace is caught exactly as a cast Whirlpool catches (the trainer through onPlayerTrap). Released victims get
+   *  VORTEX_GRACE before any vortex may take them again. */
+  private tickVortices(dt: number, trapped: boolean) {
+    const vs = this.vortices;
+    if (trapped !== this.playerWasTrapped) { if (!trapped) this.vortexGrace.set(-2, this.time + PRIMAL.VORTEX_GRACE); this.playerWasTrapped = trapped; }
+    if (vs.length === 0) return;
+    const W = WHIRLPOOL, p = this.player;
+    for (let i = vs.length - 1; i >= 0; i--) {
+      const v = vs[i];
+      v.t -= dt;
+      if (v.t <= 0) { vs.splice(i, 1); continue; }
+      if (v.t < 0.6) continue; // unwinding
+      if (!trapped && (this.vortexGrace.get(-2) ?? 0) <= this.time && len3(p.x - v.x, p.y - v.y, p.z - v.z) < v.r) {
+        this.vortexGrace.set(-2, this.time + 1); // the session marks them trapped from the next tick
+        this.onPlayerTrap(v.by, 'whirlpool', v.dmg);
+      }
+      for (const w of this.alive) {
+        if (w.isBoss || w.trap.t > 0 || w.state === 'ko' || w.state === 'caught' || w.state === 'removed' || w.state === 'captureAttempt' || underSand(w) || isDiving(w)) continue;
+        if ((this.vortexGrace.get(w.id) ?? 0) > this.time) continue;
+        if (len3(w.x - v.x, w.y - v.y, w.z - v.z) >= v.r + w.species.size * 0.3) continue;
+        const turns = W.TURNS[0] + Math.floor(this.rng.next() * (W.TURNS[1] - W.TURNS[0] + 1));
+        const dur = turns * W.TURN_SECONDS;
+        const by = this.byId.get(v.by);
+        const drain = Math.max(1, Math.round((by ? computeDamage(offenseOf(by), w.cs, w.maxHp, getMove('whirlpool'), stagesOf(by), stagesOf(w), () => this.rng.next()) * this.weatherMult(getMove('whirlpool')) : v.dmg) * W.SPIN_DRAIN_MULT));
+        w.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: v.by, cx: v.x, cy: v.y, cz: v.z };
+        w.stunT = Math.max(w.stunT, dur);
+        this.vortexGrace.set(w.id, this.time + dur + PRIMAL.VORTEX_GRACE);
+        this.events.push({ type: 'effect', targetId: w.id, effect: 'trap', magnitude: 1 });
+      }
+    }
   }
 
   /** Whirled (WHIRLPOOL): one lap of the funnel per spin, lifted a little as it goes, rolled over by the renderer,
@@ -1486,6 +1643,7 @@ export class Ecosystem {
       return;
     }
     if (e.state === 'rest') { e.state = 'wander'; e.stateT = 0; }
+    if (e.primal?.state === 'reverting') { e.dx = e.dy = e.dz = 0; e.maxSpeed = 0; return; } // Kyogre mid-reversion (PRIMAL, primalTick): it holds, gathers, and attacks nothing
     const t = BOSS_TUNING[e.species.id] ?? { hp: 1, atk: 1, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 };
     const p = this.player;
     // Basculegion: the fight opens — it rises wearing the souls of everything that fell on this reef

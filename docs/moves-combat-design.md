@@ -1132,3 +1132,51 @@ trail the body, and as the wave breaks the souls converge on the strike point wi
 light blue throughout; violet is only ever the souls. **Sound** (`Audio.moveCast` now takes the caster's species): a
 ghostly rising whistle as the souls gather, a sharp rush, the wake hissing away. The Move Dojo shows it: pick
 Basculegion (Bosses group) and cast Wave Crash at the dummy.
+
+## Primal Reversion — Kyogre's true form (USER DECISIONS 2026-12-04)
+
+**Lore.** Primal Reversion returns Kyogre to its ancient true form by drawing in nature's energy — the Omega Ruby dex
+entry: through Primal Reversion, with nature's full power, it takes back its true form and summons storms that raise the
+sea. Unlike Mega Evolution it needs no trainer, bond or Key Stone: in Omega Ruby/Alpha Sapphire a Kyogre holding the Blue
+Orb reverts on entering battle and stays primal for the fight; Team Aqua's Archie wakes it with the Orb in the Cave of
+Origin under Sootopolis, it reverts and torrential rain floods Hoenn until the player subdues it. Its ability
+**Primordial Sea** sets heavy rain that nothing ordinary can override: Fire moves fail, Water moves carry the rain's
+boost. PokeAPI `kyogre-primal` (10077): 100/150/90/180/160/90 to the base 100/100/90/150/140/90 (+50 Atk, +30 Sp. Atk,
++20 Sp. Def), 9.8 m / 430 kg to 4.5 m / 352 kg, the red lines glowing cyan α-markings. Sources: PokeAPI (pokemon 10077 and
+382, species 382, ability primordial-sea), pokemondb, pokemon.com; Bulbapedia and Serebii refuse automated fetches.
+
+**In the game (`PRIMAL`, `combatConfig.ts`).** Half of all L4 dives (CHANCE 0.5, rolled when the Kyogre wave rises beside
+the shiny roll, re-rolled on a resume like shiny; `pw.forcePrimal` for E2E). On a fated dive, the first time the boss
+Kyogre drops under half HP (HP_TRIGGER) it stops where it is for REVERT_T 3.5 s — a punish window: hit it all you like —
+**shuddering in place** (render-only tilt and jitter at three incommensurate frequencies, growing toward the end) and lit
+with **Chinchou's bioluminescent pulse** climbing as it gathers (PokemonLayer). It **drains the reef**: every DRAIN_EVERY
+0.35 s the nearest wild Pokémon within DRAIN_R 28 m faints (`damageAbs` from Kyogre — the ordinary KO path, respawn
+pressure and all; never a companion, a boss, the dojo dummy, a caught or fainted one) and its life streams into Kyogre as
+light (MoveFx `primalFx` streams), each drain healing one DRAIN_MAX-th of the surge. Over the last GROW_T 1.2 s it grows to
+SCALE 1.46× (6.5 → 9.5 m, Wailord-class; the canon 2.2× would swamp the trench; AI radii keep `species.size` — the 4.7 m
+contact radius already matches the 9.5 m sprite's half-height). Then the **true form**: the primal sheet
+(`public/sprites/pokemon/primal/{,shiny/}382.gif`, PokeAPI showdown 10077, loaded only on a fated dive — a sprite
+*variant* like Cramorant's Gulping form, so the species, its collection token, dex entry and Origin Pulse carrier are
+unchanged), primal stats through the same boss tuning — from Kyogre's own combat stats by the raw ratios (Atk ×1.5, Sp. Atk
+×1.2, Sp. Def ×1.14), because the 20–140 stat curve already clips Kyogre's 150 Sp. Atk and 140 Sp. Def and would swallow the
+gains; max HP is the curve's bulk of the primal stats (308 → 322 at 2× tuning) — HP surged to HEAL_TO 65 % of the new pool
+(from 49 %: the drains deliver it), the **Primordial Sea** for the rest of the fight (`eco.primordialSea`: every Water move
+×RAIN_WATER_MULT 1.25 on both sides, trainer hits still under PLAYER_HIT_CAP; Fire moves — Ho-Oh's Sacred Fire — ×0, a 0
+shows the fizzle; `MoveSystem` host hook `weatherMult`), the current up to CURRENT 2.8, SHAKE 3 s, and **VORTEX_N 3–5 free
+whirlpools** opened around the trainer: on a ring VORTEX_NEAR 6 – VORTEX_FAR 14 m out about the trainer→Kyogre axis, never
+within VORTEX_MIN_D 3 m, at the trainer's depth, VORTEX_R 3.5 m, VORTEX_DUR 12 s (`eco.vortices`, `tickVortices`). Anyone
+inside one — trainer, companion or wild — is whirled exactly as a cast Whirlpool whirls (the trainer through
+`onPlayerTrap`, Kyogre's offense and the rain behind the drain), with VORTEX_GRACE 2 s after release before any vortex may
+take them again. The HUD and the defeat toast say "Primal Kyogre" (`bossLabel`); the token stays `kyogre` / `kyogre__shiny`.
+
+**Storm.** `session.storm` (a rampaging sky legendary or the Primordial Sea) drives `SceneLighting`'s gloom, lightning
+(every 4–9 s the sun spikes for 0.15 s and `Audio.thunderRumble` rolls), the `Surface`'s `uStorm` (swells ×3 with a chop,
+slate-dark top with whitecaps, rain speckles seen from both sides), the clouds' darkening and a fixed-pool `Rain` of streaks
+above the swell (PRIMAL.RAIN high 600 / medium 300 / low 0; nothing allocated after mount). Cues: `Audio.primalReversion`
+(a sub-bass rising under a wash of water), the deeper cries at begin and done, `PRIMAL` / `REVERSION` and `PRIMORDIAL` /
+`SEA` floating over it (the glyph atlas has no space). Water throughout stays light blue.
+
+**Measured (sim, seed 11).** Primal Kyogre keeps the pacing bar: 65 attacks / 120 s against a stationary trainer (Origin
+Pulse 31, Thunder 25, charges 9) to the base form's 67. In the reversion test 8 of the 10 wilds in reach were drained, HP
+49 % → ~71 % of the primal pool (65 % surge plus the reef's passive regen over the telegraph), Sp. Atk 600 → 720, 5
+whirlpools 9.5–12.7 m from the trainer.

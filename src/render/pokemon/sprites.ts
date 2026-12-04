@@ -36,7 +36,7 @@ export interface SpriteSheet {
   fallback: boolean;
 }
 
-export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping';
+export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny';
 
 const cache = new Map<string, Promise<SpriteSheet>>();
 
@@ -108,6 +108,8 @@ const VARIANT_PATH: Record<SpriteVariant, string> = {
   front: '/sprites/pokemon/', back: '/sprites/pokemon/back/', shiny: '/sprites/pokemon/shiny/', shinyback: '/sprites/pokemon/back/shiny/',
   // Cramorant's Gulping form: the bird with an Arrokuda in its beak (Showdown form sprite)
   gulping: '/sprites/pokemon/gulping/',
+  // Kyogre's Primal Reversion (PRIMAL): the primal form's sheets (PokeAPI showdown 10077), loaded only on a fated dive
+  primal: '/sprites/pokemon/primal/', primalshiny: '/sprites/pokemon/primal/shiny/',
 };
 
 const EMPTY = new Uint8Array(0);
