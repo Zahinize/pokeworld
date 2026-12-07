@@ -1,6 +1,6 @@
 /**
  * The landing page's words, in one place: the browser title, the pitch, the guest perks and the
- * legal footer. Fill `CONTACT` with a public address to light up the Contact / Content removal links.
+ * legal footer. `contact` is the PokeWorld support address behind the footer's Contact / Content removal links.
  */
 export const SITE = {
   name: 'PokeWorld',
@@ -9,7 +9,7 @@ export const SITE = {
   tagline: 'Where Pokémon live wild.',
   pitch: 'Dive a living reef where wild Pokémon school, hunt and hide. Catch what the mission asks for, grow your collection, and face the bosses of the deep. No install — it plays on your phone and your desktop.',
   /** Public contact for the footer's Contact and Content removal links; empty hides them. */
-  contact: '',
+  contact: 'zahin.alwa@gmail.com',
   /** Shown as "Welcome, Trainer!" → the guest tab's three reassurances, PokéBonk-style. */
   perks: [
     { icon: 'zap', text: 'Play instantly, no sign-up.' },
