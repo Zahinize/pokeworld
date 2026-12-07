@@ -11,6 +11,11 @@
   --aqua: #35d0ff;
   --aqua-deep: #0b86c4;
   --coral: #ff6b6b;
+  /* the one call-to-action colour (landing hero, Enter Reef, every primary button): coral, pressable (2026-12-07) */
+  --cta: #ff5a5f;
+  --cta-hi: #ff8f70;
+  --cta-lo: #e0303e;
+  --cta-shadow: #9d1f2c;
   --gold: #ffd166;
   --green: #4ade80;
   --red: #f43f5e;
@@ -81,10 +86,25 @@ a { color: var(--aqua); }
    shows "PokeWorld" (start, main menu, loading, sign-in) through this one class. The face is Luckiest Guy (OFL, Google
    Fonts) — the Pokémon wordmark is custom lettering, and this is the nearest open font to it. */
 .logo { font-family: var(--font-display); font-weight: 900; font-size: clamp(42px, 9vw, 96px); line-height: 1.05; filter: drop-shadow(0 .055em 0 #1d3f8c) drop-shadow(0 10px 26px rgba(46,84,162,.35)); }
-.logo .logo-text { display: inline-block; font-family: var(--font-brand); font-weight: 400; padding: .04em .16em 0; letter-spacing: .02em; background: linear-gradient(180deg, #ffe76a 0%, #fcd21a 30%, #fccf00 55%, #f1c300 78%, #d9ad00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: .04em #2e54a2; paint-order: stroke fill; }
+.logo .logo-word { position: relative; display: inline-grid; vertical-align: top; transform: rotate(-2deg); }
+/* the lettered layer and the glint layer share one grid cell, so they overlap exactly whatever the font's metrics; no kerning, because the glint is plain text over inline-block letters */
+.logo .logo-text, .logo .logo-glint { grid-area: 1 / 1; display: block; font-family: var(--font-brand); font-weight: 400; line-height: 1; padding: .08em .16em .04em; letter-spacing: .02em; white-space: nowrap; font-kerning: none; }
+.logo .logo-text i { display: inline-block; font-style: normal; background: linear-gradient(180deg, #ffe76a 0%, #fcd21a 30%, #fccf00 55%, #f1c300 78%, #d9ad00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: .04em #2e54a2; paint-order: stroke fill; animation: logoHop 7s calc(var(--i, 0) * .06s) ease-in-out infinite; }
+/* a sweep of light across the letters every few seconds (same text, white gradient clipped to it) */
+.logo .logo-glint { pointer-events: none; color: transparent; -webkit-text-fill-color: transparent; background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.6) 50%, transparent 60%) no-repeat 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; animation: logoGlint 7s 2.2s ease-in-out infinite; }
+/* a Dive-Ball-blue Poké Ball riding the last letter, wobbling now and then */
+.logo .logo-ball { position: absolute; top: -.1em; right: -.3em; width: .32em; height: .32em; --top: #35d0ff; box-shadow: inset -3px -3px 6px rgba(0,0,0,.25), 0 .05em 0 #1d3f8c; transform-origin: 50% 85%; animation: ballWobble 6s 1.4s ease-in-out infinite; }
+.logo .logo-ball::after { width: 32%; height: 32%; border-width: .04em; }
+@keyframes logoHop { 0%, 46%, 60%, 100% { transform: none } 50% { transform: translateY(-.14em) scale(.94, 1.08) } 54% { transform: translateY(0) scale(1.1, .88) } 57% { transform: scale(.98, 1.03) } }
+@keyframes logoGlint { 0%, 72% { background-position: 0 0 } 86%, 100% { background-position: 100% 0 } }
+@keyframes ballWobble { 0%, 64%, 100% { transform: rotate(0) } 70% { transform: rotate(-16deg) } 78% { transform: rotate(14deg) } 86% { transform: rotate(-6deg) } }
+@media (prefers-reduced-motion: reduce) { .logo .logo-text i, .logo .logo-glint, .logo .logo-ball { animation: none; } .logo .logo-glint { display: none; } }
 .logo small { display: block; font-size: .22em; letter-spacing: .4em; padding-left: .4em; color: var(--aqua); -webkit-text-fill-color: var(--aqua); font-weight: 800; margin-top: 6px; }
 /* the release tag riding the wordmark's shoulder: "Beta 0.1.0" (package.json's version via __APP_VERSION__) */
-.logo .logo-beta { display: inline-block; vertical-align: top; margin: .22em 0 0 .18em; padding: .28em .75em; border-radius: 999px; font: 800 max(.15em, 10px)/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--aqua); -webkit-text-fill-color: var(--aqua); background: rgba(6,24,44,.7); border: 1px solid rgba(53,208,255,.55); box-shadow: 0 0 14px rgba(53,208,255,.25); white-space: nowrap; }
+.logo .logo-beta { display: inline-block; vertical-align: top; margin: .22em 0 0 .34em; padding: .28em .75em; border-radius: 999px; font: 800 max(.15em, 10px)/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--aqua); -webkit-text-fill-color: var(--aqua); background: rgba(6,24,44,.7); border: 1px solid rgba(53,208,255,.55); box-shadow: 0 0 14px rgba(53,208,255,.25); white-space: nowrap; }
+.logo .logo-beta.fresh { cursor: pointer; transition: transform .15s, box-shadow .2s, border-color .2s; }
+.logo .logo-beta.fresh:hover { transform: translateY(-1px); border-color: var(--aqua); box-shadow: 0 0 18px rgba(53,208,255,.45); }
+.logo .logo-beta.fresh b { color: #04162b; -webkit-text-fill-color: #04162b; background: var(--aqua); border-radius: 999px; padding: .18em .5em; margin: -.18em .25em -.18em -.45em; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .row.between { justify-content: space-between; }
@@ -100,8 +120,9 @@ a { color: var(--aqua); }
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: 14px; font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: .02em; transition: transform .12s ease, box-shadow .2s ease, background .2s ease, opacity .2s; position: relative; user-select: none; -webkit-user-select: none; }
 .btn:active { transform: translateY(1px) scale(.99); }
-.btn.primary { color: #04162b; background: linear-gradient(180deg, #8fe6ff, #35d0ff 55%, #18b5e8); box-shadow: 0 10px 30px rgba(53,208,255,.35), inset 0 1px 0 rgba(255,255,255,.5); }
-.btn.primary:hover { box-shadow: 0 14px 36px rgba(53,208,255,.5), inset 0 1px 0 rgba(255,255,255,.5); }
+.btn.primary { color: #fff; background: linear-gradient(180deg, var(--cta-hi) 0%, var(--cta) 58%, var(--cta-lo) 100%); box-shadow: 0 4px 0 var(--cta-shadow), 0 10px 26px rgba(224,48,62,.32), inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 1px 0 rgba(0,0,0,.18); }
+.btn.primary:hover { transform: translateY(-1px); box-shadow: 0 5px 0 var(--cta-shadow), 0 14px 32px rgba(224,48,62,.42), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--cta-shadow), 0 6px 16px rgba(224,48,62,.3), inset 0 1px 0 rgba(255,255,255,.35); }
 .btn.ghost { color: var(--text); background: rgba(255,255,255,.06); border: 1px solid var(--line-strong); }
 .btn.ghost:hover { background: rgba(255,255,255,.11); }
 .btn.danger { color: #fff; background: linear-gradient(180deg, #ff7a7a, #f43f5e); }
@@ -141,12 +162,11 @@ a { color: var(--aqua); }
 @keyframes tag-wave { 0%, 100% { transform: translateY(0); text-shadow: 0 0 10px rgba(53,208,255,.35), 0 2px 10px rgba(0,0,0,.35) } 50% { transform: translateY(-3px); text-shadow: 0 0 22px rgba(159,232,255,.95), 0 0 6px #fff, 0 2px 10px rgba(0,0,0,.35) } }
 @keyframes tag-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
 @media (prefers-reduced-motion: reduce) { .tagline, .tagline span { animation: none; opacity: 1; transform: none; } }
-.start-btn { min-height: 64px; padding: 0 54px; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; color: #04162b; position: relative; overflow: hidden; isolation: isolate;
-  background: linear-gradient(180deg, #ffe9a3, #ffd166 45%, #ff9f43); box-shadow: 0 0 0 3px rgba(255,209,102,.25), 0 14px 44px rgba(255,159,67,.45), inset 0 1px 0 rgba(255,255,255,.7); animation: fadeUp .8s .7s ease both, startGlow 2.4s 1.5s ease-in-out infinite; }
-.start-btn::after { content: ''; position: absolute; inset: -40% -60%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.85) 50%, transparent 60%); transform: translateX(-100%); animation: shine 2.6s 1.6s ease-in-out infinite; z-index: -1; }
-.start-btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 0 4px rgba(255,209,102,.35), 0 18px 54px rgba(255,159,67,.6), inset 0 1px 0 rgba(255,255,255,.7); }
+.start-btn { min-height: 60px; font-size: 19px; letter-spacing: .03em; border-radius: 999px; position: relative; overflow: hidden; isolation: isolate; animation: fadeUp .8s .6s ease both, ctaGlow 2.6s 1.6s ease-in-out infinite; }
+.start-btn::after { content: ''; position: absolute; inset: -40% -60%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%); transform: translateX(-100%); animation: shine 2.6s 1.6s ease-in-out infinite; z-index: -1; }
+.start-btn:hover { transform: translateY(-2px) scale(1.01); }
 @keyframes shine { 0% { transform: translateX(-100%) } 45%, 100% { transform: translateX(100%) } }
-@keyframes startGlow { 0%, 100% { box-shadow: 0 0 0 3px rgba(255,209,102,.25), 0 14px 44px rgba(255,159,67,.45), inset 0 1px 0 rgba(255,255,255,.7) } 50% { box-shadow: 0 0 0 6px rgba(255,209,102,.18), 0 18px 60px rgba(255,159,67,.7), inset 0 1px 0 rgba(255,255,255,.7) } }
+@keyframes ctaGlow { 0%, 100% { box-shadow: 0 4px 0 var(--cta-shadow), 0 10px 26px rgba(224,48,62,.32), inset 0 1px 0 rgba(255,255,255,.35) } 50% { box-shadow: 0 4px 0 var(--cta-shadow), 0 16px 44px rgba(255,90,95,.62), inset 0 1px 0 rgba(255,255,255,.35) } }
 
 /* ---------- Trainer cards ---------- */
 .trainer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
@@ -933,3 +953,71 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 }
 .text-input::placeholder { color: rgba(200, 225, 245, 0.45); font-weight: 500; }
 .text-input:focus { border-color: var(--aqua); box-shadow: 0 0 0 3px rgba(53, 208, 255, 0.15); }
+
+/* ---------- Landing page (the start screen) ----------
+   Wordmark and pitch left, the welcome card right, the live reef behind both; the scrim weights the text side.
+   Phones stack it: the wordmark on a dark band so nothing swims through it, the hero button above the fold. */
+.landing-scrim { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(3,12,26,.6) 0%, rgba(3,12,26,.34) 40%, rgba(3,12,26,.06) 64%, rgba(3,12,26,.4) 100%); }
+.screen.landing { grid-template-rows: minmax(0, 1fr) auto; align-items: center; padding-bottom: calc(8px + var(--safe-bottom)); }
+.landing-inner { width: min(100%, 1140px); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 430px); gap: clamp(24px, 5vw, 64px); align-items: center; }
+.landing-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.landing-hero .start-logo { font-size: clamp(48px, 7.4vw, 104px); margin-left: .1em; }
+.landing-hero .start-tagline { margin: 4px 0 8px; font-size: clamp(15px, 1.9vw, 21px); }
+.landing-pitch { max-width: 540px; color: #e3f1fb; font-size: clamp(14px, 1.35vw, 16.5px); line-height: 1.5; text-shadow: 0 1px 2px rgba(0,0,0,.55); animation: fadeUp .7s .5s ease both; }
+.landing-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; animation: fadeUp .7s .7s ease both; }
+.landing-facts li { padding: 6px 12px; border-radius: 999px; font: 800 12.5px/1 var(--font-display); letter-spacing: .04em; color: #dff4ff; background: rgba(5,28,52,.62); border: 1px solid rgba(160,220,255,.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.landing-foot { width: min(100%, 1140px); justify-self: center; padding-top: 14px; color: rgba(223,240,255,.78); font-size: 11.5px; line-height: 1.5; text-shadow: 0 1px 2px rgba(0,0,0,.6); animation: fadeUp .7s .9s ease both; }
+.landing-foot a { color: #cfe9ff; }
+.landing-links { margin-top: 2px; }
+/* ?og: the social-card pose — wordmark and tagline alone, centred over the reef */
+.screen.landing.og .auth-card, .screen.landing.og .landing-foot, .screen.landing.og .logo-beta, .screen.landing.og .landing-facts, .screen.landing.og .landing-pitch { display: none; }
+.screen.landing.og .landing-inner { grid-template-columns: 1fr; justify-items: center; }
+.screen.landing.og .landing-hero { align-items: center; text-align: center; }
+.screen.landing.og .landing-hero .start-logo { font-size: 128px; }
+.screen.landing.og .start-tagline { font-size: 26px; }
+.screen.landing.og ~ .landing-scrim, .screen.landing.og + .landing-scrim { display: none; }
+
+/* the welcome card */
+.auth-card { width: 100%; border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 10px; animation: cardIn .7s .25s cubic-bezier(.2,.9,.3,1.1) both; }
+@keyframes cardIn { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+.auth-ribbon { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 14px; color: #fff; font: 900 20px/1.2 var(--font-display); text-shadow: 0 2px 0 rgba(0,0,0,.18); background: repeating-linear-gradient(-45deg, rgba(255,255,255,.14) 0 10px, transparent 10px 20px), linear-gradient(100deg, var(--cta-hi), var(--cta) 55%, #ff9a3e); box-shadow: 0 4px 0 var(--cta-shadow), 0 8px 20px rgba(0,0,0,.35); }
+.auth-ribbon .pokeball-icon { width: 22px; height: 22px; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+.auth-ribbon .pokeball-icon::after { width: 7px; height: 7px; border-width: 1.5px; }
+.pill-tabs { display: flex; padding: 4px; border-radius: 999px; background: rgba(34,40,58,.82); box-shadow: inset 0 1px 3px rgba(0,0,0,.4); }
+.pill { flex: 1; min-height: 36px; border-radius: 999px; font: 800 14px var(--font-display); color: #aeb6cc; transition: background .15s, color .15s; }
+.pill.on { background: #3a4466; color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.35); }
+.pill:hover:not(.on) { color: #e7eaf6; }
+.auth-body { display: grid; gap: 10px; }
+.perks { list-style: none; display: grid; gap: 6px; }
+.perks li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; border-radius: 14px; background: rgba(34,40,58,.82); font: 800 13.5px/1.3 var(--font-display); color: #e7eaf6; text-align: left; }
+.perk-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: rgba(53,208,255,.14); color: var(--aqua); border: 1px solid rgba(53,208,255,.3); }
+.trainer-chip { padding: 6px 8px 6px 6px; border-radius: 14px; background: rgba(34,40,58,.82); text-align: left; }
+.trainer-chip .chip-name { font: 800 15px var(--font-display); }
+.hero-badge { margin-left: 8px; color: #fff; background: rgba(0,0,0,.22); border-color: transparent; }
+.lb-teaser { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; min-height: 34px; padding: 5px 10px; border-radius: 10px; font-size: 12.5px; color: var(--text); background: rgba(255,209,102,.08); border: 1px solid rgba(255,209,102,.25); transition: background .15s; }
+.lb-teaser:hover { background: rgba(255,209,102,.16); }
+.lb-teaser svg { color: var(--gold); }
+.auth-card .text-input { background: rgba(34,40,58,.82); border-color: rgba(160,220,255,.12); }
+
+/* what's new: the sheet behind the Beta tag */
+.whatsnew { z-index: 60; }
+.whatsnew .panel { width: min(100%, 520px); padding: 22px; max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)); overflow: auto; }
+.news-list { list-style: none; display: grid; gap: 12px; }
+.news-list li { display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; row-gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.news-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.news-list time { grid-row: span 2; font: 700 11px/1.4 var(--font-body); color: var(--dim); letter-spacing: .06em; text-transform: uppercase; padding-top: 3px; }
+.news-list b { font: 800 15px var(--font-display); color: var(--text); }
+.news-list p { color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+@media (max-width: 860px) {
+  .landing-scrim { background: linear-gradient(180deg, rgba(3,12,26,.66) 0%, rgba(3,12,26,.3) 32%, rgba(3,12,26,.1) 52%, rgba(3,12,26,.5) 100%); }
+  .screen.landing { align-items: start; }
+  .landing-inner { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .landing-hero { align-items: center; text-align: center; }
+  .landing-hero .start-logo { font-size: clamp(44px, 13vw, 76px); margin-left: 0; }
+  .landing-hero .start-tagline { margin-bottom: 2px; }
+  .landing-pitch { display: none; }
+  .landing-facts { justify-content: center; margin-top: 4px; }
+  .auth-card { max-width: 460px; justify-self: center; }
+  .landing-foot { text-align: center; font-size: 10.5px; }
+}

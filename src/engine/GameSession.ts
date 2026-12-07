@@ -10,7 +10,7 @@ import { BallSystem } from './sim/balls';
 import { computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { pickBall } from './sim/autoBall';
 import { createTutorial, advanceTutorial, type TutorialState, type TutorialObs } from './sim/tutorial';
-import { buildDemoPath, demoPose, buildArcLUT, arcT, type DemoPath } from './sim/demoPath';
+import { buildDemoPath, demoPose, buildArcLUT, arcT, buildHeroShot, heroPose, mixPose, type DemoPath, type HeroShot } from './sim/demoPath';
 import { DEMO, DEMO_LEVEL } from '@/data/demo';
 import { TUTORIAL, TUTORIAL_STEPS, tutorialText } from '@/data/tutorial';
 import { SkyLife, type SkyBird } from './sky/SkyLife';
@@ -90,6 +90,8 @@ export class GameSession {
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
+  private demoHero: HeroShot | null = null;
+  private demoClock = 0; // seconds since the demo began: the opening shot runs first, then the lap
   private demoLoopS: number = DEMO.MIN_LOOP_S;
   /** First-run tutorial (level 1, until settings.tutorialDone). Null once finished/skipped. */
   private tutorial: TutorialState | null = null;
@@ -502,7 +504,9 @@ export class GameSession {
       const lapLen = this.demoLUT[this.demoLUT.length - 1];
       this.demoLoopS = Math.max(DEMO.MIN_LOOP_S, Math.min(DEMO.MAX_LOOP_S, lapLen / DEMO.CRUISE));
       this.demoT = 0;
-      const pose = demoPose(this.demoPath, 0);
+      this.demoHero = buildHeroShot(gen);
+      this.demoClock = 0;
+      const pose = heroPose(this.demoHero, 0);
       this.player.reset(pose.x, pose.y, pose.z, pose.yaw);
       this.shakeT = 0;
       useStore.getState().setDemoLive(true);
@@ -640,7 +644,7 @@ export class GameSession {
   endDemo() {
     if (!this.demo) return;
     this.demo = false;
-    this.demoPath = null; this.demoLUT = null;
+    this.demoPath = null; this.demoLUT = null; this.demoHero = null;
     this.eco = null; this.sky = null; this.gen = null;
     useStore.getState().setDemoLive(false);
   }
@@ -649,12 +653,22 @@ export class GameSession {
     const eco = this.eco;
     if (!eco || !this.demoPath || !this.demoLUT) return;
     dt = Math.min(dt, 0.05);
-    this.demoT = (this.demoT + dt) % this.demoLoopS;
+    this.demoClock += dt;
     this.timeOfDay = (this.timeOfDay + (dt * DEMO.DAY_DRIFT) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
-    const pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
+    // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
+    let pose: { x: number; y: number; z: number; yaw: number; pitch: number };
+    if (this.demoHero && this.demoClock < DEMO.HERO_S) {
+      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S);
+      const bl = (this.demoClock - (DEMO.HERO_S - DEMO.HERO_BLEND_S)) / DEMO.HERO_BLEND_S;
+      if (bl > 0) { const lp = { ...demoPose(this.demoPath, arcT(this.demoLUT, 0)) }; pose = mixPose(pose, lp, bl * bl * (3 - 2 * bl)); }
+      this.demoT = 0;
+    } else {
+      this.demoT = (this.demoT + dt) % this.demoLoopS;
+      pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
+    }
     p.x = pose.x; p.y = pose.y; p.z = pose.z; p.yaw = pose.yaw; p.pitch = pose.pitch;
     p.vx = (p.x - px) / dt; p.vy = (p.y - py) / dt; p.vz = (p.z - pz) / dt;
     p.speed = Math.hypot(p.vx, p.vy, p.vz);

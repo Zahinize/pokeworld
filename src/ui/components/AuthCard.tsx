@@ -1,0 +1,147 @@
+/**
+ * The welcome card: one place to play as a guest, log in or sign up — and, for a returning trainer, the
+ * resume/dive button with the menu and leaderboard a tap away. `mode: 'landing'` is the start page (the
+ * hero button dives); `mode: 'auth'` is the sign-in screen reached from the menus (done → `onDone`).
+ * The game never blocks on this card's network: guests keep everything local.
+ */
+import { useEffect, useState, type FormEvent } from 'react';
+import { useStore } from '@/state/store';
+import { useAuth } from '@/state/auth';
+import { apiLeaderboard, type LeaderboardRow } from '@/net/api';
+import { getTrainer } from '@/data/trainers';
+import { SITE } from '@/data/site';
+import { nextLevelId } from '@/state/nextLevel';
+import { Audio } from '@/audio/AudioManager';
+import { TrainerAvatar } from './common';
+import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User } from './icons';
+
+type Tab = 'play' | 'login' | 'signup';
+const PERK_ICON = { zap: Zap, save: Save, trophy: Trophy } as const;
+
+let topCatcherOnce: Promise<LeaderboardRow | null> | null = null;
+/** The leaderboard's top catcher, fetched once per page load (soft-fails to null offline). */
+const topCatcher = () => (topCatcherOnce ??= apiLeaderboard().then((d) => d?.boards.topCatchers?.[0] ?? null));
+
+export function AuthCard({ mode, onPlay, onResume, onDone }: {
+  mode: 'landing' | 'auth';
+  onPlay?: (levelId: number) => void;
+  onResume?: () => void;
+  onDone?: () => void;
+}) {
+  const save = useStore((s) => s.save);
+  const setScreen = useStore((s) => s.setScreen);
+  const { status, user, busy, error, signup, login, logout, playAsGuest } = useAuth();
+  const [tab, setTab] = useState<Tab>(mode === 'auth' ? 'login' : 'play');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [top, setTop] = useState<LeaderboardRow | null>(null);
+  useEffect(() => { let on = true; topCatcher().then((r) => { if (on) setTop(r); }); return () => { on = false; }; }, []);
+
+  const trainer = getTrainer(save.trainer?.id);
+  const run = save.currentRun && save.currentRun.total > 0 ? save.currentRun : null;
+  const { id: nextId, worldDone } = nextLevelId(save);
+  const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
+  const name = (status === 'authed' && user?.displayName) || trainer?.name || 'Trainer';
+  const greeting = status === 'anon' ? 'Welcome, Trainer!' : `Welcome back, ${name}!`;
+
+  /** The hero button: guests are made on the spot, a first-timer picks a trainer, a run resumes, otherwise the next level. */
+  const dive = () => {
+    Audio.init(); Audio.uiConfirm();
+    if (useAuth.getState().status === 'anon') playAsGuest();
+    const s = useStore.getState();
+    if (!s.save.trainer) { s.setScreen('trainer'); return; }
+    if (run) onResume?.(); else onPlay?.(nextId);
+  };
+  const hero = status === 'anon' ? { label: 'Dive in as a guest', icon: Waves, badge: '' }
+    : run ? { label: `Resume Level ${run.levelId}`, icon: Play, badge: `${run.caught} / ${run.total}` }
+    : { label: worldDone ? 'Replay Level 1' : `Dive in · Level ${nextId}`, icon: Waves, badge: '' };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    Audio.init(); Audio.uiConfirm();
+    const ok = tab === 'signup'
+      ? await signup(username.trim(), password, displayName.trim() || username.trim())
+      : await login(username.trim(), password);
+    if (!ok) return;
+    if (mode === 'auth') onDone?.(); else dive();
+  };
+  const pick = (t: Tab) => { Audio.uiClick(); setTab(t); };
+  const toLeaderboard = () => { Audio.uiClick(); setScreen('leaderboard'); };
+
+  const tabs: { id: Tab; label: string }[] = mode === 'auth'
+    ? [{ id: 'login', label: 'Log in' }, { id: 'signup', label: 'Sign up' }]
+    : status === 'authed' ? []
+    : [{ id: 'play', label: status === 'anon' ? 'Guest' : 'Play' }, { id: 'login', label: 'Log in' }, { id: 'signup', label: 'Sign up' }];
+
+  return (
+    <div className={`auth-card glass strong ${mode}`}>
+      <div className="auth-ribbon"><span className="pokeball-icon" aria-hidden /> <span>{greeting}</span></div>
+      {tabs.length > 0 && (
+        <div className="pill-tabs" role="tablist">
+          {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`pill ${tab === t.id ? 'on' : ''}`} onClick={() => pick(t.id)}>{t.label}</button>)}
+        </div>
+      )}
+
+      {tab === 'play' && mode === 'landing' && (
+        <div className="auth-body">
+          {status === 'anon' ? (
+            <ul className="perks">
+              {SITE.perks.map((p) => <li key={p.text}><span className="perk-ic"><Ic icon={PERK_ICON[p.icon]} size={15} /></span>{p.text}</li>)}
+            </ul>
+          ) : (
+            <div className="row between wrap trainer-chip">
+              <div className="row">
+                <TrainerAvatar trainer={trainer} size={42} />
+                <div>
+                  <div className="chip-name">{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
+                  <div className="muted small">{caughtSpecies} species caught · Level {save.progression.unlockedLevel} unlocked</div>
+                </div>
+              </div>
+              {status === 'authed' && <button className="btn ghost" style={{ minHeight: 34, padding: '0 12px', fontSize: 13 }} onClick={() => { Audio.uiClick(); void logout(); }}><Ic icon={LogOut} size={14} /> Log out</button>}
+            </div>
+          )}
+          <button className="btn primary big block start-btn" onClick={dive} autoFocus>
+            <Ic icon={hero.icon} size={20} /> {hero.label}
+            {hero.badge && <span className="badge hero-badge">{hero.badge}</span>}
+          </button>
+          {status !== 'anon' && (
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn ghost block" onClick={() => { Audio.uiClick(); setScreen('menu'); }}><Ic icon={Home} size={15} /> Menu</button>
+              <button className="btn ghost block" onClick={toLeaderboard}><Ic icon={Trophy} size={15} /> Leaderboard</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {(tab === 'login' || tab === 'signup') && (
+        <form className="auth-body" onSubmit={(e) => { void submit(e); }}>
+          <input className="text-input" placeholder={tab === 'signup' ? 'Trainer name (3–20 letters, numbers, _)' : 'Trainer name'} value={username} autoFocus
+            autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
+          <input className="text-input" placeholder={tab === 'signup' ? 'Password (8+ characters)' : 'Password'} type="password" value={password}
+            autoComplete={tab === 'signup' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} />
+          {tab === 'signup' && (
+            <input className="text-input" placeholder="Display name (optional — shown on the leaderboard)" value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)} maxLength={24} />
+          )}
+          {error && <div className="small" style={{ color: 'var(--red)' }}>{error}</div>}
+          <button className="btn primary big block" type="submit" disabled={busy || !username || !password}>
+            {busy ? '…' : tab === 'signup' ? 'Create account & dive in' : 'Log in & dive in'}
+          </button>
+          {mode === 'auth' && (
+            <button type="button" className="btn ghost block" onClick={() => { Audio.uiClick(); playAsGuest(); onDone?.(); }}><Ic icon={User} /> Play as Guest</button>
+          )}
+          <p className="dim small center" style={{ margin: 0 }}>
+            {tab === 'signup' ? 'Accounts climb the leaderboard. Signing up uploads the progress on this device.' : 'Your progress on this device stays with you after you log in.'}
+          </p>
+        </form>
+      )}
+
+      {top && (
+        <button className="lb-teaser" onClick={toLeaderboard} title="Open the leaderboard">
+          <Ic icon={Trophy} size={14} /> <span className="dim">Top catcher</span> <b>{top.displayName}</b> <span className="muted">{top.value.toLocaleString()} caught</span>
+        </button>
+      )}
+    </div>
+  );
+}

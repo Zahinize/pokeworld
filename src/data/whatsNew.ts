@@ -1,0 +1,9 @@
+/** The release notes behind the wordmark's Beta tag — newest first, one line of body each. Keep to the last six or so. */
+export interface WhatsNewEntry { date: string; title: string; body: string }
+export const WHATS_NEW: WhatsNewEntry[] = [
+  { date: '2026-12-04', title: 'Primal Kyogre', body: 'On half of Level 4 dives Kyogre takes back its true form at half HP: it drains the reef, grows to 9.5 m and brings the Primordial Sea — rain, lightning, whirlpools.' },
+  { date: '2026-12-03', title: 'Boss signature moves', body: 'Origin Pulse, Water Spout and Wave Crash: every boss now fights with its own move from the games, telegraphed so you can read it.' },
+  { date: '2026-12-03', title: 'Lighter on memory', body: 'A third less memory and an adaptive resolution with a battery saver, so the reef runs on more phones.' },
+  { date: '2026-12-02', title: 'Whirlpool and Dive', body: 'Two new moves on the reef: a funnel that whirls its victim and a vanishing act that bursts up from below.' },
+  { date: '2026-11-28', title: 'Leaderboards', body: 'Seven global boards and four per level, tracked from the dive to the server. Accounts climb them; guests can join any time.' },
+];

@@ -4,7 +4,7 @@ import { useStore } from '@/state/store';
 import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 
-export function TrainerSelect() {
+export function TrainerSelect({ onDone }: { onDone?: () => void }) {
   const [picked, setPicked] = useState<string | null>(null);
   const selectTrainer = useStore((s) => s.selectTrainer);
   const setScreen = useStore((s) => s.setScreen);
@@ -27,7 +27,7 @@ export function TrainerSelect() {
               ))}
             </div>
             <div className="row" style={{ marginTop: 24, justifyContent: 'flex-end' }}>
-              <button className="btn primary big" disabled={!picked} onClick={() => { if (!picked) return; Audio.uiConfirm(); selectTrainer(picked); setScreen('worlds'); }}>Continue →</button>
+              <button className="btn primary big" disabled={!picked} onClick={() => { if (!picked) return; Audio.uiConfirm(); selectTrainer(picked); if (onDone) onDone(); else setScreen('menu'); }}>Continue →</button>
             </div>
           </Panel>
         </div>

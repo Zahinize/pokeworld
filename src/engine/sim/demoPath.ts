@@ -81,6 +81,38 @@ function samplePath(pts: number[][], t01: number, out: number[]) {
   for (let k = 0; k < 3; k++) out[k] = cr(p0[k], p1[k], p2[k], p3[k], u);
 }
 
+/* ---- the opening shot (see DEMO.HERO_*) ---- */
+export interface HeroShot { sx: number; sy: number; sz: number; phi0: number }
+
+/** The subject of the landing page's opening shot: the shallowest school (it shows through the water from above), framed across the sunset. */
+export function buildHeroShot(gen: { groups: { anchor: P3 }[]; playerStart: P3 }): HeroShot {
+  let a = gen.groups[0]?.anchor ?? gen.playerStart;
+  for (const g of gen.groups) if (g.anchor.y > a.y) a = g.anchor;
+  // the camera sits opposite the sun, a quarter turn to the right: sun off the left shoulder, island on the right
+  const az = DEMO.HERO_AZIMUTH;
+  const phi0 = Math.atan2(Math.cos(az), -Math.sin(az)) - Math.PI / 2;
+  return { sx: a.x, sy: a.y, sz: a.z, phi0 };
+}
+
+/** Camera pose k01 of the way through the opening shot: a slow glide above the waves around the subject, pushing in. Fresh object. */
+export function heroPose(h: HeroShot, k01: number): DemoPose {
+  const k = Math.max(0, Math.min(1, k01));
+  const phi = h.phi0 + DEMO.HERO_ARC * (k - 0.5);
+  const r = DEMO.HERO_R + (DEMO.HERO_R_END - DEMO.HERO_R) * k;
+  const x = h.sx + Math.cos(phi) * r, z = h.sz + Math.sin(phi) * r;
+  const y = DEMO.SURFACE_Y + 0.4; // a wave-crest above the surface, the lap's own ceiling
+  const dx = h.sx - x, dy = h.sy - y, dz = h.sz - z;
+  const L = Math.hypot(dx, dy, dz) || 1;
+  return { x, y, z, yaw: Math.atan2(-dx, -dz) + DEMO.HERO_OFF, pitch: Math.max(-1.2, Math.min(1.2, Math.asin(dy / L))) };
+}
+
+/** Blend two poses (position and pitch linearly, yaw the short way round). Fresh object. */
+export function mixPose(a: DemoPose, b: DemoPose, k: number): DemoPose {
+  let dyaw = b.yaw - a.yaw;
+  dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + dyaw * k, pitch: a.pitch + (b.pitch - a.pitch) * k };
+}
+
 const POS = [0, 0, 0], LOOK = [0, 0, 0];
 
 /** Camera pose at loop position t in [0,1). Returns a view into reused scratch — consume synchronously. */

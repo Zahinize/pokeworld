@@ -35,6 +35,20 @@ const apiDev = (): Plugin => ({
   },
 });
 
+/**
+ * The absolute origin for the social-card tags in index.html (%SITE_URL%): VITE_SITE_URL if set, else
+ * Vercel's own production URL, else empty (relative paths — fine in dev and previews).
+ */
+const siteUrl = (): Plugin => ({
+  name: 'pokeworld-site-url',
+  transformIndexHtml(html) {
+    const explicit = process.env.VITE_SITE_URL?.replace(/\/+$/, '');
+    const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const origin = explicit || (vercel ? `https://${vercel}` : '');
+    return html.replaceAll('%SITE_URL%', origin);
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // let .env.local supply SESSION_SECRET / BLOB_READ_WRITE_TOKEN to the dev API
   const env = loadEnv(mode, process.cwd(), '');
@@ -45,7 +59,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [react(), apiDev()],
+    plugins: [react(), apiDev(), siteUrl()],
     resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
     server: { port: 5173, host: true },
     build: {
