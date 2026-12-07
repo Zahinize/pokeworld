@@ -95,7 +95,7 @@ export function buildHeroShot(gen: { groups: { anchor: P3 }[]; playerStart: P3 }
 }
 
 /** Camera pose k01 of the way through the opening shot: a slow glide above the waves around the subject, pushing in. Fresh object. */
-export function heroPose(h: HeroShot, k01: number): DemoPose {
+export function heroPose(h: HeroShot, k01: number, pitchMin = -1.2): DemoPose {
   const k = Math.max(0, Math.min(1, k01));
   const phi = h.phi0 + DEMO.HERO_ARC * (k - 0.5);
   const r = DEMO.HERO_R + (DEMO.HERO_R_END - DEMO.HERO_R) * k;
@@ -103,7 +103,7 @@ export function heroPose(h: HeroShot, k01: number): DemoPose {
   const y = DEMO.SURFACE_Y + 0.4; // a wave-crest above the surface, the lap's own ceiling
   const dx = h.sx - x, dy = h.sy - y, dz = h.sz - z;
   const L = Math.hypot(dx, dy, dz) || 1;
-  return { x, y, z, yaw: Math.atan2(-dx, -dz) + DEMO.HERO_OFF, pitch: Math.max(-1.2, Math.min(1.2, Math.asin(dy / L))) };
+  return { x, y, z, yaw: Math.atan2(-dx, -dz) + DEMO.HERO_OFF, pitch: Math.max(pitchMin, Math.min(1.2, Math.asin(dy / L))) };
 }
 
 /** Blend two poses (position and pitch linearly, yaw the short way round). Fresh object. */

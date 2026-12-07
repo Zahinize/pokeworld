@@ -36,6 +36,27 @@ export const DEMO = {
   HUNT_HASTE: 3,
   HUNT_HASTE_NEAR: 8,
   HUNT_NEAR_R: 60,
+  /** The Reef Festival (src/data/season.ts): the menu reef on a snowy, moonlit night. The clock is pinned early
+   *  in the night (0.87: stars and moon fully up, a trace of dusk left on the horizon) and does not drift;
+   *  festivalSky pins the moon MOON_ELEV high and MOON_YAW_OFF right of the camera's heading, over the island,
+   *  and cools the horizon and far sea toward ice. Articuno is cued LEGENDARY_FIRST_S into the show and recalled
+   *  LEGENDARY_REPRIME_S after it leaves; the Lapras ferry calls FERRY_T2 seconds in, beside the camera. */
+  FESTIVE: {
+    TIME_OF_DAY: 0.87,
+    DAY_DRIFT: 0,
+    MOON_ELEV: 0.22,
+    MOON_YAW_OFF: 0.35,
+    HORIZON: '#16304f',
+    SEA_FAR: '#0a1a33',
+    LEGENDARY_FIRST_S: 3,
+    LEGENDARY_REPRIME_S: 30,
+    FERRY_T2: 4,
+    FERRY_STANDOFF: 15, // the ferry berths this far from the lens, so it shares the frame with the wordmark instead of hiding it
+    CAST_R: 18,
+    HERO_PITCH_MIN: -0.3, // the opening shot looks less steeply down, so the moon and the aurora share the frame with the reef
+    AMBIENT_MIN: 0.36,    // a moonlit night: the snow-bright sky lifts the floor of the light
+    MOON_LIGHT: 1.3,
+  },
 } as const;
 
 /**

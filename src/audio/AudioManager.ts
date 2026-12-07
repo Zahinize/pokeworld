@@ -7,12 +7,15 @@
  */
 import { BossMusicPlayer } from './BossMusic';
 import { bossTheme } from './bossThemes';
+import { menuTheme } from './menuThemes';
 
 export interface WhaleSource { id: number; x: number; y: number; z: number; size: number }
 
 /** Boss music level on the master bus, and how far the reef ambience ducks under it. */
 const MUSIC_LEVEL = 0.55;
 const AMBIENCE_DUCK = 0.3;
+/** Menu music level: a tune under the landing page, never over it. */
+const MENU_LEVEL = 0.34;
 
 class AudioManagerImpl {
   private ctx: AudioContext | null = null;
@@ -31,6 +34,8 @@ class AudioManagerImpl {
   private ambNodes: AudioNode[] = [];
   private music: BossMusicPlayer | null = null;
   private musicPaused = false;
+  private musicEnabled = true;
+  private menuMusic = false; // the player is carrying the menu's tune (not a boss theme)
 
   /** Must be called from a user gesture. Safe to call repeatedly. */
   init() {
@@ -112,7 +117,8 @@ class AudioManagerImpl {
   startBossMusic(themeId = 'gym-rush') {
     if (!this.ctx || !this.master) return;
     if (!this.music) this.music = new BossMusicPlayer(this.ctx, this.master);
-    this.music.setVolume(this.musicPaused ? 0 : MUSIC_LEVEL);
+    this.menuMusic = false;
+    this.music.setVolume(this.musicPaused || !this.musicEnabled ? 0 : MUSIC_LEVEL);
     this.music.play(bossTheme(themeId), 0.8);
     this.ambGain?.gain.setTargetAtTime(AMBIENCE_DUCK, this.ctx.currentTime, 1.0);
   }
@@ -122,8 +128,34 @@ class AudioManagerImpl {
     if (this.ctx && this.ambienceRunning) this.ambGain?.gain.setTargetAtTime(1, this.ctx.currentTime, 1.5);
   }
   /** The pause menu mutes the music (the score keeps its place) and the resume brings it back. */
-  setMusicPaused(p: boolean) { this.musicPaused = p; this.music?.setVolume(p ? 0 : MUSIC_LEVEL); }
-  get bossMusicPlaying() { return !!this.music?.playing; }
+  setMusicPaused(p: boolean) { this.musicPaused = p; this.music?.setVolume(p || !this.musicEnabled ? 0 : this.menuMusic ? MENU_LEVEL : MUSIC_LEVEL); }
+  get bossMusicPlaying() { return !!this.music?.playing && !this.menuMusic; }
+
+  // ------------------------------------------------------------------ Menu music
+
+  /** The home screens' tune (the Reef Festival's carol medley, src/audio/menuThemes.ts): the same player as the boss
+   *  themes, at a lower level, looping until a dive begins. Needs an unlocked context (`init()` inside a gesture). */
+  startMenuMusic(themeId = 'reef-festival') {
+    if (!this.ctx || !this.master || !this.musicEnabled) return;
+    if (this.music?.playing && this.menuMusic) return;
+    if (!this.music) this.music = new BossMusicPlayer(this.ctx, this.master);
+    this.menuMusic = true;
+    this.music.setVolume(this.musicPaused ? 0 : MENU_LEVEL);
+    this.music.play(menuTheme(themeId), 1.2);
+  }
+  stopMenuMusic(fade = 0.6) {
+    if (!this.music?.playing || !this.menuMusic) return;
+    this.music.stop(fade);
+    this.menuMusic = false;
+  }
+  get menuMusicPlaying() { return !!this.music?.playing && this.menuMusic; }
+  /** The Music setting: silences the menu tune and the boss themes (effects and ambience stay). */
+  setMusicEnabled(v: boolean) {
+    this.musicEnabled = v;
+    if (!v) { if (this.menuMusic) this.stopMenuMusic(0.4); else this.music?.setVolume(0); }
+    else if (this.music?.playing) this.music.setVolume(this.musicPaused ? 0 : this.menuMusic ? MENU_LEVEL : MUSIC_LEVEL);
+  }
+  get musicOn() { return this.musicEnabled; }
 
   /** Per-frame-ish (call at ~10 Hz). */
   update(dt: number, listener: { x: number; y: number; z: number; speed: number }, whales: WhaleSource[], nightness: number, time: number) {
@@ -417,3 +449,4 @@ class AudioManagerImpl {
 }
 
 export const Audio = new AudioManagerImpl();
+if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pwAudio = Audio; // DEV handle, like window.pw

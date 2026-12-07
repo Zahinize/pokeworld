@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { seasonActive } from '@/data/season';
 import { Ic, Compass } from './icons';
 import { useState } from 'react';
 import { SPECIES } from '@/data/species';
@@ -6,10 +7,13 @@ import type { TrainerConfig } from '@/data/types';
 import { BALLS } from '@/data/balls';
 import type { BallId } from '@/data/types';
 
+/** Gold, silver, bronze — the leaderboard's top three, on the boards and the landing card alike. */
+export const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
+
 export function OceanBackdrop() {
   const bubbles = Array.from({ length: 18 }, (_, i) => i);
   return (
-    <div className="ocean-bg" aria-hidden>
+    <div className={`ocean-bg ${seasonActive() ? 'festive' : ''}`} aria-hidden>
       <div className="ray" /><div className="ray" /><div className="ray" /><div className="ray" />
       {bubbles.map((i) => (
         <span key={i} className="bubble" style={{ left: `${(i * 53) % 100}%`, width: 6 + (i % 4) * 4, height: 6 + (i % 4) * 4, animationDuration: `${14 + (i % 7) * 3}s`, animationDelay: `${-(i * 1.7) % 20}s` }} />

@@ -36,6 +36,8 @@ export interface SimContext {
   current: Vec3;
   /** A Lapras currently idling at the surface as the reef's ferry (small species bob alongside). */
   ferry: Entity | null;
+  /** The ferry never surfaces closer to the trainer than this (0 in play; the menu's festival keeps it out of the lens). */
+  ferryStandoff: number;
   damage(target: Entity, fraction: number, by: 'predator' | 'ball', sourceId: number): void;
   /** A bottom hunter eats a listed prey it has reached (Toxapex and Mareanie on Corsola): gone at once. */
   devour(predator: Entity, prey: Entity): void;
@@ -1181,6 +1183,17 @@ export function ferryRiderThink(e: Entity, ctx: SimContext): boolean {
  *  Lapras' side so it never swims through them), else beside the nearest calm school so the
  *  ride-along has company, else right where it is. */
 function pickFerrySite(e: Entity, ctx: SimContext, toTrainer = false) {
+  pickFerrySiteRaw(e, ctx, toTrainer);
+  const p = ctx.player, so = ctx.ferryStandoff;
+  if (so <= 0) return;
+  const dx = e.target.x - p.x, dz = e.target.z - p.z, d = Math.hypot(dx, dz);
+  if (d >= so) return;
+  // too close for the camera: push the berth out along the same bearing (or the Lapras' own if it sits on the trainer)
+  const ux = d > 0.5 ? dx / d : (e.x - p.x) / (Math.hypot(e.x - p.x, e.z - p.z) || 1), uz = d > 0.5 ? dz / d : (e.z - p.z) / (Math.hypot(e.x - p.x, e.z - p.z) || 1);
+  e.target.x = p.x + ux * so; e.target.z = p.z + uz * so;
+}
+
+function pickFerrySiteRaw(e: Entity, ctx: SimContext, toTrainer = false) {
   const p = ctx.player;
   const pd = toTrainer ? 0 : len3(p.x - e.x, p.y - e.y, p.z - e.z);
   // nearest calm school (XZ) to a point, within r — the fry that will ride along live there

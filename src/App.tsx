@@ -12,6 +12,7 @@ import { nextLevelId } from './state/nextLevel';
 import { startSync } from './net/sync';
 import { StartScreen } from './ui/screens/StartScreen';
 import { installFullscreenHotkey } from './ui/components/FullscreenButton';
+import { armMenuMusic } from './audio/menuMusic';
 import { MainMenu } from './ui/screens/MainMenu';
 import { LevelSelect } from './ui/screens/LevelSelect';
 import { MissionBrief } from './ui/screens/MissionBrief';
@@ -75,7 +76,7 @@ export default function App() {
     return () => { off(); };
   }, [screen]);
 
-  useEffect(() => { installFullscreenHotkey(); }, []); // F toggles fullscreen on every screen
+  useEffect(() => { installFullscreenHotkey(); armMenuMusic(); }, []); // F toggles fullscreen on every screen; the first gesture may start the menu tune
   // The move dojo (DEV): #arena jumps straight into the testing stage from any menu screen.
   useEffect(() => {
     if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
@@ -125,7 +126,7 @@ export default function App() {
   }, []);
 
   // Apply audio settings
-  useEffect(() => { Audio.setEnabled(save.settings.audioEnabled); Audio.setVolume(save.settings.volume); }, [save.settings.audioEnabled, save.settings.volume]);
+  useEffect(() => { Audio.setEnabled(save.settings.audioEnabled); Audio.setVolume(save.settings.volume); Audio.setMusicEnabled(save.settings.musicEnabled); }, [save.settings.audioEnabled, save.settings.volume, save.settings.musicEnabled]);
   useEffect(() => { session.player.sensitivity = 0.0022; session.player.invertY = save.settings.invertY; }, [save.settings.invertY]);
 
   const goBrief = useCallback((levelId: number, seed?: number, resume?: CurrentRun | null) => {

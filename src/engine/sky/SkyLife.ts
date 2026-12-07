@@ -83,6 +83,11 @@ export class SkyLife {
   events: SkyEvent[] = [];
   /** Dev/E2E hook: the next roll spawns this species regardless of chance. */
   forceNextLegendary: string | null = null;
+  /** Cue a legendary: it crosses at the next roll, which is brought forward to `inS` seconds (the menu's festival uses this). */
+  /** Where a primed legendary's FIRST pass crosses, in sky-plane radians (atan2(z, x) from the player) — null leaves it to chance. */
+  private forcePassDir: number | null = null;
+  /** Cue `speciesId` within `inS` seconds; `passDir` (sky-plane radians) steers its first crossing through a camera's view, wide and low. */
+  primeLegendary(speciesId: string, inS: number, passDir: number | null = null) { this.forceNextLegendary = speciesId; this.forcePassDir = passDir; this.rollT = Math.min(this.rollT, inS); }
   /** The active legendary's bird index, or -1. */
   legendaryIdx = -1;
   /** A dive-hunt's splash: whoever answers true has taken the bird under (SkyCombat's raid). */
@@ -113,7 +118,7 @@ export class SkyLife {
   private lastPx = 0;
   private lastPz = 0;
   private lastL: LightingState | null = null;
-  private rollT = SKY.LEGENDARY_ROLL_PERIOD;
+  private rollT: number = SKY.LEGENDARY_ROLL_PERIOD;
   private cooldownT = 0;
 
   private hpOf: (speciesId: string) => number;
@@ -559,10 +564,13 @@ export class SkyLife {
     this.cx2 = Math.cos(exit) * SKY.LEGENDARY_SPAWN_R; this.cz2 = Math.sin(exit) * SKY.LEGENDARY_SPAWN_R; this.cy2 = final ? 60 : 50;
     // solve the control point so the curve truly passes through the catchable window at u=0.5
     // (a quadratic bezier never reaches its control point: B(0.5) = (P0+P2)/4 + P1/2)
-    const passDir = this.rng.next() * Math.PI * 2;
-    const passOff = this.rng.range(SKY.LEGENDARY_PASS_OFFSET[0], SKY.LEGENDARY_PASS_OFFSET[1]);
+    // a steered pass (the landing page's Articuno) crosses at the far, low corner of the window so it sits in a level camera's frame
+    const steered = this.forcePassDir;
+    this.forcePassDir = null;
+    const passDir = steered ?? this.rng.next() * Math.PI * 2;
+    const passOff = steered != null ? SKY.LEGENDARY_PASS_OFFSET[1] : this.rng.range(SKY.LEGENDARY_PASS_OFFSET[0], SKY.LEGENDARY_PASS_OFFSET[1]);
     const tx = px + Math.cos(passDir) * passOff, tz = pz + Math.sin(passDir) * passOff;
-    const ty = this.rng.range(SKY.LEGENDARY_ALT[0], SKY.LEGENDARY_ALT[1]);
+    const ty = steered != null ? SKY.LEGENDARY_ALT[0] : this.rng.range(SKY.LEGENDARY_ALT[0], SKY.LEGENDARY_ALT[1]);
     this.bx = 2 * tx - (this.ax + this.cx2) / 2;
     this.by = 2 * ty - (this.ay + this.cy2) / 2;
     this.bz = 2 * tz - (this.az + this.cz2) / 2;

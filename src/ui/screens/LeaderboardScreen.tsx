@@ -5,7 +5,7 @@
  * missing a board renders it empty.
  */
 import { useEffect, useRef, useState } from 'react';
-import { OceanBackdrop, Panel, fmtTime } from '../components/common';
+import { OceanBackdrop, Panel, fmtTime, MEDAL_COLORS } from '../components/common';
 import { apiLeaderboard, type GlobalBoardKey, type LeaderboardData, type LeaderboardRow, type LevelBoardKey } from '@/net/api';
 import { useAuth } from '@/state/auth';
 import { useStore } from '@/state/store';
@@ -81,7 +81,6 @@ function InfoTip({ title, text }: { title: string; text: string }) {
   );
 }
 
-const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
 /** Species in the dex (shiny forms are the same species). */
 const SPECIES_TOTAL = SPECIES_LIST.length;
 

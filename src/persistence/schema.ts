@@ -70,6 +70,8 @@ export const emptyLevelStats = (): LevelStats => ({ flawless: 0, bestBalls: 0, b
 export interface Settings {
   audioEnabled: boolean;
   volume: number;
+  /** Menu music (the Reef Festival's carol medley) and boss themes; effects and ambience stay on. */
+  musicEnabled: boolean;
   ambience: 'deep-sea';
   sensitivity: number;
   invertY: boolean;
@@ -125,7 +127,7 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   // New trainers see the reef at its best — 'auto' stays available as an explicit downgrade path.
-  audioEnabled: true, volume: 0.8, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
+  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
 };
 
 export function createNewSave(): SaveData {

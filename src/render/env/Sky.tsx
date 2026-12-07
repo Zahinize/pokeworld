@@ -8,6 +8,10 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { SKY } from '@/data/sky';
+import { seasonActive } from '@/data/season';
+
+/** Season dressing is decided once per page load (src/data/season.ts): the islands are baked once, so this is a build-time flag for them. */
+const FESTIVE = seasonActive();
 import { RNG } from '@/engine/rng';
 
 // ------------------------------------------------------------------ clouds
@@ -198,6 +202,8 @@ function makeIslands(): { geo: THREE.BufferGeometry } {
   const trunkC = new THREE.Color('#6d5738');
   const canopies = ['#2f7a3a', '#3c8a41', '#27633a', '#4a9448'].map((c) => new THREE.Color(c));
   const frondC = new THREE.Color('#3f7a3a');
+  const snow = new THREE.Color('#eef4fb');
+  const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
   const colA = new THREE.Color(), colB = new THREE.Color(), colC = new THREE.Color();
@@ -228,6 +234,8 @@ function makeIslands(): { geo: THREE.BufferGeometry } {
         else if (h > hmax * 0.72) out.lerp(rock, Math.min(1, (h - hmax * 0.72) / (hmax * 0.16))); // bare crest
       }
       if (ny < 0.66) out.copy(rock).lerp(rockDark, (0.66 - ny) * 2.0); // cliffs read as stone
+      // Reef Festival: snow settles on the heights and the gentler slopes, thinning down to the tree line
+      if (FESTIVE && ny > 0.62 && h > hmax * 0.3) out.lerp(snow, smooth01((h - hmax * 0.3) / (hmax * 0.28)) * (0.55 + 0.45 * smooth01((ny - 0.62) / 0.3)));
       out.offsetHSL(0, 0, jit * 0.5);
     };
 
@@ -273,7 +281,7 @@ function makeIslands(): { geo: THREE.BufferGeometry } {
       if (arid) cc.offsetHSL(-0.06, -0.25, 0.02); // sun-scorched olive
       pushCone(X + lx, h - 0.3, Z + lz, ts * 0.16, ts * 0.85, 4, trunkC, 0.05);
       pushCone(X + lx, h + ts * 0.45, Z + lz, ts * 0.85, ts * 1.05, 5, cc, 0.22);
-      pushCone(X + lx, h + ts * 1.1, Z + lz, ts * 0.55, ts * 0.8, 5, cc, 0.22);
+      pushCone(X + lx, h + ts * 1.1, Z + lz, ts * 0.55, ts * 0.8, 5, FESTIVE ? colC.copy(cc).lerp(snow, 0.45) : cc, 0.22);
       planted++;
     }
 
@@ -367,9 +375,63 @@ function Rain({ count }: { count: number }) {
   return <instancedMesh ref={ref} args={[geo, mat, Math.max(1, count)]} frustumCulled={false} renderOrder={-7} />;
 }
 
+// ------------------------------------------------------------------ snow
+
+/**
+ * The Reef Festival's snow (SKY.SNOW): a fixed pool of small camera-facing flakes drifting down from 16 m onto the swell
+ * within 40 m of the camera, wrapped around it as it moves, swaying as they fall and fading in with the season flag
+ * (session.festive — the menu reef only). Nothing is allocated after mount; the mesh hides when the season is off.
+ */
+function Snow({ count }: { count: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const { geo, mat, seeds } = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(0.16, 0.16);
+    // a soft round flake, not a square: a radial falloff baked once
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const g = cv.getContext('2d')!;
+    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.45, 'rgba(255,255,255,0.85)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ color: '#f4f9ff', map, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const rng = new RNG(0x5e0f);
+    const seeds = Array.from({ length: count }, () => ({ x: rng.range(-40, 40), z: rng.range(-40, 40), phase: rng.next() * 16.5, speed: rng.range(1.2, 2.2), sway: rng.next() * Math.PI * 2, s: rng.range(0.7, 1.3) }));
+    return { geo, mat, seeds };
+  }, [count]);
+  useEffect(() => () => { geo.dispose(); mat.map?.dispose(); mat.dispose(); }, [geo, mat]);
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const p = useMemo(() => new THREE.Vector3(), []);
+  const sc = useMemo(() => new THREE.Vector3(1, 1, 1), []);
+  const on = useRef(0);
+  useFrame((state, dt) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    on.current += ((session.festive ? 1 : 0) - on.current) * Math.min(1, dt * 0.8);
+    mat.opacity = 0.85 * on.current;
+    mesh.visible = on.current > 0.02 && count > 0;
+    if (!mesh.visible) return;
+    const t = state.clock.elapsedTime, cx = state.camera.position.x, cz = state.camera.position.z, wrap = 80;
+    const q = state.camera.quaternion;
+    for (let i = 0; i < seeds.length; i++) {
+      const r = seeds[i];
+      const x = ((r.x - cx + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cx;
+      const z = ((r.z - cz + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cz;
+      const y = 16 - ((t * r.speed + r.phase) % 16.5) - 0.5;
+      p.set(x + Math.sin(t * 0.7 + r.sway) * 0.6, y, z + Math.cos(t * 0.5 + r.sway) * 0.4);
+      // a flake drifting through the lens would fill the screen: those within arm's reach of the camera vanish
+      const near = Math.hypot(p.x - cx, p.y - state.camera.position.y, p.z - cz);
+      sc.setScalar(near < 2.5 ? 0 : r.s * Math.min(1, (near - 2.5) / 3));
+      m.compose(p, q, sc);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[geo, mat, Math.max(1, count)]} frustumCulled={false} renderOrder={-7} />;
+}
+
 // ------------------------------------------------------------------ the group
 
-export function SkyWorld({ clouds, rain = 0 }: { clouds: number; rain?: number }) {
+export function SkyWorld({ clouds, rain = 0, snow = 0 }: { clouds: number; rain?: number; snow?: number }) {
   const group = useRef<THREE.Group>(null);
   useFrame((state) => {
     const g = group.current;
@@ -379,6 +441,7 @@ export function SkyWorld({ clouds, rain = 0 }: { clouds: number; rain?: number }
     <group ref={group}>
       <Clouds count={clouds} />
       {rain > 0 && <Rain count={rain} />}
+      {snow > 0 && <Snow count={snow} />}
       <Islands />
     </group>
   );

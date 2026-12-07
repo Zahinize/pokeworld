@@ -44,3 +44,13 @@ export function batterySaverActive(setting: BatterySaverSetting, p: PowerState =
 export function usePowerState(): PowerState {
   return useSyncExternalStore((cb) => { watchPower(); listeners.add(cb); return () => { listeners.delete(cb); }; }, powerState, powerState);
 }
+
+/** The render tier for a quality setting: an explicit choice stands; Auto reads the device, and the battery saver steps Auto down one tier. */
+export function resolveQuality(setting: 'auto' | 'high' | 'medium' | 'low', isTouch: boolean, saver = false): 'high' | 'medium' | 'low' {
+  if (setting !== 'auto') return setting;
+  const cores = navigator.hardwareConcurrency ?? 4;
+  const mem = (navigator as any).deviceMemory ?? 8;
+  const tier = isTouch ? (mem >= 6 && cores >= 6 ? 'medium' : 'low') : cores >= 6 ? 'high' : 'medium';
+  // the battery saver steps Auto down one tier (a chosen tier is the player's call and stays)
+  return saver ? (tier === 'high' ? 'medium' : 'low') : tier;
+}

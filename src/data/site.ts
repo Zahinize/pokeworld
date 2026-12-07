@@ -17,5 +17,7 @@ export const SITE = {
     { icon: 'trophy', text: 'Make it an account any time to join the leaderboard.' },
   ] as const,
   legal: 'Unofficial, free, non-profit fan game. Not affiliated with Nintendo, The Pokémon Company, Creatures Inc. or GAME FREAK inc.',
+  /** Community links for the footer; left out until there is somewhere to send people. */
+  social: {} as { discord?: string; x?: string },
   credit: { label: 'Pokémon sprites and data via PokeAPI', href: 'https://pokeapi.co/' },
 };

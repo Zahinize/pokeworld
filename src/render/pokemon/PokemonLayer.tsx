@@ -139,6 +139,8 @@ interface SpeciesBatch {
 const planeGeo = new THREE.PlaneGeometry(1, 1);
 const tmpM = new THREE.Matrix4();
 const facingMemo = new Map<number, number>();
+/** Which way an entity's sprite last faced (+1/−1 along the camera's right), for layers that ride on it (HatLayer). */
+export const facingOf = (id: number): number => facingMemo.get(id) ?? 1;
 const tiltMemo = new Map<number, number>();
 /** Partner pose: true while the partner is clearly swimming TOWARD the trainer (show its face). */
 const partnerFrontMemo = new Map<number, boolean>();
@@ -331,6 +333,7 @@ export function PokemonLayer() {
     if (!eco || !g) return;
     const light = session.lighting;
     const night = light.nightness;
+    const festive = session.festive;
     const time = state.clock.elapsedTime;
     const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
     camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
@@ -496,7 +499,13 @@ export function PokemonLayer() {
           halo.aColor.array[c3] = 0.3; halo.aColor.array[c3 + 1] = 0.08; halo.aColor.array[c3 + 2] = 0.55;
         } else {
           halo.aAlpha.array[haloN] = glow * 0.55;
-          halo.aColor.array[c3] = 0.45; halo.aColor.array[c3 + 1] = 0.95; halo.aColor.array[c3 + 2] = 1.0;
+          if (festive && e.species.secondary.includes('bioluminescent')) {
+            // Reef Festival: the Chinchou and Lanturn lights come in red, green and gold — the reef's fairy lights
+            const k = e.id % 3;
+            halo.aColor.array[c3] = k === 1 ? 0.3 : 1.0; halo.aColor.array[c3 + 1] = k === 0 ? 0.25 : k === 1 ? 1.0 : 0.85; halo.aColor.array[c3 + 2] = k === 0 ? 0.2 : k === 1 ? 0.45 : 0.35;
+          } else {
+            halo.aColor.array[c3] = 0.45; halo.aColor.array[c3 + 1] = 0.95; halo.aColor.array[c3 + 2] = 1.0;
+          }
         }
         haloN++;
       }

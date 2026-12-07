@@ -198,6 +198,8 @@ export const SKY = {
   // ---- rendering budgets ----
   /** The whole sky group hides when the camera sinks below this. */
   SKY_VISIBLE_CAM_Y: -8,
+  /** Reef Festival snowflakes above the waves per render tier (Sky.tsx Snow) — a fixed pool like the Primordial Sea's rain. */
+  SNOW: { high: 700, medium: 350, low: 120 } as Record<'high' | 'medium' | 'low', number>,
   CLOUDS: { high: 5, medium: 4, low: 2 } as Record<string, number>,
   /** Horizon landmasses: footprint radius ~90*s, peaks ~46*s. Kept beyond the 140m swim
    *  bound and inside the 420m far plane. kind picks the silhouette. */

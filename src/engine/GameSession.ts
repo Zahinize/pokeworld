@@ -41,6 +41,11 @@ import { len3 } from './ai/steering';
 import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persistence';
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
+import { seasonActive } from '@/data/season';
+import { festivalSky } from './world/festivalSky';
+import { dressDemoCast } from './sim/demoCast';
+import { floorY } from './world/terrain';
+import { resolveQuality, batterySaverActive } from '@/render/power';
 
 /** Exit pointer lock if held (desktop). Safe to call anywhere. */
 function releasePointer() {
@@ -93,6 +98,7 @@ export class GameSession {
   private demoHero: HeroShot | null = null;
   private demoClock = 0; // seconds since the demo began: the opening shot runs first, then the lap
   private demoLoopS: number = DEMO.MIN_LOOP_S;
+  private demoLegT = 0; // Reef Festival: seconds until Articuno is cued back once it has left
   /** First-run tutorial (level 1, until settings.tutorialDone). Null once finished/skipped. */
   private tutorial: TutorialState | null = null;
   private tutObs = { threwWater: false, threwSky: false, caughtWater: 0, caughtSky: 0 };
@@ -149,6 +155,10 @@ export class GameSession {
   primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
   /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
   get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
+  /** The Reef Festival (src/data/season.ts) dresses the MENU reef only — a real dive is never dressed. */
+  get festive(): boolean { return this.demo && seasonActive(); }
+  /** The opening shot's subject (menu reef): where the festival's cast gathers and its gifts lie. Fresh object. */
+  get demoAnchor(): { x: number; y: number; z: number } | null { return this.demoHero ? { x: this.demoHero.sx, y: this.demoHero.sy, z: this.demoHero.sz } : null; }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
@@ -475,10 +485,18 @@ export class GameSession {
     if (this.demo || this.phase !== 'idle') return;
     this.demo = true;
     try {
-      this.level = DEMO_LEVEL; // the showcase cast: a packed reef, not the mission roster
+      // the Reef Festival (src/data/season.ts) adds the Lapras ferry and an ice crew around the opening shot, cues
+      // Articuno, and — where the device can afford its sheet — a Kyogre cruising the deep as an ordinary giant
+      const festive = seasonActive();
+      this.level = festive ? { ...DEMO_LEVEL, ferry: true } : DEMO_LEVEL; // the showcase cast: a packed reef, not the mission roster
       this.seed = randomSeed();
       const gen = generateEcosystem(this.level, this.seed);
-      const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS]));
+      const hero = buildHeroShot(gen);
+      if (festive) dressDemoCast(gen, hero, new RNG(this.seed ^ 0xfe57));
+      const st = useStore.getState();
+      const saver = batterySaverActive(st.save.settings.batterySaver);
+      const rich = festive && !saver && resolveQuality(st.save.settings.quality, st.isTouch, saver) !== 'low';
+      const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS, ...(rich ? ['kyogre'] : [])]));
       const spriteIds = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS])); // a legendary's sheet loads if one crosses
       const keep = new Set<string>(spriteIds);
       for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
@@ -489,6 +507,10 @@ export class GameSession {
         preloadSprites(spriteIds).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
       ]);
       if (!this.demo) return; // the player headed into a real dive while we loaded
+      // the ferry sails away from the camera, so it needs its back sheet (as in prepare())
+      if (festive && ids.includes('lapras') && !this.sheets.has(sheetKey('lapras', 'back'))) loadSpriteSheet('lapras', 'back').then((sh) => this.sheets.set(sheetKey('lapras', 'back'), sh));
+      // Articuno's sheet (several MB) loads behind the live demo rather than holding the landing page back; ensureSheets would catch it too
+      if (festive && !this.sheets.has('articuno')) loadSpriteSheet('articuno', 'front').then((sh) => this.sheets.set('articuno', sh));
       this.gen = gen;
       this.eco = new Ecosystem(gen, maxHpOf);
       this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
@@ -497,16 +519,33 @@ export class GameSession {
       this.balls = new BallSystem();
       this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
       this.sky.peaceful = true; // flocks dive for fish, never at the camera
-      this.timeOfDay = DEMO.TIME_OF_DAY;
-      this.lighting = lightingAt(this.timeOfDay, this.lighting);
+      if (festive) {
+        const lap = this.eco.alive.find((e) => e.species.id === 'lapras');
+        if (lap) lap.t2 = DEMO.FESTIVE.FERRY_T2; // the ferry calls seconds into the show, in front of the camera…
+        this.eco.ferryStandoff = DEMO.FESTIVE.FERRY_STANDOFF; // …but not in its face
+        if (rich) {
+          // NOT a boss (spawnBoss would draw a dormant silhouette or charge the camera): a giant that wanders the deep
+          const a = hero.phi0 + Math.PI, x = hero.sx + Math.cos(a) * 30, z = hero.sz + Math.sin(a) * 30;
+          const y = Math.min(-9, Math.max(floorY(x, z) + 7, -26));
+          this.eco.spawn({ speciesId: 'kyogre', role: 'solo', groupIndex: -1, ambient: true, zone: zoneAt(x, z).id, pos: { x, y, z } });
+        }
+        // Articuno crosses the hero camera's view: its pass point is where the camera looks half a crossing after launch
+        const passK = (DEMO.FESTIVE.LEGENDARY_FIRST_S + SKY.LEGENDARY_PASS_DURATION / 2) / DEMO.HERO_S;
+        const vy = heroPose(hero, passK, DEMO.FESTIVE.HERO_PITCH_MIN).yaw;
+        this.sky.primeLegendary('articuno', DEMO.FESTIVE.LEGENDARY_FIRST_S, Math.atan2(-Math.cos(vy), -Math.sin(vy)));
+        this.demoLegT = DEMO.FESTIVE.LEGENDARY_REPRIME_S;
+      }
+      this.timeOfDay = festive ? DEMO.FESTIVE.TIME_OF_DAY : DEMO.TIME_OF_DAY;
       this.demoPath = buildDemoPath(gen);
       this.demoLUT = buildArcLUT(this.demoPath);
       const lapLen = this.demoLUT[this.demoLUT.length - 1];
       this.demoLoopS = Math.max(DEMO.MIN_LOOP_S, Math.min(DEMO.MAX_LOOP_S, lapLen / DEMO.CRUISE));
       this.demoT = 0;
-      this.demoHero = buildHeroShot(gen);
+      this.demoHero = hero;
       this.demoClock = 0;
-      const pose = heroPose(this.demoHero, 0);
+      const pose = heroPose(this.demoHero, 0, festive ? DEMO.FESTIVE.HERO_PITCH_MIN : undefined);
+      this.lighting = lightingAt(this.timeOfDay, this.lighting);
+      if (festive) festivalSky(this.lighting, pose.yaw);
       this.player.reset(pose.x, pose.y, pose.z, pose.yaw);
       this.shakeT = 0;
       useStore.getState().setDemoLive(true);
@@ -654,14 +693,15 @@ export class GameSession {
     if (!eco || !this.demoPath || !this.demoLUT) return;
     dt = Math.min(dt, 0.05);
     this.demoClock += dt;
-    this.timeOfDay = (this.timeOfDay + (dt * DEMO.DAY_DRIFT) / (this.level.dayCycleMinutes * 60)) % 1;
+    const festive = this.festive;
+    this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
     // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
     let pose: { x: number; y: number; z: number; yaw: number; pitch: number };
     if (this.demoHero && this.demoClock < DEMO.HERO_S) {
-      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S);
+      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S, festive ? DEMO.FESTIVE.HERO_PITCH_MIN : undefined);
       const bl = (this.demoClock - (DEMO.HERO_S - DEMO.HERO_BLEND_S)) / DEMO.HERO_BLEND_S;
       if (bl > 0) { const lp = { ...demoPose(this.demoPath, arcT(this.demoLUT, 0)) }; pose = mixPose(pose, lp, bl * bl * (3 - 2 * bl)); }
       this.demoT = 0;
@@ -670,6 +710,7 @@ export class GameSession {
       pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
     }
     p.x = pose.x; p.y = pose.y; p.z = pose.z; p.yaw = pose.yaw; p.pitch = pose.pitch;
+    if (festive) festivalSky(this.lighting, pose.yaw); // the moon rides ahead-right of wherever the camera looks
     p.vx = (p.x - px) / dt; p.vy = (p.y - py) / dt; p.vz = (p.z - pz) / dt;
     p.speed = Math.hypot(p.vx, p.vy, p.vz);
     p.swayT += dt * 0.7; // gentle breathing
@@ -685,6 +726,12 @@ export class GameSession {
     }
     eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, lureActive: false }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    // the festival's Articuno: cued back a little while after each crossing ends (its sheet stays loaded — the demo
+    // never runs the legendaryVanish handler that releases it in play)
+    if (festive && this.sky && this.sky.legendaryIdx < 0) {
+      this.demoLegT -= dt;
+      if (this.demoLegT <= 0) { this.sky.primeLegendary('articuno', 2); this.demoLegT = DEMO.FESTIVE.LEGENDARY_REPRIME_S; }
+    }
     this.ensureSheets(dt);
     // a display, not a play session: drain and discard everything
     eco.drainEvents(); this.sky?.drainEvents(); this.balls.drainEvents();

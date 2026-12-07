@@ -194,6 +194,34 @@ for (const levelId of [1, 2]) {
   else fail(`sling: adaptive spacing wrong (first ${firstGap.toFixed(2)}, max ${maxGap.toFixed(2)}, out-of-clamp ${outOfClamp})`);
 }
 
+// ---- Reef Festival: the dressed menu cast gathers around the opening shot and stays cheap ----
+{
+  const { buildHeroShot } = await import('@/engine/sim/demoPath');
+  const { dressDemoCast } = await import('@/engine/sim/demoCast');
+  const { DEMO_LEVEL, DEMO } = await import('@/data/demo');
+  const { GAME } = await import('@/data/gameConfig');
+  for (const seed of [5, 42, 909]) {
+    const gen = generateEcosystem({ ...DEMO_LEVEL, ferry: true }, seed);
+    const hero = buildHeroShot(gen);
+    const added = dressDemoCast(gen, hero, new RNG(seed ^ 0xfe57));
+    const near = (sp: { pos: { x: number; z: number } }) => Math.hypot(sp.pos.x - hero.sx, sp.pos.z - hero.sz);
+    const lapras = gen.spawns.filter((sp) => sp.speciesId === 'lapras');
+    const riders = gen.spawns.filter((sp) => { const s = SPECIES[sp.speciesId]; return s.amphibious && s.size <= GAME.FERRY_RIDER_MAX_SIZE && near(sp) < DEMO.FESTIVE.CAST_R + 6; });
+    const outside = gen.spawns.filter((sp) => Math.hypot(sp.pos.x, sp.pos.z) > GAME.WORLD_RADIUS - 10 || sp.pos.y < floorY(sp.pos.x, sp.pos.z) + 0.5 || sp.pos.y > 0).length;
+    const eco = new Ecosystem(gen, hp);
+    const pstub = { x: hero.sx, y: 1.7, z: hero.sz, vx: 0, vy: 0, vz: 0, speed: 0.4, lureActive: false };
+    const t0 = performance.now();
+    for (let i = 0; i < 60 * 60; i++) eco.update(1 / 60, pstub, 1);
+    const ms = (performance.now() - t0) / (60 * 60);
+    const want = ['spheal', 'walrein', 'seel', 'piplup', 'chinchou'].every((id) => added.includes(id));
+    if (lapras.length !== 1 || near(lapras[0]) > DEMO.FESTIVE.CAST_R + 1 || riders.length < 6 || !want || outside || ms > 0.4) {
+      fail(`festival seed ${seed}: lapras ${lapras.length} at ${lapras[0] ? near(lapras[0]).toFixed(0) : '-'}m, riders ${riders.length}, cast ${added.join('/')}, out-of-bounds ${outside}, ${ms.toFixed(2)} ms/step`);
+    } else {
+      ok(`festival seed ${seed}: Lapras ${near(lapras[0]).toFixed(0)}m from the shot, ${riders.length} riders-to-be, ${added.length} species added, ${ms.toFixed(2)} ms/step`);
+    }
+  }
+}
+
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----
 {
   const { buildDemoPath, demoPose, buildArcLUT, arcT } = await import('@/engine/sim/demoPath');

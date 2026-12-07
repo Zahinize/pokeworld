@@ -4,6 +4,7 @@ import { getTrainer } from '@/data/trainers';
 import { getLevel } from '@/data/levels';
 import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
 import { Wordmark } from '../components/Wordmark';
+import { SoundToggle } from '../components/SoundToggle';
 import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
 
@@ -36,6 +37,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
                 {loadStatus === 'recovered' && <span className="badge gold">Save recovered</span>}
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('worlds'); }}><Ic icon={Globe} size={15} /> Worlds</button>
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('settings'); }}><Ic icon={Settings} size={15} /> Settings</button>
+                <SoundToggle className="menu-sound" />
               </div>
             </div>
             <div className="menu-list">

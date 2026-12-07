@@ -92,6 +92,8 @@ export class Ecosystem {
   /** A Lapras ferry is surfaced right now (the reef's truce window). */
   get ferryActive(): boolean { return !!this.ctx.ferry; }
   private ctx: SimContext;
+  /** The ferry's minimum surfacing distance from the trainer (SimContext.ferryStandoff); the menu's festival sets it. */
+  ferryStandoff = 0;
   private current: Vec3 = { x: 0, y: 0, z: 0 };
   objectives: MissionObjective[];
   readonly seed: number;
@@ -111,7 +113,7 @@ export class Ecosystem {
     this.ctx = {
       time: 0, isNight: false, nightness: 0, player: this.player, rng: rngFn, obstacles: this.obstacles,
       groups: this.groups, byId: this.byId, hash: this.hash, events: this.events,
-      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null,
+      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null, ferryStandoff: 0,
       damage: (t, f, by, src) => this.damage(t, f, by, src),
       devour: (p, f) => this.devour(p, f),
       cast: (e, slot, target) => {
@@ -582,7 +584,7 @@ export class Ecosystem {
     }
 
     // A surfaced ferry Lapras draws the little ones to its side
-    ctx.ferry = null;
+    ctx.ferry = null; ctx.ferryStandoff = this.ferryStandoff;
     for (const e of this.alive) if (e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark') { ctx.ferry = e; break; }
 
     // Groups (~4Hz)

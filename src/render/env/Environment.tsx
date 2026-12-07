@@ -86,12 +86,12 @@ export function WaterDome() {
       uSky: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uTime: { value: 0 }, uCamY: { value: -10 },
       uSkyHigh: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() }, uSeaFar: { value: new THREE.Color() },
       uCelestial: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
-      uStarI: { value: 0 }, uEvening: { value: 0 }, uSunI: { value: 1 }, uStorm: { value: 0 },
+      uStarI: { value: 0 }, uEvening: { value: 0 }, uSunI: { value: 1 }, uStorm: { value: 0 }, uAurora: { value: 0 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       uniform vec3 uSky, uDeep, uSkyHigh, uSkyHorizon, uSeaFar, uCelestial, uSunDir, uMoonDir;
-      uniform float uTime, uCamY, uStarI, uEvening, uSunI, uStorm;
+      uniform float uTime, uCamY, uStarI, uEvening, uSunI, uStorm, uAurora;
       varying vec3 vDir;
       float hash13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       void main(){
@@ -114,6 +114,18 @@ export function WaterDome() {
           float disc = smoothstep(0.99965, 0.99995, dSun);
           float glow = pow(max(dSun, 0.0), 160.0) * 0.7 + pow(max(dSun, 0.0), 12.0) * 0.12;
           colSky += uCelestial * (disc * 4.0 + glow) * min(uSunI, 1.6);
+        }
+        // aurora (uAurora — the Reef Festival's menu reef): two slow ribbons low over the horizon, green below violet,
+        // rippling along their length and breathing across it, only as bright as the stars are out
+        if (uAurora > 0.01 && uStarI > 0.01 && up > 0.0) {
+          float az = atan(dir.z, dir.x);
+          float ripple = 0.5 + 0.5 * sin(az * 4.0 + uTime * 0.12) * sin(az * 9.0 - uTime * 0.07);
+          float yG = 0.16 + 0.05 * sin(az * 3.1 + uTime * 0.05);
+          float yV = 0.26 + 0.06 * sin(az * 2.3 - uTime * 0.04 + 1.7);
+          float g = exp(-pow((up - yG) * 12.0, 2.0)) * (0.55 + 0.45 * ripple);
+          float v = exp(-pow((up - yV) * 9.0, 2.0)) * (0.45 + 0.55 * (1.0 - ripple));
+          float curtain = 0.6 + 0.4 * sin(az * 17.0 + uTime * 0.3) * sin(az * 5.0 - uTime * 0.11);
+          colSky += (g * vec3(0.25, 0.95, 0.55) + v * vec3(0.55, 0.35, 0.95)) * curtain * uAurora * uStarI * smoothstep(0.02, 0.1, up) * 0.7;
         }
         // moon: crisp silver disc + cool halo, riding out the night
         float dMoon = dot(dir, uMoonDir);
@@ -157,6 +169,7 @@ export function WaterDome() {
     const L = session.lighting;
     const u = mat.uniforms;
     u.uStorm.value += (session.storm - u.uStorm.value) * Math.min(1, dt * 1.6);
+    u.uAurora.value += ((session.festive ? 1 : 0) - u.uAurora.value) * Math.min(1, dt * 0.5);
     u.uSky.value.copy(L.sky); u.uDeep.value.copy(L.deep);
     u.uSkyHigh.value.copy(L.skyHigh); u.uSkyHorizon.value.copy(L.skyHorizon); u.uSeaFar.value.copy(L.seaFar);
     u.uCelestial.value.copy(L.celestial); u.uSunDir.value.copy(L.sunDir); u.uMoonDir.value.copy(L.moonDir);
@@ -441,13 +454,14 @@ export function Particles({ count, bubbles = false }: { count: number; bubbles?:
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: bubbles ? THREE.NormalBlending : THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0.02 }, uLight: { value: 1 }, uDpr: { value: 1 }, uBubble: { value: bubbles ? 1 : 0 } },
+      uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0.02 }, uLight: { value: 1 }, uDpr: { value: 1 }, uBubble: { value: bubbles ? 1 : 0 }, uSnow: { value: 0 } },
       vertexShader: `
-        attribute float aSeed; uniform float uTime, uBox, uDpr, uBubble; uniform vec3 uCam; varying float vA; varying float vSeed;
+        attribute float aSeed; uniform float uTime, uBox, uDpr, uBubble, uSnow; uniform vec3 uCam; varying float vA; varying float vSeed;
         void main(){
           vSeed = aSeed;
+          // marine snow drifts with the current; in the Reef Festival (uSnow) it also settles slowly, like snow
           vec3 drift = uBubble > 0.5 ? vec3(sin(uTime * 0.8 + aSeed * 20.0) * 0.4, uTime * (0.9 + aSeed * 0.8), cos(uTime * 0.7 + aSeed * 13.0) * 0.4)
-                                    : vec3(uTime * 0.25 + sin(uTime * 0.3 + aSeed * 9.0) * 0.6, sin(uTime * 0.4 + aSeed * 6.0) * 0.8, uTime * 0.18);
+                                    : vec3(uTime * 0.25 + sin(uTime * 0.3 + aSeed * 9.0) * 0.6, sin(uTime * 0.4 + aSeed * 6.0) * 0.8 - uTime * 0.45 * uSnow, uTime * 0.18);
           vec3 p = position + drift;
           p = mod(p - uCam + uBox * 0.5, uBox) - uBox * 0.5 + uCam;
           vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -456,17 +470,17 @@ export function Particles({ count, bubbles = false }: { count: number; bubbles?:
           // marine snow and bubbles live in the water — fade any that wrap above the waterline
           edge *= 1.0 - smoothstep(0.0, 0.5, p.y);
           vA = edge * (uBubble > 0.5 ? 0.8 : 0.55 + aSeed * 0.45);
-          gl_PointSize = (uBubble > 0.5 ? (2.0 + aSeed * 7.0) : (1.5 + aSeed * 3.0)) * uDpr * 40.0 / max(1.0, d);
+          gl_PointSize = (uBubble > 0.5 ? (2.0 + aSeed * 7.0) : (1.5 + aSeed * 3.0 + 1.5 * uSnow)) * uDpr * 40.0 / max(1.0, d);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform vec3 uFogColor; uniform float uLight, uBubble; varying float vA; varying float vSeed;
+        uniform vec3 uFogColor; uniform float uLight, uBubble, uSnow; varying float vA; varying float vSeed;
         void main(){
           vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0;
           if (d > 1.0) discard;
           float a = uBubble > 0.5 ? (smoothstep(1.0, 0.7, d) * (0.25 + 0.75 * smoothstep(0.55, 0.85, d)) + smoothstep(0.35, 0.0, length(c - vec2(-0.15, 0.15)) * 2.0) * 0.6) : smoothstep(1.0, 0.0, d);
-          vec3 col = uBubble > 0.5 ? mix(uFogColor * 1.3, vec3(1.0), 0.5) : mix(vec3(0.85, 0.95, 1.0), uFogColor, 0.4);
-          gl_FragColor = vec4(col * uLight, a * vA * (uBubble > 0.5 ? 0.55 : 0.35));
+          vec3 col = uBubble > 0.5 ? mix(uFogColor * 1.3, vec3(1.0), 0.5) : mix(mix(vec3(0.85, 0.95, 1.0), uFogColor, 0.4), vec3(0.97, 0.98, 1.0), 0.6 * uSnow);
+          gl_FragColor = vec4(col * uLight, a * vA * (uBubble > 0.5 ? 0.55 : 0.35 + 0.2 * uSnow));
         }`,
     });
     return { geo, mat };
@@ -476,6 +490,7 @@ export function Particles({ count, bubbles = false }: { count: number; bubbles?:
     const L = session.lighting;
     mat.uniforms.uTime.value = state.clock.elapsedTime; mat.uniforms.uCam.value.copy(state.camera.position);
     mat.uniforms.uFogColor.value.copy(L.sky); mat.uniforms.uFogDensity.value = L.fogDensity; mat.uniforms.uLight.value = 0.5 + L.ambient * 0.7; mat.uniforms.uDpr.value = state.gl.getPixelRatio();
+    if (!bubbles) mat.uniforms.uSnow.value = session.festive ? 1 : 0;
   });
   return <points geometry={geo} material={mat} frustumCulled={false} />;
 }
