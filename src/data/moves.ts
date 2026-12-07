@@ -7,11 +7,19 @@ import { SPECIES_LIST } from './species';
 
 export type MoveStyle =
   | 'bubbles' | 'jet' | 'beam' | 'darts' | 'ink' | 'ring' | 'crescent'
-  | 'dash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
+  | 'dash' | 'crash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
   // sky moves: a wing-first dive strike, and a travelling whirl of wind
-  | 'swoop' | 'wind';
+  | 'swoop' | 'wind'
+  // Dive: the caster vanishes into a pool and bursts up beneath the target (the dials live in DIVE)
+  | 'plunge'
+  // Origin Pulse: a crescent of huge water orbs fired one after another down one line (the dials live in ORIGIN_PULSE)
+  | 'barrage'
+  // Water Spout: a column from the caster's back to the surface, raining down on the target (the dials live in WATER_SPOUT)
+  | 'spout';
 
-export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push';
+export type MoveEffectType = 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'conceal' | 'freeze' | 'push'
+  /** Whirlpool: held spinning in a funnel for WHIRLPOOL.TURNS spins, drained once per spin (magnitude/duration unused — the dials live in WHIRLPOOL). */
+  | 'trap';
 
 export interface MoveEffect {
   type: MoveEffectType;
@@ -45,6 +53,10 @@ export interface MoveConfig {
   cooldown: number;
   range: number;
   style: MoveStyle;
+  /** Canon Water Spout / Eruption: the power listed is at full HP and scales with the user's HP share. */
+  hpScaled?: boolean;
+  /** Canon recoil (Wave Crash, Double-Edge): the user takes this fraction of the damage it dealt. */
+  recoil?: number;
   /** Damage multiplier against a target above the waterline (Gust's canon double power on flyers). */
   airborneMult?: number;
   /** Projectile speed override (m/s) — e.g. Hydro Pump extends as a near-instant lance. */
@@ -68,6 +80,10 @@ export const MOVES: Record<string, MoveConfig> = {
   // Canon: Icicle Spear strikes 2-5 times — a fan of sharpened icicles in quick succession.
   icicleSpear: M({ id: 'icicleSpear', type: 'ice', name: 'Icicle Spear', desc: 'A fan of sharpened icicles launched in quick succession.', kind: 'damage', category: 'physical', power: 55, cooldown: 3, range: 10, style: 'darts', projSpeed: 30, color: '#93c5fd' }),
   bubble: M({ id: 'bubble', type: 'water', name: 'Bubble', desc: 'A spray of bubbles that pops against the foe.', kind: 'damage', category: 'special', power: 40, cooldown: 3, range: 10, style: 'bubbles', color: '#7dd3fc' }),
+  // Whirlpool: a sweep of water that closes into a spinning funnel round the foe — 3–5 spins, a drain on every one (WHIRLPOOL)
+  // Dive (DIVE): plunges into a swirling pool, crosses unseen and untouchable, and erupts beneath the target from below
+  dive: M({ id: 'dive', type: 'water', name: 'Dive', desc: 'Vanishes into a swirling pool, then bursts up from beneath the target in a crown of spray.', kind: 'damage', category: 'physical', power: 80, cooldown: 8, range: 11, style: 'plunge', color: '#8fd4ff' }),
+  whirlpool: M({ id: 'whirlpool', type: 'water', name: 'Whirlpool', desc: 'Traps the foe in a spinning funnel of water that whirls it round and round, draining it with every turn.', kind: 'damage', category: 'special', power: 30, cooldown: 12, range: 9, style: 'burst', color: '#9fe8ff', effect: { type: 'trap', magnitude: 1, duration: 3.6 } }),
   waterPulse: M({ id: 'waterPulse', type: 'water', name: 'Water Pulse', desc: 'A pulsing ring of water that ripples outward.', kind: 'damage', category: 'special', power: 60, cooldown: 5, range: 11, style: 'ring', color: '#38bdf8' }),
   twister: M({ id: 'twister', type: 'dragon', name: 'Twister', desc: 'Whips up a small vortex to tear at the target.', kind: 'damage', category: 'special', power: 55, cooldown: 3, range: 9, style: 'ring', color: '#5eead4' }),
   hornAttack: M({ id: 'hornAttack', type: 'normal', name: 'Horn Attack', desc: 'A piercing jab with a sharpened horn.', kind: 'damage', category: 'physical', power: 65, cooldown: 5, range: 2.5, style: 'melee', color: '#fbcfe8' }),
@@ -98,12 +114,12 @@ export const MOVES: Record<string, MoveConfig> = {
   bodySlam: M({ id: 'bodySlam', type: 'normal', name: 'Body Slam', desc: 'Drops its full weight on the foe, sometimes stunning it.', kind: 'damage', category: 'physical', power: 85, cooldown: 7, range: 3, style: 'melee', color: '#bfdbfe', effect: { type: 'stun', magnitude: 1, duration: 1, chance: 0.2 } }),
   bodySlamBoss: M({ id: 'bodySlamBoss', type: 'normal', name: 'Body Slam', desc: 'Drops its colossal weight on the foe, sometimes stunning it.', kind: 'damage', category: 'physical', power: 85, cooldown: 5, range: 3.5, style: 'melee', color: '#bfdbfe', effect: { type: 'stun', magnitude: 1, duration: 1.5, chance: 0.2 } }),
   brine: M({ id: 'brine', type: 'water', name: 'Brine', desc: 'A surge of stinging salt water.', kind: 'damage', category: 'special', power: 65, cooldown: 5, range: 10, style: 'jet', color: '#67e8f9' }),
-  waterSpout: M({ id: 'waterSpout', type: 'water', name: 'Water Spout', desc: 'Erupts a towering geyser after a brief charge.', kind: 'damage', category: 'special', power: 110, cooldown: 7, range: 12, style: 'geyser', color: '#38bdf8', chargeTime: 0.5 }),
+  waterSpout: M({ id: 'waterSpout', type: 'water', name: 'Water Spout', desc: 'A towering geyser bursts from its back and rains down on the foe. The lower its HP, the weaker the spout.', kind: 'damage', category: 'special', power: 150, hpScaled: true, cooldown: 7, range: 12, style: 'spout', color: '#38bdf8', chargeTime: 0.5 }),
   tackle: M({ id: 'tackle', type: 'normal', name: 'Tackle', desc: 'A full-body charge at the target.', kind: 'damage', category: 'physical', power: 40, cooldown: 3, range: 2.5, style: 'melee', color: '#e2e8f0' }),
   flail: M({ id: 'flail', type: 'normal', name: 'Flail', desc: 'Thrashes about wildly to strike the foe.', kind: 'damage', category: 'physical', power: 55, cooldown: 5, range: 2.5, style: 'melee', color: '#fecaca' }),
   psychic: M({ id: 'psychic', type: 'psychic', name: 'Psychic', desc: 'Crushes the target with telekinetic force.', kind: 'damage', category: 'special', power: 90, cooldown: 7, range: 12, style: 'burst', color: '#f0abfc' }),
   drainingKiss: M({ id: 'drainingKiss', type: 'fairy', name: 'Draining Kiss', desc: 'A kiss that saps strength from the foe.', kind: 'damage', category: 'special', power: 50, cooldown: 3, range: 8, style: 'motes', color: '#f9a8d4' }),
-  originPulse: M({ id: 'originPulse', type: 'water', name: 'Origin Pulse', desc: 'A charged barrage of primordial water orbs.', kind: 'damage', category: 'special', power: 110, cooldown: 5, range: 14, style: 'beam', color: '#60a5fa', chargeTime: 0.5 }),
+  originPulse: M({ id: 'originPulse', type: 'water', name: 'Origin Pulse', desc: 'Countless orbs of water that glow a deep and brilliant blue, loosed in a barrage.', kind: 'damage', category: 'special', power: 110, cooldown: 5, range: 14, style: 'barrage', color: '#60a5fa', chargeTime: 0.6 }),
   thunder: M({ id: 'thunder', type: 'electric', name: 'Thunder', desc: 'Calls a massive lightning strike that can stun.', kind: 'damage', category: 'special', power: 110, cooldown: 7, range: 13, style: 'lightning', color: '#fde047', effect: { type: 'stun', magnitude: 1, duration: 1.5, chance: 0.2 } }),
   silverWind: M({ id: 'silverWind', type: 'bug', name: 'Silver Wind', desc: 'A gust of powdery scales carried on the current.', kind: 'damage', category: 'special', power: 60, cooldown: 5, range: 11, style: 'motes', color: '#e2e8f0' }),
   // Canon: "the foe is struck with large, imposing wings spread wide." Per the anime reference
@@ -118,7 +134,8 @@ export const MOVES: Record<string, MoveConfig> = {
   freezeDry: M({ id: 'freezeDry', type: 'ice', name: 'Freeze-Dry', desc: 'Flash-freezes the moisture around the target; may freeze it solid.', kind: 'damage', category: 'special', power: 70, cooldown: 5, range: 10, style: 'beam', color: '#e0f2fe', effect: { type: 'freeze', chance: 0.1, magnitude: 1, duration: 1.2 } }),
   aquaCutter: M({ id: 'aquaCutter', type: 'water', name: 'Aqua Cutter', desc: 'Slices with a pressurized blade of water.', kind: 'damage', category: 'physical', power: 70, cooldown: 5, range: 11, style: 'crescent', color: '#a5f3fc' }),
   drillRun: M({ id: 'drillRun', type: 'ground', name: 'Drill Run', desc: 'Spins like a drill and crashes into the target.', kind: 'damage', category: 'physical', power: 80, cooldown: 7, range: 10, style: 'dash', color: '#d6d3d1' }),
-  waveCrash: M({ id: 'waveCrash', type: 'water', name: 'Wave Crash', desc: 'Rides a wave headlong into the foe.', kind: 'damage', category: 'physical', power: 100, cooldown: 7, range: 8, style: 'dash', color: '#38bdf8' }),
+  // Dondozo's signature (shared with Basculegion), per Scarlet/Violet: shrouded in water, the whole body slams home behind a breaking wave — power 120 and a third of the damage dealt back as recoil, as in the games
+  waveCrash: M({ id: 'waveCrash', type: 'water', name: 'Wave Crash', desc: 'Shrouds itself in water and slams into the foe with its whole body. The user is hurt by the crash too.', kind: 'damage', category: 'physical', power: 120, recoil: 1 / 3, cooldown: 7, range: 8, style: 'crash', color: '#38bdf8', chargeTime: 0.45 }),
   heavySlam: M({ id: 'heavySlam', type: 'steel', name: 'Heavy Slam', desc: 'Drops its enormous bulk on the target, sometimes stunning it.', kind: 'damage', category: 'physical', power: 85, cooldown: 5, range: 3.5, style: 'melee', color: '#94a3b8', effect: { type: 'stun', magnitude: 1, duration: 1.5, chance: 0.2 } }),
   // Canon: "attacks with a wave of muddy water" — a breaking brown WAVE, not a projectile
   muddyWater: M({ id: 'muddyWater', type: 'water', name: 'Muddy Water', desc: 'A churning wave of muddy water crashes over the target.', kind: 'damage', category: 'special', power: 90, cooldown: 7, range: 11, style: 'burst', color: '#92764e', effect: { type: 'blind', magnitude: 1, duration: 2, chance: 0.2 } }),
@@ -162,34 +179,34 @@ export const MOVES: Record<string, MoveConfig> = {
 /** Wild kits: exactly two moves per species (≥1 damage, never 2 utility). */
 export const SPECIES_MOVES: Record<string, [string, string]> = {
   tentacool: ['poisonSting', 'supersonic'],
-  tentacruel: ['poisonJab', 'wrap'],
+  tentacruel: ['poisonJab', 'whirlpool'], // its tentacles wrap you in the funnel (Whirlpool, 2026-12-02)
   dewgong: ['auroraBeam', 'iceShard'],
   cloyster: ['icicleSpear', 'withdraw'],
   horsea: ['bubble', 'smokescreen'],
-  seadra: ['waterPulse', 'twister'],
+  seadra: ['whirlpool', 'twister'], // the spinner: Pokédex says it stirs whirlpools (2026-12-02)
   goldeen: ['hornAttack', 'supersonicSlow'],
   seaking: ['waterfall', 'aquaRing'],
-  gyarados: ['bite', 'hydroPump'],
-  lapras: ['iceBeam', 'sing'],
+  gyarados: ['dive', 'hydroPump'], // the reef's most dramatic diver (Dive in place of Bite, USER RULING 2026-12-02); Hydro Pump stays for the bosses
+  lapras: ['iceBeam', 'dive'], // the classic HM Dive carrier — in place of Sing, so the ferry fights with two damage moves (2026-12-02)
   chinchou: ['spark', 'flash'],
   lanturn: ['discharge', 'flash'],
   qwilfish: ['pinMissile', 'harden'],
   remoraid: ['waterGun', 'auroraBeam'],
-  octillery: ['octazooka', 'smokescreen'],
+  octillery: ['octazooka', 'smokescreen'], // Smokescreen stays: vanishing from predators is who Octillery is (USER RULING 2026-12-02)
   mantine: ['bubbleBeam', 'agility'],
-  kingdra: ['dragonPulse', 'hydroPump'],
+  kingdra: ['dragonPulse', 'whirlpool'], // Pokédex: its yawns stir whirlpools — Whirlpool in place of Hydro Pump, Dragon Pulse stays for the bosses (2026-12-02)
   surskit: ['bubble', 'sweetScent'],
-  carvanha: ['bite', 'screech'],
-  sharpedo: ['crunch', 'aquaJet'],
+  carvanha: ['bite', 'dive'], // learns the ambush before it evolves — in place of Screech (2026-12-02)
+  sharpedo: ['crunch', 'dive'], // the ambush from below (Dive, 2026-12-02): Aqua Jet lives on with the barracuda line
   wailmer: ['bodySlam', 'brine'],
   wailord: ['waterSpout', 'bodySlamBoss'],
   feebas: ['tackle', 'flail'],
-  huntail: ['crunch', 'scaryFace'],
-  gorebyss: ['waterPulse', 'amnesia'],
+  huntail: ['crunch', 'dive'], // the deep-sea ambusher — in place of Scary Face (2026-12-02)
+  gorebyss: ['whirlpool', 'amnesia'], // Whirlpool in place of Water Pulse (2026-12-02)
   luvdisc: ['waterPulse', 'charm'],
   kyogre: ['originPulse', 'thunder'],
   finneon: ['waterGun', 'captivate'],
-  lumineon: ['silverWind', 'aquaRing'],
+  lumineon: ['whirlpool', 'aquaRing'], // the school's guardian traps what comes for its fish (2026-12-02)
   mantyke: ['bubbleBeam', 'agility'],
   phione: ['bubbleBeam', 'acidArmor'],
   tympole: ['round', 'supersonicSlow'],
@@ -204,15 +221,15 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   // content drop 2
   krabby: ['bubble', 'harden'],
   kingler: ['crabhammer', 'bubbleBeam'],
-  starmie: ['psychic', 'bubbleBeam'],
+  starmie: ['psychic', 'whirlpool'], // the spinning star (2026-12-02)
   magikarp: ['tackle', 'flail'],
-  kabutops: ['aquaCutter', 'liquidation'],
+  kabutops: ['aquaCutter', 'dive'], // the fossil hunter strikes from below — in place of Liquidation (2026-12-02)
   totodile: ['bite', 'aquaJet'],
   corsola: ['bubbleBeam', 'aquaRing'],
   lotad: ['bubble', 'sweetScent'],
   whiscash: ['mudShot', 'muddyWater'],
   spheal: ['iceShard', 'brine'],
-  walrein: ['iceBeam', 'bodySlam'],
+  walrein: ['iceBeam', 'dive'], // the heavy diver — in place of Body Slam (2026-12-02)
   frillish: ['waterPulse', 'drainingKiss'],
   jellicent: ['brine', 'drainingKiss'],
   wishiwashi: ['waterGun', 'aquaRing'],
@@ -232,17 +249,17 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   skrelp: ['waterGun', 'smokescreen'],
   dragalge: ['poisonJab', 'dragonPulse'],
   dewpider: ['bubble', 'aquaRing'],
-  araquanid: ['liquidation', 'crunch'],
+  araquanid: ['dive', 'crunch'], // Pokédex: a diving-bell spider — in place of Liquidation (2026-12-02)
   slowking: ['psychic', 'amnesia'],
   psyduck: ['waterGun', 'screech'],
   vaporeon: ['hydroPump', 'auroraBeam'],
   piplup: ['bubbleBeam', 'charm'],
   manaphy: ['waterPulse', 'aquaRing'],
   clawitzer: ['waterPulse', 'dragonPulse'],
-  feraligatr: ['crunch', 'waterfall'],
+  feraligatr: ['crunch', 'dive'], // the crocodile ambush from under the surface — in place of Waterfall (2026-12-02)
   crawdaunt: ['crabhammer', 'crunch'],
   greninja: ['waterPulse', 'smokescreen'],
-  drednaw: ['liquidation', 'bodySlam'],
+  drednaw: ['liquidation', 'dive'], // the snapping turtle lies in wait and lunges up — in place of Body Slam (2026-12-02)
   dracovish: ['fishiousRend', 'crunch'],
   shellder: ['iceShard', 'withdraw'],
   staryu: ['bubbleBeam', 'harden'],
@@ -251,7 +268,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   kabuto: ['aquaJet', 'harden'],
   barboach: ['waterGun', 'amnesia'],
   clamperl: ['waterGun', 'brine'],
-  relicanth: ['hydroPump', 'harden'],
+  relicanth: ['dive', 'harden'], // deep-sea, strong Attack that Hydro Pump wasted — Dive in its place (2026-12-02)
   mareanie: ['poisonSting', 'bite'],
   toxapex: ['poisonJab', 'liquidation'],
   wimpod: ['aquaJet', 'harden'],
@@ -272,20 +289,16 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
 /** Companion replacements: species whose wild kit carries a utility swap it for this damage move. */
 export const COMPANION_REPLACEMENTS: Record<string, string> = {
   tentacool: 'waterPulse',
-  tentacruel: 'hydroPump',
   cloyster: 'auroraBeam',
   horsea: 'waterPulse',
   goldeen: 'waterfall',
   seaking: 'hornAttackFast',
-  lapras: 'surf',
   chinchou: 'bubbleBeam',
   lanturn: 'bubbleBeam',
   qwilfish: 'poisonSting',
-  octillery: 'waterGun',
   mantine: 'airSlash',
+  octillery: 'waterGun',
   surskit: 'signalBeam',
-  carvanha: 'aquaJet',
-  huntail: 'bite',
   gorebyss: 'psychic',
   luvdisc: 'drainingKiss',
   finneon: 'silverWind',

@@ -1,8 +1,10 @@
 import { useStore } from '@/state/store';
 import { Ic, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
 import { getTrainer } from '@/data/trainers';
-import { getLevel, LEVELS } from '@/data/levels';
+import { getLevel } from '@/data/levels';
 import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
+import { Wordmark } from '../components/Wordmark';
+import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
 
 export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
@@ -12,17 +14,14 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
   const trainer = getTrainer(save.trainer?.id);
   const run = save.currentRun;
   const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
-  // Suggest the next uncompleted playable level; once the world is finished, invite a Level 1 replay
-  const nextUndone = LEVELS.find((l) => l.status === 'playable' && l.id <= save.progression.unlockedLevel && !save.progression.completedLevels.includes(l.id));
-  const nextLevel = nextUndone?.id ?? 1;
-  const worldDone = !nextUndone;
+  const { id: nextLevel, worldDone } = nextLevelId(save);
   return (
     <>
       <OceanBackdrop />
       <div className="screen">
         <div className="screen-inner" style={{ maxWidth: 760 }}>
           <div className="center" style={{ marginBottom: 26 }}>
-            <div className="logo"><span className="logo-text">PokeWorld</span><small>Where Pokémon live wild</small></div>
+            <Wordmark beta tagline="Where Pokémon live wild" />
           </div>
           <Panel style={{ padding: 22 }}>
             <div className="row between wrap" style={{ marginBottom: 14 }}>
@@ -43,7 +42,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
               {/* a resumable run owns the spotlight: the start button would duplicate it (Choose Level covers the rest) */}
               {run && run.total > 0 ? (
                 <button className="btn primary big block" onClick={() => { Audio.uiConfirm(); onResume(); }}>
-                  <Ic icon={Play} size={16} /> Resume {getLevel(run.levelId).title} <span className="badge" style={{ marginLeft: 6, color: '#04162b', background: 'rgba(0,0,0,.12)', borderColor: 'transparent' }}>{run.caught} / {run.total}</span>
+                  <Ic icon={Play} size={16} /> Resume {getLevel(run.levelId).title} <span className="badge" style={{ marginLeft: 6, color: '#fff', background: 'rgba(0,0,0,.22)', borderColor: 'transparent' }}>{run.caught} / {run.total}</span>
                 </button>
               ) : (
                 <button className="btn primary big block" onClick={() => { Audio.uiConfirm(); onPlay(nextLevel); }}>
@@ -56,7 +55,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
               </div>
             </div>
           </Panel>
-          <p className="center dim small" style={{ marginTop: 14 }}>Explore the reef · observe the ecosystem · catch what the mission asks for. The reef never behaves the same way twice.</p>
+          <p className="center small" style={{ marginTop: 14, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.55)' }}>Explore the reef · observe the ecosystem · catch what the mission asks for. The reef never behaves the same way twice.</p>
         </div>
       </div>
     </>

@@ -1,0 +1,21 @@
+/**
+ * The landing page's words, in one place: the browser title, the pitch, the guest perks and the
+ * legal footer. Fill `CONTACT` with a public address to light up the Contact / Content removal links.
+ */
+export const SITE = {
+  name: 'PokeWorld',
+  /** The browser/tab title and social card title (USER COPY 2026-12-07). */
+  title: 'PokeWorld · Free 3D Pokémon game in your browser',
+  tagline: 'Where Pokémon live wild.',
+  pitch: 'Dive a living reef where wild Pokémon school, hunt and hide. Catch what the mission asks for, grow your collection, and face the bosses of the deep. No install — it plays on your phone and your desktop.',
+  /** Public contact for the footer's Contact and Content removal links; empty hides them. */
+  contact: '',
+  /** Shown as "Welcome, Trainer!" → the guest tab's three reassurances, PokéBonk-style. */
+  perks: [
+    { icon: 'zap', text: 'Play instantly, no sign-up.' },
+    { icon: 'save', text: 'Your progress is saved on this device.' },
+    { icon: 'trophy', text: 'Make it an account any time to join the leaderboard.' },
+  ] as const,
+  legal: 'Unofficial, free, non-profit fan game. Not affiliated with Nintendo, The Pokémon Company, Creatures Inc. or GAME FREAK inc.',
+  credit: { label: 'Pokémon sprites and data via PokeAPI', href: 'https://pokeapi.co/' },
+};

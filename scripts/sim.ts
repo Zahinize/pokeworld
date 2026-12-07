@@ -636,7 +636,9 @@ for (const levelId of [1, 2]) {
       if (bossEnts.length > 1 && bossEnts[1].pairBossId >= 0) {
         const a = bossEnts[0], b = bossEnts[1];
         const bothAlive = ![a.state, b.state].some((x) => x === 'ko' || x === 'removed' || x === 'caught');
-        if (bothAlive) maxPairSep = Math.max(maxPairSep, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+        // a charge lunge (the bait's ambush included) is a designed departure of 20 m or more that ends back at the commander's
+        // side a second later — the "stays together" rule is about everything else, so those frames are not sampled
+        if (bothAlive && a.state !== 'charging') maxPairSep = Math.max(maxPairSep, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
       }
     }
     if (defeated === bossEnts.length) ok(`L${levelId}: all bosses defeated in ~${rounds}s (charges seen: ${charges})`); else fail(`L${levelId}: bosses not defeated (${defeated}/${bossEnts.length} after ${rounds}s) — ${bossEnts.map((b) => `${b.species.id} ${Math.round(b.hp)}/${b.maxHp} ${b.state}${b.souls ? ` souls ${b.souls}` : ''}`).join(' · ')} | partners ${[partner1, partner2].map((q) => `${q.species.id} ${q.state} hp ${Math.round(q.hp)} duel ${q.duelWith}`).join(', ')}`);
@@ -973,7 +975,8 @@ for (const levelId of [1, 2]) {
   const boss = eco3.spawnBoss('dondozo', gen3.playerStart.x + 10, gen3.playerStart.z, false);
   const wantHp = Math.round(hp('dondozo') * BT.dondozo.hp);
   const wantAtk = combatStatsOfSim('dondozo').atk * BT.dondozo.atk * BOSS_ATK_MULT;
-  if (boss.maxHp === wantHp && Math.abs(boss.cs.atk - wantAtk) < 1e-6 && boss.spdMul === 1) ok(`L3: Dondozo spawns at ${boss.maxHp} HP and Attack ×${(BT.dondozo.atk * BOSS_ATK_MULT).toFixed(2)} (tuning × rage), no elite stacking`);
+  const wantDef = combatStatsOfSim('dondozo').def * BT.dondozo.def, wantSpDef = combatStatsOfSim('dondozo').spDef * BT.dondozo.spDef;
+  if (boss.maxHp === wantHp && Math.abs(boss.cs.atk - wantAtk) < 1e-6 && Math.abs(boss.cs.def - wantDef) < 1e-6 && Math.abs(boss.cs.spDef - wantSpDef) < 1e-6 && boss.spdMul === 1) ok(`L3: Dondozo spawns at ${boss.maxHp} HP, Attack ×${(BT.dondozo.atk * BOSS_ATK_MULT).toFixed(2)} (tuning × rage), Defense ×${BT.dondozo.def} / Sp. Def ×${BT.dondozo.spDef}, no elite stacking`);
   else fail(`L3: boss tuning off — hp ${boss.maxHp} (want ${wantHp}), atk ${boss.cs.atk.toFixed(1)} (want ${wantAtk.toFixed(1)}), spdMul ${boss.spdMul}`);
   // an elite predator really covers ground twice as fast
   const p3 = { x: gen3.playerStart.x, y: gen3.playerStart.y, z: gen3.playerStart.z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
@@ -1532,7 +1535,7 @@ for (const levelId of [1, 2]) {
     const ambientIds = new Set(solos(eco).filter((e) => e.ambient).map((e) => e.id)); let ambientAtWild = 0;
     for (let i = 0; i < 60 * 300; i++) {
       eco.update(1 / 60, p, 0);
-      if (i % 30 === 0) for (const e of eco.alive) if (e.state === 'burrow') { hiddenChecks++; if (inHash(eco, e)) hiddenInHash++; }
+      if (i % 30 === 0) for (const e of eco.alive) if (e.state === 'burrow' && e.stateT > 0) { hiddenChecks++; if (inHash(eco, e)) hiddenInHash++; } // stateT 0 = it dug in THIS frame, after the frame's hash was built
       for (const ev of eco.drainEvents()) {
         if (ev.type === 'burrow' && ev.phase === 'dig') { digAt.set(ev.entityId, eco.time); radii.add((eco.holes.find((h) => h.by === ev.entityId && h.t >= HOLE_OPEN)!.r / ev.size).toFixed(2)); }
         if (ev.type === 'burrow' && ev.phase === 'emerge' && digAt.has(ev.entityId)) { hides.push(eco.time - digAt.get(ev.entityId)!); digAt.delete(ev.entityId); }
@@ -1547,7 +1550,7 @@ for (const levelId of [1, 2]) {
     }
     const lunges = [...lungeAt.values()].reduce((n, a) => n + a.length, 0);
     let tooSoon = 0; for (const a of lungeAt.values()) for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] < B.LUNGE.EVERY[0] - 0.05) tooSoon++;
-    const inRange = hides.every((h) => h >= B.BURROW.HIDE[0] - 0.05 && h <= B.BURROW.HIDE[1] + 0.3);
+    const inRange = hides.every((h) => h >= B.BURROW.HIDE[0] - 0.05 && h <= B.BURROW.HIDE[1] + 0.8); // a far dweller (lod 2) thinks every ~0.7 s: its emerge can run that late
     if (hides.length >= 3 && inRange && radii.size === 2 && hiddenInHash === 0 && hiddenChecks > 0) ok(`bottom: ${hides.length} hides of ${Math.min(...hides).toFixed(1)}–${Math.max(...hides).toFixed(1)} s in holes of ${[...radii].sort().join(' and ')} × size; ${hiddenChecks} hidden checks, never in the hash`);
     else fail(`bottom: burrow (hides ${hides.length}, in range ${inRange}, radii ${[...radii].join(',')}, hidden-in-hash ${hiddenInHash}/${hiddenChecks})`);
     if (lunges >= 10 && lungeFar === 0 && tooSoon === 0 && lungeHits >= 3 && ambientAtWild === 0 && ambientIds.size >= 8) ok(`bottom: ${lunges} vicious lunges at wilds in 5 min by the ${bottomIds.size - ambientIds.size} mission dwellers, all inside ${B.LUNGE.RADIUS} m, none under ${B.LUNGE.EVERY[0]} s apart per dweller, ${lungeHits} landed; the ${ambientIds.size} ambient dwellers never lunged at a wild`);
@@ -1616,6 +1619,444 @@ for (const levelId of [1, 2]) {
   }
 }
 
+
+// ===================================================================================== Whirlpool
+console.log('\nWater Spout (WATER_SPOUT)');
+{
+  const { WATER_SPOUT: WS } = await import('@/data/combatConfig');
+  const { GAME } = await import('@/data/gameConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Wailord companion spouts at a wild: the column rises from its back to the surface, the strike lands when the rain does
+  //    (rise + fall after the release) on the target's LIVE position — the prey swims 4 m during the fall and is still hit —
+  //    and canon power: at a fifth of its HP the same spout hurts far less
+  {
+    const slot = companionMovesFor('wailord').findIndex((m) => m.id === 'waterSpout') as 0 | 1;
+    let wl!: Entity, prey!: Entity;
+    // a fresh reef per cast: the first spout's victim fights back, and a Wailord at a fifth of its HP would not survive the duel
+    const spoutOnce = (hpShare: number) => {
+      const gen = generateEcosystem(getLevel(4), 25); const eco = new Ecosystem(gen, hp);
+      const wl0 = eco.addPartner('wailord', 0);
+      const p = P(wl0.x + 3, wl0.y, wl0.z);
+      prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      wl = eco.byId.get(wl0.id)!;
+      prey.x = wl.x + 8; prey.y = wl.y; prey.z = wl.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+      wl.hp = Math.round(wl.maxHp * hpShare); wl.mcd[slot] = 0;
+      const cast = eco.moves.cast(wl, slot, { kind: 'entity', id: prey.id });
+      let spout: (typeof eco.moves.spouts)[number] | undefined, released = -1, hits = 0, dmg = 0, tHit = -1, moved = false;
+      for (let i = 0; i < 60 * 3; i++) {
+        eco.update(1 / 60, p, 0);
+        const sp = eco.moves.spouts.find((q) => q.casterId === wl.id);
+        if (sp && !spout) { spout = { ...sp }; released = i; }
+        if (sp && !moved && sp.t > sp.rise) { prey.x += 4; moved = true; } // swims off under the falling rain
+        for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === wl.id && ev.targetId === prey.id && ev.moveId === 'waterSpout') { hits++; dmg += ev.damage; if (tHit < 0) tHit = (i - released) / 60; }
+      }
+      return { cast, spout, hits, dmg, tHit, moved };
+    };
+    const full = spoutOnce(1), worn = spoutOnce(0.2);
+    const sp = full.spout;
+    const geometry = !!sp && sp.top === GAME.SURFACE_Y && sp.y0 > wl.y && sp.rise >= WS.RISE[0] && sp.rise <= WS.RISE[1] && sp.fall >= WS.FALL[0] && sp.fall <= WS.FALL[1];
+    const timing = !!sp && Math.abs(full.tHit - (sp.rise + sp.fall)) < 3 / 60;
+    if (full.cast && worn.cast && geometry && timing && full.hits === 1 && worn.hits === 1 && full.moved && worn.dmg < full.dmg * 0.6)
+      ok(`water spout: the column rose ${(sp!.top - sp!.y0).toFixed(1)} m from Wailord's back to the surface in ${sp!.rise.toFixed(2)} s, the rain came down ${sp!.fall.toFixed(2)} s later on a ${prey.species.name} that had swum 4 m (one hit, ${full.dmg} HP) — and at a fifth of its HP the same spout did ${worn.dmg}`);
+    else fail(`water spout wild: cast ${full.cast}/${worn.cast}, spout ${JSON.stringify(sp)}, geometry ${geometry}, timing ${timing} (tHit ${full.tHit}), hits ${full.hits}/${worn.hits}, dmg ${full.dmg}/${worn.dmg}, moved ${full.moved}`);
+  }
+  // b. the trainer is rained on too: a wild Wailord spouts at the player and exactly one hit lands, when the rain arrives
+  {
+    const gen = generateEcosystem(getLevel(4), 26); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const wl = eco.spawn({ speciesId: 'wailord', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 9, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('wailord').findIndex((m) => m.id === 'waterSpout') as 0 | 1;
+    for (let i = 0; i < 60 * 3 && (eco.moves.charges().some((c) => c.casterId === wl.id) || eco.moves.spouts.some((q) => q.casterId === wl.id)); i++) eco.update(1 / 60, p, 0); // let a cast of its own finish first
+    eco.drainEvents();
+    wl.mcd[slot] = 0;
+    const cast = eco.moves.cast(wl, slot, { kind: 'player' });
+    let hit = 0, early = 0;
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === wl.id && ev.moveId === 'waterSpout') { hit++; const sp = eco.moves.spouts.find((q) => q.casterId === wl.id); if (!sp || sp.t < sp.rise + sp.fall - 1e-6) early++; } };
+    countHits();
+    for (let i = 0; i < 60 * 3; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    if (cast && hit === 1 && early === 0) ok('water spout: a wild Wailord spouted at the trainer — one hit, and only once the rain had come down');
+    else fail(`water spout trainer: cast ${cast}, hit ${hit}, early ${early}`);
+  }
+}
+
+console.log('\nOrigin Pulse (ORIGIN_PULSE)');
+{
+  const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Kyogre companion fires the barrage at a wild: the wind-up tells the renderer where it is aimed, the shot flies as
+  //    one 'barrage' projectile at the barrage speed, and exactly one hit lands (the trailing orbs are light, not damage)
+  {
+    const gen = generateEcosystem(getLevel(4), 23); const eco = new Ecosystem(gen, hp);
+    const ky0 = eco.addPartner('kyogre', 0);
+    const p = P(ky0.x + 3, ky0.y, ky0.z); // the trainer stands by the companion: a far trainer pulls it (and the shot) 80 m away within the first second
+    const slot = companionMovesFor('kyogre').findIndex((m) => m.id === 'originPulse') as 0 | 1;
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const ky = eco.byId.get(ky0.id)!;
+    prey.x = ky.x + 9; prey.y = ky.y; prey.z = ky.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    ky.mcd[slot] = 0;
+    const cast = eco.moves.cast(ky, slot, { kind: 'entity', id: prey.id });
+    let aimed = false, aimErr = Infinity, styles = new Set<string>(), speed = 0, hits = 0, dmg = 0, tHit = -1;
+    for (let i = 0; i < 60 * 2; i++) {
+      for (const ch of eco.moves.charges()) if (ch.casterId === ky.id && ch.moveId === 'originPulse' && ch.tx !== undefined) { aimed = true; aimErr = Math.min(aimErr, Math.hypot(ch.tx - prey.x, (ch.ty ?? 0) - prey.y, (ch.tz ?? 0) - prey.z)); }
+      for (const pr of eco.moves.projectiles) if (pr.active && pr.casterId === ky.id) { styles.add(pr.style); speed = pr.speed; }
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === ky.id && ev.targetId === prey.id && ev.moveId === 'originPulse') { hits++; dmg += ev.damage; if (tHit < 0) tHit = i / 60; }
+    }
+    const dials = OP.ORBS >= 5 && OP.ORBS <= 9 && OP.GAP > 1 && OP.GAP < 4 && OP.SPREAD >= 0 && OP.SPREAD <= 2 && OP.ORB_MULT > 0.1 && OP.ORB_MULT < 0.35 && OP.ARC > 1 && OP.ARC < 3 && OP.BURST > 0.2 && OP.BURST < 1;
+    if (cast && aimed && aimErr < 1 && styles.size === 1 && styles.has('barrage') && speed === 30 && hits === 1 && dmg > 0 && tHit < 1.2 && dials)
+      ok(`origin pulse: Kyogre's crescent was aimed ${aimErr.toFixed(2)} m off ${prey.species.name} through the wind-up, the barrage flew at ${speed} m/s and landed once for ${dmg} HP at ${tHit.toFixed(2)} s`);
+    else fail(`origin pulse wild: cast ${cast}, aimed ${aimed} (${aimErr.toFixed(2)} m), styles ${[...styles].join('/')}, speed ${speed}, hits ${hits}, dmg ${dmg}, tHit ${tHit}, dials ${dials}`);
+  }
+  // b. the trainer is a target too: a wild Kyogre fires it at the player and exactly one hit lands
+  {
+    const gen = generateEcosystem(getLevel(4), 24); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const ky = eco.spawn({ speciesId: 'kyogre', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 8, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('kyogre').findIndex((m) => m.id === 'originPulse') as 0 | 1;
+    ky.mcd[slot] = 0;
+    const cast = eco.moves.cast(ky, slot, { kind: 'player' });
+    let hit = 0;
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === ky.id && ev.moveId === 'originPulse') hit++; };
+    countHits();
+    for (let i = 0; i < 60 * 2; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    if (cast && hit === 1) ok('origin pulse: a wild Kyogre fired the barrage at the trainer — one hit landed');
+    else fail(`origin pulse trainer: cast ${cast}, hit ${hit}`);
+  }
+}
+
+console.log('\nWave Crash (WAVE_CRASH)');
+{
+  const { WAVE_CRASH: WC } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor, MOVES } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  const mv = MOVES.waveCrash;
+  // a. a Dondozo companion wave-crashes a wild: one hit, the breaking wave driven ahead of the body (a 'crash' wave visual
+  //    keyed to the caster), the whole-body surge, and canon recoil — a third of the damage dealt comes back on Dondozo.
+  //    Cast again with a Tatsugiri sheltering in its mouth (canon Commander) and the same crash hits harder.
+  {
+    const slot = companionMovesFor('dondozo').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    const crashOnce = (commanded: boolean) => {
+      const gen = generateEcosystem(getLevel(3), 31); const eco = new Ecosystem(gen, hp);
+      const dz0 = eco.addPartner('dondozo', 0);
+      const p = P(dz0.x + 3, dz0.y, dz0.z); // the trainer stands by the companion (a far trainer pulls it away within the first second)
+      const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      const dz = eco.byId.get(dz0.id)!;
+      prey.x = dz.x + 5; prey.y = dz.y; prey.z = dz.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+      prey.mcd[0] = prey.mcd[1] = 99; // no casts of its own: a Gyarados that Dives under the arriving wave is unreachable, by design
+      if (commanded) {
+        const tat = eco.spawn({ speciesId: 'tatsugiri', role: 'solo', groupIndex: -1, ambient: true, zone: dz.zone, pos: { x: dz.x, y: dz.y, z: dz.z } });
+        tat.pairBossId = dz.id; tat.shelterT = 1; // in Dondozo's mouth
+      }
+      dz.mcd[slot] = 0;
+      const hp0 = dz.hp;
+      const cast = eco.moves.cast(dz, slot, { kind: 'entity', id: prey.id });
+      let hits = 0, dmg = 0, recoil = -1, hpAtRecoil = -1, wave = false, surge = 0, released = -1, tHit = -1;
+      for (let i = 0; i < 60 * 2 && hits === 0; i++) { // stop on the hit frame, before the prey can answer
+        eco.update(1 / 60, p, 0);
+        if (released < 0 && eco.moves.visuals.some((v) => v.active && v.kind === 'wave' && v.style === 'crash' && v.casterId === dz.id)) released = i;
+        surge = Math.max(surge, Math.hypot(dz.vx, dz.vy, dz.vz));
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'moveHit' && ev.casterId === dz.id && ev.targetId === prey.id && ev.moveId === 'waveCrash') { hits++; dmg += ev.damage; }
+          if (ev.type === 'moveRecoil' && ev.entityId === dz.id && ev.moveId === 'waveCrash') { recoil = ev.damage; hpAtRecoil = dz.hp; }
+        }
+        if (hits) { wave = eco.moves.visuals.some((v) => v.active && v.kind === 'wave' && v.style === 'crash' && v.casterId === dz.id); tHit = released >= 0 ? (i - released) / 60 : -1; }
+      }
+      return { cast, hits, dmg, recoil, hpDrop: hp0 - hpAtRecoil, wave, surge, prey, tHit };
+    };
+    const plain = crashOnce(false), led = crashOnce(true);
+    const recoilRight = plain.recoil === Math.max(1, Math.round(plain.dmg * (mv.recoil ?? 0))) && plain.hpDrop === plain.recoil;
+    const timing = Math.abs(plain.tHit - WC.CREST_FOR * WC.HIT_AT) < 3 / 60; // the hit lands when the wave arrives, not at the release
+    if (plain.cast && led.cast && plain.hits === 1 && led.hits === 1 && recoilRight && plain.wave && plain.surge > 8 && timing && led.dmg > plain.dmg * 1.2)
+      ok(`wave crash: Dondozo drove its wave into a ${plain.prey.species.name} at ${plain.surge.toFixed(0)} m/s, the hit landing ${plain.tHit.toFixed(2)} s after the release for ${plain.dmg} HP with ${plain.recoil} back in recoil — with Tatsugiri in its mouth the same crash did ${led.dmg}`);
+    else fail(`wave crash wild: cast ${plain.cast}/${led.cast}, hits ${plain.hits}/${led.hits}, dmg ${plain.dmg}/${led.dmg}, recoil ${plain.recoil} (hp drop ${plain.hpDrop}), wave ${plain.wave}, surge ${plain.surge.toFixed(1)}, tHit ${plain.tHit}`);
+  }
+  // c. Basculegion carries the same move: a Basculegion companion's crash lands once with its 'crash' wave keyed to it
+  //    (its own look reads that key), takes the canon recoil, and the hit arrives with the wave, not at the release
+  {
+    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp);
+    const bg0 = eco.addPartner('basculegion', 0);
+    const p = P(bg0.x + 3, bg0.y, bg0.z);
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const bg = eco.byId.get(bg0.id)!;
+    prey.x = bg.x + 5; prey.y = bg.y; prey.z = bg.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp; prey.mcd[0] = prey.mcd[1] = 99;
+    const slot = companionMovesFor('basculegion').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    bg.mcd[slot] = 0;
+    const cast = eco.moves.cast(bg, slot, { kind: 'entity', id: prey.id });
+    let hits = 0, dmg = 0, recoil = 0, released = -1, tHit = -1, keyed = false;
+    for (let i = 0; i < 60 * 2 && hits === 0; i++) {
+      eco.update(1 / 60, p, 0);
+      const wv = eco.moves.visuals.find((v) => v.active && v.kind === 'wave' && v.style === 'crash');
+      if (wv && released < 0) { released = i; keyed = wv.casterId === bg.id; }
+      for (const ev of eco.drainEvents()) {
+        if (ev.type === 'moveHit' && ev.casterId === bg.id && ev.targetId === prey.id && ev.moveId === 'waveCrash') { hits++; dmg += ev.damage; tHit = released >= 0 ? (i - released) / 60 : -1; }
+        if (ev.type === 'moveRecoil' && ev.entityId === bg.id) recoil += ev.damage;
+      }
+    }
+    if (cast && slot >= 0 && hits === 1 && keyed && recoil === Math.max(1, Math.round(dmg * (mv.recoil ?? 0))) && Math.abs(tHit - WC.CREST_FOR * WC.HIT_AT) < 3 / 60)
+      ok(`wave crash: Basculegion's surge (its own look, keyed to it) hit a ${prey.species.name} ${tHit.toFixed(2)} s after the release for ${dmg} HP, ${recoil} of it back in recoil`);
+    else fail(`wave crash basculegion: cast ${cast}, slot ${slot}, hits ${hits}, keyed ${keyed}, dmg ${dmg}, recoil ${recoil}, tHit ${tHit}`);
+  }
+  // b. the trainer is rammed too: a wild Dondozo wave-crashes the player — one hit, recoil taken — and at 1 HP the recoil
+  //    stops at the floor instead of knocking it out (RECOIL_FLOOR_HP)
+  {
+    const gen = generateEcosystem(getLevel(3), 32); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const dz = eco.spawn({ speciesId: 'dondozo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    const slot = movesFor('dondozo').findIndex((m) => m.id === 'waveCrash') as 0 | 1;
+    const castAt = (hpNow: number) => {
+      for (let i = 0; i < 60 * 3 && eco.moves.charges().some((c) => c.casterId === dz.id); i++) eco.update(1 / 60, p, 0); // let a cast of its own finish first
+      eco.drainEvents();
+      dz.x = p.x + 6; dz.y = p.y; dz.z = p.z; dz.vx = dz.vy = dz.vz = 0; dz.hp = hpNow; dz.mcd[slot] = 0;
+      const cast = eco.moves.cast(dz, slot, { kind: 'player' });
+      let hit = 0, recoil = 0;
+      for (let i = 0; i < 60 * 2 && hit === 0; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) { if (ev.type === 'playerHit' && ev.casterId === dz.id && ev.moveId === 'waveCrash') hit++; if (ev.type === 'moveRecoil' && ev.entityId === dz.id) recoil += ev.damage; } }
+      return { cast, hit, recoil, hp: dz.hp, state: dz.state };
+    };
+    const full = castAt(dz.maxHp), floor = castAt(1);
+    // (a wild regenerates a little HP between the set-up and the hit, so the floor case may lose that sliver and no more)
+    if (full.cast && full.hit === 1 && full.recoil >= 1 && full.hp <= dz.maxHp - full.recoil + 1 && floor.cast && floor.hit === 1 && floor.recoil < full.recoil * 0.5 && floor.hp >= WC.RECOIL_FLOOR_HP && floor.state !== 'ko')
+      ok(`wave crash: a wild Dondozo rammed the trainer — one hit, ${full.recoil} HP of recoil — and at 1 HP the recoil stopped at the floor: no move knocks out its own user`);
+    else fail(`wave crash trainer: ${JSON.stringify({ full, floor })}`);
+  }
+}
+
+console.log('\nWhirlpool (WHIRLPOOL)');
+{
+  const { WHIRLPOOL: W } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Starmie companion whirls a wild: trapped for 2–4 spins, one lap of the funnel per spin, rolled over, drained for half the hit once per spin
+  {
+    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const star = eco.addPartner('starmie', 0);
+    const slot = companionMovesFor('starmie').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
+    // a sturdy wild (the biggest HP on the reef that is not a boss or the team), so five drains leave it standing
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    prey.x = star.x + 4; prey.y = star.y; prey.z = star.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    const hp0 = prey.hp;
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    star.mcd[slot] = 0; // fresh out of the ball its moves may still be cooling
+    const cast = eco.moves.cast(star, slot, { kind: 'entity', id: prey.id });
+    let trapped = false, hits = 0, turns = 0, dur = 0, maxR = 0, minR = Infinity, stunned = false, spinsSeen = 0, lastAng = 0, drains: number[] = [];
+    for (let i = 0; i < 60 * 8 && !(trapped && prey.trap.t <= 0); i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === star.id && ev.targetId === prey.id && ev.moveId === 'whirlpool') { hits++; drains.push(ev.damage); }
+      if (prey.trap.t > 0) {
+        if (!trapped) { trapped = true; turns = prey.trap.turns; dur = prey.trap.dur; }
+        if (prey.stunT > 0) stunned = true;
+        if (prey.trap.t < prey.trap.dur - 1 / 60) { const r = Math.hypot(prey.x - prey.trap.cx, prey.z - prey.trap.cz); maxR = Math.max(maxR, r); minR = Math.min(minR, r); } // from the first whirled frame on
+        const ang = Math.atan2(prey.z - prey.trap.cz, prey.x - prey.trap.cx); if (ang < lastAng - Math.PI) spinsSeen++; lastAng = ang; // each wrap past −π is a lap
+      }
+    }
+    const want = prey.species.size * W.ORBIT_R_MULT;
+    const drained = hp0 - prey.hp;
+    const spinDrains = drains.slice(1); // the opening hit rolls its own variance; every spin repeats one drain
+    const everyDrainEqual = spinDrains.length > 0 && spinDrains.every((d) => d === spinDrains[0]);
+    const spinDrainsHalved = spinDrains.length > 0 && spinDrains[0] <= Math.ceil(drains[0] * W.SPIN_DRAIN_MULT) + 1; // each spin drains SPIN_DRAIN_MULT of a hit (the hit rolls its own variance; +1 for rounding)
+    const sumDrains = drains.reduce((a, b) => a + b, 0);
+    if (cast && trapped && turns >= W.TURNS[0] && turns <= W.TURNS[1] && Math.abs(dur - turns * W.TURN_SECONDS) < 1e-6 && stunned && hits === turns + 1 && everyDrainEqual && spinDrainsHalved && Math.abs(maxR - want) < want * 0.25 && Math.abs(minR - want) < want * 0.25 && spinsSeen >= turns - 1 && drained >= sumDrains * 0.8)
+      ok(`whirlpool: ${prey.species.name} was whirled ${turns} turns (${dur.toFixed(1)} s) round a ${want.toFixed(2)} m funnel, stunned throughout, drained ${drains[0]} HP on the hit and ${spinDrains[0]} on every spin (${drained.toFixed(0)} of ${hp0} HP in all)`);
+    else fail(`whirlpool wild: cast ${cast}, trapped ${trapped}, turns ${turns}, dur ${dur}, stunned ${stunned}, hits ${hits}, drains ${drains.join('/')}, orbit ${minR.toFixed(2)}–${maxR.toFixed(2)} (want ${want.toFixed(2)}), spins ${spinsSeen}, drained ${drained}`);
+  }
+  // b. the trainer is whirled too: a wild Seadra casts it at the player and the session hook fires with the per-spin drain
+  {
+    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const seadra = eco.spawn({ speciesId: 'seadra', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 5, y: p.y, z: p.z } });
+    let trapDmg = -1, hit = 0;
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents(); // past the throw's grace, cooldowns ticking
+    eco.onPlayerTrap = (_c, moveId, dmg) => { if (moveId === 'whirlpool') trapDmg = dmg; }; // armed only now: the Seadra may have had a go on its own during the warm-up
+    const slot = movesFor('seadra').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
+    seadra.mcd[slot] = 0;
+    const cast = eco.moves.cast(seadra, slot, { kind: 'player' });
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === seadra.id && ev.moveId === 'whirlpool') hit++; };
+    countHits(); // an instant cast may land inside cast() itself
+    for (let i = 0; i < 60 * 3 && trapDmg < 0; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    countHits();
+    if (cast && hit === 1 && trapDmg > 0) ok(`whirlpool: Seadra's funnel closed on the trainer — the hit landed and the session was told to whirl them (${trapDmg} HP per spin)`);
+    else fail(`whirlpool trainer: cast ${cast}, hit ${hit}, trapDmg ${trapDmg}`);
+  }
+}
+
+// ===================================================================================== Dive
+console.log('\nDive (DIVE)');
+{
+  const { DIVE: D } = await import('@/data/combatConfig');
+  const { companionMovesFor, movesFor } = await import('@/data/moves');
+  const { underSand, isDiving } = await import('@/engine/ai/types');
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  // a. a Sharpedo companion dives a wild: plunges, crosses unseen (out of the hash, unhittable), bursts out beneath it with ONE hit
+  {
+    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const shark = eco.addPartner('sharpedo', 0);
+    const slot = companionMovesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
+    const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.behavior !== 'bottom' && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
+    prey.x = shark.x + 8; prey.y = shark.y; prey.z = shark.z; prey.vx = prey.vy = prey.vz = 0; prey.hp = prey.maxHp;
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    shark.mcd[slot] = 0;
+    const cast = eco.moves.cast(shark, slot, { kind: 'entity', id: prey.id });
+    const phases: number[] = []; let hits = 0, dmg = 0, hidden = 0, seenInHash = 0, hitGap = -1, hitBelow = false, start = -1, end = -1, t = 0, under = -1, entryMoved = 0;
+    for (let i = 0; i < 60 * 5 && !(start >= 0 && !isDiving(shark)); i++) {
+      eco.update(1 / 60, p, 0); t += 1 / 60;
+      const ph = shark.dive.phase;
+      if (ph && phases[phases.length - 1] !== ph) phases.push(ph);
+      if (isDiving(shark) && start < 0) start = t;
+      if (ph === 1) entryMoved = Math.max(entryMoved, Math.hypot(shark.x - shark.dive.x0, shark.z - shark.dive.z0)); // the plunge goes straight down through the entry pool
+      if (ph === 2) {
+        hidden++;
+        let found = false; eco.hash.query(shark.x, shark.y, shark.z, 3, (e) => { if (e.id === shark.id) found = true; }); if (found) seenInHash++;
+        under = shark.dive.dur - D.DOWN - D.UP;
+      }
+      for (const ev of eco.drainEvents()) if (ev.type === 'moveHit' && ev.casterId === shark.id && ev.targetId === prey.id && ev.moveId === 'dive') {
+        hits++; dmg = ev.damage; hitGap = Math.hypot(shark.x - prey.x, shark.z - prey.z); hitBelow = shark.y < prey.y;
+      }
+      if (start >= 0 && !isDiving(shark)) end = t;
+    }
+    const dur = end - start, want = D.DOWN + under + D.UP;
+    const afterGap = Math.hypot(shark.x - prey.x, shark.z - prey.z);
+    if (cast && phases.join() === '1,2,3' && hits === 1 && dmg > 0 && hidden > 0 && seenInHash === 0 && hitGap < 1.5 && hitBelow && under > 0 && under <= D.UNDER_MAX && Math.abs(dur - want) < 0.1 && entryMoved < 0.01 && afterGap < 3)
+      ok(`dive: Sharpedo plunged where it stood, crossed ${under.toFixed(2)} s unseen (${hidden} frames out of the hash), burst out ${hitGap.toFixed(2)} m under ${prey.species.name} for ${dmg} HP once, and was back in its own mind after ${dur.toFixed(2)} s`);
+    else fail(`dive wild: cast ${cast}, phases ${phases.join()}, hits ${hits}, dmg ${dmg}, hidden ${hidden}, inHash ${seenInHash}, hitGap ${hitGap.toFixed(2)}, below ${hitBelow}, under ${under}, dur ${dur.toFixed(2)} (want ${want.toFixed(2)}), entryMoved ${entryMoved}, afterGap ${afterGap.toFixed(2)}`);
+  }
+  // b. the trainer can be dived: a wild Sharpedo bursts out beneath them — one hit, and the session is told to lift them
+  {
+    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp);
+    const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
+    const shark = eco.spawn({ speciesId: 'sharpedo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
+    let lifted = 0, hit = 0;
+    for (let i = 0; i < 60 * 3; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+    eco.onPlayerDive = (_c, moveId) => { if (moveId === 'dive') lifted++; };
+    const slot = movesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
+    shark.mcd[slot] = 0;
+    const cast = eco.moves.cast(shark, slot, { kind: 'player' });
+    const countHits = () => { for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.casterId === shark.id && ev.moveId === 'dive') hit++; };
+    for (let i = 0; i < 60 * 3 && lifted === 0; i++) { eco.update(1 / 60, p, 0); countHits(); }
+    for (let i = 0; i < 30; i++) { eco.update(1 / 60, p, 0); countHits(); } // and nothing more lands from that one dive
+    if (cast && hit === 1 && lifted === 1) ok(`dive: Sharpedo burst out beneath the trainer — one hit, and the session was told to lift them`);
+    else fail(`dive trainer: cast ${cast}, hit ${hit}, lifted ${lifted}`);
+  }
+}
+
+console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it lands, bosses close in for contact moves)');
+{
+  // two minutes against a stationary trainer: every boss attacks (a cast or a charge) at least every 4 s on average,
+  // and both of its moves see use — before the pacing pass Dondozo managed 11 casts and Basculegion 8
+  const fights: [number, string[], boolean, boolean?][] = [[3, ['dondozo', 'tatsugiri'], false], [4, ['basculegion'], true], [4, ['wailord'], false], [4, ['kyogre'], false], [4, ['kyogre'], false, true]];
+  for (const [levelId, ids, shiny, primal] of fights) {
+    const gen = generateEcosystem(getLevel(levelId), 11);
+    const eco = new Ecosystem(gen, hp);
+    const spawned = ids.map((id, i) => eco.spawnBoss(id, 20 + i * 6, (i % 2) * 4, shiny, { primal: !!primal }));
+    for (let i = 1; i < spawned.length; i++) spawned[i].pairBossId = spawned[0].id;
+    eco.bossesActive = true;
+    const lead = spawned[0];
+    if (primal) { lead.hp = Math.floor(lead.maxHp * 0.49); for (let i = 0; i < 5 * 60; i++) { eco.update(1 / 60, { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false }, 0); } eco.drainEvents(); if (lead.primal?.state !== 'primal') fail('pacing: the primal Kyogre never reverted'); }
+    const p = { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
+    const casts = new Map<string, number>(); let charges = 0;
+    for (let i = 0; i < 120 * 60; i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) {
+        if (ev.type === 'cast' && ev.casterId === lead.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
+        if (ev.type === 'bossCharge' && ev.entityId === lead.id) charges++;
+      }
+    }
+    const total = [...casts.values()].reduce((a, b) => a + b, 0) + charges;
+    const both = [...casts.values()].filter((n) => n >= 5).length >= 2;
+    const detail = `${[...casts].map(([m, n]) => `${m} ${n}`).join(', ')}, charges ${charges}`;
+    const who = `${primal ? 'Primal ' : ''}${lead.species.name}`;
+    if (total >= 30 && both) ok(`${who}: ${total} attacks in 120 s (${detail})`);
+    else fail(`${who} pacing: ${total} attacks in 120 s, both moves used: ${both} (${detail})`);
+  }
+}
+
+console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at half HP, drains the reef, surges to 65%, the Primordial Sea, whirlpools)');
+{
+  const { PRIMAL, BOSS_TUNING, BOSS_ATK_MULT, WHIRLPOOL } = await import('@/data/combatConfig');
+  const { toCombatStats } = await import('@/pokeapi/hp');
+  const gen = generateEcosystem(getLevel(4), 11);
+  const eco = new Ecosystem(gen, hp);
+  const partner = eco.addPartner('hooh', 0);
+  const k = eco.spawnBoss('kyogre', 20, 0, false, { primal: true });
+  eco.bossesActive = true;
+  // the reef around the fight: wilds within DRAIN_R of Kyogre are what it will drain
+  const p = { x: 0, y: k.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false, trapped: false };
+  partner.x = 4; partner.y = k.y; partner.z = 0;
+  let traps = 0; eco.onPlayerTrap = () => { traps++; };
+  const step = (n: number, evs?: ReturnType<typeof eco.drainEvents>) => { for (let i = 0; i < n; i++) { eco.update(1 / 60, p, 0); if (evs) evs.push(...eco.drainEvents()); } };
+  step(60); eco.drainEvents();
+  const wildsNear = eco.alive.filter((w) => !w.isBoss && w.role !== 'partner' && Math.hypot(w.x - k.x, w.y - k.y, w.z - k.z) < PRIMAL.DRAIN_R).length;
+  const atk0 = k.cs.spAtk, max0 = k.maxHp;
+  // the trigger: the first tick under half HP begins the reversion, and it attacks nothing while it reverts
+  k.hp = Math.floor(k.maxHp * 0.49);
+  const evs: ReturnType<typeof eco.drainEvents> = [];
+  step(1, evs);
+  const began = evs.some((ev) => ev.type === 'bossPrimal' && ev.phase === 'begin');
+  if (began && k.primal?.state === 'reverting') ok('under half HP the fated Kyogre begins its reversion within a tick'); else fail(`reversion did not begin: ${JSON.stringify(k.primal)}`);
+  step(Math.round(PRIMAL.REVERT_T * 60) - 1, evs);
+  const castsDuring = evs.filter((ev) => ev.type === 'cast' && ev.casterId === k.id).length;
+  const drains = evs.filter((ev) => ev.type === 'bossPrimal' && ev.phase === 'drain');
+  const koIds = new Set(evs.filter((ev) => ev.type === 'ko' && ev.bySpeciesId === 'kyogre').map((ev) => (ev as { entityId: number }).entityId));
+  const allFainted = drains.every((d) => d.type === 'bossPrimal' && koIds.has(d.victimId!));
+  const partnerDrained = drains.some((d) => d.type === 'bossPrimal' && d.victimId === partner.id) || partner.state === 'ko';
+  if (castsDuring === 0) ok('it casts nothing through the telegraph'); else fail(`cast ${castsDuring} times while reverting`);
+  if (drains.length >= 1 && drains.length <= PRIMAL.DRAIN_MAX && allFainted && !partnerDrained) ok(`drained ${drains.length} of the ${wildsNear} wilds in reach (each fainted, the companion untouched)`);
+  else fail(`drains ${drains.length}, all fainted ${allFainted}, wilds near ${wildsNear}, partner drained ${partnerDrained}`);
+  step(2, evs);
+  const done = evs.some((ev) => ev.type === 'bossPrimal' && ev.phase === 'done');
+  const t = BOSS_TUNING.kyogre, prim = toCombatStats(PRIMAL.STATS);
+  const wantAtk = combatStatsOfSim('kyogre').spAtk * (PRIMAL.STATS.spAtk / SPECIES.kyogre.fallbackStats.spAtk) * t.atk * BOSS_ATK_MULT, wantMax = Math.round(prim.maxHp * t.hp);
+  if (done && k.primal?.state === 'primal') ok('the true form after REVERT_T'); else fail(`not primal after the telegraph: ${JSON.stringify(k.primal)}`);
+  if (Math.abs(k.scaleMul - PRIMAL.SCALE) < 1e-6) ok(`drawn ${PRIMAL.SCALE}× (${(k.species.size * PRIMAL.SCALE).toFixed(1)} m)`); else fail(`scaleMul ${k.scaleMul}`);
+  if (Math.abs(k.cs.spAtk - wantAtk) < 1e-6 && k.maxHp === wantMax && k.cs.spAtk > atk0 && k.maxHp > max0) ok(`primal stats through the boss tuning: Sp. Atk ${Math.round(atk0)} → ${Math.round(k.cs.spAtk)}, max HP ${max0} → ${k.maxHp}`);
+  else fail(`stats: spAtk ${k.cs.spAtk} (want ${wantAtk}), maxHp ${k.maxHp} (want ${wantMax})`);
+  if (k.hp >= Math.round(k.maxHp * PRIMAL.HEAL_TO) && k.hp <= Math.round(k.maxHp * 0.75)) ok(`HP surged to ${Math.round(100 * k.hp / k.maxHp)}% of the primal pool (${k.hp}/${k.maxHp}, from ${Math.round(100 * 0.49 * max0 / max0)}% of ${max0})`); else fail(`hp ${k.hp}/${k.maxHp} (was ${Math.floor(max0 * 0.49)}/${max0})`);
+  if (eco.primordialSea) ok('the Primordial Sea is up'); else fail('no Primordial Sea');
+  // the whirlpools: 3–5, on the ring, none on top of the trainer, all gone after VORTEX_DUR
+  const vs = eco.vortices.map((v) => ({ ...v }));
+  const dists = vs.map((v) => Math.hypot(v.x - p.x, v.z - p.z));
+  if (vs.length >= PRIMAL.VORTEX_N[0] && vs.length <= PRIMAL.VORTEX_N[1] && dists.every((d) => d >= PRIMAL.VORTEX_NEAR - 0.01 && d <= PRIMAL.VORTEX_FAR + 0.01 && d >= PRIMAL.VORTEX_MIN_D)) ok(`${vs.length} whirlpools opened ${dists.map((d) => d.toFixed(1)).join(', ')} m from the trainer`);
+  else fail(`vortices ${vs.length}: ${dists.map((d) => d.toFixed(1)).join(', ')}`);
+  // the Primordial Sea's rule: Water ×1.25, Fire ×0
+  const op = getMove('originPulse'), sf = getMove('sacredFire');
+  if (eco.weatherMult(op) === PRIMAL.RAIN_WATER_MULT && eco.weatherMult(sf) === 0 && eco.weatherMult(getMove('thunder')) === 1) ok('Water ×1.25, Fire ×0, the rest as cast'); else fail('weatherMult');
+  // the trainer swims into a whirlpool: caught once, then left alone for the grace after release
+  step(60); // past the opening breath
+  const v0 = eco.vortices[0];
+  p.x = v0.x; p.y = v0.y; p.z = v0.z;
+  step(1); const t1 = traps; p.trapped = true; step(60); p.trapped = false; step(1); const t2 = traps; step(Math.round(PRIMAL.VORTEX_GRACE * 60) - 2); const t3 = traps; step(10); const t4 = traps;
+  if (t1 === 1 && t2 === 1 && t3 === 1 && t4 === 2) ok(`the trainer is caught once, released, left alone for ${PRIMAL.VORTEX_GRACE} s, then caught again`); else fail(`trainer traps: ${t1} ${t2} ${t3} ${t4}`);
+  // a wild inside one is whirled about its centre
+  p.x = 100; p.z = 100;
+  const w = eco.alive.find((e) => !e.isBoss && e.role !== 'partner' && e.state !== 'ko' && e.trap.t <= 0)!;
+  const v1 = eco.vortices[eco.vortices.length - 1];
+  w.x = v1.x; w.y = v1.y; w.z = v1.z; w.stunT = 0;
+  step(1);
+  if (w.trap.t > 0 && w.trap.cx === v1.x && w.trap.by === k.id && w.trap.dmg >= 1) ok(`a wild inside a whirlpool is whirled (${w.trap.turns} spins, ${w.trap.dmg}/spin from Kyogre)`); else fail(`wild trap ${JSON.stringify(w.trap)}`);
+  step(Math.round(PRIMAL.VORTEX_DUR * 60));
+  if (eco.vortices.length === 0) ok(`the whirlpools close after ${PRIMAL.VORTEX_DUR} s`); else fail(`${eco.vortices.length} vortices left`);
+  void WHIRLPOOL;
+  // the un-fated Kyogre never reverts
+  const eco2 = new Ecosystem(generateEcosystem(getLevel(4), 12), hp);
+  const k2 = eco2.spawnBoss('kyogre', 20, 0, false, { primal: false });
+  eco2.bossesActive = true; k2.hp = Math.floor(k2.maxHp * 0.1);
+  const p2 = { x: 0, y: k2.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
+  for (let i = 0; i < 120 * 60 && k2.state !== 'ko'; i++) { eco2.update(1 / 60, p2, 0); }
+  if (k2.primal?.state === 'none' && !eco2.primordialSea && k2.scaleMul === 1) ok('an un-fated Kyogre at 10% HP never reverts'); else fail(`un-fated: ${JSON.stringify(k2.primal)}`);
+}
 
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');

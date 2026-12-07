@@ -159,5 +159,117 @@ console.log('Shiny sprites');
   if (!bad) ok(`${shinyAble.size} shiny-capable species all have shiny front + back sheets`);
 }
 
+console.log('Primal Reversion (PRIMAL)');
+{
+  const { PRIMAL } = await import('@/data/combatConfig');
+  const { existsSync } = await import('node:fs');
+  const dex = SPECIES.kyogre.dexId;
+  let bad = 0;
+  for (const path of [`public/sprites/pokemon/primal/${dex}.gif`, `public/sprites/pokemon/primal/shiny/${dex}.gif`]) if (!existsSync(path)) { bad++; fail(`missing ${path}`); }
+  if (!bad) ok('Primal Kyogre front + shiny sheets vendored');
+  const total = Object.values(PRIMAL.STATS).reduce((a, b) => a + b, 0);
+  if (total === 770 && PRIMAL.STATS.atk === 150 && PRIMAL.STATS.spAtk === 180 && PRIMAL.STATS.spDef === 160) ok('PRIMAL.STATS are PokeAPI 10077 (total 770)'); else fail(`PRIMAL.STATS total ${total}`);
+  if (PRIMAL.CHANCE === 0.5 && PRIMAL.HP_TRIGGER === 0.5 && PRIMAL.HEAL_TO === 0.65) ok('PRIMAL: 50% of dives, at half HP, surge to 65%'); else fail('PRIMAL decisions drifted');
+}
+
+console.log('Water Spout');
+{
+  const { WATER_SPOUT: WS } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.waterSpout;
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('waterSpout')).map(([id]) => id);
+  const dials = WS.BACK_MULT > 0 && WS.BACK_MULT < 0.6 && WS.RISE_SPEED > 10 && WS.FALL_SPEED > 10 && WS.RISE[0] > 0 && WS.RISE[0] <= WS.RISE[1] && WS.RISE[1] <= 1 && WS.FALL[0] > 0 && WS.FALL[0] <= WS.FALL[1] && WS.FALL[1] <= 1 && WS.LINGER > 0 && WS.LINGER < 1.5 && WS.RAIN_R_MULT > 0 && WS.RAIN_R_MULT < 2;
+  if (mv && mv.kind === 'damage' && mv.category === 'special' && mv.style === 'spout' && mv.hpScaled === true && mv.power === 150 && (mv.chargeTime ?? 0) >= 0.4 && carriers.length === 1 && carriers[0] === 'wailord' && dials)
+    ok(`water spout: Wailord's alone — a 'spout' of canon power ${mv.power} × HP share, rising at ${WS.RISE_SPEED} m/s and raining down at ${WS.FALL_SPEED} m/s`);
+  else fail(`water spout: move ${!!mv}, style ${mv?.style}, hpScaled ${mv?.hpScaled}, power ${mv?.power}, carriers ${carriers.join(',')}, dials ${dials}`);
+}
+
+console.log('Origin Pulse');
+{
+  const { ORIGIN_PULSE: OP } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.originPulse;
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('originPulse')).map(([id]) => id);
+  const dials = OP.ORBS >= 5 && OP.ORBS <= 9 && OP.GAP > 1 && OP.GAP < 4 && OP.SPREAD >= 0 && OP.SPREAD <= 2 && OP.ORB_MULT > 0.1 && OP.ORB_MULT < 0.35 && OP.CRESCENT_R_MULT > 0.2 && OP.CRESCENT_R_MULT < 0.8 && OP.ARC > 1 && OP.ARC < 3 && OP.BURST > 0.2 && OP.BURST < 1;
+  if (mv && mv.kind === 'damage' && mv.category === 'special' && mv.style === 'barrage' && (mv.chargeTime ?? 0) >= 0.5 && carriers.length === 1 && carriers[0] === 'kyogre' && dials)
+    ok(`origin pulse: Kyogre's alone — a 'barrage' of ${OP.ORBS} orbs charged over ${mv.chargeTime} s in a ${(OP.ARC * 180 / Math.PI).toFixed(0)}° crescent, fired ${OP.GAP} m apart`);
+  else fail(`origin pulse: move ${!!mv}, style ${mv?.style}, charge ${mv?.chargeTime}, carriers ${carriers.join(',')}, dials ${dials}`);
+}
+
+console.log('Wave Crash');
+{
+  const { WAVE_CRASH: WC } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.waveCrash;
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('waveCrash')).map(([id]) => id).sort();
+  const dials = WC.SURGE >= 10 && WC.SURGE <= 30 && WC.CREST_FOR > 0.2 && WC.CREST_FOR <= 1 && WC.HIT_AT > 0.3 && WC.HIT_AT <= 1 && WC.CREST_W_MULT >= 1 && WC.CREST_W_MULT <= 3 && WC.CREST_H_MULT > 0.3 && WC.CREST_H_MULT <= 2 && WC.SAND_REACH >= 0 && WC.SAND_REACH <= 6 && WC.COMMANDED_MULT > 1 && WC.COMMANDED_MULT <= 2 && WC.RECOIL_FLOOR_HP >= 1
+    && WC.LEGION.W_MULT > 0.3 && WC.LEGION.W_MULT < WC.CREST_W_MULT && WC.LEGION.H_MULT > WC.CREST_H_MULT && WC.LEGION.H_MULT <= 3 && WC.LEGION.WAKE_ANGLE > 0.2 && WC.LEGION.WAKE_ANGLE < 1.2 && WC.LEGION.AFTERIMAGES >= 2 && WC.LEGION.AFTERIMAGES <= 8 && /^#[0-9a-f]{6}$/i.test(WC.LEGION.SOUL_COLOR); // Basculegion's surge: narrower and taller than Dondozo's wall
+  if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'crash' && mv.power === 120 && Math.abs((mv.recoil ?? 0) - 1 / 3) < 1e-9 && (mv.chargeTime ?? 0) >= 0.3 && carriers.join(',') === 'basculegion,dondozo' && dials)
+    ok(`wave crash: a 'crash' of canon power ${mv.power} with a third back in recoil, carried by Dondozo and Basculegion — the body surging at up to ${WC.SURGE} m/s behind a wave ${WC.CREST_W_MULT}× its size wide (Basculegion's surge ${WC.LEGION.W_MULT}× wide and ${WC.LEGION.H_MULT}× tall)`);
+  else fail(`wave crash: move ${!!mv}, style ${mv?.style}, power ${mv?.power}, recoil ${mv?.recoil}, carriers ${carriers.join(',')}, dials ${dials}`);
+}
+
+console.log('Whirlpool');
+{
+  const { WHIRLPOOL: W } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const mv = MOVES.whirlpool;
+  // the six that carry it all learn Whirlpool in the games (PokeAPI learnsets, 82 of the 94 reef species do)
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('whirlpool')).map(([id]) => id);
+  const learners = new Set(['seadra', 'octillery', 'gorebyss', 'lumineon', 'tentacruel', 'starmie', 'kingdra', 'horsea', 'milotic', 'gyarados', 'whiscash', 'mantine', 'poliwrath', 'wailmer', 'dewgong', 'lanturn', 'huntail', 'blastoise']);
+  const bad = carriers.filter((id) => !learners.has(id));
+  const dials = W.TURNS[0] >= 2 && W.TURNS[1] <= 4 && W.TURNS[0] <= W.TURNS[1] && W.TURN_SECONDS > 0.5 && W.TURN_SECONDS <= 1.5 && W.ORBIT_R_MULT > 0 && W.ORBIT_R_MULT < 1
+    && W.SPIN_DRAIN_MULT > 0 && W.SPIN_DRAIN_MULT <= 0.5 && W.PLAYER_DRAIN_MULT > 0 && W.PLAYER_DRAIN_MULT <= 0.25 && mv.cooldown >= 12 && Math.abs(mv.effect!.duration - W.TURNS[1] * W.TURN_SECONDS) < 1e-6; // toned down 2026-12-03
+  if (mv && mv.kind === 'damage' && mv.effect?.type === 'trap' && carriers.length >= 4 && bad.length === 0 && dials)
+    ok(`whirlpool: damage + trap, ${W.TURNS[0]}–${W.TURNS[1]} spins of ${W.TURN_SECONDS} s draining ${W.SPIN_DRAIN_MULT} of the hit (trainer ${W.PLAYER_DRAIN_MULT}), ${mv.cooldown} s cooldown, carried by ${carriers.join(', ')} — all canon learners`);
+  else fail(`whirlpool: move ${!!mv}, effect ${mv?.effect?.type}, carriers ${carriers.join(',')}, non-learners ${bad.join(',')}, dials ${dials}`);
+}
+
+console.log('Dive');
+{
+  const { DIVE: D } = await import('@/data/combatConfig');
+  const { SPECIES_MOVES } = await import('@/data/moves');
+  const { CAST_FLOURISH } = await import('@/data/personality');
+  const mv = MOVES.dive;
+  // whoever carries it learns Dive in the games (PokeAPI learnsets, 79 of the 94 reef species do)
+  const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('dive')).map(([id]) => id);
+  const learners = new Set(['sharpedo', 'carvanha', 'gyarados', 'lapras', 'wailmer', 'wailord', 'huntail', 'gorebyss', 'kingdra', 'seadra', 'mantine', 'dewgong', 'walrein', 'lanturn', 'relicanth', 'kabutops', 'starmie', 'milotic', 'kyogre', 'dondozo', 'octillery', 'whiscash', 'feraligatr', 'blastoise', 'vaporeon', 'greninja', 'barraskewda', 'arrokuda', 'lumineon', 'finneon', 'luvdisc', 'araquanid', 'drednaw', 'crawdaunt', 'spheal', 'seel']);
+  const bad = carriers.filter((id) => !learners.has(id));
+  const dials = D.DOWN > 0 && D.UP > 0 && D.SPEED >= 10 && D.UNDER_MAX > 0 && D.UNDER_MAX <= 1.5 && D.DEPTH > 0 && D.PLAYER_LIFT > 0;
+  if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'plunge' && carriers.length >= 11 && bad.length === 0 && dials)
+    ok(`dive: physical ${mv.power}, plunge ${D.DOWN} s → under at ${D.SPEED} m/s (≤ ${D.UNDER_MAX} s) → burst ${D.UP} s, carried by ${carriers.join(', ')} — canon learners`);
+  else fail(`dive: move ${!!mv}, style ${mv?.style}, carriers ${carriers.join(',')}, non-learners ${bad.join(',')}, dials ${dials}`);
+  // the twirl: Starmie's spin, now Staryu's for both moves and Poliwrath's for Hydro Pump alone (USER RULING 2026-12-02)
+  const st = CAST_FLOURISH.staryu, pw = CAST_FLOURISH.poliwrath;
+  if (st?.kind === 'twirl' && !st.moves && pw?.kind === 'twirl' && pw.moves?.join() === 'hydroPump' && SPECIES_MOVES.poliwrath.includes('hydroPump') && (pw.signatureWindup ?? 0) >= 0.6)
+    ok(`twirl: Staryu spins for both moves, Poliwrath for Hydro Pump only (wind-up stretched to ${pw.signatureWindup} s)`);
+  else fail(`twirl: staryu ${JSON.stringify(st)}, poliwrath ${JSON.stringify(pw)}`);
+}
+
+console.log('Save migration');
+{
+  const { migrateSave, createNewSave } = await import('@/persistence');
+  // garbage in → a fresh save; the leaderboard fields all start at zero / empty
+  const fresh = migrateSave({ version: 1, progression: 'nope', stats: null, currentRun: 'x' });
+  const blank = createNewSave();
+  const zeroed = JSON.stringify(fresh.progression.levels) === '{}' && fresh.stats.ballCatches === 0 && fresh.stats.flawlessClears === 0 && fresh.stats.treasures === 0 && fresh.stats.runsEnded === 0 && fresh.currentRun === null
+    && Object.keys(fresh.stats).sort().join() === Object.keys(blank.stats).sort().join();
+  if (zeroed) ok('garbage save → defaults; stats keys match createNewSave'); else fail(`migrateSave defaults: ${JSON.stringify({ levels: fresh.progression.levels, stats: fresh.stats })}`);
+  // a valid save round-trips; corrupt entries are clamped or dropped, never thrown on
+  const lv = { flawless: 1, bestBalls: 12, bestHaul: 9 };
+  const m = migrateSave({
+    ...blank,
+    progression: { unlockedLevel: 3, completedLevels: [1, 2], bestTimes: { '1': 120, '2': -5, 'x': 30 }, levels: { '1': lv, '2': { ...lv, bestHaul: -9, flawless: NaN, bogus: 1 }, 'abc': lv, '3': 'junk' } },
+    stats: { ...blank.stats, ballsThrown: 60.4, ballCatches: -1, treasures: 'five', runsEnded: 3 },
+    currentRun: { levelId: 1, seed: 7, startedAt: 1, objectives: [], caught: 0, total: 5, lives: 3, elapsed: 61.5, run: { balls: 4, catches: 2, ballCatches: 2, livesLost: 1, treasures: 'x' } },
+  });
+  const l1 = m.progression.levels['1'], l2 = m.progression.levels['2'], run = m.currentRun?.run;
+  const good = JSON.stringify(l1) === JSON.stringify(lv) && l2.bestHaul === 0 && l2.flawless === 0 && !('bogus' in l2) && Object.keys(m.progression.levels).sort().join() === '1,2'
+    && JSON.stringify(m.progression.bestTimes) === '{"1":120}'
+    && m.stats.ballsThrown === 60 && m.stats.ballCatches === 0 && m.stats.treasures === 0 && m.stats.runsEnded === 3
+    && m.currentRun?.elapsed === 61.5 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0;
+  if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
+}
+
 if (failures) { console.error(`\n${failures} check(s) FAILED`); process.exit(1); }
 console.log('\nAll checks passed.');

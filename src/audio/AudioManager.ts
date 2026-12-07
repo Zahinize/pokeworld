@@ -205,6 +205,10 @@ class AudioManagerImpl {
   dig(erupt = false) { this.noiseBurst(erupt ? 0.28 : 0.35, erupt ? 0.26 : 0.16, erupt ? 700 : 380, 0.6); this.tone(erupt ? 110 : 80, 0.22, erupt ? 0.14 : 0.08, 'sine', 50); }
   lure() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.5, 0.1, 'sine', f * 0.98, 0, i * 0.25)); }
   legendary() { this.tone(36, 4, 0.35, 'sine', 48); this.tone(54, 3.5, 0.2, 'triangle', 40, 0, 0.5); this.noiseBurst(3, 0.15, 200, 0.5); }
+  /** Kyogre's Primal Reversion (PRIMAL): a sub-bass rising through the telegraph under a swelling wash of water. */
+  primalReversion() { this.tone(32, 3.6, 0.4, 'sine', 64); this.tone(48, 3.2, 0.22, 'triangle', 96, 0, 0.3); this.noiseBurst(3.4, 0.2, 260, 0.5, 0.2); this.noiseBurst(1.2, 0.3, 900, 0.7, 2.6); this.tone(120, 1.4, 0.18, 'sine', 60, 0, 3.0); }
+  /** The Primordial Sea's thunder: a low rumble rolling off a short crack. */
+  thunderRumble() { this.noiseBurst(0.12, 0.22, 1600, 0.9); this.noiseBurst(1.6, 0.28, 110, 0.6, 0.08); this.tone(44, 1.4, 0.16, 'sine', 30, 0, 0.1); }
   levelComplete() {
     const seq = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
     seq.forEach((f, i) => this.tone(f, 0.45, 0.16, 'triangle', undefined, 0, i * 0.13));
@@ -237,7 +241,13 @@ class AudioManagerImpl {
    * Move cast sound — per-move signatures for the redesigned moves (timed to their
    * wind-ups: the cast event fires at wind-up START), falling back to style flavour.
    */
-  moveCast(style: string, moveId?: string) {
+  moveCast(style: string, moveId?: string, speciesId?: string) {
+    if (moveId === 'waveCrash' && speciesId === 'basculegion') { // the upstream surge: a ghostly rising whistle as the souls gather, a sharp rush, the wake hissing away
+      this.tone(620, 0.42, 0.045, 'sine', 1240, 0, 0.02); this.tone(930, 0.42, 0.03, 'sine', 1860, 0, 0.06);
+      this.noiseBurst(0.3, 0.26, 1500, 1.4, 0.45); this.tone(110, 0.22, 0.12, 'triangle', 55, 0, 0.45);
+      this.noiseBurst(0.5, 0.12, 2400, 1.1, 0.6);
+      return;
+    }
     switch (moveId) {
       case 'waterGun': // ONE clear watery squirt at launch — short and done
         this.noiseBurst(0.22, 0.16, 800, 0.8, 0.4); this.tone(420, 0.2, 0.14, 'sine', 230, 0, 0.4); return;
@@ -260,6 +270,10 @@ class AudioManagerImpl {
         this.tone(420, 0.2, 0.07, 'sine', 900, 0, 0.4);
         this.tone(840, 0.16, 0.035, 'sine', 1500, 0, 0.4);
         this.noiseBurst(0.15, 0.03, 1700, 1.3, 0.4); return;
+      case 'dive': // the plunge: water closing over the body in one deep gulp, then the rush of the dive away
+        this.tone(260, 0.28, 0.1, 'sine', 70, 0, 0.4);
+        this.noiseBurst(0.3, 0.16, 520, 0.6, 0.4);
+        this.noiseBurst(0.35, 0.07, 1400, 0.8, 0.6); return;
       case 'aquaRing': // the healing veil: soft rising chimes inside a watery shimmer
         [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, 0.5, 0.07, 'sine', f * 1.01, 0, 0.4 + i * 0.16));
         this.noiseBurst(1.1, 0.05, 1300, 1.6, 0.4); return;
@@ -287,6 +301,24 @@ class AudioManagerImpl {
         this.noiseBurst(wind, 0.05, 3600, 2.4, 0.05);
         this.tone(880, 0.4, 0.12, 'sawtooth', 1500, 0, wind);
         this.noiseBurst(0.35, 0.12, 2600, 1.6, wind); return;
+      }
+      case 'waveCrash': { // the bulk heaves and the water gathers round it through the wind-up, then the whole body slams home in a breaking wave
+        this.noiseBurst(0.45, 0.05, 320, 0.4, 0.02); this.tone(48, 0.45, 0.06, 'sine', 95, 0, 0.02);
+        this.tone(62, 0.3, 0.16, 'triangle', 28, 0, 0.47); this.noiseBurst(0.3, 0.3, 850, 0.9, 0.47);
+        this.noiseBurst(0.5, 0.16, 1700, 1.3, 0.56);
+        return;
+      }
+      case 'waterSpout': { // the blowhole draws breath through the charge, the column ERUPTS, then the rain patters down
+        this.noiseBurst(0.5, 0.05, 700, 0.8, 0.02); this.tone(70, 0.5, 0.07, 'sine', 160, 0, 0.02);
+        this.noiseBurst(0.5, 0.3, 1100, 0.7, 0.5); this.tone(140, 0.35, 0.12, 'triangle', 60, 0, 0.5);
+        for (let k = 0; k < 9; k++) this.noiseBurst(0.08, 0.05, 2600 + (k % 3) * 400, 2, 0.95 + k * 0.06);
+        return;
+      }
+      case 'originPulse': { // the primordial barrage: a deep hum gathers over the charge, then the orbs leave one after another
+        this.tone(110, 0.6, 0.09, 'sine', 300, 0, 0.02);
+        this.noiseBurst(0.6, 0.05, 900, 1.2, 0.02);
+        for (let k = 0; k < 7; k++) { this.tone(200 - k * 8, 0.16, 0.1, 'triangle', 90, 0, 0.6 + k * 0.107); this.noiseBurst(0.1, 0.06, 1500, 1.3, 0.6 + k * 0.107); } // one thump per orb, GAP / speed apart
+        return;
       }
       case 'aquaJet': { // 1s of water gathering, then the body FIRES
         this.tone(90, 1.0, 0.1, 'sine', 170, 0, 0.02);
@@ -327,7 +359,7 @@ class AudioManagerImpl {
       case 'ink': this.tone(220, 0.2, 0.12, 'sine', 110); this.noiseBurst(0.25, 0.12, 400, 0.8); break;
       case 'ring': case 'motes': this.tone(880, 0.25, 0.08, 'sine', 660); this.tone(1320, 0.2, 0.05, 'sine', undefined, 0, 0.08); break;
       case 'crescent': this.noiseBurst(0.18, 0.16, 1800, 1.4); break;
-      case 'dash': case 'melee': case 'swoop': this.noiseBurst(0.2, 0.2, 900, 0.8); this.tone(140, 0.15, 0.1, 'triangle', 90, 0, 0.08); break;
+      case 'dash': case 'crash': case 'melee': case 'swoop': this.noiseBurst(0.2, 0.2, 900, 0.8); this.tone(140, 0.15, 0.1, 'triangle', 90, 0, 0.08); break;
       case 'wind': this.noiseBurst(0.45, 0.16, 1000, 0.5); break;
       case 'burst': this.noiseBurst(0.4, 0.2, 500, 0.6); break;
       case 'lightning': this.noiseBurst(0.3, 0.3, 3000, 0.5); this.tone(90, 0.4, 0.15, 'sawtooth', 45); break;

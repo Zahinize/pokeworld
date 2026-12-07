@@ -12,6 +12,7 @@ import { floorY, fbm } from '@/engine/world/terrain';
 import { ZONE_LIST, ZONES } from '@/engine/world/zones';
 import { RNG } from '@/engine/rng';
 import { GAME } from '@/data/gameConfig';
+import { Audio } from '@/audio/AudioManager';
 
 export interface EnvQuality { particles: number; kelp: number; grass: number; coral: number; shafts: number }
 export const QUALITY: Record<'high' | 'medium' | 'low', EnvQuality> = {
@@ -39,19 +40,25 @@ export function SceneLighting() {
   const bg = useMemo(() => new THREE.Color(), []);
   useEffect(() => { scene.fog = fog; return () => { scene.fog = null; }; }, [scene, fog]);
   const storm = useRef(0);
+  const bolt = useRef({ next: 5, t: 0 });
   useFrame((state, dt) => {
     const L = session.lighting;
     // Crossing the waterline swaps the whole atmosphere: dense tinted water fog → thin air haze.
     const above = smoothstep01(-0.6, 0.3, state.camera.position.y);
-    // a rampaging legendary darkens the world: gloom eases in and out over ~1.5s
-    const stormTarget = session.sky?.rampaging ? 1 : 0;
+    // a rampaging legendary — or Primal Kyogre's Primordial Sea (PRIMAL) — darkens the world: gloom eases in and out over ~1.5s
+    const stormTarget = session.storm;
     storm.current += (stormTarget - storm.current) * Math.min(1, dt * 1.6);
     const gloom = storm.current;
+    // the Primordial Sea's lightning: every 4–9 s the sun spikes for a sixth of a second and the thunder rolls
+    const b = bolt.current;
+    if (b.t > 0) b.t -= dt;
+    if (gloom > 0.5) { b.next -= dt; if (b.next <= 0) { b.next = 4 + Math.random() * 5; b.t = 0.15; Audio.thunderRumble(); } } else b.next = Math.max(b.next, 1.5);
+    const flash = b.t > 0 ? 1.2 * (b.t / 0.15) : 0;
     fog.color.copy(L.sky).lerp(L.skyHorizon, above).multiplyScalar(1 - gloom * 0.45);
     fog.density = (L.fogDensity + (L.airFogDensity - L.fogDensity) * above) * (1 + gloom * 0.7);
-    scene.background = bg.copy(L.sky).lerp(L.skyHorizon, above).multiplyScalar(1 - gloom * 0.45);
+    scene.background = bg.copy(L.sky).lerp(L.skyHorizon, above).multiplyScalar(1 - gloom * 0.45 + flash * 0.25);
     if (sun.current) {
-      sun.current.intensity = L.sunIntensity * (1 - gloom * 0.5);
+      sun.current.intensity = L.sunIntensity * (1 - gloom * 0.5) * (1 + flash);
       sun.current.color.copy(L.sun);
       // above water the light tracks the analytic sun (moon at night) for coherent shading
       const d = L.sunElevation > -0.05 ? L.sunDir : L.moonDir;
@@ -79,12 +86,12 @@ export function WaterDome() {
       uSky: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uTime: { value: 0 }, uCamY: { value: -10 },
       uSkyHigh: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() }, uSeaFar: { value: new THREE.Color() },
       uCelestial: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
-      uStarI: { value: 0 }, uEvening: { value: 0 }, uSunI: { value: 1 },
+      uStarI: { value: 0 }, uEvening: { value: 0 }, uSunI: { value: 1 }, uStorm: { value: 0 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       uniform vec3 uSky, uDeep, uSkyHigh, uSkyHorizon, uSeaFar, uCelestial, uSunDir, uMoonDir;
-      uniform float uTime, uCamY, uStarI, uEvening, uSunI;
+      uniform float uTime, uCamY, uStarI, uEvening, uSunI, uStorm;
       varying vec3 vDir;
       float hash13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       void main(){
@@ -133,6 +140,10 @@ export function WaterDome() {
         }
         // below the horizon (still above water): the sea stretching away
         vec3 colAbove = up >= 0.0 ? colSky : mix(uSkyHorizon, uSeaFar, smoothstep(0.0, 0.18, -up));
+        // the storm (uStorm — a rampaging legendary or Primal Kyogre's Primordial Sea): a slate overcast swallows the sky,
+        // the far sea darkens, and the water below loses a third of its light
+        colAbove = mix(colAbove, up >= 0.0 ? mix(vec3(0.34, 0.39, 0.46), vec3(0.22, 0.26, 0.32), pow(max(up, 0.0), 0.5)) : uSeaFar * 0.55, 0.65 * uStorm);
+        colWater *= 1.0 - 0.3 * uStorm;
 
         // camera side picks the world; the narrow blend hides the swap while the eye crosses
         float aboveK = smoothstep(-0.35, 0.25, uCamY);
@@ -142,9 +153,10 @@ export function WaterDome() {
         #include <colorspace_fragment>
       }`,
   }), []);
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const L = session.lighting;
     const u = mat.uniforms;
+    u.uStorm.value += (session.storm - u.uStorm.value) * Math.min(1, dt * 1.6);
     u.uSky.value.copy(L.sky); u.uDeep.value.copy(L.deep);
     u.uSkyHigh.value.copy(L.skyHigh); u.uSkyHorizon.value.copy(L.skyHorizon); u.uSeaFar.value.copy(L.seaFar);
     u.uCelestial.value.copy(L.celestial); u.uSunDir.value.copy(L.sunDir); u.uMoonDir.value.copy(L.moonDir);
@@ -535,11 +547,12 @@ export function Surface() {
     uniforms: {
       uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunI: { value: 1 }, uCam: { value: new THREE.Vector3() },
       uSkyHorizon: { value: new THREE.Color() }, uSeaFar: { value: new THREE.Color() }, uCelestial: { value: new THREE.Color() },
-      uLaneDir: { value: new THREE.Vector2(0, 1) }, uLaneI: { value: 0.6 }, uNight: { value: 0 },
+      uLaneDir: { value: new THREE.Vector2(0, 1) }, uLaneI: { value: 0.6 }, uNight: { value: 0 }, uStorm: { value: 0 },
     },
-    vertexShader: `varying vec3 vW; void main(){ vec3 p = position; p.y += sin(p.x * 0.25 + p.z * 0.2) * 0.15; vW = (modelMatrix * vec4(p,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    // uStorm (PRIMAL): the Primordial Sea — swells three times the height with a short chop riding them
+    vertexShader: `uniform float uTime, uStorm; varying vec3 vW; void main(){ vec3 p = position; p.y += sin(p.x * 0.25 + p.z * 0.2) * (0.15 + 0.45 * uStorm) + sin(p.x * 0.9 + p.z * 1.1 + uTime * 2.0) * 0.12 * uStorm; vW = (modelMatrix * vec4(p,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
     fragmentShader: `
-      uniform float uTime, uSunI, uLaneI, uNight;
+      uniform float uTime, uSunI, uLaneI, uNight, uStorm;
       uniform vec3 uSky, uSun, uCam, uSkyHorizon, uSeaFar, uCelestial;
       uniform vec2 uLaneDir;
       varying vec3 vW;
@@ -554,6 +567,11 @@ export function Surface() {
         float fadeU = 1.0 - smoothstep(40.0, 150.0, d);
         vec3 colU = uSky * (1.25 + 0.35 * w) + uSun * glintU;
         float aU = (0.22 + 0.18 * glintU) * fadeU;
+        // the Primordial Sea (uStorm): heavy rain pocking the surface — a grid of short-lived speckles — seen from both sides,
+        // the underside darkened, the top side slate-dark with whitecaps
+        float rain = step(0.975, fract(sin(dot(floor(vW.xz * 1.6) + floor(uTime * 9.0), vec2(12.9898, 78.233))) * 43758.5453)) * uStorm;
+        colU = colU * (1.0 - 0.3 * uStorm) + rain * 0.5;
+        aU += rain * 0.3 * fadeU;
 
         // ---------- top side: the open sea, mirroring the sky ----------
         // Fresnel: straight down you glimpse the reef, but at grazing angles the sea is a mirror
@@ -566,8 +584,9 @@ export function Surface() {
         float lane = pow(max(dot(toFrag, uLaneDir), 0.0), mix(46.0, 160.0, w));
         float laneSparkle = pow(clamp(w, 0.0, 1.0), 4.0);
         vec3 colT = base + uCelestial * lane * uLaneI * (0.5 + laneSparkle);
+        colT = mix(colT, uSeaFar * 0.55, uStorm * 0.6) + vec3(0.85, 0.92, 1.0) * pow(clamp(w, 0.0, 1.0), 6.0) * uStorm * 0.6 + rain * 0.7;
         float fadeT = 1.0 - smoothstep(180.0, 330.0, d) * 0.9;
-        float aT = (mix(0.5, 0.97, grazing) + 0.08 * w + lane * 0.25) * fadeT;
+        float aT = (mix(0.5, 0.97, grazing) + 0.08 * w + lane * 0.25 + 0.15 * uStorm) * fadeT;
 
         vec3 col = mix(colU, colT, above);
         float a = mix(aU, aT, above);
@@ -576,9 +595,10 @@ export function Surface() {
         #include <colorspace_fragment>
       }`,
   }), []);
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const L = session.lighting;
     const u = mat.uniforms;
+    u.uStorm.value += (session.storm - u.uStorm.value) * Math.min(1, dt * 1.6);
     u.uTime.value = state.clock.elapsedTime; u.uSky.value.copy(L.sky); u.uSun.value.copy(L.sun); u.uSunI.value = L.sunIntensity;
     u.uCam.value.copy(state.camera.position);
     u.uSkyHorizon.value.copy(L.skyHorizon); u.uSeaFar.value.copy(L.seaFar); u.uCelestial.value.copy(L.celestial);

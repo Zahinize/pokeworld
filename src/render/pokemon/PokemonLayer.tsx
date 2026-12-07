@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT } from '@/data/combatConfig';
-import { sheetKey } from './sprites';
+import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
+import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
 import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
@@ -52,8 +52,7 @@ void main() {
   vAlpha = aAlpha; vFlash = aFlash; vGlow = aGlow; vStatus = aStatus;
 }`;
 
-const FRAG = /* glsl */ `
-uniform sampler2D uMap;
+const FRAG = SHEET_GLSL + /* glsl */ `
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform float uLight;
@@ -61,7 +60,7 @@ uniform float uTime;
 varying vec2 vUv;
 varying float vAlpha, vFlash, vGlow, vDepth, vWorldY, vStatus;
 void main() {
-  vec4 tex = texture2D(uMap, vUv);
+  vec4 tex = sampleSheet(vUv);
   if (tex.a < 0.45) discard;
   vec3 col = tex.rgb;
   // 4 = a dormant boss: a black silhouette wrapped in a slow violet-black glow — its colours are
@@ -160,9 +159,23 @@ const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, 
  * Pure math on (entity, time); null outside a flourishing wind-up. The release whip after
  * castAt is untouched.
  */
-function flourishPose(e: Entity, now: number, f: number): FlourishPose | null {
+/** The height a Pokémon's sprite is drawn at, in metres. Wilds draw at their species size; the reef giants shrink as
+ *  companions (COMBAT.COMPANION_GIANT_SHRINK) and no companion may draw taller than 2.4 m, so it never walls off the
+ *  view; flyers draw at flock scale. Move effects that have to sit on the sprite (Water Spout's blowhole) use this too. */
+export function drawnScale(e: Entity): number {
+  if (e.role !== 'partner') return e.species.size * e.scaleMul;
+  if (e.species.skyOnly) return skyPartnerScale(e.species.size) * e.scaleMul;
+  return Math.min(e.species.size * e.scaleMul * 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1), 2.4);
+}
+
+/** Where the drawn sprite's centre sits: the sprite is anchored so its foot stays at the entity's foot (y − size/2), so a
+ *  shrunken companion's centre sits below e.y. */
+export function drawnCenterY(e: Entity): number { return e.y + drawnScale(e) * 0.5 - e.species.size * 0.5; }
+
+function flourishPose(e: Entity, now: number, f: number, casting: (id: number) => string | null): FlourishPose | null {
   const fl = CAST_FLOURISH[e.species.id];
   if (!fl || e.castAt <= 0 || now >= e.castAt || now < e.castFrom) return null;
+  if (fl.moves && !fl.moves.includes(casting(e.id) ?? '')) return null; // a flourish kept for one move (Poliwrath's Hydro Pump spin)
   const dur = Math.max(e.castAt - e.castFrom, 0.001);
   const p = (now - e.castFrom) / dur;
   flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false;
@@ -243,7 +256,7 @@ export function PokemonShadows() {
     if (eco) {
       for (const e of eco.alive) {
         if (n >= SHADOW_CAP) break;
-        if (e.state === 'caught' || e.state === 'removed') continue;
+        if (e.state === 'caught' || e.state === 'removed' || e.dive.phase === 2) continue; // under on a Dive: no body, no shadow
         const fy = floorY(e.x, e.z);
         const h = e.y - fy;
         if (h > 15) continue;                       // too high up: no shadow reaches the sand
@@ -276,7 +289,7 @@ function makeBatch(sheet: SpriteSheet, capacity: number): SpeciesBatch {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide,
     uniforms: {
-      uMap: { value: sheet.texture }, uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
+      ...sheetUniforms(sheet), uTime: { value: 0 }, uFrameTime: { value: sheet.frameTime }, uFrames: { value: sheet.frames },
       uCols: { value: sheet.cols }, uRows: { value: sheet.rows }, uAspect: { value: sheet.aspect },
       uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0.02 }, uLight: { value: 1 },
     },
@@ -319,6 +332,7 @@ export function PokemonLayer() {
     const light = session.lighting;
     const night = light.nightness;
     const time = state.clock.elapsedTime;
+    const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
     camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
 
     // Partners show their BACK while swimming with you or idling at your side, but their FRONT while
@@ -344,6 +358,8 @@ export function PokemonLayer() {
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
+      // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
+      if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -379,18 +395,35 @@ export function PokemonLayer() {
       if (dot > 0.25) f = -1; else if (dot < -0.25) f = 1;
       facingMemo.set(e.id, f);
       // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
-      const fl = flourishPose(e, eco.time, f);
-      // the reef giants shrink further as companions so they don't wall off the screen
-      const partnerScale = e.role === 'partner' ? 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1) : 1;
-      let alpha = 1, scale = e.species.size * e.scaleMul * partnerScale, y = e.y;
+      const fl = flourishPose(e, eco.time, f, castingOf);
+      let alpha = 1, scale = drawnScale(e), y = e.y;
+      // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
+      // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
+      // the end — and glows with Chinchou's bioluminescent pulse, climbing as it gathers; the true form keeps a steadier
+      // version of that pulse on its markings
+      const prK = e.primal?.state === 'reverting' ? 1 - Math.max(0, e.primal.t) / PRIMAL.REVERT_T : -1;
+      let shX = 0, shY = 0, shZ = 0, shTilt = 0, primalGlow = 0;
+      if (prK >= 0) {
+        const a = 0.12 * (0.4 + 0.6 * prK), tt = time * 1.0;
+        shTilt = 0.05 * Math.sin(tt * 23) + 0.035 * Math.sin(tt * 37 + 1.3) + 0.02 * Math.sin(tt * 61);
+        shX = a * Math.sin(tt * 29 + 0.7); shY = a * Math.sin(tt * 41 + 2.1) * 0.7; shZ = a * Math.sin(tt * 53 + 4.2);
+        primalGlow = (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9)) * (0.6 + 0.6 * prK);
+      } else if (e.primal?.state === 'primal') primalGlow = 0.35 + 0.15 * Math.sin(time * 2 + e.phase * 9);
       if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
-      if (e.role === 'partner') scale = e.species.skyOnly ? skyPartnerScale(e.species.size) * e.scaleMul : Math.min(scale, 2.4); // no companion may wall off the view; flyers draw at flock scale
       if (e.state === 'ko') { alpha = Math.max(0, 1 - e.animT / 1.4); }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
       else if (e.state === 'captureAttempt') { scale *= 0.96 + Math.sin(e.stateT * 30) * 0.03; }
       // a bottom dweller in its hole or tunnelling (COMBAT.BOTTOM): sinks out of sight over the dig time, pops back out
       if (e.state === 'burrow' || e.state === 'ambush') { const k = Math.min(1, e.stateT / COMBAT.BOTTOM.BURROW.DIG); alpha *= 1 - k; y -= e.species.size * 0.9 * k; }
       else if (e.burrow.emergeT > 0) { const k = Math.min(1, e.burrow.emergeT / COMBAT.BOTTOM.BURROW.DIG); alpha *= 1 - k * 0.85; y -= e.species.size * 0.9 * k; }
+      // mid-Dive (DIVE): gone into the entry pool over the plunge, unseen under, back as it bursts up through the exit pool
+      let diveK = 0; // how far through the burst (the body pitches up out of the pool)
+      if (e.dive.t > 0) {
+        const dv = e.dive, into = dv.dur - dv.t;
+        if (dv.phase === 1) alpha *= Math.max(0, 1 - into / DIVE.DOWN);
+        else if (dv.phase === 2) alpha = 0;
+        else { diveK = Math.min(1, Math.max(0, (DIVE.UP - dv.t) / DIVE.UP)); alpha *= Math.min(1, diveK * 1.6); }
+      }
       // smokescreen: vanish into the cloud fast, re-emerge gradually as the smoke thins
       if (e.concealT > 0) {
         const into = Math.max(e.concealDur, 0.001) - e.concealT;
@@ -400,7 +433,7 @@ export function PokemonLayer() {
       }
       // gentle idle bob so even resting Pokémon breathe
       y += Math.sin(time * 1.3 + e.phase * 7) * 0.06 * Math.min(1.5, e.species.size);
-      tmpM.makeTranslation(e.x + (fl?.dx ?? 0), y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0), e.z + (fl?.dz ?? 0));
+      tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
       b.mesh.setMatrixAt(i, tmpM);
       b.aPhase.array[i] = e.phase * 10;
       b.aFlip.array[i] = f;
@@ -408,7 +441,7 @@ export function PokemonLayer() {
       b.aFlash.array[i] = e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0;
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
       const shinyGlow = e.isShiny ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;
-      const glow = Math.max(shinyGlow, fl?.glow ?? 0, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
+      const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
         : e.species.bioluminescent ? night * (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9))
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
 
@@ -436,22 +469,26 @@ export function PokemonLayer() {
       if (e.castAt > 0 && eco.time < e.castAt + 0.3) {
         if (eco.time < e.castAt) {
           const wind = Math.min(1, (eco.time - e.castFrom) / Math.max(e.castAt - e.castFrom, 0.001));
-          castTilt = -f * 0.55 * wind * wind;
+          // Water Spout (WATER_SPOUT): the nose dips through the wind-up so the back and the blowhole rise toward the surface
+          castTilt = castingOf(e.id) === 'waterSpout' ? f * 0.4 * wind : -f * 0.55 * wind * wind;
         } else {
           castTilt = f * 0.6 * (1 - (eco.time - e.castAt) / 0.3);
         }
       }
+      // whirled (WHIRLPOOL): rolled over on itself once per spin of the funnel, on top of whatever else it is doing
+      const whirl = (e.trap.t > 0 ? (1 - e.trap.t / e.trap.dur) * e.trap.turns * Math.PI * 2 : 0)
+        + (diveK > 0 ? -f * 0.7 * (1 - diveK) * (1 - diveK) : 0); // bursting out of the exit pool nose-up, levelling as it clears
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
         b.aSize.array[i] = scale * fl.scale;
-        b.aTilt.array[i] = tNow + castTilt + fl.tilt;
+        b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.aTilt.array[i] = tNow + castTilt;
+        b.aTilt.array[i] = tNow + castTilt + whirl + shTilt;
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
-        tmpM.makeTranslation(e.x + (fl?.dx ?? 0), y + (fl?.dy ?? 0), e.z + (fl?.dz ?? 0));
+        tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
         halo.mesh.setMatrixAt(haloN, tmpM);
-        halo.aSize.array[haloN] = e.species.size * 3.5 + 1.5;
+        halo.aSize.array[haloN] = e.species.size * e.scaleMul * 3.5 + 1.5;
         const c3 = haloN * 3;
         if (shadow) {
           // the shadow's aura: a deep violet breath around the silhouette

@@ -17,6 +17,8 @@ export type CastFlourishKind = 'dance' | 'coil' | 'pump' | 'shiver' | 'twirl';
 
 export interface CastFlourish {
   kind: CastFlourishKind;
+  /** Only these moves get the flourish (ids); absent = every cast. */
+  moves?: string[];
   /** Big casts (damage moves, power ≥ 100) stretch their wind-up to at least this, so the
    *  signature flourish has room to read — e.g. Gyarados revolves TWICE before Hydro Pump. */
   signatureWindup?: number;
@@ -52,4 +54,8 @@ export const CAST_FLOURISH: Record<string, CastFlourish> = {
 
   // the living gyroscope
   starmie: { kind: 'twirl' },
+  // the little star spins for both of its moves; Poliwrath winds up its Hydro Pump with the same spin, stretched so
+  // the turns read before the blast (USER RULING 2026-12-02)
+  staryu: { kind: 'twirl' },
+  poliwrath: { kind: 'twirl', moves: ['hydroPump'], signatureWindup: 0.8 },
 };

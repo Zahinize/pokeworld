@@ -67,3 +67,15 @@ export function TrainerAvatar({ trainer, size = 96, style }: { trainer?: Trainer
     </div>
   );
 }
+
+/** The tagline, letter by letter: each glyph rises in on a stagger, then the line keeps a slow wave of light
+ *  running along it (one glow pulse per letter, offset down the line) and a gentle float. White, as ruled. */
+export function Tagline({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <p className={`tagline ${className}`} aria-label={text}>
+      {Array.from(text).map((ch, i) => (
+        <span key={i} aria-hidden style={{ animationDelay: `${0.35 + i * 0.045}s, ${1.3 + i * 0.09}s` }}>{ch === ' ' ? ' ' : ch}</span>
+      ))}
+    </p>
+  );
+}

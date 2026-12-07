@@ -59,7 +59,8 @@ New module `src/data/moves.ts`:
 ```ts
 type MoveStyle = 'bubbles' | 'jet' | 'beam' | 'darts' | 'ink' | 'ring' | 'crescent'
                | 'dash' | 'melee' | 'burst' | 'motes' | 'geyser' | 'lightning'
-               | 'swoop' | 'wind';   // sky: wing-first dive strike · travelling whirl of wind
+               | 'swoop' | 'wind'    // sky: wing-first dive strike · travelling whirl of wind
+               | 'plunge';          // Dive: vanish into a pool, burst out beneath the target
 
 interface MoveEffect {
   type: 'slow' | 'blind' | 'stun' | 'defDrop' | 'atkDrop' | 'defUp' | 'speedUp' | 'heal' | 'push';  // push: blown back (m/s, s)
@@ -138,8 +139,8 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Seadra | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Twister — D·Sp·55·3s·9m · spiral gust | — |
 | Goldeen | Horn Attack — D·Ph·65·5s·melee · lunge + flash | Supersonic — U·7s·8m · sound rings → stun 1.5s | Waterfall — D·Ph·80·5s |
 | Seaking | Waterfall — D·Ph·80·5s·dash 8m · water trail | Aqua Ring — U·7s·self · rings → heal 20% over 5s | Horn Attack — D·Ph·65·3s |
-| Gyarados | Bite — D·Ph·60·3s·melee · fang snap | Hydro Pump — D·Sp·110·7s·14m · roaring beam (0.4s charge) | — |
-| Lapras | Ice Beam — D·Sp·90·7s·13m · crystalline beam | Sing — U·7s·8m · notes → stun 2.5s | Surf — D·Sp·90·5s |
+| Gyarados | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Bite, 2026-12-02) | Hydro Pump — D·Sp·110·7s·14m · roaring beam (0.4s charge) | — |
+| Lapras | Ice Beam — D·Sp·90·7s·13m · crystalline beam | Dive — D·Ph·80·8s·plunge 11m (was Sing, 2026-12-02) | — |
 | Chinchou | Spark — D·Ph·65·5s·melee · electric burst | Flash — U·5s·8m · light flare → blind 3s | Bubble Beam — D·Sp·65·5s |
 | Lanturn | Discharge — D·Sp·80·7s·8m radial · arcing bolts | Flash — U·5s·8m · light flare → blind 3s | Bubble Beam — D·Sp·65·5s |
 | Qwilfish | Pin Missile — D·Ph·50·3s·10m · spine volley | Harden — U·7s·self · glint → defUp 50%/6s | Poison Sting — D·Ph·40·3s |
@@ -148,15 +149,15 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Mantine | Bubble Beam — D·Sp·65·5s·11m · bubble barrage | Agility — U·7s·self · afterimages → speedUp 40%/5s | Air Slash — D·Sp·75·5s |
 | Kingdra | Dragon Pulse — D·Sp·85·5s·12m · teal shockwave | Hydro Pump — D·Sp·110·7s·14m · roaring beam | — |
 | Surskit | Bubble — D·Sp·40·3s·9m · bubble stream | Sweet Scent — U·5s·7m · pink motes → atkDrop 30%/5s | Signal Beam — D·Sp·60·5s |
-| Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Screech — U·5s·8m · shock rings → defDrop 30%/5s | Aqua Jet — D·Ph·40·3s |
-| Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Aqua Jet — D·Ph·40·3s·dash 9m · streak lunge | — |
+| Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Dive — D·Ph·80·8s·plunge 11m (was Screech, 2026-12-02) | — |
+| Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
-| Wailord | Water Spout — D·Sp·110·7s·12m radial geyser (0.5s charge) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
-| Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Scary Face — U·5s·8m · glare → slow 40%/4s | Bite — D·Ph·60·3s |
+| Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
 | Luvdisc | Water Pulse — D·Sp·60·5s·10m · heart-tinted ring | Charm — U·5s·8m · hearts → atkDrop 30%/5s | Draining Kiss — D·Sp·50·3s |
-| Kyogre | Origin Pulse — D·Sp·110·5s·14m · massive blue barrage (0.5s charge) | Thunder — D·Sp·110·7s·13m · lightning column (20% stun 1.5s) | — |
+| Kyogre | Origin Pulse — D·Sp·110·5s·14m · `barrage` of seven water orbs (0.6s charge, §Origin Pulse) | Thunder — D·Sp·110·7s·13m · lightning column (20% stun 1.5s) | — |
 | Finneon | Water Gun — D·Sp·40·3s·10m · water jet | Captivate — U·5s·8m · sparkles → atkDrop 30%/5s | Silver Wind — D·Sp·60·5s |
 | Lumineon | Silver Wind — D·Sp·60·5s·11m · glitter gust | Aqua Ring — U·7s·self · rings → heal 20% over 5s | Water Pulse — D·Sp·60·5s |
 | Mantyke | Bubble Beam — D·Sp·65·5s·10m · bubble barrage | Agility — U·7s·self · afterimages → speedUp 40%/5s | Wing Attack — D·Ph·60·3s |
@@ -168,7 +169,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Arctovish | Fishious Rend — D·Ph·85·5s·melee · jaw snap torrent | Icy Wind — U·5s·9m · frost cone → slow 40%/4s | Freeze-Dry — D·Sp·70·5s |
 | Finizen | Water Pulse — D·Sp·60·5s·10m · pulsing ring | Charm — U·5s·8m · hearts → atkDrop 30%/5s | Aqua Jet — D·Ph·40·3s |
 | Veluza | Aqua Cutter — D·Ph·70·5s·11m · water crescent | Drill Run — D·Ph·80·7s·dash 10m · spiral lunge | — |
-| Dondozo | Wave Crash — D·Ph·100·7s·dash 8m · tidal body check | Heavy Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Dondozo | Wave Crash — D·Ph·120·7s·crash 8m · whole-body breaking wave, ⅓ recoil, ×1.5 with Tatsugiri in its mouth (0.45s charge, §Wave Crash) | Heavy Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
 | Tatsugiri *(new)* | Muddy Water — D·Sp·90·7s·11m · murky wave (20% blind 2s) | Dragon Pulse — D·Sp·85·5s·12m · teal shockwave | — |
 
 Kit-rule audit: every row has ≥1 **D**; no row is U+U. 25 species carry a utility and therefore have a
@@ -185,10 +186,10 @@ canon learnset. No new move definitions were added. *Comp.* as above.
 | Schooling | Poliwag Bubble/Bubble Beam · Basculin Crunch/Aqua Jet · Squirtle Water Gun/Withdraw |
 | Schooling guardians | Poliwrath Body Slam/Hydro Pump (predator, guards Poliwag) · Wartortle Water Pulse/Bite · Blastoise Hydro Pump/Withdraw (curious, guard Squirtle) |
 | Passive | Seel Ice Shard/Icy Wind (Aurora Beam) · Lombre Bubble Beam/Flash (Hydro Pump) · Skrelp Water Gun/Smokescreen (Dragon Pulse) · Dewpider Bubble/Aqua Ring |
-| Passive guardians | Ludicolo Surf/Ice Beam (guards Lotad & Lombre) · Dragalge Poison Jab/Dragon Pulse (guards Skrelp) · Araquanid Liquidation/Crunch (guards Dewpider) · Dewgong now guards Seel |
+| Passive guardians | Ludicolo Surf/Ice Beam (guards Lotad & Lombre) · Dragalge Poison Jab/Dragon Pulse (guards Skrelp) · Araquanid Dive/Crunch (guards Dewpider; Dive in place of Liquidation, 2026-12-02) · Dewgong now guards Seel |
 | Curious | Slowking Psychic/Amnesia · Psyduck Water Gun/Screech (Water Pulse) · Vaporeon Hydro Pump/Aurora Beam · Piplup Bubble Beam/Charm (Brine) · Manaphy Water Pulse/Aqua Ring |
-| Predators | Clawitzer Water Pulse/Dragon Pulse · Feraligatr Crunch/Waterfall · Crawdaunt Crabhammer/Crunch · Greninja Water Pulse/Smokescreen (Hydro Pump) · Drednaw Liquidation/Body Slam · Dracovish Fishious Rend/Crunch |
-| Bottom | Shellder Ice Shard/Withdraw · Staryu Bubble Beam/Harden · Omanyte Mud Shot/Withdraw · Omastar Hydro Pump/Brine · Kabuto Aqua Jet/Harden · Barboach Water Gun/Amnesia · Clamperl Water Gun/Brine · Relicanth Hydro Pump/Harden · Mareanie Poison Sting/Bite · Toxapex Poison Jab/Liquidation |
+| Predators | Clawitzer Water Pulse/Dragon Pulse · Feraligatr Crunch/Dive (was Waterfall, 2026-12-02) · Crawdaunt Crabhammer/Crunch · Greninja Water Pulse/Smokescreen (Hydro Pump) · Drednaw Liquidation/Dive (was Body Slam, 2026-12-02) · Dracovish Fishious Rend/Crunch |
+| Bottom | Shellder Ice Shard/Withdraw · Staryu Bubble Beam/Harden · Omanyte Mud Shot/Withdraw · Omastar Hydro Pump/Brine · Kabuto Aqua Jet/Harden · Barboach Water Gun/Amnesia · Clamperl Water Gun/Brine · Relicanth Dive/Harden (was Hydro Pump, 2026-12-02) · Mareanie Poison Sting/Bite · Toxapex Poison Jab/Liquidation |
 | Defensive | Wimpod Aqua Jet/Harden · Sobble Water Gun/Water Pulse |
 | Giant | Milotic Surf/Aqua Ring |
 | Sky | Cramorant Air Slash/Water Gun |
@@ -441,9 +442,9 @@ shows as its own "Shiny X" card in the Collection and as its own pick in the Mis
 it fields at 2× HP/Attack like every shiny companion (`Ecosystem.addPartner`). Catches made before this
 fix were folded into the plain form and cannot be told apart in the save.
 
-**Fullscreen.** Offered on the start screen ("Play in fullscreen" enters fullscreen and starts the game),
-in the Worlds and Level pickers, in the HUD corner next to Pause, and in the pause menu; `F` toggles it
-anywhere outside a text field. `ui/components/FullscreenButton.tsx` owns the hook and button; the option
+**Fullscreen.** Offered in the Worlds and Level pickers, in the HUD corner next to Pause, and in the pause
+menu; `F` toggles it anywhere outside a text field. The start screen's "Play in fullscreen" button was removed
+(USER RULING 2026-12-03): the title screen is just the logo, the tagline and Game Start. `ui/components/FullscreenButton.tsx` owns the hook and button; the option
 hides itself where the browser has no element fullscreen (iPhone Safari).
 
 **Hostility rules (the reef fights back).** Three overrides sit on top of the retaliation roll below:
@@ -631,7 +632,7 @@ pointer leads back to it within 60 m, and reaching it (2.6 m) **collects everyth
 | Key | Item | Effect |
 |---|---|---|
 | G | **Ball Launcher** | Its own magazine 10 Poké · 5 Great · 4 Ultra · 3 Master. Fires at **2× speed** (≈ 2× range under the exponential drag) with a **2× hit radius**. Never touches the bag, never starts the restock. Auto/pinned ball choice reads the magazine while equipped. |
-| H | **Catch Laser** | 15 hitscan rounds, 45 m. Each shot takes 1/N of max HP by evolution stage (N = 1/2/3, `laserFraction` rounds up so N shots always finish). The finishing shot **captures** (`Ecosystem.autoCapture`, `by: 'laser'`): collection, mission credit, "Lasered! Caught X". Bosses, companions and the ferry are immune. It is **electric**: a jagged yellow-white arc that re-shapes 48×/s with a pale-blue glow rod, a muzzle flash and impact sparks (`LaserFx`), an electric crack for a sound. |
+| H | **Catch Laser** | 20 hitscan rounds (15 until 2026-12-02), 45 m. Each shot takes 1/N of max HP by evolution stage (N = 1/2/3, `laserFraction` rounds up so N shots always finish). The finishing shot **captures** (`Ecosystem.autoCapture`, `by: 'laser'`): collection, mission credit, "Lasered! Caught X". Bosses, companions and the ferry are immune. It is **electric**: a jagged yellow-white arc that re-shapes 48×/s with a pale-blue glow rod, a muzzle flash and impact sparks (`LaserFx`), an electric crack for a sound. |
 | J | **Restock Timer** | **Two charges**, each taking **30 s** off a Poké Ball restock (60 → 30 s, 75 → 45 s, never under 10 s). Charges spend themselves on restock starts — nothing to arm — and **stack**: two timers are four shorter restocks. J during a restock spends a charge on it right now (30 s off what is left, once per restock); J otherwise just reports the charges. |
 | K | **Blue Heart** | **+2 lifelines**, up to `PLAYER_LIVES_MAX` (6); refused (and kept) at the cap. The hearts row grows past four. |
 
@@ -853,6 +854,15 @@ trainer reaches the bosses (the 30 m greeting trigger), each one renders as a bl
 status 4 in `PokemonLayer`: no light, depth tint or caustics, a faint violet sheen on its brightest markings
 pulsing with `aGlow`, and a deep-violet halo instead of the cyan one. The greeting reveals the true colours.
 
+**Boss armour (USER RULING 2026-11-28).** `BOSS_TUNING` scales the two defences separately: `def` is what physical
+moves run into, `spDef` what special moves do (`computeDamage` picks the side from the move's category). Kyogre is
+armoured on both sides (×1.5) — a long fight that rewards the hardest hitters instead of another HP doubling —
+and Dondozo is a physical wall (Defense ×1.3, Sp. Def ×1), so special attackers (Kingdra's Dragon Pulse, Lanturn's
+Thunder, Starmie's Psychic) are the answer to it. Companion boss trophies keep the same armour. The party picker
+(`MissionBrief`) prints `Def · SpD` under every roster cell and sorts by either, and the Collection's stat bars show
+a boss's tuned defences in gold, so a tank-and-striker pair can be built on purpose. The other dials (`PLAYER_DEF_NORM`
+100 as a difficulty knob; shiny Defense instead of HP) are noted but untouched.
+
 All bosses periodically **charge violently** at the player or a companion: telegraph (1 s glow + water
 draw-in) → fast lunge along a straight line with wake FX → heavy damage on contact (player 30–40, companion
 formula damage ×1.5) → drift recovery (4 s, the punish window). Charge cadence/speed per boss in config
@@ -873,6 +883,24 @@ lifeline, team knock-outs incl. laser finishes, bosses defeated), `berry` (every
 treasure-chest toast, the swarm warning included) and `hunt` ("X is hunting you!"). `Toast.channel` carries
 it; `store.pushToast` drops any toast without one, so lore events (ferry, Wishiwashi, Mantine, flocks, boss
 flavour, legendaries, restocks, ball catches — the catch card still shows) are silent.
+
+### Boss pacing — the lunge ends where it lands, bosses close in for contact moves (USER RULING 2026-12-04)
+The fights felt slow, and the numbers said why: the move cooldowns were never the long pole (5–7 s in data, ticking at
+2.25× in a fight, so 2.2–3.1 s). Measured headless over two minutes against a stationary trainer, Dondozo cast 11
+times and Basculegion 8 — because (1) a charge's lunge ran its full 1.3 s whether or not it had landed, carrying the
+boss 30+ m past the trainer, after which it crawled back at its cruise speed (Dondozo: 1.4 m/s), and (2) the brawl hold
+(7 m + 0.6 × size) left Heavy Slam, Crunch and Body Slam out of reach, so three bosses had one usable move. Three
+changes in `bossThink` (`COMBAT.CHARGE_LANDED_PAST` 3 m, `CHARGE_OVERSHOOT` 8 m):
+- **The lunge ends where it lands** — 3 m beyond whoever it hit, or 8 m past its mark on a miss — and the recovery
+  (still 4 s, still the punish window) opens right there. Telegraph and recovery are untouched.
+- **Closing in**: when no READY move reaches from the hold, the boss comes in to the nearest ready move's reach and
+  drifts back out once it has used it — so the contact move alternates with the ranged one.
+- **Back at its burst**: a boss more than 5 m out of position closes at its burst speed rather than its cruise.
+- Wailord's `chargeEvery` 25 → 20 (it charged the least). The other gaps and `BOSS_ATTACK_RATE_MULT` are unchanged.
+Measured (casts + charges per 120 s, 3 seeds): Dondozo 11 + 9 → 29 + 10, Basculegion 8 + 11 → 35 + 11, Wailord 53 + 7
+→ 61 + 8, Kyogre 57 + 10 → 57 + 10 (already fine); every boss now attacks at least every 3 s on average, and
+`npm run sim` asserts ≥ 30 attacks in two minutes for each. Hits on the trainer rose with it (the duo's from 112 to 131
+per two stationary minutes) — the per-level hit cap (36 / 40) is the lever if that is too much.
 
 ### No predator tension drone (USER RULING 2026-11-19)
 The soundscape's "predator tension" layer — a 41 Hz pulsing sub tone that swelled while a predator hunted the
@@ -946,3 +974,209 @@ Headless sim harness (esbuild bundle, as used for predator tuning) extends with:
 | 5 | Companions: party picker (≤6, 2 active, L4 re-pick), back sprites vendored, follow AI, ball-style aiming, duels, party HUD, save v2 | `engine/companions/*` (new), `ui/*`, `persistence/*` |
 | 6 | Levels 3–4: phased missions, boss events (duo, currents, camera shake), defeat screen, Sea World completion screen | `data/levels/*`, `engine/world/*`, `ui/screens/*` |
 | 7 | Final balancing sweep + README/docs | sim harness, docs |
+
+
+## The night hunter (REMOVED 2026-12-02)
+
+Built 2026-11-28 and removed by USER RULING 2026-12-02: with Whirlpool on the reef the wild Pokémon are dangerous
+enough, and an uncatchable hunter on top was "adding insult to misery". Everything went — `NIGHT_HUNTER`, the five
+hunter-only species (Dragonite, Dragonair, Golisopod, Eelektross, Beartic) and their vendored sheets, `Entity.nightHunter`,
+`nightHunterThink`, the violet fog, the toasts, the sim and checks sections. The design lives in git history (e7ca82b and
+neighbours) if the idea ever comes back in a catchable form.
+
+## Whirlpool (USER RULING 2026-12-02)
+
+The first of the five "common reef moves" (PokeAPI learnsets: 82 of the 94 reef species learn it). A `burst`-style
+water sweep (power 30, special, 9 m, 12 s cooldown) whose hit **traps** the target (`effect.type 'trap'`,
+`WHIRLPOOL`): for `TURNS` 2–4 spins of `TURN_SECONDS` 0.9 s the victim is held in a spinning funnel — whirled one lap
+per spin round the funnel's centre (`ORBIT_R_MULT` × size), rolled over on itself once per spin (`PokemonLayer`
+adds the spin to the sprite's in-plane tilt), lifted `LIFT` × size by the end, stunned throughout — and **drained
+once per spin for `SPIN_DRAIN_MULT` 0.5 of the move's damage** (`Ecosystem.tickTrap` pushes a `moveHit` each spin: a
+4-spin trap lands the hit three times over). The trainer is whirled too (`CombatHost.trapPlayer` →
+`GameSession.trapPlayer`): the camera turns through the same number of spins, the swim is lost for the spell, each
+spin drains `PLAYER_DRAIN_MULT` 0.25 of the hit (the full hit five times over killed from full HP on its own) through
+the level hit cap, and a "Caught in a whirlpool!" toast says how many turns. **Toned down (USER RULING 2026-12-03,
+"way too strong")**: it shipped at 3–5 spins, the full hit on every spin, 0.4 of the hit per spin on the trainer and
+a 9 s cooldown — with six carriers on the reef a single funnel could take a wild from full HP and hold the trainer
+helpless for 4.5 s; now the worst case is 3.6 s held and three hits' worth of drain, twelve seconds apart. **Look** (`WhirlpoolFx`, designed from the games' frames): a
+sleeve of six thin white-cyan helical ribbons spiralling up and outward — narrow at the foot, wide at the mouth —
+turning with the spins, light streaks racing up each ribbon, spray thrown on every spin; eases in over 0.25 s and
+unwinds over the last 0.4 s. Carriers: Kingdra (Pokédex: its yawns stir whirlpools; in place of Hydro Pump, Dragon Pulse
+stays for the bosses), Seadra, Starmie (the spinning star), Lumineon (a school's guardian that traps what comes
+for its fish), Tentacruel, Gorebyss — all canon learners. Octillery keeps Smokescreen (USER RULING 2026-12-02:
+vanishing from predators is its identity). The Move Dojo shows it: pick Starmie or Seadra and cast at the dummy.
+
+## Dive (USER RULING 2026-12-02)
+
+The second common reef move (79 of the 94 reef species learn it). Designed from the Unite reference — two round pools of
+churning blue, one the user vanishes into and one it bursts out of in a crown of spray. A `plunge`-style physical move
+(power 80, 11 m, 8 s cooldown, `DIVE`): at the end of the wind-up the caster **plunges** on the spot — an entry pool opens
+under it and it sinks through over `DOWN` 0.3 s, fading as it goes — then crosses **under** the water's skin toward a
+point beneath its target's *live* position at `SPEED` 22 m/s (never longer than `UNDER_MAX` 0.9 s). Under, it is gone:
+out of the spatial hash (predators lose it, balls and the laser pass through where it was), unreachable by any move
+(`targetPos`/`applyHit` treat `isDiving` like `underSand`), unable to cast, its shadow lifted off the sand. Then the exit
+pool opens `DEPTH` × size beneath the target, the strike lands as the caster **bursts** up through it over `UP` 0.35 s
+(sprite pitched nose-up, levelling as it clears), and it comes out just above the target with a little of the climb
+left and its own mind back. A target gone or unreachable when the dive arrives makes the caster surface where it is,
+empty-handed. The trainer can be dived (`CombatHost.divePlayer` → `GameSession.divePlayer`): the hit lands through the
+level hit cap, the surge from below lifts them `PLAYER_LIFT` 5 m/s, rocks the view and shows "Hit from below!".
+`MoveSystem.updatePlunges` owns the caster's position for the whole dive; the Ecosystem skips a diver's think and
+integrate. **Look** (`DiveFx`): each pool is a flat disc — a dark body with three paler swirl-arms winding inward, a
+bright white-blue rim — turning slowly; the entry pool holds until the dive is over and fades over 0.5 s, the exit pool
+blooms open a touch wide and twelve jagged white spray shards leap up off its rim, lean outward and fall back over
+0.55 s. Carriers (USER RULING 2026-12-02, the eleven best fits — all canon learners, physical attackers whose identity is lurking or striking from below): **Sharpedo** (Crunch + Dive, in place of Aqua Jet, which lives on with the barracuda line), **Feraligatr** (for Waterfall), **Huntail** (for Scary Face), **Carvanha** (for Screech), **Kabutops** (for Liquidation), **Drednaw** (for Body Slam), **Araquanid** (for Liquidation), **Walrein** (for Body Slam), **Lapras** (for Sing — the ferry now fights with two damage moves), **Relicanth** (for Hydro Pump) and **Gyarados** (for Bite; Hydro Pump stays for the bosses). Huntail, Carvanha and Lapras lost their utility, so their companion replacements are gone.
+Sim: `scripts/sim.ts` "Dive". The Move Dojo shows it: pick Sharpedo and cast at the dummy.
+
+### The twirl, shared (USER RULING 2026-12-02)
+
+`CAST_FLOURISH` entries may name `moves`: the flourish then plays for those casts only (the renderer asks
+`MoveSystem.castingMove` which move is winding up). Staryu spins like Starmie for both of its moves; Poliwrath spins
+for Hydro Pump alone, its wind-up stretched to 0.8 s (`signatureWindup`, now also gated on `moves`) so the turns read
+before the blast.
+
+## Origin Pulse (USER RULING 2026-12-03)
+
+Kyogre's signature, the first of the four boss signatures to get a look of its own (Dondozo's and Basculegion's Wave
+Crash are still drawn by the generic styles). **Canon**: ORAS introduced it as Kyogre's move — "countless beams of
+light that glow a deep and brilliant blue" — and its battle animation is a volley of glowing blue spheres loosed from
+before Kyogre's mouth; that volley is what this is. It shipped as the Ice Beam shader widened and tinted blue; now it
+is **a barrage of huge glowing water orbs.** Mechanics
+are unchanged — water, special, power 110, 14 m, 5 s cooldown, one hit — but the style is the new `barrage` (a
+projectile style at 30 m/s; `ORIGIN_PULSE` holds the dials) and the wind-up grew from 0.5 to 0.6 s so the crescent
+has time to read. **Charge** (`MoveFx`, the charge loop; `MoveSystem.charges()` now reports where a wind-up is
+aimed): `ORBS` 7 spheres of `ORB_MULT` 0.19 × size radius wink into being one after another in a crescent of
+`CRESCENT_R_MULT` 0.5 × size before the mouth, `ARC` 137° wide and bowed toward the target, each swelling from
+nothing as a flash of water is drawn into it, with streaks spiralling into the crescent. **Flight**: the lead orb
+is the shot (the projectile); every orb behind it waits in its slot until the lead has pulled `GAP` 3.2 m ahead of
+it, then fires down the same line, drifting `SPREAD` 1 m to alternate sides. **Strike**: the lead lands the hit and
+its splash; `MoveFx` remembers where (`OrbTrack`) and flies the rest in from wherever they were — crescent or line —
+to burst on the same point in turn (`OrbBurst`: a starburst, a flash and a spray hoop over `BURST` 0.42 s each).
+**The orb** (`originOrb`, shader style 34, normal blending): a solid sphere of water with a white-hot heart, a deep
+glassy limb, a hard bright rim, one specular glint and pulses rolling outward from the core — it stays Origin
+Pulse's light blue (`#60a5fa`) with a near-white heart. Seven additive orbs stacked into a white blowout, which is
+why they are drawn as matter. **Sound**: a deep hum gathers over the charge, then seven soft thumps leave one after
+another. The Move Dojo shows it: pick Kyogre and cast Origin Pulse at the dummy.
+
+## Water Spout (USER RULING 2026-12-03)
+
+Wailord's signature, built from canon (USER RULING 2026-12-03: signature moves are built from Pokémon lore and anime
+references). **Sources**: the games' animation (Gen III onward) and the Hoenn-era anime both show Water Spout as a
+towering geyser erupting from Wailord's back and crashing down on the foe; Wailord's Pokédex entries have it breathing
+through nostrils it raises above the sea (Ruby) — the blowhole is where the spout comes from; and the move's own rule
+in every game is that **its power follows the user's HP — 150 at full HP, fading as it is worn down.** It shipped as
+the generic `geyser` style (a column under the target, instant hit, flat power 110). Now: **mechanics** — style
+`spout` (`WATER_SPOUT` holds the dials), power 150 × the caster's HP share (`MoveConfig.hpScaled`, applied in
+`applyHit`; every boss move already sits on the per-hit clamp, so the trainer's numbers barely move — the scaling is
+felt on companions and as the fight wears on), and the hit is no longer instant: on release a `Spout` record is born
+(`MoveSystem.startSpout`), the column climbs from the back (`BACK_MULT` 0.32 × size above the body) to the surface at
+`RISE_SPEED` 40 m/s (`RISE` 0.25–0.5 s), the rain comes down at `FALL_SPEED` 30 m/s (`FALL` 0.3–0.6 s), and
+`updateSpouts` lands the strike when the rain arrives — on the target's **live** position, so a swimming target is
+still met, as the instant geyser always was. The record lingers `LINGER` 0.45 s for the collapse. **Look** (`MoveFx`,
+the spout section, reading `eco.moves.spouts`): the sprite dips nose-down through the wind-up so the back rises
+(`PokemonLayer`); a flash and spray at the blowhole as a tapered plume (its own `spoutCol` shader: soft frothing edges, rush bands,
+flaring toward the surface, revealed bottom-up) climbs to the surface — the foot sits on the back of the sprite the
+player *sees* (`drawnScale`/`drawnCenterY` from `PokemonLayer`: a companion Wailord draws at 2.4 m, not its 9 m sim
+size, so the sim's own `y0` would float metres above it); three rings spread on the swell over the target from the moment the column breaks it; a cone of
+droplets (the `droplet` shader, 8–24 of them) falls from the surface onto the target, narrowing as it comes down,
+`RAIN_R_MULT` 0.9 × the target's size (+1 m) wide at the top. The column's width and the rain's density follow the same
+HP share as the damage, so a worn Wailord visibly spouts thinner. **Sound**: a breath drawn through the charge, the
+eruption, then nine patters of rain. The Move Dojo shows it: pick Wailord and cast Water Spout at the dummy.
+
+## Wave Crash — Dondozo (USER RULING 2026-12-03)
+
+Dondozo's signature (Basculegion carries the move too — its own look is §Wave Crash — Basculegion), built from canon (USER RULING
+2026-12-03: signature moves are built from Pokémon lore and anime references). **Sources**: Scarlet/Violet's move
+text — *the user shrouds itself in water and slams into the target with its whole body… this also damages the user
+quite a lot* — and the move's numbers there: power 120, a third of the damage dealt back as recoil (Dondozo learns it
+by level-up in those games). Dondozo's Pokédex (Scarlet/Violet): a glutton that is bad at getting food on its own and
+teams up with a Tatsugiri; it treats Tatsugiri like a boss and follows it loyally; powerful but not very smart — and
+its Commander ability raises all its stats while Tatsugiri sits in its mouth, the duo the Horizons anime also brings
+to Paldea's shores. It shipped as a generic `dash` (power 100, no recoil). Now: **mechanics** — style `crash`
+(`WAVE_CRASH` holds the dials): a contact ram like `dash`, but the whole-body surge is stronger (`SURGE` 18 m/s cap),
+and the strike is not instant — the body is committed from the release while a `Crash` record (`MoveSystem.updateCrashes`)
+lands the hit `HIT_AT` 0.7 of the way through the wave's `CREST_FOR` 0.5 s, when the wave reaches the target's live
+position, so the impact flashes where and when the wave breaks; power 120, and canon recoil — `MoveConfig.recoil` ⅓: the caster takes a third of the damage it dealt
+(`MoveSystem.recoil`, event `moveRecoil`), never below `RECOIL_FLOOR_HP` 1, so no move can KO its own user. The
+recoil lands on every carrier, bosses included — a fight-long Wave Crash habit costs a boss real HP, as in the games;
+if the L3/L4 fights shorten too much, `recoil` on the move is the dial. Canon Commander: while a Tatsugiri paired to
+the Dondozo is sheltering in its mouth (`shelterT`), Wave Crash's Attack is × `COMMANDED_MULT` 1.5
+(`MoveSystem.commanded`). **Look** (`MoveFx`): through the wind-up the WHOLE body shrouds itself in water — a shell
+swelling shut round its full length with spray spiralling in — and, when it sits near the floor (`SAND_REACH` 3 m),
+sand lifts off the bottom under the heave; at release a breaking wave (the `wave` wall shader, light blue with a foam
+lip) `CREST_W_MULT` 1.8× the drawn body wide and `CREST_H_MULT` 0.9× tall is driven ahead of the ram for `CREST_FOR`
+0.5 s, two lesser crests echo in the wake, globs of churned sand tumble along the run, white water spreads where the
+wave breaks on the target, and the body lands wrapped in its water sheath (the `jetT` comet). The wave's width follows
+the caster the player sees (`drawnScale`): a companion Dondozo drives a smaller wave than the 5 m boss. **Sound**: the
+bulk heaves and the water gathers through the wind-up, a heavy slam, then the long wash of the wave. The Move Dojo
+shows it: pick Dondozo and cast Wave Crash at the dummy.
+
+## Wave Crash — Basculegion (USER RULING 2026-12-03)
+
+The same move, Basculegion's own look — the **Upstream Surge** — built from canon (USER RULING 2026-12-03: signature
+moves are built from Pokémon lore and anime references). **Sources**: Wave Crash debuted in Legends: Arceus as
+Basculegion's own move (Basculin and Basculegion learn it there before anything else did); in that game Basculegion is
+the ride that carries the player across Hisui's rivers in a surge, bow wave and wake streaming; its Pokédex (Legends:
+Arceus, Scarlet/Violet) has it clad itself in the souls of comrades that perished before finishing the journey
+upstream — "no other species throughout all Hisui's history is as dangerous"; and a white-striped Basculin only
+becomes a Basculegion after surviving a great deal of recoil damage, so the recoil Wave Crash costs IS the journey
+upstream (the souls, the recharge and Last Respects are `LEGION` in combatConfig; the anime has not given this move a
+scene we could cite, so the look leans on the games). **Mechanics**: shared with Dondozo's — style `crash`, power
+120, ⅓ recoil with the 1 HP floor, the hit landing when the wave arrives (§Wave Crash — Dondozo); nothing
+Basculegion-specific beyond what `LEGION` already does. **Look** (`MoveFx`, keyed on the caster's species;
+`WAVE_CRASH.LEGION` holds the dials): through the wind-up the violet soul wisps it wears (`SOUL_COLOR`, the halos'
+colour) draw in tight round the body while three thin white streamlines gather ahead of its head along the aim; at
+release a NARROW, TALL bow wave (`W_MULT` 0.9 × / `H_MULT` 1.6 × the drawn body — Dondozo's is 2.2 × wide and
+1.1 × tall) rides a thin lance of light-blue current from the release point, a V-wake of two wave slivers peels off
+behind it at ± `WAKE_ANGLE` 0.6 rad, white speed lines stream along the run, `AFTERIMAGES` 4 violet soul after-images
+trail the body, and as the wave breaks the souls converge on the strike point with the white water. The water stays
+light blue throughout; violet is only ever the souls. **Sound** (`Audio.moveCast` now takes the caster's species): a
+ghostly rising whistle as the souls gather, a sharp rush, the wake hissing away. The Move Dojo shows it: pick
+Basculegion (Bosses group) and cast Wave Crash at the dummy.
+
+## Primal Reversion — Kyogre's true form (USER DECISIONS 2026-12-04)
+
+**Lore.** Primal Reversion returns Kyogre to its ancient true form by drawing in nature's energy — the Omega Ruby dex
+entry: through Primal Reversion, with nature's full power, it takes back its true form and summons storms that raise the
+sea. Unlike Mega Evolution it needs no trainer, bond or Key Stone: in Omega Ruby/Alpha Sapphire a Kyogre holding the Blue
+Orb reverts on entering battle and stays primal for the fight; Team Aqua's Archie wakes it with the Orb in the Cave of
+Origin under Sootopolis, it reverts and torrential rain floods Hoenn until the player subdues it. Its ability
+**Primordial Sea** sets heavy rain that nothing ordinary can override: Fire moves fail, Water moves carry the rain's
+boost. PokeAPI `kyogre-primal` (10077): 100/150/90/180/160/90 to the base 100/100/90/150/140/90 (+50 Atk, +30 Sp. Atk,
++20 Sp. Def), 9.8 m / 430 kg to 4.5 m / 352 kg, the red lines glowing cyan α-markings. Sources: PokeAPI (pokemon 10077 and
+382, species 382, ability primordial-sea), pokemondb, pokemon.com; Bulbapedia and Serebii refuse automated fetches.
+
+**In the game (`PRIMAL`, `combatConfig.ts`).** Half of all L4 dives (CHANCE 0.5, rolled when the Kyogre wave rises beside
+the shiny roll, re-rolled on a resume like shiny; `pw.forcePrimal` for E2E). On a fated dive, the first time the boss
+Kyogre drops under half HP (HP_TRIGGER) it stops where it is for REVERT_T 3.5 s — a punish window: hit it all you like —
+**shuddering in place** (render-only tilt and jitter at three incommensurate frequencies, growing toward the end) and lit
+with **Chinchou's bioluminescent pulse** climbing as it gathers (PokemonLayer). It **drains the reef**: every DRAIN_EVERY
+0.35 s the nearest wild Pokémon within DRAIN_R 28 m faints (`damageAbs` from Kyogre — the ordinary KO path, respawn
+pressure and all; never a companion, a boss, the dojo dummy, a caught or fainted one) and its life streams into Kyogre as
+light (MoveFx `primalFx` streams), each drain healing one DRAIN_MAX-th of the surge. Over the last GROW_T 1.2 s it grows to
+SCALE 1.46× (6.5 → 9.5 m, Wailord-class; the canon 2.2× would swamp the trench; AI radii keep `species.size` — the 4.7 m
+contact radius already matches the 9.5 m sprite's half-height). Then the **true form**: the primal sheet
+(`public/sprites/pokemon/primal/{,shiny/}382.gif`, PokeAPI showdown 10077, loaded only on a fated dive — a sprite
+*variant* like Cramorant's Gulping form, so the species, its collection token, dex entry and Origin Pulse carrier are
+unchanged), primal stats through the same boss tuning — from Kyogre's own combat stats by the raw ratios (Atk ×1.5, Sp. Atk
+×1.2, Sp. Def ×1.14), because the 20–140 stat curve already clips Kyogre's 150 Sp. Atk and 140 Sp. Def and would swallow the
+gains; max HP is the curve's bulk of the primal stats (308 → 322 at 2× tuning) — HP surged to HEAL_TO 65 % of the new pool
+(from 49 %: the drains deliver it), the **Primordial Sea** for the rest of the fight (`eco.primordialSea`: every Water move
+×RAIN_WATER_MULT 1.25 on both sides, trainer hits still under PLAYER_HIT_CAP; Fire moves — Ho-Oh's Sacred Fire — ×0, a 0
+shows the fizzle; `MoveSystem` host hook `weatherMult`), the current up to CURRENT 2.8, SHAKE 3 s, and **VORTEX_N 3–5 free
+whirlpools** opened around the trainer: on a ring VORTEX_NEAR 6 – VORTEX_FAR 14 m out about the trainer→Kyogre axis, never
+within VORTEX_MIN_D 3 m, at the trainer's depth, VORTEX_R 3.5 m, VORTEX_DUR 12 s (`eco.vortices`, `tickVortices`). Anyone
+inside one — trainer, companion or wild — is whirled exactly as a cast Whirlpool whirls (the trainer through
+`onPlayerTrap`, Kyogre's offense and the rain behind the drain), with VORTEX_GRACE 2 s after release before any vortex may
+take them again. The HUD and the defeat toast say "Primal Kyogre" (`bossLabel`); the token stays `kyogre` / `kyogre__shiny`.
+
+**Storm.** `session.storm` (a rampaging sky legendary or the Primordial Sea) drives `SceneLighting`'s gloom, lightning
+(every 4–9 s the sun spikes for 0.15 s and `Audio.thunderRumble` rolls), the `Surface`'s `uStorm` (swells ×3 with a chop,
+slate-dark top with whitecaps, rain speckles seen from both sides), the clouds' darkening and a fixed-pool `Rain` of streaks
+above the swell (PRIMAL.RAIN high 600 / medium 300 / low 0; nothing allocated after mount). Cues: `Audio.primalReversion`
+(a sub-bass rising under a wash of water), the deeper cries at begin and done, `PRIMAL` / `REVERSION` and `PRIMORDIAL` /
+`SEA` floating over it (the glyph atlas has no space). Water throughout stays light blue.
+
+**Measured (sim, seed 11).** Primal Kyogre keeps the pacing bar: 65 attacks / 120 s against a stationary trainer (Origin
+Pulse 31, Thunder 25, charges 9) to the base form's 67. In the reversion test 8 of the 10 wilds in reach were drained, HP
+49 % → ~71 % of the primal pool (65 % surge plus the reef's passive regen over the telegraph), Sp. Atk 600 → 720, 5
+whirlpools 9.5–12.7 m from the trainer.

@@ -48,6 +48,13 @@ export interface Entity {
   wasChasing: boolean;
   phase: number;
   scaleMul: number;
+  /** Caught in a Whirlpool (WHIRLPOOL): seconds left, the whole spell, its spins, time to the next drain, the drain per
+   *  spin, who cast it, and the funnel's centre. One object, not nine fields (see burrow). */
+  trap: { t: number; dur: number; turns: number; next: number; dmg: number; by: number; cx: number; cy: number; cz: number };
+  /** Diving (DIVE): seconds left in the whole dive, its length, the phase (0 none · 1 plunging into the entry pool · 2 under,
+   *  crossing unseen · 3 bursting up through the exit pool), the entry pool (x0..) and the exit pool (x1..) once it opens.
+   *  One object (see burrow). The MoveSystem drives it; the Ecosystem skips a diver's think and integrate. */
+  dive: { t: number; dur: number; phase: 0 | 1 | 2 | 3; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
 
   state: EntityState;
   stateT: number;
@@ -165,6 +172,10 @@ export interface Entity {
   /** Basculegion (COMBAT LEGION): soul wisps orbiting it, souls absorbed for its next attack, the Upstream
    *  Surge's push (s left) and the next surge time (0 = the fight has not opened yet). */
   souls: number; respectN: number; surgeT: number; surgeAt: number;
+  /** Kyogre's Primal Reversion (PRIMAL): set on the boss alone in spawnBoss, never in the spawn literal (see burrow).
+   *  fated = this dive's roll came up; state none → reverting (t s left; drainT to the next drained wild; drained so
+   *  far; hp0 = HP when it began, for the surge shares) → primal. */
+  primal?: { fated: boolean; state: 'none' | 'reverting' | 'primal'; t: number; drainT: number; drained: number; hp0: number };
 }
 
 export type GroupKind = 'school' | 'passive' | 'ambientSchool' | 'drifters' | 'companions' | 'pack' | 'chestGuard';
@@ -225,6 +236,8 @@ export type EcoEvent =
   | { type: 'inflate'; entityId: number }
   | { type: 'cast'; casterId: number; moveId: string; style: string }
   | { type: 'moveHit'; casterId: number; targetId: number; moveId: string; damage: number }
+  /** Canon recoil (Wave Crash): the caster hurt itself by `damage` with its own move. */
+  | { type: 'moveRecoil'; entityId: number; moveId: string; damage: number }
   | { type: 'playerHit'; casterId: number; moveId: string; damage: number }
   | { type: 'effect'; targetId: number; effect: string; magnitude: number }
   | { type: 'heal'; targetId: number; amount: number }
@@ -250,6 +263,9 @@ export type EcoEvent =
   | { type: 'bossRespects'; entityId: number; fallen: string; stacks: number }
   | { type: 'bossSurge'; entityId: number; phase: 'start' | 'rush' }
   | { type: 'bossDefeated'; entityId: number; speciesId: string; how: 'ko' | 'caught'; shiny: boolean }
+  /** Kyogre's Primal Reversion (PRIMAL): begin = it stops and gathers · drain = a wild's life streamed into it (victimId,
+   *  where it was) · done = the true form, the Primordial Sea and the whirlpools. */
+  | { type: 'bossPrimal'; entityId: number; phase: 'begin' | 'drain' | 'done'; victimId?: number; x?: number; y?: number; z?: number }
   /** A bottom dweller and the sand (COMBAT.BOTTOM): dig = hides in a hole · ambush = dug in after a failed ball and
    *  tunnelling at the trainer · trail = a sand puff along the tunnel · erupt = bursts out to strike · emerge = climbs out. */
   | { type: 'burrow'; entityId: number; speciesId: string; phase: 'dig' | 'ambush' | 'trail' | 'erupt' | 'emerge'; x: number; y: number; z: number; size: number };
@@ -262,6 +278,8 @@ export const HOLE_OPEN = 1e9;
 
 /** Under the sand (COMBAT.BOTTOM): unseen, out of the spatial hash, nothing reaches it. */
 export const underSand = (e: Pick<Entity, 'state'>): boolean => e.state === 'burrow' || e.state === 'ambush';
+/** Mid-Dive (DIVE): under the water's skin — unseen, out of the spatial hash, nothing reaches it until it bursts out. */
+export const isDiving = (e: Pick<Entity, 'dive'>): boolean => e.dive.t > 0;
 
 export interface PlayerSnapshot {
   x: number; y: number; z: number;
@@ -270,4 +288,6 @@ export interface PlayerSnapshot {
   lureActive: boolean;
   /** True while predators may hunt the trainer (playing, not recovering, not in the dojo). */
   huntable?: boolean;
+  /** True while the trainer is whirled in a Whirlpool (a free vortex does not catch them twice). */
+  trapped?: boolean;
 }

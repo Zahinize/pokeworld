@@ -9,13 +9,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT } from '@/data/combatConfig';
+import { COMBAT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH, PRIMAL } from '@/data/combatConfig';
+import { floorY } from '@/engine/world/terrain';
 import { getMove } from '@/data/moves';
+import { drawnScale, drawnCenterY } from '@/render/pokemon/PokemonLayer';
 
 // ------------------------------------------------------------------ per-move visual identity
 
 // Shader style indices (fragment branches)
-const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33 } as const;
+const ST = { bubbles: 0, jet: 1, iceBeam: 2, aurora: 3, dart: 4, ink: 5, pulse: 6, crescent: 7, motes: 8, bolt: 9, mud: 10, wave: 11, psy: 12, flash: 13, geyser: 14, mudRay: 15, droplet: 16, orb: 17, star: 18, swirl: 19, sound: 20, jaws: 21, lamJet: 22, waterRing: 23, shield: 24, icicle: 25, shard: 26, iceBlock: 27, ripple: 28, barb: 29, wing: 30, gale: 31, vortex: 32, airBlade: 33, originOrb: 34, spoutCol: 35 } as const;
 
 export interface MoveVis {
   s: number; w: number; c2: string; blend: 0 | 1; impact: string;
@@ -42,6 +44,14 @@ const STYLE_VIS: Record<string, MoveVis> = {
   lightning: { s: ST.bolt, w: 1.6, c2: '#fff7cc', blend: 0, impact: 'zap' },
   melee: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
   dash: { s: ST.flash, w: 1.0, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Wave Crash: the breaking wave the body drives ahead of itself (WAVE_CRASH) — drawn by its own wave branch below
+  crash: { s: ST.wave, w: 2.4, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Dive: the water flashes shut over the plunge and the burst (the pools themselves are DiveFx)
+  plunge: { s: ST.flash, w: 1.6, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Water Spout: the column, the surface rings and the rain are drawn from the engine's live spouts (WATER_SPOUT) below
+  spout: { s: ST.spoutCol, w: 2.3, c2: '#ffffff', blend: 0, impact: 'splash' },
+  // Origin Pulse: a barrage of primordial water orbs (ORIGIN_PULSE) — drawn by its own branch below
+  barrage: { s: ST.originOrb, w: 1.3, c2: '#eaf4ff', blend: 1, impact: 'splash' },
   // sky: the wing dive leaves a wake of speed lines; the gust flies as a whirl of white strands
   swoop: { s: ST.gale, w: 1.0, c2: '#ffffff', blend: 0, impact: 'gale' },
   wind: { s: ST.vortex, w: 1.4, c2: '#ffffff', blend: 0, impact: 'gale' },
@@ -57,7 +67,6 @@ const MOVE_VIS: Record<string, Partial<MoveVis>> = {
   freezeDry: { s: ST.iceBeam, w: 1.3, c2: '#dff4ff', impact: 'ice' },
   auroraBeam: { s: ST.aurora, w: 1.05, impact: 'spark' },
   signalBeam: { s: ST.aurora, w: 1.3, c2: '#f0abfc' },
-  originPulse: { s: ST.iceBeam, w: 2.2, c2: '#bfdbfe', impact: 'splash' },
   hydroPump: { w: 1.3, c2: '#f0f9ff', blend: 1 },
   // Water Gun, per the anime reference: one solid FILLED laminar jet — white-hot core,
   // clean light-blue skin, dead straight (Hydro Pump keeps the churning torrent)
@@ -96,7 +105,6 @@ const MOVE_VIS: Record<string, Partial<MoveVis>> = {
   bite: { w: 1.2, c2: '#fecaca', impact: 'jaws' },
   crunch: { w: 1.5, c2: '#ddd6fe', impact: 'jaws' },
   superFang: { w: 1.4, c2: '#fecaca', impact: 'jaws' },
-  waterSpout: { w: 2.3 },
   drainingKiss: { impact: 'psy' },
   healPulse: { impact: 'heal' },
   aquaRing: { impact: 'heal' },
@@ -121,7 +129,7 @@ export function visFor(moveId: string, style: string): MoveVis {
 /** Styles that render as a continuous span from the caster's mouth to the projectile head. */
 const SPAN = new Set<number>([ST.bubbles, ST.jet, ST.iceBeam, ST.aurora, ST.mudRay, ST.lamJet]);
 /** Camera-facing square billboards. */
-const BILLBOARD = new Set<number>([ST.ink, ST.pulse, ST.mud, ST.psy, ST.flash, ST.orb, ST.star, ST.swirl, ST.sound, ST.jaws, ST.shard, ST.vortex, ST.airBlade]);
+const BILLBOARD = new Set<number>([ST.ink, ST.pulse, ST.mud, ST.psy, ST.flash, ST.orb, ST.star, ST.swirl, ST.sound, ST.jaws, ST.shard, ST.vortex, ST.airBlade, ST.originOrb]);
 
 // ------------------------------------------------------------------ the projectile / wave shader
 
@@ -146,12 +154,12 @@ void main(){
     vec3 axis = normalize(vec3(aDir.x, 0.001, aDir.z));
     vec3 side = normalize(cross(vec3(0.,1.,0.), axis));
     w = c.xyz + side * (position.x * aLen) + vec3(0.,1.,0.) * (position.y * aSize);
-  } else if (s == 9 || s == 14) { // vertical bolt / geyser column: y spans aLen upward
+  } else if (s == 9 || s == 14 || s == 35) { // vertical bolt / geyser / spout column: y spans aLen upward
     vec3 sideH = normalize(vec3(camRight.x, 0.001, camRight.z));
     w = c.xyz + sideH * (position.x * aSize) + vec3(0.,1.,0.) * (position.y * aLen);
   } else if (s == 23) { // flat horizontal hoop (Aqua Ring): quad laid in the XZ plane
     w = c.xyz + vec3(position.x * aSize, 0.0, position.y * aSize);
-  } else if (s == 5 || s == 6 || s == 10 || s == 12 || s == 13 || s == 17 || s == 18 || s == 19 || s == 20 || s == 21 || s == 24 || s == 26 || s == 27 || s == 28 || s == 32 || s == 33) { // camera-facing billboard
+  } else if (s == 5 || s == 6 || s == 10 || s == 12 || s == 13 || s == 17 || s == 18 || s == 19 || s == 20 || s == 21 || s == 24 || s == 26 || s == 27 || s == 28 || s == 32 || s == 33 || s == 34) { // camera-facing billboard
     w = c.xyz + camRight * (position.x * aSize) + camUp * (position.y * aSize);
   } else {                  // velocity-oriented ribbon; head-on shots morph to a round bloom
     vec3 axis = normalize(aDir);
@@ -365,6 +373,33 @@ void main(){
     col = mix(vColor, vColor * 0.55, limb * 0.6);                  // deeper blue toward the limb
     col = mix(col, vec3(1.0), cres + glint2);                      // the white crescent
     col = mix(col, vColor, outline * (1.0 - cres));                // rim stays the bubble's own blue
+  } else if (s == 35) { // Water Spout column, per the games and the anime: a tapered plume racing UP from the blowhole, flaring and frothing toward the surface
+    float hgt = vUv.y;                                                   // 0 foot .. 1 top (column quads: x across, y up)
+    if (hgt > vT * 1.02) discard;
+    float acrossH = abs(c.x) * 2.0;                                      // 0 axis .. 1 the quad's side
+    float flare = 0.42 + 0.58 * smoothstep(0.0, 1.0, hgt);              // narrow at the blowhole, wide at the swell
+    float edge = acrossH / max(flare, 1e-3);
+    float cylc = sqrt(max(0.0, 1.0 - min(1.0, edge * edge)));
+    float rush = 0.72 + 0.28 * sin(hgt * vLen * 2.2 - uTime * 30.0 + sin(c.x * 9.0 + vSeed) * 1.6);  // pulses racing up, broken across the width
+    float fibres = 0.85 + 0.15 * sin(c.x * 30.0 + vSeed * 3.0);                                // faint vertical strands
+    float crown = smoothstep(0.12, 0.0, abs(hgt - vT)) * 1.1;                                  // the frothing head as it climbs
+    float froth = smoothstep(1.0, 0.6, edge) * step(0.001, cylc) * (0.5 + 0.5 * sin(hgt * vLen * 6.0 - uTime * 40.0 + vSeed * 9.0));
+    float foot = smoothstep(0.0, 0.08, hgt);
+    float mouthFade = 1.0 - 0.65 * smoothstep(0.78, 1.0, hgt) * step(0.98, vT);               // once risen, the head dissolves into the swell
+    a = (pow(cylc, 1.5) * rush * fibres * 1.1 + froth * 0.45 + crown) * foot * mouthFade;
+    col = mix(vColor, vColor2, pow(cylc, 2.4) * 0.7 + crown * 0.7 + froth * 0.3);
+  } else if (s == 34) { // Origin Pulse orb, per the games: a primordial sphere of water — white-hot heart, deep glassy limb, a hard bright rim, rings pulsing out from the core
+    vec2 p = c * 2.0;
+    float d = length(p);
+    float body = smoothstep(1.0, 0.90, d);                               // hard sphere edge
+    float heart = pow(smoothstep(0.62, 0.0, d), 1.3);                    // the burning core
+    float limb = smoothstep(0.25, 0.92, d);                              // glassy, darker water toward the rim
+    float rim = smoothstep(0.11, 0.0, abs(d - 0.86));                    // bright rim light
+    float ring = 0.5 + 0.5 * sin(d * 16.0 - uTime * 10.0 - vSeed * 25.0); // pulses rolling outward
+    float glint = smoothstep(0.17, 0.0, length(p - vec2(-0.33, 0.36)));  // the one specular glint
+    a = body * (0.72 + heart * 0.28 + ring * 0.08 * (1.0 - limb)) + rim * 0.5 + glint * 0.5; // a solid sphere of water (normal blend)
+    col = mix(vColor * 0.42, vColor, 1.0 - limb * 0.8);                  // deep water at the limb, true blue inside
+    col = mix(col, vColor2, heart * 0.95 + rim * 0.6 + glint * 0.9 + ring * 0.1 * (1.0 - limb));
   } else if (s == 18) { // impact starburst: white petals snapping outward, then gone
     float d = length(c * 2.0);
     float ang = atan(c.y, c.x);
@@ -557,11 +592,31 @@ void main(){
   a *= vAlpha;
   if (a < 0.01) discard;
   // mud / ink are matter, not light: no additive-style brightening, and they build to full opacity
-  bool murky = (s == 1 || s == 5 || s == 10 || s == 12 || s == 15 || s == 16 || s == 17 || s == 21 || s == 22 || s == 25 || s == 26 || s == 27 || s == 29);
+  bool murky = (s == 1 || s == 5 || s == 10 || s == 12 || s == 15 || s == 16 || s == 17 || s == 21 || s == 22 || s == 25 || s == 26 || s == 27 || s == 29 || s == 34);
   gl_FragColor = murky ? vec4(col, min(1.0, a * 1.25)) : vec4(col * (0.72 + a * 0.7), a);
 }`;
 
 const TRAIL = 4; // ghost copies for head-styled projectiles
+
+/** Origin Pulse: where the lead orb was last seen, so the orbs behind it can finish the flight after it lands. */
+interface OrbTrack { x: number; y: number; z: number; dx: number; dy: number; dz: number; vl: number; t: number; S: number; color: string; seed: number; /** where each trailing orb was last drawn (xyz per orb) */ at: number[] }
+/** One trailing orb flying from where it was into the strike point, then bursting there. */
+interface OrbBurst { x: number; y: number; z: number; x0: number; y0: number; z0: number; dx: number; dy: number; dz: number; from: number; arrive: number; S: number; color: string; seed: number }
+/**
+ * Origin Pulse crescent: slot k of n (0 the centre, then alternating right / left outward) on an arc of ARC radians
+ * and radius R about the mouth point (mx,my,mz), bowed toward the facing (fx,fy,fz); writes world xyz into out.
+ */
+function crescentSlot(k: number, n: number, mx: number, my: number, mz: number, fx: number, fy: number, fz: number, R: number, out: number[]) {
+  const sl = Math.hypot(fx, fz) || 1;
+  const sx = fz / sl, sz = -fx / sl;
+  const i = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+  const half = Math.max(1, Math.ceil((n - 1) / 2));
+  const th = (i / half) * (ORIGIN_PULSE.ARC / 2);
+  const s = Math.sin(th), c = Math.cos(th);
+  out[0] = mx + sx * s * R + fx * c * R * 0.35;
+  out[1] = my + fy * c * R * 0.35 + (c - 0.7) * R * 0.3;
+  out[2] = mz + sz * s * R + fz * c * R * 0.35;
+}
 
 function makeLayer(cap: number, blending: THREE.Blending) {
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -585,6 +640,10 @@ export function MoveProjectiles() {
   const m = useMemo(() => new THREE.Matrix4(), []);
   const c1 = useMemo(() => new THREE.Color(), []);
   const c2 = useMemo(() => new THREE.Color(), []);
+  // Origin Pulse bookkeeping: the last seen state of each lead orb (by projectile index), and the orbs still arriving after it
+  const tracks = useMemo(() => new Map<number, OrbTrack>(), []);
+  const bursts = useMemo<OrbBurst[]>(() => [], []);
+  const slot = useMemo(() => [0, 0, 0], []);
 
   useFrame((state) => {
     const eco = session.eco;
@@ -611,11 +670,53 @@ export function MoveProjectiles() {
       // sky birds cast through stand-in entities (SkyCombat): look them up like any caster
       const casterOf = (id: number) => eco.byId.get(id) ?? session.skyCombat?.shimById.get(id);
       // ---- projectiles: span styles stretch mouth→head; head styles fly with ghost trails
-      for (const pr of eco.moves.projectiles) {
+      const now = eco.time;
+      for (let pi = 0; pi < eco.moves.projectiles.length; pi++) {
+        const pr = eco.moves.projectiles[pi];
         if (!pr.active) continue;
         const vis = visFor(pr.moveId, pr.style);
         c1.set(pr.color); c2.set(vis.c2);
         const seed = ((pr.casterId * 13) % 97) / 97;
+        if (vis.s === ST.originOrb) {
+          // Origin Pulse (ORIGIN_PULSE): the lead orb is the shot; the rest of the crescent waits at the mouth and
+          // each orb fires down the same line once the lead has pulled GAP metres ahead of it, fanning out as it goes
+          const OP = ORIGIN_PULSE, n = OP.ORBS;
+          const caster = casterOf(pr.casterId);
+          const size = caster?.species.size ?? 5;
+          const S = size * OP.ORB_MULT * 2;
+          const vl = Math.hypot(pr.vx, pr.vy, pr.vz) || 1;
+          const dx = pr.vx / vl, dy = pr.vy / vl, dz = pr.vz / vl;
+          const grow = Math.min(1, pr.t * 8);
+          const travelled = pr.t * vl;
+          const sl = Math.hypot(dx, dz) || 1;
+          const sxv = dz / sl, szv = -dx / sl;
+          put(1, pr.x, pr.y, pr.z, dx, dy, dz, ST.originOrb, S * grow, S, 1, seed, pr.t);
+          for (let g = 1; g <= 3; g++) { const back = g * 0.04; put(1, pr.x - pr.vx * back, pr.y - pr.vy * back, pr.z - pr.vz * back, dx, dy, dz, ST.originOrb, S * grow * (1 - g * 0.2), S, 0.32 - g * 0.08, seed + g * 0.07, pr.t); }
+          let tr = tracks.get(pi);
+          if (!tr) { tr = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, vl: 1, t: 0, S: 1, color: '', seed: 0, at: new Array<number>(n * 3).fill(NaN) }; tracks.set(pi, tr); }
+          const at = tr.at;
+          if (caster) {
+            const R = size * OP.CRESCENT_R_MULT;
+            const mx = caster.x + dx * size * 0.5, my = caster.y + dy * size * 0.5, mz = caster.z + dz * size * 0.5;
+            for (let k = 1; k < n; k++) {
+              const rel = OP.GAP * k;
+              crescentSlot(k, n, mx, my, mz, dx, dy, dz, R, slot);
+              if (travelled < rel) { put(1, slot[0], slot[1], slot[2], dx, dy, dz, ST.originOrb, S * 0.95, S, 0.95, seed + k * 0.13, pr.t); at[k * 3] = slot[0]; at[k * 3 + 1] = slot[1]; at[k * 3 + 2] = slot[2]; continue; }
+              const blend = Math.min(1, (travelled - rel) / vl / 0.22);
+              const lat = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * OP.SPREAD;
+              const bob = Math.sin(now * 4 + k * 1.7) * 0.15;
+              const back = rel / vl;
+              const tx = pr.x - pr.vx * back + sxv * lat, ty = pr.y - pr.vy * back + bob, tz = pr.z - pr.vz * back + szv * lat;
+              const x = slot[0] + (tx - slot[0]) * blend, y = slot[1] + (ty - slot[1]) * blend, z = slot[2] + (tz - slot[2]) * blend;
+              put(1, x, y, z, dx, dy, dz, ST.originOrb, S * (0.95 - k * 0.03), S, 1, seed + k * 0.13, pr.t);
+              at[k * 3] = x; at[k * 3 + 1] = y; at[k * 3 + 2] = z;
+              put(1, x - dx * S * 0.35, y - dy * S * 0.35, z - dz * S * 0.35, dx, dy, dz, ST.originOrb, S * 0.62, S, 0.28 * blend, seed + k * 0.13 + 0.5, pr.t);
+            }
+          }
+          // remember the lead: when it lands (or dies), the orbs behind it fly on into the same point and burst in turn
+          tr.x = pr.x; tr.y = pr.y; tr.z = pr.z; tr.dx = dx; tr.dy = dy; tr.dz = dz; tr.vl = vl; tr.t = pr.t; tr.S = S; tr.color = pr.color; tr.seed = seed;
+          continue;
+        }
         if (SPAN.has(vis.s)) {
           const caster = casterOf(pr.casterId);
           const ox = caster?.x ?? pr.x - pr.vx * 0.2, oy = caster?.y ?? pr.y, oz = caster?.z ?? pr.z;
@@ -693,6 +794,85 @@ export function MoveProjectiles() {
           }
         }
       }
+      // ---- Origin Pulse: a lead orb that is gone has landed (or timed out) — the orbs behind it fly on into the same
+      // point and burst there one after another, GAP metres (and the time that takes) apart
+      for (const [pi, tr] of tracks) {
+        const pr = eco.moves.projectiles[pi];
+        if (pr && pr.active && pr.t >= tr.t && visFor(pr.moveId, pr.style).s === ST.originOrb) continue;
+        for (let k = 1; k < ORIGIN_PULSE.ORBS; k++) {
+          // from wherever it was — still waiting in the crescent, or already on the line — into the strike point, keeping the
+          // barrage's rhythm (GAP metres apart) unless it has farther than that to fly
+          const x0 = tr.at[k * 3], y0 = tr.at[k * 3 + 1], z0 = tr.at[k * 3 + 2];
+          if (Number.isNaN(x0)) continue;
+          const dist = Math.max(ORIGIN_PULSE.GAP * k, Math.hypot(tr.x - x0, tr.y - y0, tr.z - z0));
+          bursts.push({ x: tr.x, y: tr.y, z: tr.z, x0, y0, z0, dx: tr.dx, dy: tr.dy, dz: tr.dz, from: now, arrive: now + dist / tr.vl, S: tr.S * (0.95 - k * 0.03), color: tr.color, seed: tr.seed + k * 0.13 });
+        }
+        tracks.delete(pi);
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        c1.set(b.color); c2.set('#eaf4ff');
+        if (now < b.arrive) { // still closing on the point where the lead struck
+          const f = Math.min(1, Math.max(0, (now - b.from) / Math.max(1e-3, b.arrive - b.from)));
+          const ease = f * f * (3 - 2 * f);
+          const x = b.x0 + (b.x - b.x0) * ease, y = b.y0 + (b.y - b.y0) * ease, z = b.z0 + (b.z - b.z0) * ease;
+          put(1, x, y, z, b.dx, b.dy, b.dz, ST.originOrb, b.S, b.S, 1, b.seed, f);
+          put(1, x - b.dx * b.S * 0.35, y - b.dy * b.S * 0.35, z - b.dz * b.S * 0.35, b.dx, b.dy, b.dz, ST.originOrb, b.S * 0.62, b.S, 0.28, b.seed + 0.5, f);
+          continue;
+        }
+        const p = (now - b.arrive) / ORIGIN_PULSE.BURST;
+        if (p >= 1 || now < b.from) { bursts.splice(i, 1); continue; }
+        put(0, b.x, b.y, b.z, 0, 1, 0, ST.star, 0.9 + b.S * 0.5, 1.2, 1, b.seed, p);
+        put(0, b.x, b.y, b.z, 0, 1, 0, ST.flash, b.S * (0.8 + p * 1.6), 1, (1 - p) * 0.8, b.seed + 0.3, p * 0.5);
+        put(0, b.x, b.y + 0.1, b.z, 0, 1, 0, ST.waterRing, b.S * (0.6 + p * 2.4), 1, (1 - p) * 0.85, b.seed + 0.5, p); // spray ring spreading on the water
+      }
+      // ---- Water Spout (WATER_SPOUT): the column from the blowhole to the surface, rings spreading where it breaks the
+      // swell over the target, and the rain coming down on the target's live position — all scaled by the caster's HP share
+      for (const sp of eco.moves.spouts) {
+        const WS = WATER_SPOUT, mv = getMove(sp.moveId), vis = visFor(sp.moveId, mv.style);
+        const caster = casterOf(sp.casterId);
+        // the column rises from the back the player SEES: a companion Wailord is drawn far smaller than its 9 m sim size
+        const size = caster ? drawnScale(caster) : 9;
+        const footY = caster ? drawnCenterY(caster) + size * WS.BACK_MULT : sp.y0;
+        const seed = ((sp.casterId * 29) % 97) / 97;
+        const total = sp.rise + sp.fall;
+        const after = Math.max(0, sp.t - total);
+        const colA = after > 0 ? Math.max(0, 1 - after / WS.LINGER) : 1;
+        const up = Math.min(1, sp.t / sp.rise);
+        const top = sp.top + 1.2, hgt = Math.max(2, top - footY);
+        const k = 0.55 + sp.hpK * 0.45; // a worn Wailord spouts thinner, sparser
+        c1.set(mv.color); c2.set(vis.c2);
+        put(0, sp.x, (footY + top) / 2, sp.z, 0, 1, 0, ST.spoutCol, (1.6 + size * 0.2) * k, hgt, colA, seed, up);
+        // the blowhole: a flash and spray at the foot while the column climbs
+        if (sp.t < sp.rise + 0.25) {
+          const fa = 1 - sp.t / (sp.rise + 0.25);
+          put(0, sp.x, footY, sp.z, 0, 1, 0, ST.flash, (1.5 + size * 0.25) * fa + 1, 1, fa, seed, 0.2);
+          for (let q = 0; q < 4; q++) { const a2 = seed * 6.28 + q * 1.57 + sp.t * 3; const r = 0.6 + size * 0.12; put(0, sp.x + Math.cos(a2) * r, footY + 0.4 + sp.t * 2, sp.z + Math.sin(a2) * r, 0, 1, 0, ST.swirl, 0.5 + size * 0.04, 0.6, fa * 0.8, seed + q * 0.2, (sp.t * 2 + q * 0.25) % 1); }
+        }
+        const tp = eco.moves.targetPos(sp.target);
+        if (!tp) continue;
+        const rainR = Math.max(1, (sp.target.kind === 'player' ? 1 : (eco.byId.get((sp.target as { id: number }).id)?.species.size ?? 2)) * WS.RAIN_R_MULT + 1);
+        // the swell: rings spreading on the surface over the target from the moment the column breaks it
+        if (sp.t > sp.rise * 0.85 && after < WS.LINGER) {
+          for (let q = 0; q < 3; q++) {
+            const pk = (((sp.t - sp.rise * 0.85) / 0.9) + q * 0.33) % 1;
+            put(0, tp.x, sp.top - 0.05, tp.z, 0, 1, 0, ST.waterRing, (0.6 + pk * rainR) * 2, 1, (1 - pk) * 0.55 * colA, seed + q * 0.21, pk);
+          }
+        }
+        // the rain: a cone of droplets falling from the surface onto the target, narrowing as it comes down
+        if (sp.t > sp.rise && after < 0.25) {
+          const n = Math.round(8 + 16 * sp.hpK);
+          const h = sp.top - tp.y;
+          for (let q = 0; q < n; q++) {
+            const h1 = ((q * 7919) % 97) / 97, h2 = ((q * 104729 + 13) % 89) / 89;
+            const f = ((sp.t - sp.rise) / sp.fall - q * (0.9 / n)) % 1;
+            if (f < 0) continue;
+            const r = rainR * Math.sqrt(h1) * (1.6 - f);
+            const a2 = h2 * Math.PI * 2 + seed * 6.28;
+            put(1, tp.x + Math.cos(a2) * r, sp.top - f * h, tp.z + Math.sin(a2) * r, 0, -1, 0, ST.droplet, (0.22 + size * 0.02) * k, 0.8 + size * 0.06, 0.95, seed + q * 0.1, f);
+          }
+        }
+      }
       // ---- impact punch: every landed move snaps a white starburst + watery swirls
       for (const v of eco.moves.visuals) {
         if (!v.active || v.kind !== 'impact') continue;
@@ -746,6 +926,69 @@ export function MoveProjectiles() {
         } else if (vis.s === ST.geyser) {
           const top = v.y1 + 2.2;
           put(vis.blend, v.x1, (v.y0 + top) / 2, v.z1, 0, 1, 0, vis.s, vis.w, top - v.y0, 1, seed, ease);
+        } else if (v.style === 'crash') {
+          // Wave Crash (WAVE_CRASH), per Scarlet/Violet: the body, shrouded in water, drives a BREAKING WAVE ahead of
+          // itself the whole width of the Pokémon — a curling light-blue crest with a foam lip, two lesser crests
+          // echoing in the wake and, where the run hugs the floor, sand churned up along it (Dondozo is a bottom giant);
+          // the wave breaks white on the target as the body lands. Sized to the caster the player SEES.
+          const WC = WAVE_CRASH, caster = casterOf(v.casterId), size = caster ? drawnScale(caster) : 3;
+          const dx = v.x1 - v.x0, dy = v.y1 - v.y0, dz = v.z1 - v.z0, span = Math.hypot(dx, dz) || 1, ux = dx / span, uz = dz / span;
+          // the wave rides on the body the player sees (a shrunken companion's sprite hangs below its sim height) and a little above its back
+          const yOff = (caster ? drawnCenterY(caster) - caster.y : 0) + size * 0.2;
+          const x = v.x0 + dx * ease, y = v.y0 + dy * ease + yOff, z = v.z0 + dz * ease;
+          if (caster?.species.id === 'basculegion') {
+            // Basculegion's UPSTREAM SURGE (WAVE_CRASH.LEGION), per Legends: Arceus — where the move debuted as its own and
+            // where it carries the player across rivers in a surge — and its Pokédex (clad in the souls of comrades that
+            // fell on the journey upstream): a narrow, TALL bow wave riding a thin current, a V-wake peeling off behind it,
+            // violet soul after-images trailing the run under white speed lines, and the souls converging on the strike.
+            const LG = WC.LEGION, Wn = size * LG.W_MULT, Hn = size * LG.H_MULT;
+            put(0, x, y, z, dx, 0, dz, ST.wave, Hn, Wn, 1, seed, p);
+            put(0, x, y + Hn * 0.1, z, dx, 0, dz, ST.wave, Hn * 0.8, Wn * 0.7, 0.8, seed + 0.5, p);
+            // the current it rides: a thin lance of water from the release point to the crest
+            const run = Math.max(0.5, span * ease);
+            put(0, v.x0 + dx * ease * 0.5, v.y0 + dy * ease * 0.5 + yOff - size * 0.1, v.z0 + dz * ease * 0.5, ux, 0, uz, ST.jet, size * 0.35 + 0.2, run, 0.8 * (1 - p * 0.5), seed + 0.11, 0.3);
+            // the V-wake: two slivers of wave angled back from the crest
+            const ca = Math.cos(LG.WAKE_ANGLE), sa = Math.sin(LG.WAKE_ANGLE), lagW = Math.max(0, ease - 0.1);
+            for (const sgn of [-1, 1]) {
+              const wx = ux * ca - sgn * uz * sa, wz = uz * ca + sgn * ux * sa; // the lane rotated by ± the wake angle
+              put(0, v.x0 + dx * lagW - uz * sgn * Wn * 0.9, v.y0 + dy * lagW + yOff - Hn * 0.15, v.z0 + dz * lagW + ux * sgn * Wn * 0.9, wx, 0, wz, ST.wave, Hn * 0.45, Wn * 1.3, 0.6, seed + (sgn + 1) * 0.13 + 0.2, Math.min(1, p + 0.1));
+            }
+            // speed lines streaming along the run behind the crest
+            put(0, v.x0 + dx * ease * 0.55, v.y0 + dy * ease * 0.55 + yOff + size * 0.15, v.z0 + dz * ease * 0.55, ux, 0, uz, ST.gale, size * 1.1 + 0.4, run * 1.1, 0.9, seed + 0.3, p * 0.6);
+            // the souls it wears, after-imaged along the run — and gathering on the strike as the wave breaks
+            c1.set(LG.SOUL_COLOR); c2.set('#ddd6fe'); // violet through and through: the flash shader would otherwise bleach the souls white
+            for (let k = 1; k <= LG.AFTERIMAGES; k++) {
+              const lag = Math.max(0, ease - k * 0.09), h1 = ((k * 53 + 7) % 11) / 11 - 0.5;
+              put(0, v.x0 + dx * lag + uz * h1 * size * 0.9, v.y0 + dy * lag + yOff + Math.sin(k * 2.1 + seed * 9) * size * 0.3, v.z0 + dz * lag - ux * h1 * size * 0.9, 0, 1, 0, ST.flash, size * (0.75 - k * 0.1), 1, (0.8 - k * 0.14) * (1 - p * 0.6), seed + k * 0.17, 0.2);
+            }
+            if (p > 0.6) {
+              const q = (p - 0.6) / 0.4;
+              for (let k = 0; k < 3; k++) { const a2 = k * 2.09 + seed * 6.28, rr = size * 1.4 * (1 - q); put(0, v.x1 + Math.cos(a2) * rr, v.y1 + yOff + Math.sin(a2 * 1.7) * rr * 0.5, v.z1 + Math.sin(a2) * rr, 0, 1, 0, ST.flash, size * 0.6 + q * size * 0.6, 1, 0.9 * (1 - q * 0.5), seed + k * 0.23, q * 0.5); }
+            }
+            c1.set(v.color); c2.set(vis.c2);
+            if (p > 0.7) { const q = (p - 0.7) / 0.3; put(0, v.x1, v.y1, v.z1, 0, 1, 0, ST.waterRing, (size * 0.8 + 1) * (0.5 + q), 1, (1 - q) * 0.8, seed + 0.4, q); }
+            continue;
+          }
+          const W = size * WC.CREST_W_MULT, H = size * WC.CREST_H_MULT;
+          put(0, x, y, z, dx, 0, dz, ST.wave, H, W, 1, seed, p);
+          put(0, x, y, z, dx, 0, dz, ST.wave, H * 0.9, W * 0.96, 0.7, seed + 0.5, p); // a second churn through the same crest: bolder than Surf's single wall
+          // the body stays shrouded in water through the ram: the wind-up's shell rides with it and sheds as the wave breaks
+          if (caster) { c2.set('#e0f2fe'); const R = size * 1.05 + 0.6; put(0, caster.x, drawnCenterY(caster), caster.z, 0, 1, 0, ST.shield, R, R, (1 - p) * 0.9, seed + 0.07, 0); c2.set(vis.c2); }
+          for (let k = 1; k <= 2; k++) {
+            const lag = Math.max(0, ease - k * 0.14);
+            put(0, v.x0 + dx * lag, v.y0 + dy * lag + yOff, v.z0 + dz * lag, dx, 0, dz, ST.wave, H * (1 - k * 0.28), W * (1 - k * 0.18), 0.65 - k * 0.2, seed + k * 0.17, Math.min(1, p + k * 0.12));
+          }
+          const fy = floorY(x, z);
+          if (y - fy < size * 0.5 + WC.SAND_REACH) {
+            c1.set('#b89b6a'); c2.set('#e7d8b4');
+            for (let k = 0; k < 4; k++) {
+              const lag = Math.max(0, ease - 0.08 - k * 0.12), h1 = ((k * 37 + 11) % 17) / 17;
+              const sx = v.x0 + dx * lag + uz * (h1 - 0.5) * W * 0.8, sz = v.z0 + dz * lag - ux * (h1 - 0.5) * W * 0.8;
+              put(1, sx, floorY(sx, sz) + 0.4 + (p + k * 0.15) * 1.8, sz, 0, 1, 0, ST.mud, 0.45 + size * 0.08, 0.8, Math.max(0, 1 - p) * 0.8, seed + k * 0.19, p);
+            }
+            c1.set(v.color); c2.set(vis.c2);
+          }
+          if (p > 0.7) { const q = (p - 0.7) / 0.3; put(0, v.x1, v.y1, v.z1, 0, 1, 0, ST.waterRing, (size * 0.8 + 1) * (0.5 + q), 1, (1 - q) * 0.8, seed + 0.4, q); }
         } else if (vis.s === ST.wave) {
           const x = v.x0 + (v.x1 - v.x0) * ease, y = v.y0 + (v.y1 - v.y0) * ease + 0.4, z = v.z0 + (v.z1 - v.z0) * ease;
           put(vis.blend, x, y, z, v.x1 - v.x0, 0, v.z1 - v.z0, vis.s, vis.w * 1.45, vis.w * 3.4, 1, seed, p);
@@ -789,6 +1032,27 @@ export function MoveProjectiles() {
           }
           // the protection: a translucent water dome sealed over the Pokémon
           put(0, e.x, e.y, e.z, 0, 1, 0, ST.shield, R * 1.3, R * 1.3, 0.9 * fade, (e.id % 11) * 0.09, 0);
+        }
+        if (pass === 0 && e.primal?.state === 'reverting') {
+          // Kyogre's Primal Reversion (PRIMAL): nature's energy drawn in — motes spiralling inward from three body
+          // radii, hoops of water rising up the body, a dome tightening around it, a heart of light growing at its
+          // centre — all light blue, climbing with the telegraph
+          const k = 1 - Math.max(0, e.primal.t) / PRIMAL.REVERT_T;
+          const R = drawnScale(e) * 0.6 + 0.6, cy = drawnCenterY(e);
+          c1.set('#8fd4ff'); c2.set('#e0f2fe');
+          for (let j = 0; j < 12; j++) {
+            const ph = ((time * 0.9 + j * 0.37 + e.phase) % 1);           // 0 far out → 1 arrived
+            const rr = R * (3.0 - 2.7 * ph), a2 = j * 2.1 + time * (1.2 + j * 0.05) + ph * 4;
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(j * 1.7 + time * 0.8) * rr * 0.45, e.z + Math.sin(a2) * rr, 0, 1, 0,
+              ST.swirl, 0.35 + 0.35 * ph, 0.5, (0.35 + 0.65 * k) * Math.min(1, ph * 3), j * 0.17 + (e.id % 7) * 0.1, (time * 1.6 + j * 0.3) % 1);
+          }
+          for (let j = 0; j < 3; j++) {
+            const h = (time * 0.7 + j / 3) % 1;                               // foot → crown
+            const rr = R * (1.25 - 0.5 * h);
+            put(0, e.x, cy - R + h * 2 * R, e.z, 0, 1, 0, ST.waterRing, rr, rr, (0.4 + 0.5 * k) * Math.sin(h * Math.PI), j * 0.31 + (e.id % 7) * 0.13, 0);
+          }
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.shield, R * 1.3 * (1.15 - 0.3 * k), R * 1.3 * (1.15 - 0.3 * k), 0.45 + 0.45 * k, (e.id % 11) * 0.09, 0);
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.flash, R * (0.3 + 0.8 * k), 1, 0.3 + 0.6 * k, (e.id % 13) * 0.07, 0.2);
         }
         if (e.wingT > 0) {
           // Wing Attack, per the reference (Taillow, Charizard): the wings blaze pure white for the
@@ -862,6 +1126,32 @@ export function MoveProjectiles() {
           }
         }
       }
+      // ---- Primal Reversion (PRIMAL): the drained wilds' life streaming into Kyogre, and the burst of its true form
+      for (const f of session.primalFx) {
+        const e = eco.byId.get(f.toId);
+        if (!e) continue;
+        const p = Math.min(1, f.t / f.dur);
+        const cy = drawnCenterY(e), R = drawnScale(e) * 0.6 + 0.6;
+        c1.set('#8fd4ff'); c2.set('#e0f2fe');
+        if (f.kind === 'stream') {
+          // a chain of motes along a bowed path from where the wild fell into Kyogre's body, brightening as they arrive
+          const mx = (f.x + e.x) / 2, my = (f.y + cy) / 2 + 2.2, mz = (f.z + e.z) / 2;
+          for (let j = 0; j < 8; j++) {
+            const q = Math.max(0, p * 1.3 - j * 0.06); if (q <= 0 || q > 1) continue;
+            const u = 1 - q, bx = u * u * f.x + 2 * u * q * mx + q * q * e.x, by = u * u * f.y + 2 * u * q * my + q * q * cy, bz = u * u * f.z + 2 * u * q * mz + q * q * e.z;
+            put(0, bx, by, bz, 0, 1, 0, j % 2 ? ST.flash : ST.swirl, 0.28 + 0.3 * q, 0.5, 0.35 + 0.65 * q, j * 0.19 + (f.toId % 7) * 0.1, (time * 2 + j * 0.3) % 1);
+          }
+          if (p < 0.5) put(0, f.x, f.y, f.z, 0, 1, 0, ST.pulse, 0.6 + p * 2.4, 0.6 + p * 2.4, 1 - p * 2, (f.toId % 11) * 0.09, p * 2);
+        } else {
+          // the true form: a flash, three rings racing out, spray thrown up
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.flash, R * (0.8 + 3 * p), 1, (1 - p) * 0.9, (f.toId % 13) * 0.07, 0.2);
+          for (let j = 0; j < 3; j++) { const rr = R * (1 + 4.5 * p * (1 + j * 0.3)); put(0, e.x, cy + (j - 1) * R * 0.5, e.z, 0, 1, 0, ST.waterRing, rr, rr, (1 - p) * 0.8, j * 0.31, 0); }
+          for (let j = 0; j < 14; j++) {
+            const a2 = j * (Math.PI * 2 / 14) + e.phase, rr = R * (0.8 + 3.5 * p);
+            put(1, e.x + Math.cos(a2) * rr, cy + R * 0.3 + p * (3 + (j % 3)) - p * p * 6, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.droplet, 0.3, 0.6, (1 - p) * 0.8, j * 0.13, p);
+          }
+        }
+      }
       // ---- charge-up build-ups at the caster
       for (const ch of eco.moves.charges()) {
         const e = casterOf(ch.casterId);
@@ -879,6 +1169,70 @@ export function MoveProjectiles() {
             const a2 = time * 2.8 + k * 2.1 + e.phase * 7;
             put(0, e.x + Math.cos(a2) * R * 0.55, e.y + Math.sin(a2 * 1.4 + k) * R * 0.3, e.z + Math.sin(a2) * R * 0.55,
               0, 1, 0, ST.star, 0.3 + ch.progress * 0.25, 0.4, 0.5 + ch.progress * 0.5, k * 0.21 + (e.id % 7) * 0.1, (time * 2 + k * 0.33) % 1);
+          }
+          continue;
+        }
+        if (ch.moveId === 'originPulse') {
+          // Origin Pulse (ORIGIN_PULSE): the orbs wink into being one after another in a crescent before the mouth,
+          // bowed toward the target, each swelling to full size as water is drawn in around it
+          const OP = ORIGIN_PULSE, n = OP.ORBS, size = e.species.size;
+          let fx = ch.tx !== undefined ? ch.tx - e.x : e.facing, fy = ch.ty !== undefined ? ch.ty - e.y : 0, fz = ch.tz !== undefined ? ch.tz - e.z : 0;
+          const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+          const R = size * OP.CRESCENT_R_MULT, S = size * OP.ORB_MULT * 2;
+          const mx = e.x + fx * size * 0.5, my = e.y + fy * size * 0.5, mz = e.z + fz * size * 0.5;
+          c2.set('#eaf4ff');
+          for (let k = 0; k < n; k++) {
+            const pk = Math.min(1, Math.max(0, (ch.progress * 1.25 - k / n) / 0.3)); // one after another, all full by the release
+            if (pk <= 0) continue;
+            const ease = 1 - (1 - pk) * (1 - pk);
+            crescentSlot(k, n, mx, my, mz, fx, fy, fz, R, slot);
+            put(1, slot[0], slot[1], slot[2], fx, fy, fz, ST.originOrb, S * ease, S, ease, (e.id % 11) * 0.09 + k * 0.13, ch.progress);
+            if (pk < 1) put(0, slot[0], slot[1], slot[2], 0, 1, 0, ST.flash, S * (1.6 - ease), 1, (1 - pk) * 0.3, k * 0.21, 0.2); // the water drawing in
+          }
+          // the gathering glow at the mouth, and streaks of water spiralling into the crescent
+          put(0, mx, my, mz, 0, 1, 0, ST.flash, 0.6 + ch.progress * size * 0.3, 1, 0.15 + ch.progress * 0.3, (e.id % 13) * 0.07, 0.2);
+          for (let k = 0; k < 3; k++) {
+            const a2 = time * (3 + k * 0.5) + k * 2.1 + e.phase * 7;
+            const rr = R * (1.6 - ch.progress * 0.7);
+            put(0, mx + Math.cos(a2) * rr, my + Math.sin(a2 * 1.3 + k * 2) * rr * 0.4, mz + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.35 + size * 0.04, 0.5, 0.4 + ch.progress * 0.5, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.33) % 1);
+          }
+          continue;
+        }
+        if (getMove(ch.moveId).style === 'crash' && e.species.id === 'basculegion') {
+          // Basculegion's wind-up (WAVE_CRASH.LEGION): the souls it wears draw in tight round the body as it rears for the
+          // run upstream, and thin streamlines of water gather ahead of its head along the aim
+          const LG = WAVE_CRASH.LEGION, size = drawnScale(e), cy = drawnCenterY(e), R = size * 0.9 + 0.5;
+          const adx = (ch.tx ?? e.x + e.dx) - e.x, adz = (ch.tz ?? e.z + e.dz) - e.z, al = Math.hypot(adx, adz) || 1, aux = adx / al, auz = adz / al;
+          c1.set(LG.SOUL_COLOR); c2.set('#ddd6fe'); // violet through and through: the flash shader would otherwise bleach the souls white
+          for (let k = 0; k < 6; k++) {
+            const a2 = time * (2.2 + k * 0.3) + k * 1.05 + e.phase * 5, rr = R * (2.0 - ch.progress * 1.4);
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(a2 * 1.4 + k) * rr * 0.4, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.flash, 0.5 + size * 0.18, 1, 0.35 + ch.progress * 0.6, k * 0.17 + (e.id % 7) * 0.1, 0.25);
+          }
+          c1.set(ch.color); c2.set('#e0f2fe');
+          for (let k = 0; k < 3; k++) {
+            const off = (k - 1) * size * 0.35, len = size * (1.2 + ch.progress * 1.6);
+            put(0, e.x + aux * (size * 0.6 + len * 0.5) - auz * off, cy + (k - 1) * size * 0.12, e.z + auz * (size * 0.6 + len * 0.5) + aux * off, aux, 0, auz, ST.gale, size * 0.5 + 0.3, len, 0.3 + ch.progress * 0.6, k * 0.21 + (e.id % 5) * 0.1, 0.2);
+          }
+          continue;
+        }
+        if (getMove(ch.moveId).style === 'crash') {
+          // Wave Crash wind-up, per the S/V move text ("shrouds itself in water"): a water shell swells shut round the
+          // WHOLE length of the body with spray spiralling in — and, when the Pokémon sits near the floor (Dondozo
+          // rarely moves; when it does the reef knows), sand lifts off the bottom under the heave
+          const size = drawnScale(e), cy = drawnCenterY(e), R = (size * 1.05 + 0.6) * (0.5 + ch.progress * 0.55);
+          c2.set('#e0f2fe');
+          put(0, e.x, cy, e.z, 0, 1, 0, ST.shield, R, R, 0.2 + ch.progress * 0.8, (e.id % 11) * 0.09, 0);
+          for (let k = 0; k < 4; k++) {
+            const a2 = time * (3 + k * 0.5) + k * 1.6 + e.phase * 7, rr = R * (1.7 - ch.progress * 0.8);
+            put(0, e.x + Math.cos(a2) * rr, cy + Math.sin(a2 * 1.3 + k * 2) * rr * 0.45, e.z + Math.sin(a2) * rr, 0, 1, 0, ST.swirl, 0.4 + size * 0.05, 0.5, 0.4 + ch.progress * 0.6, k * 0.19 + (e.id % 7) * 0.1, (time * 1.6 + k * 0.25) % 1);
+          }
+          const fy = floorY(e.x, e.z);
+          if (e.y - fy < size * 0.5 + WAVE_CRASH.SAND_REACH) {
+            c1.set('#b89b6a'); c2.set('#e7d8b4');
+            for (let k = 0; k < 5; k++) {
+              const a2 = k * 1.26 + e.phase * 3, rr = size * 0.6 + k * 0.3, up = (time * 0.8 + k * 0.2) % 1;
+              put(1, e.x + Math.cos(a2) * rr, fy + 0.3 + up * (0.8 + ch.progress * 1.4), e.z + Math.sin(a2) * rr, 0, 1, 0, ST.mud, 0.35 + size * 0.05, 0.6, (1 - up) * ch.progress * 0.8, (e.id % 13) * 0.07 + k * 0.17, up);
+            }
           }
           continue;
         }

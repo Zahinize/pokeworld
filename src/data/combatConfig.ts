@@ -154,19 +154,136 @@ export const COMBAT = {
   /** Boss charge: telegraph → lunge → recovery. */
   CHARGE_TELEGRAPH: 1.0,
   CHARGE_RECOVERY: 4,
+  /** A charge's lunge ends CHARGE_LANDED_PAST m beyond whoever it hit, or CHARGE_OVERSHOOT m past its mark when it
+   *  missed (2026-12-04): the boss recovers right there instead of carrying on for the full 1.3 s and crawling back
+   *  from thirty metres out — the punish window opens beside you, and the boss is back in the fight sooner. */
+  CHARGE_LANDED_PAST: 3, CHARGE_OVERSHOOT: 8,
   CHARGE_PLAYER_DAMAGE: [30, 40] as const,
   CHARGE_COMPANION_MULT: 1.5,
 } as const;
 
-/** Per-boss stat multipliers and charge cadence (level configs reference these by boss id). */
-export interface BossTuning { hp: number; atk: number; def: number; chargeEvery: number; chargeSpeed: number }
-/** Bosses fight at 2× HP/Attack — stage-2 frontlines (Kingdra/Gyarados/Basculegion) melt 1× rulers. */
+/** Per-boss stat multipliers and charge cadence (level configs reference these by boss id). `def` scales Defense
+ *  (what physical moves run into), `spDef` Special Defense (special moves) — see computeDamage. */
+export interface BossTuning { hp: number; atk: number; def: number; spDef: number; chargeEvery: number; chargeSpeed: number }
+/** Bosses fight at 2× HP/Attack — stage-2 frontlines (Kingdra/Gyarados/Basculegion) melt 1× rulers.
+ *  Defense (USER RULING 2026-11-28): Kyogre is armoured on both sides (×1.5), a long fight that rewards the
+ *  hardest hitters rather than another HP doubling; Dondozo is a physical wall (Defense ×1.3, Sp. Def ×1)
+ *  so special attackers — Kingdra's Dragon Pulse, Lanturn's Thunder — are the answer to it. */
 export const BOSS_TUNING: Record<string, BossTuning> = {
-  dondozo: { hp: 2, atk: 2, def: 1, chargeEvery: 20, chargeSpeed: 9 },
-  tatsugiri: { hp: 2, atk: 2, def: 1, chargeEvery: 26, chargeSpeed: 7 },
-  basculegion: { hp: 2, atk: 2, def: 1, chargeEvery: 18, chargeSpeed: 10 },
-  wailord: { hp: 2, atk: 2, def: 1, chargeEvery: 25, chargeSpeed: 8 },
-  kyogre: { hp: 2, atk: 2, def: 1, chargeEvery: 15, chargeSpeed: 11 },
+  dondozo: { hp: 2, atk: 2, def: 1.3, spDef: 1, chargeEvery: 20, chargeSpeed: 9 },
+  tatsugiri: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 26, chargeSpeed: 7 },
+  basculegion: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 18, chargeSpeed: 10 },
+  wailord: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss
+  kyogre: { hp: 2, atk: 2, def: 1.5, spDef: 1.5, chargeEvery: 15, chargeSpeed: 11 },
+};
+
+/**
+ * Primal Reversion (USER DECISIONS 2026-12-04): on half of L4 dives (CHANCE, rolled when its wave rises) the boss Kyogre
+ * takes back its true form mid-fight. Lore (Omega Ruby dex, Primordial Sea ability, ORAS Cave of Origin): drawing in
+ * nature's energy it reverts to Primal Kyogre — 9.8 m to the base form's 4.5, stats 100/150/90/180/160/90 — and its
+ * Primordial Sea sets heavy rain that boosts Water moves and makes Fire moves fail. Here: the first time it drops under
+ * HP_TRIGGER it stops for REVERT_T s, shuddering and lit like Chinchou, and drains the nearest wild Pokémon (they faint,
+ * their life streams into it: DRAIN_*), growing over the last GROW_T s to SCALE× (9.5 m, Wailord-class — the canon 2.2×
+ * would swamp the trench). Then: primal stats through the same boss tuning, HP surged to HEAL_TO of the new pool, the
+ * Primordial Sea (every Water move ×RAIN_WATER_MULT, Fire moves ×0, storm gloom, rain, swells, lightning) for the rest
+ * of the fight, the current up to CURRENT, and VORTEX_N free whirlpools opened around the trainer (VORTEX_*). A form of
+ * the same species: same collection token, dex entry and Origin Pulse carrier.
+ */
+export const PRIMAL = {
+  CHANCE: 0.5, HP_TRIGGER: 0.5, REVERT_T: 3.5, GROW_T: 1.2, SCALE: 1.46, HEAL_TO: 0.65,
+  /** PokeAPI pokemon/10077 (kyogre-primal) base stats; the base form is 100/100/90/150/140/90. The combat stats come
+   *  from Kyogre's own by the raw ratios (Atk ×1.5, Sp. Atk ×1.2, Sp. Def ×1.14), because the 20–140 stat curve
+   *  (pokeapi/hp.ts) already clips Kyogre's 150 Sp. Atk and 140 Sp. Def — put through the curve, the primal gains would
+   *  vanish. Max HP is the curve's bulk of these stats, as for every species. */
+  STATS: { hp: 100, atk: 150, def: 90, spAtk: 180, spDef: 160, speed: 90 },
+  RAIN_WATER_MULT: 1.25, CURRENT: 2.8, SHAKE: 3,
+  /** Rain streaks drawn above the surface per graphics tier (fixed pools at mount). */
+  RAIN: { high: 600, medium: 300, low: 0 } as Record<string, number>,
+  DRAIN_R: 28, DRAIN_MAX: 8, DRAIN_EVERY: 0.35,
+  /** Free whirlpools on completion: how many, catch radius, life, placement ring around the trainer, re-catch grace. */
+  VORTEX_N: [3, 5] as const, VORTEX_R: 3.5, VORTEX_DUR: 12, VORTEX_NEAR: 6, VORTEX_FAR: 14, VORTEX_MIN_D: 3, VORTEX_GRACE: 2,
+};
+
+/**
+ * Whirlpool (USER RULING 2026-12-02): the hit traps the target in a spinning funnel of water for TURNS full spins of
+ * TURN_SECONDS each — whirled round the funnel's centre (ORBIT_R_MULT × size), rolled over on itself once per spin,
+ * lifted LIFT × size by the end — and drained once per spin for SPIN_DRAIN_MULT of the move's own damage (so a
+ * 4-spin trap lands the hit three times over). The trainer is whirled too: the view turns through the same spins,
+ * the swim is lost, and the drain runs through the level hit cap. Designed from the games' look: a tall twisting
+ * sleeve of white-cyan ribbons.
+ * Toned down (USER RULING 2026-12-03, "way too strong"): 3–5 spins → 2–4, spin drains halved, trainer drain 0.4 →
+ * 0.25 of the hit, cooldown 9 → 12 s.
+ */
+export const WHIRLPOOL = {
+  TURNS: [2, 4] as const, TURN_SECONDS: 0.9, ORBIT_R_MULT: 0.35, LIFT: 0.6,
+  /** Each spin drains this share of the hit from a whirled Pokémon. */
+  SPIN_DRAIN_MULT: 0.5,
+  /** The trainer's per-spin drain is this share of the hit: at the full hit a five-spin funnel killed from full HP on its own. */
+  PLAYER_DRAIN_MULT: 0.25,
+};
+
+/**
+ * Dive (USER RULING 2026-12-02, designed from the Unite reference: two swirling blue pools, one where the user vanishes and
+ * one it bursts out of): the caster plunges into a pool that opens under it (DOWN s, fading as it sinks), travels unseen and
+ * untouchable — no ball, move or laser reaches it, predators lose it — straight at its target at SPEED m/s (never longer than
+ * UNDER_MAX s), then a second pool opens beneath the target and the caster erupts through it over UP s, striking as it
+ * breaks out. The trainer can be dived too: the burst from below lifts them PLAYER_LIFT m/s. A target that is gone or
+ * unreachable by the time the dive arrives makes the caster surface where it is, empty-handed.
+ */
+export const DIVE = {
+  DOWN: 0.3, SPEED: 22, UNDER_MAX: 0.9, UP: 0.35,
+  /** The exit pool opens this far (× caster size) under the target; the caster climbs from there to just above it. */
+  DEPTH: 1.1,
+  PLAYER_LIFT: 5,
+};
+
+/**
+ * Origin Pulse (USER RULING 2026-12-03, Kyogre's signature, built from the games' look: a barrage of huge glowing
+ * water orbs): over the move's chargeTime ORBS spheres of ORB_MULT × size radius wink into being one after another
+ * in a crescent of CRESCENT_R_MULT × size bowed toward the target (ARC radians wide), then fire down one line —
+ * the lead orb is the hit, and every orb behind it leaves its slot once the lead has pulled GAP metres ahead,
+ * fanning SPREAD metres to either side. When the lead lands, the rest arrive on its heels and each bursts on the
+ * target in turn: one hit of damage, ORBS splashes of light. Drawn by MoveFx (style 'barrage', shader originOrb).
+ */
+export const ORIGIN_PULSE = {
+  ORBS: 7, GAP: 3.2, SPREAD: 1.0, ORB_MULT: 0.19, CRESCENT_R_MULT: 0.5, ARC: 2.4,
+  /** Each orb's burst on the target lasts this long. */
+  BURST: 0.42,
+};
+
+/**
+ * Water Spout (USER RULING 2026-12-03, Wailord's signature, built from canon: the games' animation and the Hoenn-era anime
+ * show a towering geyser erupting from Wailord's back and coming down on the foe; its Pokédex entries have it breathing
+ * through nostrils it raises above the sea; and the move's own rule is that its power follows the user's HP — 150 at full,
+ * fading as it is worn down). On release a column erupts from the blowhole (BACK_MULT × size above the body) and climbs to
+ * the surface at RISE_SPEED m/s (RISE seconds, clamped), breaks the swell into spreading rings over the target, and comes
+ * back down as a cone of rain at FALL_SPEED m/s (FALL seconds, clamped) centred on the target's LIVE position — the strike
+ * lands when the rain does, wherever the target swam to. The column holds through the fall and collapses over LINGER s.
+ * The column's width and the rain's density follow the same HP share as the damage.
+ */
+export const WATER_SPOUT = {
+  BACK_MULT: 0.32, RISE_SPEED: 40, RISE: [0.25, 0.5] as const, FALL_SPEED: 30, FALL: [0.3, 0.6] as const, LINGER: 0.45,
+  /** Rain cone radius on the target: this × the target's size, plus a metre. */
+  RAIN_R_MULT: 0.9,
+};
+
+/** Wave Crash — Dondozo's signature (Basculegion carries it too), built from canon: Scarlet/Violet's move text has the
+ *  user shroud itself in water and slam into the target with its whole body, taking heavy recoil (a third of the
+ *  damage dealt — `MoveConfig.recoil`), and Dondozo's Pokédex has it fight under Tatsugiri's command (the Commander
+ *  ability: its stats rise while Tatsugiri sits in its mouth). SURGE: the whole-body lunge at release (m/s, capped).
+ *  CREST_FOR: how long the breaking wave the body drives ahead of itself lives; the hit lands HIT_AT of the way through
+ *  it, when the wave reaches the target (the body is committed from the release, like a wing dive past its limit).
+ *  CREST_W_MULT / CREST_H_MULT: the wave wall's width and height × the caster's drawn size. SAND_REACH: within this
+ *  of the floor the ram churns up sand. COMMANDED_MULT: the Attack multiplier on Wave Crash while Dondozo's Tatsugiri
+ *  shelters in its mouth. RECOIL_FLOOR_HP: recoil never takes the user below this — no self-KO.
+ *  LEGION: Basculegion's own look of the same move — the UPSTREAM SURGE (Wave Crash debuted in Legends: Arceus as its
+ *  move; its Pokédex clads it in the souls of comrades that fell on the journey upstream, and a Basculin only becomes
+ *  one after surviving heavy recoil, so the recoil this move costs IS the journey). W_MULT / H_MULT: a narrow, tall
+ *  bow wave instead of Dondozo's wide wall; WAKE_ANGLE: the V-wake's half-angle (rad); AFTERIMAGES: the soul
+ *  after-images trailing the run; SOUL_COLOR: the wisps' violet (the water itself stays light blue). */
+export const WAVE_CRASH = {
+  SURGE: 18, CREST_FOR: 0.5, HIT_AT: 0.7, CREST_W_MULT: 2.2, CREST_H_MULT: 1.1, SAND_REACH: 3, COMMANDED_MULT: 1.5, RECOIL_FLOOR_HP: 1,
+  LEGION: { W_MULT: 0.9, H_MULT: 1.6, WAKE_ANGLE: 0.6, AFTERIMAGES: 4, SOUL_COLOR: '#b8a8ff' },
 };
 
 /** Swagger: every boss moves this much faster while the fight is on — brawl, saddle ride and charge lunge

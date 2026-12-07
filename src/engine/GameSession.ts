@@ -10,7 +10,7 @@ import { BallSystem } from './sim/balls';
 import { computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { pickBall } from './sim/autoBall';
 import { createTutorial, advanceTutorial, type TutorialState, type TutorialObs } from './sim/tutorial';
-import { buildDemoPath, demoPose, buildArcLUT, arcT, type DemoPath } from './sim/demoPath';
+import { buildDemoPath, demoPose, buildArcLUT, arcT, buildHeroShot, heroPose, mixPose, type DemoPath, type HeroShot } from './sim/demoPath';
 import { DEMO, DEMO_LEVEL } from '@/data/demo';
 import { TUTORIAL, TUTORIAL_STEPS, tutorialText } from '@/data/tutorial';
 import { SkyLife, type SkyBird } from './sky/SkyLife';
@@ -23,24 +23,24 @@ import { BERRIES, BERRY_KEYS, berrySetKindFor, type BerryId } from '@/data/berri
 import { ChestSystem } from './sim/chest';
 import { CHEST, CHEST_ICONS, LOOT, LOOT_KEYS, LOOT_ORDER, laserFraction, restockFor, type LootId } from '@/data/chest';
 import { maxHpOf, combatStatsOf, preloadSpeciesData } from '@/pokeapi/client';
-import { preloadSprites, disposeSheetsExcept, loadSpriteSheet, sheetKey, type SpriteSheet } from '@/render/pokemon/sprites';
-import { useStore, type Toast } from '@/state/store';
+import { preloadSprites, disposeSheetsExcept, loadSpriteSheet, releaseSheet, sheetKey, type SpriteSheet } from '@/render/pokemon/sprites';
+import { useStore, type Toast, type RunResult } from '@/state/store';
 import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
 import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { lightingAt, type LightingState } from './world/lighting';
 import { zoneAt, ZONES } from './world/zones';
-import type { Entity } from './ai/types';
+import { isDiving, type Entity } from './ai/types';
 import { len3 } from './ai/steering';
-import type { CurrentRun } from '@/persistence';
+import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persistence';
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
-import { SKY, SKY_SPECIES_IDS } from '@/data/sky';
+import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 
 /** Exit pointer lock if held (desktop). Safe to call anywhere. */
 function releasePointer() {
@@ -90,6 +90,8 @@ export class GameSession {
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
+  private demoHero: HeroShot | null = null;
+  private demoClock = 0; // seconds since the demo began: the opening shot runs first, then the lap
   private demoLoopS: number = DEMO.MIN_LOOP_S;
   /** First-run tutorial (level 1, until settings.tutorialDone). Null once finished/skipped. */
   private tutorial: TutorialState | null = null;
@@ -105,6 +107,10 @@ export class GameSession {
   lighting: LightingState = lightingAt(0.4);
   elapsed = 0;
   ballsUsed = 0;
+  /** This dive's leaderboard tallies (catches, ball catches, lifelines lost, treasures): saved with the run, reported at its end. */
+  run: RunCounters = emptyRunCounters();
+  /** The trainer caught in a Whirlpool (WHIRLPOOL): seconds left, the spell, its spins, the next drain, the drain, and who. */
+  playerTrap: { t: number; dur: number; turns: number; next: number; dmg: number; by: string } | null = null;
   lureCooldown = 0;
   playerHp: number = COMBAT.PLAYER_MAX_HP;
   /** This heart's berries: floor drops, the bag, held berries and running effects (see sim/berries.ts). */
@@ -136,6 +142,13 @@ export class GameSession {
   bossIds: number[] = [];
   /** Camera shake seconds remaining (Kyogre arrival). */
   shakeT = 0;
+  /** Kyogre's Primal Reversion (PRIMAL): the dive's roll, forced for E2E / tuning (`pw.forcePrimal = true`). */
+  forcePrimal: boolean | undefined = undefined;
+  /** Reversion visuals for the renderer: a drained wild's life streaming into Kyogre (stream, from x/y/z to the boss
+   *  `toId`) and the burst of the true form (burst, at the boss). */
+  primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
+  /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
+  get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
@@ -144,6 +157,8 @@ export class GameSession {
 
   /** Collection/party token for an entity (shiny variants tracked separately). */
   private tok(e: Entity): string { return makeToken(e.species.id, e.isShiny); }
+  /** What the HUD calls a boss: its token's label, "Primal " in front once Kyogre has taken its true form. */
+  private bossLabel(e: Entity): string { return (e.primal?.state === 'primal' ? 'Primal ' : '') + tokenLabel(this.tok(e)); }
 
   private statsOf(speciesId: string) {
     let st = this.battleStats.get(speciesId);
@@ -210,24 +225,28 @@ export class GameSession {
     this.seed = seed ?? randomSeed();
     this.prepareProgress = 0;
     this.gen = generateEcosystem(this.level, this.seed);
-    // Preload everything this level can show — including boss species, which spawn later via spawnBoss
+    // Species data (HP, stats) for everything this level can show — including the bosses, which spawn later via spawnBoss
     const ids = Array.from(new Set([
       ...this.gen.spawns.map((s) => s.speciesId),
       ...(this.level.bossPhases ?? []).flatMap((ph) => ph.bosses),
       ...SKY_SPECIES_IDS, // the world above the waves is part of every level
     ]));
+    // Sprite sheets only for what the reef shows from the start. The bosses (5–9 MB each) load when their wave
+    // rises and the sky legendaries when one is on its way (ensureSheets) — holding every late arrival from
+    // the first second was a third of the sprite memory of a dive.
+    const spriteIds = Array.from(new Set([...this.gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS]));
     // Release the previous dive's sheets (and any party/shiny variants) before decoding new ones —
     // otherwise the sprite cache grows across levels until it holds the entire roster.
-    const keep = new Set<string>(ids);
+    const keep = new Set<string>(spriteIds);
     for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
     disposeSheetsExcept(keep);
     for (const k of [...this.sheets.keys()]) if (!keep.has(k)) this.sheets.delete(k);
     // Also preload the full roster's HP quietly (cheap, cached) so reinforcements/respawns are instant
     let hpDone = 0, spDone = 0;
-    const prog = () => { this.prepareProgress = (hpDone / ids.length) * 0.3 + (spDone / ids.length) * 0.7; this.emit(); };
+    const prog = () => { this.prepareProgress = (hpDone / ids.length) * 0.3 + (spDone / spriteIds.length) * 0.7; this.emit(); };
     await Promise.all([
       preloadSpeciesData(ids, (d) => { hpDone = d; prog(); }),
-      preloadSprites(ids, (d) => { spDone = d; prog(); }).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
+      preloadSprites(spriteIds, (d) => { spDone = d; prog(); }).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
     ]);
     // the Lapras ferry sails AWAY from the trainer, so it needs its back sheet like a companion does
     if (ids.includes('lapras') && !this.sheets.has(sheetKey('lapras', 'back'))) loadSpriteSheet('lapras', 'back').then((sh) => this.sheets.set(sheetKey('lapras', 'back'), sh));
@@ -238,6 +257,9 @@ export class GameSession {
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.playerTrap = null;
+    this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
+    this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
     this.chest = new ChestSystem(this.gen.chest ? { x: this.gen.chest.x, y: this.gen.chest.y, z: this.gen.chest.z } : null, new RNG(randomSeed()));
     this.chestHudKey = ''; this.chestToastT = 0; this.chestSwarmToastT = 0;
     if (this.chest.present) { this.chest.setLoot(useStore.getState().save.loot); this.lootKey = JSON.stringify(this.chest.lootSnapshot()); } // the bag is the save's: it outlives hearts, resumes and dives
@@ -259,6 +281,12 @@ export class GameSession {
     this.timeOfDay = this.level.timeOfDay;
     this.lighting = lightingAt(this.timeOfDay, this.lighting);
     this.elapsed = 0; this.ballsUsed = 0; this.lureCooldown = 0; this.completeTimer = -1; this.hintStep = 0; this.hintTimer = 0;
+    this.run = emptyRunCounters();
+    if (resume && resume.seed === this.seed) {
+      // the dive clock and tallies carry on: a resumed clear is still one dive for the records
+      this.elapsed = Math.max(0, resume.elapsed ?? 0);
+      if (resume.run) { this.run = { ...resume.run }; this.ballsUsed = resume.run.balls; }
+    }
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
     this.bossWave = this.level.bossPhases?.length ? 0 : -1; this.bossPhaseActive = false; this.bossIds = []; this.shakeT = 0; this.autoSend = [];
     this.bossEncounter = 'none'; this.pendingWaveConfig = null; this.eco.bossesActive = true;
@@ -329,6 +357,34 @@ export class GameSession {
     this.eco.update(0.016, this.eco.player, 0); // flush removals
   }
 
+  /** A Whirlpool closed on the trainer: TURNS spins of camera, no swimming, a drain on every spin (WHIRLPOOL). */
+  private trapPlayer(casterId: number, dmg: number) {
+    if (this.phase !== 'playing' || this.recoveringT > 0 || this.calmT > 0 || !this.eco) return;
+    const W = WHIRLPOOL;
+    const turns = W.TURNS[0] + Math.floor(Math.random() * (W.TURNS[1] - W.TURNS[0] + 1));
+    const dur = turns * W.TURN_SECONDS;
+    const byE = this.eco.byId.get(casterId); const by = byE?.species;
+    this.playerTrap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: Math.max(1, Math.round(dmg * W.PLAYER_DRAIN_MULT)), by: byE ? this.bossLabel(byE) : 'the reef' };
+    this.clearSlingAim();
+    if (this.ride) this.dismount(true);
+    const p = this.player; const [fx, fy, fz] = p.forward();
+    this.pushNumber('WHIRLED', '#9fe8ff', p.x + fx * 2, p.y + fy * 2, p.z + fz * 2, true);
+    Audio.bubble(4);
+    this.toast('hunt', { kind: 'warn', title: 'Caught in a whirlpool!', body: `${by?.name ?? 'Something'} has you spinning — ${turns} turns, then it lets go.`, speciesId: by?.id, ttl: 3 });
+  }
+
+  /** A Dive (DIVE) burst out beneath the trainer: the hit already landed — the surge from below lifts them and rocks the view. */
+  private divePlayer(casterId: number) {
+    if (this.phase !== 'playing' || this.recoveringT > 0 || !this.eco) return;
+    const by = this.eco.byId.get(casterId)?.species;
+    this.player.vy += DIVE.PLAYER_LIFT;
+    this.shakeT = Math.max(this.shakeT, 0.45);
+    const p = this.player;
+    this.pushFx('splash', p.x, p.y - 1.2, p.z, 2.2, '#bfefff');
+    Audio.dig(true);
+    this.toast('hunt', { kind: 'warn', title: 'Hit from below!', body: `${by?.name ?? 'Something'} dived under you and burst up through the water.`, speciesId: by?.id, ttl: 3 });
+  }
+
   summaryLines(): string[] {
     const s = this.gen?.summary; if (!s) return [];
     return [
@@ -348,6 +404,12 @@ export class GameSession {
     Audio.init(); Audio.startAmbience();
     this.persistRun();
     this.emit();
+  }
+  /** Only campaign dives feed the leaderboard — never the menu demo or the dev arena. */
+  private get recordsStats() { return !this.demo && !this.arena && this.level.id <= 4; }
+  /** The dive as the leaderboard sees it. */
+  private runResult(cleared: boolean): RunResult {
+    return { levelId: this.level.id, cleared, ...this.run, balls: this.ballsUsed };
   }
   pause() { if (this.phase === 'playing') { this.phase = 'paused'; this.clearSlingAim(); Audio.setMusicPaused(true); useStore.getState().setPaused(true); this.emit(); } }
   resume() { if (this.phase === 'paused') { this.phase = 'playing'; Audio.setMusicPaused(false); useStore.getState().setPaused(false); this.emit(); } }
@@ -417,13 +479,14 @@ export class GameSession {
       this.seed = randomSeed();
       const gen = generateEcosystem(this.level, this.seed);
       const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS]));
-      const keep = new Set<string>(ids);
+      const spriteIds = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS])); // a legendary's sheet loads if one crosses
+      const keep = new Set<string>(spriteIds);
       for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
       disposeSheetsExcept(keep);
       for (const k of [...this.sheets.keys()]) if (!keep.has(k)) this.sheets.delete(k);
       await Promise.all([
         preloadSpeciesData(ids),
-        preloadSprites(ids).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
+        preloadSprites(spriteIds).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
       ]);
       if (!this.demo) return; // the player headed into a real dive while we loaded
       this.gen = gen;
@@ -441,7 +504,9 @@ export class GameSession {
       const lapLen = this.demoLUT[this.demoLUT.length - 1];
       this.demoLoopS = Math.max(DEMO.MIN_LOOP_S, Math.min(DEMO.MAX_LOOP_S, lapLen / DEMO.CRUISE));
       this.demoT = 0;
-      const pose = demoPose(this.demoPath, 0);
+      this.demoHero = buildHeroShot(gen);
+      this.demoClock = 0;
+      const pose = heroPose(this.demoHero, 0);
       this.player.reset(pose.x, pose.y, pose.z, pose.yaw);
       this.shakeT = 0;
       useStore.getState().setDemoLive(true);
@@ -579,7 +644,7 @@ export class GameSession {
   endDemo() {
     if (!this.demo) return;
     this.demo = false;
-    this.demoPath = null; this.demoLUT = null;
+    this.demoPath = null; this.demoLUT = null; this.demoHero = null;
     this.eco = null; this.sky = null; this.gen = null;
     useStore.getState().setDemoLive(false);
   }
@@ -588,12 +653,22 @@ export class GameSession {
     const eco = this.eco;
     if (!eco || !this.demoPath || !this.demoLUT) return;
     dt = Math.min(dt, 0.05);
-    this.demoT = (this.demoT + dt) % this.demoLoopS;
+    this.demoClock += dt;
     this.timeOfDay = (this.timeOfDay + (dt * DEMO.DAY_DRIFT) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
-    const pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
+    // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
+    let pose: { x: number; y: number; z: number; yaw: number; pitch: number };
+    if (this.demoHero && this.demoClock < DEMO.HERO_S) {
+      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S);
+      const bl = (this.demoClock - (DEMO.HERO_S - DEMO.HERO_BLEND_S)) / DEMO.HERO_BLEND_S;
+      if (bl > 0) { const lp = { ...demoPose(this.demoPath, arcT(this.demoLUT, 0)) }; pose = mixPose(pose, lp, bl * bl * (3 - 2 * bl)); }
+      this.demoT = 0;
+    } else {
+      this.demoT = (this.demoT + dt) % this.demoLoopS;
+      pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
+    }
     p.x = pose.x; p.y = pose.y; p.z = pose.z; p.yaw = pose.yaw; p.pitch = pose.pitch;
     p.vx = (p.x - px) / dt; p.vy = (p.y - py) / dt; p.vz = (p.z - pz) / dt;
     p.speed = Math.hypot(p.vx, p.vy, p.vz);
@@ -610,8 +685,29 @@ export class GameSession {
     }
     eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, lureActive: false }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    this.ensureSheets(dt);
     // a display, not a play session: drain and discard everything
     eco.drainEvents(); this.sky?.drainEvents(); this.balls.drainEvents();
+  }
+
+  private sheetTick = 0;
+  /**
+   * Once a second: every Pokémon alive in the reef or the sky has its sheet loading or loaded. Sheets are
+   * loaded on demand now — bosses when their wave rises, legendaries when one crosses, species a resume
+   * brought back — so this is what keeps a late arrival from swimming invisible (the renderer skips a
+   * species whose sheet is missing; `loadSpriteSheet` is a cache hit once a load is under way).
+   */
+  private ensureSheets(dt: number) {
+    this.sheetTick -= dt;
+    if (this.sheetTick > 0) return;
+    this.sheetTick = 1;
+    const want = (id: string, variant: 'front' | 'shiny') => {
+      const key = sheetKey(id, variant);
+      if (this.sheets.has(key) || !SPECIES[id]) return;
+      loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
+    };
+    if (this.eco) for (const e of this.eco.alive) { want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny'); }
+    if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
   }
 
   /** Fire whatever is in hand along `dir`: Poké Balls by hand (at `power`), the chest's Ball Launcher, or the Catch Laser. */
@@ -684,9 +780,9 @@ export class GameSession {
     const L = CHEST.LASER;
     let hit: Entity | null = null, hitT: number = L.RANGE;
     for (const e of eco.alive) {
-      if (e.isBoss || e.role === 'partner') continue;
+      if (e.isBoss || e.role === 'partner') continue; // the laser never catches a boss
       const st = e.state;
-      if (st === 'ko' || st === 'caught' || st === 'captureAttempt' || st === 'removed' || st === 'ferryRise' || st === 'ferry' || st === 'ferryVoyage' || st === 'ferryDisembark' || st === 'burrow' || st === 'ambush') continue;
+      if (st === 'ko' || st === 'caught' || st === 'captureAttempt' || st === 'removed' || st === 'ferryRise' || st === 'ferry' || st === 'ferryVoyage' || st === 'ferryDisembark' || st === 'burrow' || st === 'ambush' || isDiving(e)) continue;
       const ex = e.x - ox, ey = e.y - oy, ez = e.z - oz;
       const t = ex * dx + ey * dy + ez * dz;
       if (t <= 0 || t > hitT) continue;
@@ -774,6 +870,7 @@ export class GameSession {
         case 'open': break;
         case 'looted':
           Audio.lootPickup();
+          this.run.treasures += ev.loot.length;
           for (const id of ev.loot) this.toast('chest', { kind: 'catch', title: `${LOOT[id].name} acquired`, body: `${how(id)} · ${LOOT[id].blurb}`, icon: LOOT[id].icon, ttl: 7 });
           break;
         case 'equip':
@@ -812,6 +909,7 @@ export class GameSession {
           break;
         case 'dropPickup':
           Audio.lootPickup();
+          this.run.treasures++;
           this.pushFx('lure', ev.x, ev.y + 0.3, ev.z, 0.9, LOOT[ev.id].color);
           this.toast('chest', { kind: 'catch', title: `${LOOT[ev.id].name} acquired`, body: `${how(ev.id)} · ${LOOT[ev.id].blurb}`, icon: LOOT[ev.id].icon, ttl: 7 });
           this.persistRun();
@@ -872,6 +970,7 @@ export class GameSession {
     if (this.ride) this.dismount(true); // knocked off the bird
     // a lifeline is spent; the fourth fall wipes the level — the trainer starts it from scratch
     this.lives = Math.max(0, this.lives - 1);
+    this.run.livesLost++;
     const store0 = useStore.getState();
     store0.setHud({ lives: this.lives });
     if (this.lives <= 0) {
@@ -1085,13 +1184,14 @@ export class GameSession {
       this.bossEncounter = 'none';
       this.bossIds = [];
       eco.bossCurrent = 0;
+      eco.primordialSea = false; eco.vortices.length = 0; // the Primordial Sea lifts with its Kyogre
       this.bossWave++;
       Audio.stopBossMusic(2);
       useStore.getState().setHud({ bossBar: null });
     } else {
       // strongest living boss on the bar
       let bar: { name: string; hp: number; maxHp: number } | null = null;
-      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: tokenLabel(this.tok(e)), hp: Math.round(e.hp), maxHp: e.maxHp }; }
+      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp }; }
       useStore.getState().setHud({ bossBar: bar });
     }
   }
@@ -1110,7 +1210,10 @@ export class GameSession {
     this.bossIds = wave.bosses.map((b, i) => {
       const shiny = !!wave.shiny || partyHasBoss || partyFullShiny || Math.random() < 0.2;
       if (shiny) loadSpriteSheet(b, 'shiny').then((sh) => { this.sheets.set(sheetKey(b, 'shiny'), sh); });
-      return eco.spawnBoss(b, site.cx + (i - (wave.bosses.length - 1) / 2) * 6, site.cz + (i % 2) * 4, shiny).id;
+      // Kyogre's Primal Reversion (PRIMAL): half of all dives — rolled here like shiny, the primal sheet loaded only then
+      const primal = b === 'kyogre' && (this.forcePrimal ?? Math.random() < PRIMAL.CHANCE);
+      if (primal) { const v = shiny ? 'primalshiny' : 'primal'; if (!this.sheets.has(sheetKey(b, v))) loadSpriteSheet(b, v).then((sh) => { this.sheets.set(sheetKey(b, v), sh); }); }
+      return eco.spawnBoss(b, site.cx + (i - (wave.bosses.length - 1) / 2) * 6, site.cz + (i % 2) * 4, shiny, { primal }).id;
     });
     // Commander duos fight as one: later bosses stay glued to the first (Tatsugiri rides Dondozo)
     for (let i = 1; i < this.bossIds.length; i++) { const e = eco.byId.get(this.bossIds[i]); if (e) e.pairBossId = this.bossIds[0]; }
@@ -1154,7 +1257,9 @@ export class GameSession {
   }
 
   private triggerDefeat(cause: 'party' | 'lives' = 'party') {
+    if (this.phase === 'defeated') return;
     this.defeatCause = cause;
+    if (this.recordsStats) useStore.getState().recordRunResult(this.runResult(false)); // a wipe still counts its haul and ball catches
     this.dismount(true);
     this.phase = 'defeated';
     this.recoveringT = 0; this.calmT = 0;
@@ -1447,6 +1552,7 @@ export class GameSession {
     const eco = this.eco!;
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
+    this.ensureSheets(dt);
     // Player HP: recovery countdown, post-respawn calm, regen
     if (this.recoveringT > 0) {
       this.recoveringT -= dt;
@@ -1465,13 +1571,23 @@ export class GameSession {
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }
     // Basculegion's Upstream Surge: swept back down the lane unless a reef rock stands between you and it
     { const sg = eco.surgePushAt(this.player.x, this.player.y, this.player.z); this.surgeSwept = !!sg; if (sg) { this.player.vx += sg.dx * LEGION.SURGE_PUSH * dt; this.player.vz += sg.dz * LEGION.SURGE_PUSH * dt; } }
-    this.player.update(dt, inp, eco.obstacles);
+    // Whirlpool on the trainer (WHIRLPOOL): the view turns through the funnel's spins, the swim is lost, each spin drains
+    let swim = inp;
+    if (this.playerTrap) {
+      const tr = this.playerTrap;
+      tr.t -= dt; tr.next -= dt;
+      this.player.yaw += ((Math.PI * 2 * tr.turns) / tr.dur) * dt;
+      swim = { ...inp, forward: 0, strafe: 0, up: 0, lookDX: 0, lookDY: 0 };
+      if (tr.next <= 0 && tr.t > 0) { tr.next += WHIRLPOOL.TURN_SECONDS; this.applyPlayerDamage(tr.dmg, { name: tr.by, sky: false }); }
+      if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
+    }
+    this.player.update(dt, swim, eco.obstacles);
     this.input.lookDX = 0; this.input.lookDY = 0;
     // Simulation
     const p = this.player;
     eco.playerYaw = p.yaw;
     eco.wildSpeedMul = this.berries.wildSpeedMul; // Nanab Berry
-    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena, lureActive: eco.lureRemaining > 0 }, this.lighting.nightness);
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, huntable: this.phase === 'playing' && this.recoveringT <= 0 && this.calmT <= 0 && !this.arena, lureActive: eco.lureRemaining > 0, trapped: !!this.playerTrap }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
     if (this.sky) {
       if (!this.skyCombat || this.skyCombat.sky !== this.sky) this.bindSkyCombat(eco, this.sky);
@@ -1488,6 +1604,7 @@ export class GameSession {
     // camera shake always decays (rampages shake on any level, not just boss waves)
     // and is hard-capped so no event can ever leave the camera trembling for long
     if (this.shakeT > 0) this.shakeT = Math.min(5, this.shakeT) - dt;
+    for (let i = this.primalFx.length - 1; i >= 0; i--) { const f = this.primalFx[i]; f.t += dt; if (f.t >= f.dur) this.primalFx.splice(i, 1); }
     if (this.lureCooldown > 0) this.lureCooldown = Math.max(0, this.lureCooldown - dt);
     if (this.swapCooldownT > 0) this.swapCooldownT -= dt;
     if (this.bossWave >= 0 || this.bossPhaseActive) this.updateBossPhase(dt);
@@ -1679,12 +1796,14 @@ export class GameSession {
         }
         case 'cast': {
           const e = eco.byId.get(ev.casterId) ?? this.skyCombat?.shimById.get(ev.casterId);
-          if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId);
+          if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId, e?.species.id);
           break;
         }
         case 'moveHit': {
           const t = eco.byId.get(ev.targetId);
           if (t) this.pushFx('hit', t.x, t.y, t.z, t.species.size, getMove(ev.moveId).color);
+          if (t && ev.moveId === 'whirlpool') this.pushFx('splash', t.x, t.y + t.species.size * 0.3, t.z, t.species.size * 0.9, '#bfefff'); // every spin throws spray
+          if (t && ev.moveId === 'dive') { this.pushFx('splash', t.x, t.y - t.species.size * 0.3, t.z, t.species.size * 1.3, '#bfefff'); if (near(t, 45)) Audio.dig(true); } // the burst from below
           if (near(t, 45)) Audio.moveHit();
           const caster = eco.byId.get(ev.casterId);
           if (caster) {
@@ -1707,7 +1826,7 @@ export class GameSession {
         case 'effect': {
           const t = eco.byId.get(ev.targetId);
           if (!t) break;
-          const label = ev.effect === 'defDrop' ? 'DEF↓' : ev.effect === 'atkDrop' ? 'ATK↓' : ev.effect === 'defUp' ? 'DEF↑' : ev.effect === 'speedUp' ? 'SPD↑' : ev.effect === 'conceal' ? 'POOF' : ev.effect === 'freeze' ? 'FROZEN' : ev.effect === 'push' ? 'BLOWN' : ev.effect.toUpperCase();
+          const label = ev.effect === 'defDrop' ? 'DEF↓' : ev.effect === 'atkDrop' ? 'ATK↓' : ev.effect === 'defUp' ? 'DEF↑' : ev.effect === 'speedUp' ? 'SPD↑' : ev.effect === 'conceal' ? 'POOF' : ev.effect === 'freeze' ? 'FROZEN' : ev.effect === 'push' ? 'BLOWN' : ev.effect === 'trap' ? 'WHIRLED' : ev.effect.toUpperCase();
           this.pushNumber(label, ev.effect === 'defUp' || ev.effect === 'speedUp' ? '#7ff0c9' : '#ffd166', t.x, t.y + t.species.size * 0.6, t.z, false);
           if (ev.effect === 'freeze' && near(t, 45)) Audio.freezeCrack();
           break;
@@ -1953,6 +2072,31 @@ export class GameSession {
           if (near(e, 80) && this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'event', title: 'Dondozo snaps at empty water', body: "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: 'dondozo', ttl: 5 }); }
           break;
         }
+        // ---- Kyogre's Primal Reversion (PRIMAL)
+        case 'bossPrimal': {
+          const e = eco.byId.get(ev.entityId);
+          if (!e) break;
+          const top = e.y + e.species.size * e.scaleMul * 0.6;
+          if (ev.phase === 'begin') {
+            this.shakeT = Math.max(this.shakeT, PRIMAL.SHAKE);
+            Audio.primalReversion();
+            Audio.playCry(e.species.dexId, 1, 0, 0.8); // a deeper roar
+            this.pushNumber('PRIMAL', '#67e8f9', e.x, top, e.z, true);
+            this.pushNumber('REVERSION', '#67e8f9', e.x, top - 1.2, e.z, true);
+          } else if (ev.phase === 'drain') {
+            this.primalFx.push({ kind: 'stream', x: ev.x ?? e.x, y: ev.y ?? e.y, z: ev.z ?? e.z, toId: e.id, t: 0, dur: 0.7 });
+            if (ev.x !== undefined) this.pushNumber('DRAINED', '#9fe8ff', ev.x, (ev.y ?? 0) + 0.8, ev.z ?? 0, false);
+            if (near(e, 70)) Audio.bubble(2);
+          } else {
+            this.primalFx.push({ kind: 'burst', x: e.x, y: e.y, z: e.z, toId: e.id, t: 0, dur: 1.2 });
+            Audio.playCry(e.species.dexId, 1, 0.1, 0.75);
+            Audio.bubble(4);
+            this.pushNumber('PRIMORDIAL', '#67e8f9', e.x, top + 1.0, e.z, true);
+            this.pushNumber('SEA', '#67e8f9', e.x, top - 0.4, e.z, true);
+            this.shakeT = Math.max(this.shakeT, 1.5);
+          }
+          break;
+        }
         case 'bossDefeated': {
           const sp = getSpecies(ev.speciesId);
           const token = makeToken(sp.id, ev.shiny);
@@ -1963,10 +2107,12 @@ export class GameSession {
           }
           // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry)
           store.recordCatch(token, this.level.id);
+          this.run.catches++;
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();
           Audio.playCry(sp.dexId, 0.25, 0.4); // a last, low cry as it sinks
-          store.pushToast({ channel: 'ko', kind: 'catch', title: `${tokenLabel(token)} defeated — added to your collection!`, body: ev.shiny ? 'A SHINY trophy — its full power now fights for you.' : 'Wear it proudly: defeated bosses can join your party in future dives.', speciesId: sp.id, shiny: ev.shiny, missionTarget: true, ttl: 6 });
+          const primal = eco.byId.get(ev.entityId)?.primal?.state === 'primal';
+          store.pushToast({ channel: 'ko', kind: 'catch', title: `${primal ? 'Primal ' : ''}${tokenLabel(token)} defeated — added to your collection!`, body: ev.shiny ? 'A SHINY trophy — its full power now fights for you.' : 'Wear it proudly: defeated bosses can join your party in future dives.', speciesId: sp.id, shiny: ev.shiny, missionTarget: true, ttl: 6 });
           this.pushFx('catch', eco.byId.get(ev.entityId)?.x ?? 0, eco.byId.get(ev.entityId)?.y ?? 0, eco.byId.get(ev.entityId)?.z ?? 0, sp.size);
           if (this.mission?.complete && this.phase === 'playing') { this.phase = 'completing'; this.completeTimer = 2.2; }
           // the commander falls first: Dondozo is lost without it (COMBAT.COMMANDER — slow, dumb, aimless)
@@ -2035,6 +2181,7 @@ export class GameSession {
     Audio.playCry(sp.dexId, 0.5, 0.25);
     this.pushFx('catch', at.x, at.y, at.z, sp.size);
     store.recordCatch(makeToken(sp.id, shiny), this.level.id); // a shiny is its own collection entry, like a shiny boss
+    this.run.catches++; if (!byCompanion) this.run.ballCatches++;
     store.setLastCatch({ speciesId: sp.id, missionTarget: false, objectiveLabel: undefined });
     const legendary = sp.rarity === 'legendary';
     store.pushToast({
@@ -2223,7 +2370,12 @@ export class GameSession {
           store.pushToast({ kind: 'event', title: `A wild ${sp.name} crosses the sky!`, body: "Surface and look up — it won't stay long…", speciesId: sp.id, ttl: 6 });
           break;
         }
-        case 'legendaryVanish': break;
+        case 'legendaryVanish': {
+          // its sheet (5–10 MB) goes with it — unless it is also a mount or a party member of yours
+          const id = ev.speciesId;
+          if (this.ride !== id && !this.party.some((t) => baseSpeciesId(t) === id)) { releaseSheet(id); this.sheets.delete(id); }
+          break;
+        }
         case 'dive': {
           // a sea bird crashes through the surface after prey — splash, panic in the shallows,
           // and sometimes it actually comes up with breakfast
@@ -2288,6 +2440,7 @@ export class GameSession {
     this.pushFx('catch', e.x, e.y, e.z, e.species.size);
     const token = this.tok(e); // a shiny is its own trophy and its own party pick — never folded into the plain form
     store.recordCatch(token, this.level.id);
+    this.run.catches++; if (!byCompanion && !byLaser) this.run.ballCatches++;
     let missionTarget = false, label: string | undefined;
     if (this.mission) {
       const out = applyCatch(this.mission, e);
@@ -2318,6 +2471,7 @@ export class GameSession {
       ? this.party.map((t) => ({ speciesId: t, ...( this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }))
       : undefined;
     store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
+    if (this.recordsStats) store.recordRunResult(this.runResult(true)); // the leaderboard records, before completeLevel clears the run
     store.completeLevel(this.level.id, Math.round(this.elapsed));
     store.setScreen('complete');
     this.emit();
@@ -2330,6 +2484,7 @@ export class GameSession {
     if (!this.mission || this.phase === 'complete' || this.phase === 'idle' || this.phase === 'preparing') return;
     useStore.getState().setCurrentRun({
       levelId: this.level.id, seed: this.seed, startedAt: Date.now() - this.elapsed * 1000,
+      elapsed: this.elapsed, run: { ...this.run, balls: this.ballsUsed },
       objectives: this.mission.objectives.map((o) => ({ id: o.id, caught: o.caught, guardianCaught: o.guardianCaught })),
       caught: this.mission.caught, total: this.mission.total, lives: this.lives,
       chestLooted: this.chest.state === 'looted',

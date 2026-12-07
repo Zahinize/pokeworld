@@ -13,7 +13,20 @@ export const DEMO = {
   CRUISE: 0.4,         // m/s the camera drifts at — museum-slow, nobody gets seasick
   MIN_LOOP_S: 90,      // one lap never rushes…
   MAX_LOOP_S: 1200,    // …and big reefs may take their time (clamp is a safety net only)
-  TIME_OF_DAY: 0.36,   // late-morning light at boot
+  TIME_OF_DAY: 0.745,  // golden evening at boot: the wordmark reads against a warm, darker sea (landing page, 2026-12-07)
+  /** The opening shot behind the landing page: before the lap begins, the camera glides just above the
+   *  waves for HERO_S seconds, circling the reef's shallowest school (seen through the water below) on
+   *  an arc of HERO_ARC radians while pushing in from HERO_R to HERO_R_END. It faces across the setting
+   *  sun (HERO_AZIMUTH = SUN_AZIMUTH in lighting.ts), which keeps the warm sky behind the wordmark and the
+   *  horizon island on the right, and holds the school left of centre (HERO_OFF radians of yaw) where the
+   *  page's text sits. The last HERO_BLEND_S seconds ease — a dive — into the lap's first pose. */
+  HERO_S: 48,
+  HERO_BLEND_S: 7,
+  HERO_R: 14,
+  HERO_R_END: 12,
+  HERO_ARC: 0.5,
+  HERO_OFF: -0.25,
+  HERO_AZIMUTH: Math.PI * 0.35,
   DAY_DRIFT: 0.25,     // the day advances at quarter speed while the menu idles
   SURFACE_Y: 1.7,      // eye height while gliding along the waves
   /** Menu drama: predators' rest between hunts ticks down this much faster than in a

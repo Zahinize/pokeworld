@@ -7,7 +7,8 @@ import { TrainerSelect } from './ui/screens/TrainerSelect';
 import { AuthScreen } from './ui/screens/AuthScreen';
 import { WorldsScreen } from './ui/screens/WorldsScreen';
 import { LeaderboardScreen } from './ui/screens/LeaderboardScreen';
-import { useAuth, authChoiceMade } from './state/auth';
+import { useAuth } from './state/auth';
+import { nextLevelId } from './state/nextLevel';
 import { startSync } from './net/sync';
 import { StartScreen } from './ui/screens/StartScreen';
 import { installFullscreenHotkey } from './ui/components/FullscreenButton';
@@ -109,10 +110,10 @@ export default function App() {
     setLoadLabel('Fetching Pokémon data…');
     preloadSpeciesData(undefined, (d, t) => setLoadProgress(d / t)).finally(() => {
       const wait = Math.max(0, 900 - (performance.now() - t0));
-      setTimeout(() => { if (done) return; done = true; const s = useStore.getState(); s.setScreen(s.save.trainer ? 'worlds' : 'start'); }, wait);
+      setTimeout(() => { if (done) return; done = true; useStore.getState().setScreen('start'); }, wait);
     });
     // hard cap so a slow network never blocks the menu
-    const cap = setTimeout(() => { if (done) return; done = true; const s = useStore.getState(); s.setScreen(s.save.trainer ? 'worlds' : 'start'); }, 9000);
+    const cap = setTimeout(() => { if (done) return; done = true; useStore.getState().setScreen('start'); }, 9000);
     return () => clearTimeout(cap);
   }, [boot, setIsTouch]);
 
@@ -156,11 +157,11 @@ export default function App() {
   const view = (() => {
     switch (screen) {
       case 'loading': return <LoadingScreen progress={loadProgress} label={loadLabel} />;
-      case 'start': return <StartScreen onStart={() => setScreen(authChoiceMade() ? (save.trainer ? 'worlds' : 'trainer') : 'login')} />;
+      case 'start': return <StartScreen onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
       case 'login': return <AuthScreen onDone={() => setScreen(save.trainer ? 'worlds' : 'trainer')} />;
       case 'worlds': return <WorldsScreen />;
       case 'leaderboard': return <LeaderboardScreen />;
-      case 'trainer': return <TrainerSelect />;
+      case 'trainer': return <TrainerSelect onDone={() => goBrief(nextLevelId(save).id)} />; // a first-timer's pick leads straight into the dive
       case 'menu': return <MainMenu onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
       case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} />;
       case 'collection': return <CollectionScreen />;
