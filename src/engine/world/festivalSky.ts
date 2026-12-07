@@ -45,15 +45,24 @@ export function festivalSnow(t: number, nightness: number, phase: number): numbe
 
 /* ---- blizzards (FESTIVAL.BLIZZARD) ---- */
 
-/** How hard the blizzard blows `t` seconds into a festival dive, 0..1: daytime and evening snow only, in gusts. Pure. */
-export function festivalBlizzard(t: number, snow: number, nightness: number, phase: number): number {
+/** How hard the blizzard blows `t` seconds into a festival dive, 0..1: whenever it snows hard, day or night, in gusts.
+ *  Real dives only — the landing page never calls it. Pure. */
+export function festivalBlizzard(t: number, snow: number, phase: number): number {
   const B = FESTIVAL.BLIZZARD;
   const snowGate = Math.max(0, Math.min(1, (snow - B.SNOW_MIN) / (B.SNOW_FULL - B.SNOW_MIN)));
-  const dayGate = Math.max(0, Math.min(1, (B.NIGHT_MAX - nightness) / 0.25));
-  if (snowGate <= 0 || dayGate <= 0) return 0;
+  if (snowGate <= 0) return 0;
   const g = 0.5 + 0.5 * Math.sin((t * Math.PI * 2) / B.GUST_PERIOD_S + phase * 3.1);
   const k = Math.max(0, Math.min(1, (g - B.THRESHOLD) / B.RAMP));
-  return k * k * (3 - 2 * k) * snowGate * dayGate;
+  return k * k * (3 - 2 * k) * snowGate;
+}
+
+/** Thick ice on the slabs (FESTIVAL.ICE), 0..1, stepped by `dt`: a blizzard lays it down, only sunshine takes it
+ *  away — never the night, never a whiteout — so a night's ice waits for the sun of the same day or the day after. Pure. */
+export function floeIceStep(ice: number, blizzard: number, sunElevation: number, dt: number): number {
+  const I = FESTIVAL.ICE;
+  let next = ice + (blizzard * dt) / I.BUILD_S;
+  if (blizzard < 0.2 && sunElevation > I.MELT_SUN) next -= dt / I.MELT_S;
+  return Math.max(0, Math.min(1, next));
 }
 
 /** Where the blizzard blows FROM-TO, radians in the sim's x/z plane (atan2(z, x)): veers slowly. Pure. */

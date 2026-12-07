@@ -241,22 +241,22 @@ for (const levelId of [1, 2]) {
   const { festivalBlizzard } = await import('@/engine/world/festivalSky');
   const { SkyLife } = await import('@/engine/sky/SkyLife');
   const { lightingAt } = await import('@/engine/world/lighting');
-  const { placeFloes, HAUL_OUT_SPECIES } = await import('@/engine/world/floes');
+  const { placeFloes, floeSolid, floeBottom, HAUL_OUT_SPECIES } = await import('@/engine/world/floes');
   const { floeSitY } = await import('@/engine/ai/floeThink');
   const { FESTIVAL } = await import('@/data/festival');
   const { buildHeroShot } = await import('@/engine/sim/demoPath');
   const { dressDemoCast } = await import('@/engine/sim/demoCast');
   const { DEMO_LEVEL } = await import('@/data/demo');
   const { GAME } = await import('@/data/gameConfig');
-  // the schedule: nothing at night or in light snow, gusts by day in heavy snow
+  // the schedule: nothing in light snow, gusts whenever the snow is heavy — by day at a band's peak, and at night
   let nightMax = 0, dayMax = 0, lightMax = 0, dayOn = 0;
   for (let t = 0; t < 1200; t += 1) {
-    nightMax = Math.max(nightMax, festivalBlizzard(t, 1, 1, 0.7));
-    lightMax = Math.max(lightMax, festivalBlizzard(t, 0.2, 0, 0.7));
-    const d = festivalBlizzard(t, 0.55, 0, 0.7); dayMax = Math.max(dayMax, d); if (d > 0.3) dayOn++; // 0.55 = a daytime band's peak
+    nightMax = Math.max(nightMax, festivalBlizzard(t, 1, 0.7));
+    lightMax = Math.max(lightMax, festivalBlizzard(t, 0.2, 0.7));
+    const d = festivalBlizzard(t, 0.55, 0.7); dayMax = Math.max(dayMax, d); if (d > 0.3) dayOn++; // 0.55 = a daytime band's peak
   }
-  if (nightMax > 0 || lightMax > 0 || dayMax < 0.95 || dayOn / 1200 < 0.1 || dayOn / 1200 > 0.5) fail(`blizzard schedule: night ${nightMax.toFixed(2)}, light snow ${lightMax.toFixed(2)}, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day`);
-  else ok(`blizzard schedule: none at night or in light snow, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day (at a daytime band's own peak)`);
+  if (nightMax < 0.95 || lightMax > 0 || dayMax < 0.95 || dayOn / 1200 < 0.1 || dayOn / 1200 > 0.5) fail(`blizzard schedule: night peak ${nightMax.toFixed(2)}, light snow ${lightMax.toFixed(2)}, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day`);
+  else ok(`blizzard schedule: none in light snow, day peak ${dayMax.toFixed(2)} blowing ${(dayOn / 12).toFixed(0)} % of a snowy day, night peak ${nightMax.toFixed(2)}`);
   // the wind: same seed, same sky, one with a 9 m/s westerly — the flyers end up downwind and lighter, never dead
   const L = lightingAt(0.5);
   const calm = new SkyLife(77), gale = new SkyLife(77);
@@ -289,19 +289,22 @@ for (const levelId of [1, 2]) {
   const nearCrew = floes.every((f) => crew.some((sp) => Math.hypot(sp.pos.x - f.x, sp.pos.z - f.z) <= FESTIVAL.FLOE.OFFSET_M[1] + 0.01));
   const apart = floes.every((f, i) => floes.every((g, j) => i === j || Math.hypot(f.x - g.x, f.z - g.z) >= FESTIVAL.FLOE.MIN_GAP_M));
   const inBounds = floes.every((f) => Math.hypot(f.x, f.z) <= GAME.WORLD_RADIUS - 15);
+  const large = floes.every((f) => f.r >= FESTIVAL.FLOE.RADIUS[0]);
   const pstub = { x: 0, y: -8, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
-  const exempt = (e: Entity) => e.state === 'floeRest' || e.state === 'floeClimb' || e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0 || e.species.skyOnly || e.leapWith >= 0 || e.state === 'breach';
+  const exempt = (e: Entity) => e.state === 'floeRest' || e.state === 'floeClimb' || e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0 || e.species.skyOnly || e.leapWith >= 0 || e.state === 'leapAir' || e.state === 'breach'; // a leaping Mantine clears a slab's rim: that is the jump over it
   // a floe-less control run of the same reef: the floes must not add surfacers beyond what the reef already does (hops, leaps)
   const control = new Ecosystem(generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42), hp); control.peaceful = true;
   let ctrlAir = 0;
   for (let i = 0; i < 20 * 420; i++) { control.update(1 / 20, pstub, 0); for (const e of control.alive) if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) ctrlAir++; }
   const eco = new Ecosystem(gen, hp);
   eco.floes = floes; eco.peaceful = true;
-  let rests = 0, seated = 0, badAir = 0;
+  let rests = 0, seated = 0, badAir = 0, through = 0;
   const wasResting = new Set<number>();
   for (let i = 0; i < 20 * 420; i++) {
     eco.update(1 / 20, pstub, 0);
     for (const e of eco.alive) {
+      // solid slabs: after every tick nobody but a sitter, a ferry party or a leaper sits inside a slab's band
+      if (!exempt(e) && floeSolid(floes, eco.floeIce, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) through++;
       if (e.state === 'floeRest') {
         if (!wasResting.has(e.id)) { wasResting.add(e.id); rests++; }
         const f = floes.find((f) => Math.hypot(f.x - e.x, f.z - e.z) <= f.r + 0.5);
@@ -310,8 +313,38 @@ for (const levelId of [1, 2]) {
       if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) badAir++;
     }
   }
-  if (floes.length !== FESTIVAL.FLOE.COUNT || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100) fail(`floes: ${floes.length} placed (near crew ${nearCrew}, apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
-  else ok(`floes: ${floes.length} placed near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes`);
+  // the trainer: a point inside a slab at the waterline is shoved out to open water or under the slab, never left inside
+  const f0 = floes[0], fixed = floeSolid(floes, 0, f0.x + 1, 0, f0.z, 0.6), fixedUnder = floeSolid(floes, 0, f0.x + 0.2, 0.2, f0.z + 0.2, 0.6);
+  const trainerOk = !!fixed && !floeSolid(floes, 0, fixed.x, fixed.y, fixed.z, 0.6) && !!fixedUnder && fixedUnder.y <= floeBottom() - 0.6 + 1e-6;
+  if (floes.length !== 2 || !large || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100 || through > 0 || !trainerOk) fail(`solid slabs: ${through} ticks of somebody inside a slab, trainer shove ok ${trainerOk}; ` + `floes: ${floes.length} placed (large ${large}, near crew ${nearCrew}, ${FESTIVAL.FLOE.MIN_GAP_M} m apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
+  else ok(`floes: two large solid slabs (r ${floes.map((f) => f.r.toFixed(1)).join(' / ')} m) near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes, nobody ever inside a slab, the trainer shoved round or under`);
+  // sky raids on the ice: with a sitter on a slab, a diving flock member goes for it and harries it, striking every
+  // STRIKE_GAP_S; once the sitter is gone every raider climbs out — nobody hangs over an empty deck
+  const raidSky = new SkyLife(77); raidSky.peaceful = true;
+  let sitter: { id: number; x: number; y: number; z: number }[] = [{ id: 5, x: 20, y: 0.9, z: 0 }];
+  raidSky.floeSitters = () => sitter;
+  let strikes = 0, harried = 0, firstStrike = -1;
+  for (let i = 0; i < 60 * 240; i++) {
+    raidSky.update(1 / 60, L, 0.5, 0, 0);
+    if (raidSky.birds.some((b) => b.divePhase === 3)) harried++;
+    for (const ev of raidSky.drainEvents()) if (ev.type === 'floeStrike') { strikes++; if (firstStrike < 0) firstStrike = i / 60; if (ev.entityId !== 5) fail(`floe raid struck entity ${ev.entityId}`); }
+  }
+  sitter = [];
+  for (let i = 0; i < 60 * 10; i++) raidSky.update(1 / 60, L, 0.5, 0, 0);
+  const stuck = raidSky.birds.filter((b) => b.divePhase === 3).length;
+  if (strikes < 3 || harried < 60 * 3 || stuck > 0) fail(`floe raids: ${strikes} strikes in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(1)} s of harrying, ${stuck} birds stuck over an empty deck`);
+  else ok(`floe raids: ${strikes} strikes on the sitter in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(0)} s of harrying, every raider climbed out once it left`);
+  // thick ice: a blizzard lays it down, the night keeps it, only the sun takes it away (and a daytime whiteout still builds it)
+  const { floeIceStep } = await import('@/engine/world/festivalSky');
+  let ice = 0;
+  for (let i = 0; i < 20 * FESTIVAL.ICE.BUILD_S; i++) ice = floeIceStep(ice, 1, 0.6, 1 / 20); // a blizzard in daylight
+  const built = ice;
+  for (let i = 0; i < 20 * 600; i++) ice = floeIceStep(ice, 0, -0.5, 1 / 20); // a long clear night
+  const kept = ice;
+  let meltS = 0;
+  while (ice > 0 && meltS < 1000) { ice = floeIceStep(ice, 0, 0.6, 1 / 20); meltS += 1 / 20; } // the sun comes up
+  if (built < 0.95 || kept < built - 1e-6 || meltS > FESTIVAL.ICE.MELT_S * 1.1 || meltS < FESTIVAL.ICE.MELT_S * 0.9) fail(`floe ice: built ${built.toFixed(2)} in a ${FESTIVAL.ICE.BUILD_S} s blizzard, ${kept.toFixed(2)} after a night, melted in ${meltS.toFixed(0)} s of sun`);
+  else ok(`floe ice: a ${FESTIVAL.ICE.BUILD_S} s blizzard stores ${built.toFixed(2)} thick ice, a 10 min night keeps all of it, the sun melts it in ${meltS.toFixed(0)} s`);
 }
 
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----

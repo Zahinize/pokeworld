@@ -42,6 +42,8 @@ export interface SimContext {
   /** Reef Festival ice floes (empty out of season) and how many of the ice crew sit on or swim to each. */
   floes: Floe[];
   floeSeats: number[];
+  /** Thick blizzard ice on the slabs, 0..1 (FESTIVAL.ICE): the deck sitters rest on rides up with it. */
+  floeIce: number;
   damage(target: Entity, fraction: number, by: 'predator' | 'ball', sourceId: number): void;
   /** A bottom hunter eats a listed prey it has reached (Toxapex and Mareanie on Corsola): gone at once. */
   devour(predator: Entity, prey: Entity): void;

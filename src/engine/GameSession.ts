@@ -4,7 +4,7 @@
  * React renders what the session computes; it never drives the simulation.
  */
 import { FESTIVAL } from '@/data/festival';
-import { placeFloes, type Floe } from './world/floes';
+import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
@@ -44,7 +44,7 @@ import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persisten
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 import { seasonActive } from '@/data/season';
-import { festivalSky, festivalSnow, festivalBlizzard, windDirAt, blizzardSky } from './world/festivalSky';
+import { festivalSky, festivalSnow, festivalBlizzard, windDirAt, blizzardSky, floeIceStep } from './world/festivalSky';
 import { dressDemoCast } from './sim/demoCast';
 import { floorY } from './world/terrain';
 import { resolveQuality, batterySaverActive } from '@/render/power';
@@ -101,6 +101,7 @@ export class GameSession {
   private demoClock = 0; // seconds since the demo began: the opening shot runs first, then the lap
   private demoLoopS: number = DEMO.MIN_LOOP_S;
   private demoLegT = 0; // Reef Festival: seconds until Articuno is cued back once it has left
+  private floeToastT = 0; // Reef Festival: cooldown on the "fight on the ice" toast
   /** First-run tutorial (level 1, until settings.tutorialDone). Null once finished/skipped. */
   private tutorial: TutorialState | null = null;
   private tutObs = { threwWater: false, threwSky: false, caughtWater: 0, caughtSky: 0 };
@@ -164,6 +165,8 @@ export class GameSession {
   /** The blizzard right now, 0..1 (daytime and evening snow in a dive; never the menu reef), and where its wind blows to (sim x/z radians). */
   blizzard = 0;
   windDir = 0;
+  /** Thick ice stored on the slabs (FESTIVAL.ICE), 0..1: laid down by blizzards, melted by the sun. */
+  floeIce = 0;
   /** The festival's ice floes on this reef (empty out of season). */
   floes: Floe[] = [];
   /** Where the festival's gifts lie: the opening shot's subject on the menu reef; the start and every school's anchor on a dive. Fresh array. */
@@ -280,6 +283,7 @@ export class GameSession {
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
+    this.floeIce = this.eco.floeIce = 0;
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
     this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
@@ -292,6 +296,7 @@ export class GameSession {
     if (resume && resume.seed === this.seed) this.applyResume(resume);
     this.balls = new BallSystem();
     this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
+    this.bindFloeRaids(this.eco, this.sky);
     this.surfaceAtkReady.clear();
     const ps = this.gen.playerStart;
     this.player.reset(ps.x, ps.y, ps.z, this.initialYaw(ps.x, ps.z));
@@ -527,12 +532,14 @@ export class GameSession {
       this.gen = gen;
       this.eco = new Ecosystem(gen, maxHpOf);
       this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
+      this.floeIce = this.eco.floeIce = 0;
       this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
       this.eco.time = GAME.PREDATOR_GRACE; // the menu reef appears mid-life: no quiet opening
       this.balls = new BallSystem();
       this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
       this.sky.peaceful = true; // flocks dive for fish, never at the camera
+      this.bindFloeRaids(this.eco, this.sky); // …but they do raid the ice crew on the floes: a fight on the landing page
       if (festive) {
         const lap = this.eco.alive.find((e) => e.species.id === 'lapras');
         if (lap) lap.t2 = DEMO.FESTIVE.FERRY_T2; // the ferry calls seconds into the show, in front of the camera…
@@ -711,7 +718,8 @@ export class GameSession {
     this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     this.snow = festive ? 1 : 0;
-    this.blizzard = 0; // the landing stays serene: no blizzard on the menu reef
+    this.blizzard = 0; // the landing stays serene — no blizzard, no stored ice: the live reef is what sells it (USER RULING 2026-12-07)
+    this.floeIce = eco.floeIce = 0;
     if (this.sky) { this.sky.windX = this.sky.windZ = this.sky.windChip = 0; }
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
@@ -751,7 +759,8 @@ export class GameSession {
     }
     this.ensureSheets(dt);
     // a display, not a play session: drain and discard everything
-    eco.drainEvents(); this.sky?.drainEvents(); this.balls.drainEvents();
+    eco.drainEvents(); this.balls.drainEvents();
+    if (this.sky) for (const ev of this.sky.drainEvents()) if (ev.type === 'floeStrike') this.handleFloeStrike(ev, false); // the ice fights are real even here
   }
 
   private sheetTick = 0;
@@ -1632,11 +1641,15 @@ export class GameSession {
     lightingAt(this.timeOfDay, this.lighting);
     const festPhase = (this.seed % 1000) * 0.00628;
     this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, festPhase) : 0;
-    // harsh blizzards during daytime and evening snow: a whiteout, and a wind the sky flock is carried by
-    this.blizzard = this.festive ? festivalBlizzard(eco.time, this.snow, this.lighting.nightness, festPhase) : 0;
+    // harsh blizzards whenever the snow is heavy, day or night: a whiteout, and a wind the sky flock is carried by
+    this.blizzard = this.festive ? festivalBlizzard(eco.time, this.snow, festPhase) : 0;
     this.windDir = windDirAt(eco.time, festPhase);
     this.snow = Math.min(1, this.snow + FESTIVAL.BLIZZARD.SNOW_BOOST * this.blizzard); // a blizzard is heavy snow too
     if (this.blizzard > 0) blizzardSky(this.lighting, this.blizzard);
+    // thick ice stored on the slabs through a blizzard, melted only by the sun
+    this.floeIce = floeIceStep(this.floeIce, this.blizzard, this.lighting.sunElevation, dt);
+    eco.floeIce = this.floeIce;
+    if (this.floeToastT > 0) this.floeToastT -= dt;
     if (this.sky) {
       const w = FESTIVAL.BLIZZARD.WIND_MS * this.blizzard;
       this.sky.windX = Math.cos(this.windDir) * w; this.sky.windZ = Math.sin(this.windDir) * w;
@@ -1658,6 +1671,10 @@ export class GameSession {
       if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
     }
     this.player.update(dt, swim, eco.obstacles);
+    if (this.floes.length) { // the festival's slabs are solid for the trainer too: round them or under them
+      const p = this.player, fix = floeSolid(this.floes, this.floeIce, p.x, p.y, p.z, 0.6);
+      if (fix) { if (fix.y < p.y && p.vy > 0) p.vy = 0; p.x = fix.x; p.y = fix.y; p.z = fix.z; }
+    }
     this.input.lookDX = 0; this.input.lookDY = 0;
     // Simulation
     const p = this.player;
@@ -2425,6 +2442,38 @@ export class GameSession {
     Audio.breach();
   }
 
+  /** Reef Festival: the sky's dives may go for whoever rests on the ice floes (FESTIVAL.RAID). */
+  private bindFloeRaids(eco: Ecosystem, sky: SkyLife) {
+    sky.floeSitters = () => eco.floes.length ? eco.alive.filter((e) => e.state === 'floeRest').map((e) => ({ id: e.id, x: e.x, y: e.y, z: e.z })) : [];
+    sky.floes = eco.floes; sky.floeIce = () => eco.floeIce; // …and the slabs are solid to its paddlers and plunges
+  }
+
+  /** A sky raider stoops on a floe sitter (SkyLife divePhase 3): the sitter takes STRIKE_FRAC and, often, bites back for
+   *  BITE_FRAC of the bird's HP — a fight on the ice. Worn under FLOE.LEAVE_HP the sitter slips into the water (floeThink);
+   *  a bird under RAID.FLEE_HP breaks off. `toasts` only in play (the menu reef has no HUD). */
+  private handleFloeStrike(ev: { birdId: number; entityId: number; speciesId: string }, toasts: boolean) {
+    const eco = this.eco, sky = this.sky;
+    if (!eco || !sky) return;
+    const e = eco.byId.get(ev.entityId);
+    if (!e || e.state !== 'floeRest') return;
+    const R = FESTIVAL.RAID;
+    // the bird's stand-in id lives below -1000 like SkyCombat's shims, so it never collides with a reef entity's id
+    eco.damage(e, R.STRIKE_FRAC, 'predator', -1000 - ev.birdId);
+    this.pushFx('hit', e.x, e.y + e.species.size * 0.3, e.z, 0.9, '#ffd27a');
+    const b = sky.birds.find((x) => x.id === ev.birdId);
+    if (b && Math.random() < R.BITE_CHANCE) {
+      sky.applyDamage(b.id, Math.max(1, Math.round(b.maxHp * R.BITE_FRAC)), false);
+      this.pushFx('hit', b.x, b.y + b.vis * 0.3, b.z, 0.8, '#cfeaff');
+      e.talkT = 0.7;
+    }
+    const p = this.player;
+    if (toasts && this.floeToastT <= 0 && p.y > -8 && len3(e.x - p.x, 0, e.z - p.z) < R.TOAST_R) {
+      this.floeToastT = R.TOAST_GAP_S;
+      const bird = getSpecies(ev.speciesId);
+      useStore.getState().pushToast({ kind: 'event', title: `${bird.name} raids the ice!`, body: `${e.species.name} fights back from the floe — surface and watch.`, speciesId: bird.id, ttl: 5 });
+    }
+  }
+
   private handleSkyEvents() {
     if (!this.sky) return;
     const store = useStore.getState();
@@ -2452,6 +2501,7 @@ export class GameSession {
           if (this.ride !== id && !this.party.some((t) => baseSpeciesId(t) === id)) { releaseSheet(id); this.sheets.delete(id); }
           break;
         }
+        case 'floeStrike': this.handleFloeStrike(ev, true); break;
         case 'dive': {
           // a sea bird crashes through the surface after prey — splash, panic in the shallows,
           // and sometimes it actually comes up with breakfast

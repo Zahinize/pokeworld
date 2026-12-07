@@ -4,7 +4,7 @@
  * Renderer-agnostic; emits EcoEvents consumed by the game session.
  */
 import { floeThink, floeSitY } from '../ai/floeThink';
-import { nearestFloe, type Floe } from './floes';
+import { nearestFloe, floeSolid, type Floe } from './floes';
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
@@ -98,6 +98,8 @@ export class Ecosystem {
   ferryStandoff = 0;
   /** Reef Festival ice floes (SimContext.floes); GameSession places them in season. */
   floes: Floe[] = [];
+  /** Thick ice stored on the floes, 0..1 (session.floeIce). */
+  floeIce = 0;
   private current: Vec3 = { x: 0, y: 0, z: 0 };
   objectives: MissionObjective[];
   readonly seed: number;
@@ -117,7 +119,7 @@ export class Ecosystem {
     this.ctx = {
       time: 0, isNight: false, nightness: 0, player: this.player, rng: rngFn, obstacles: this.obstacles,
       groups: this.groups, byId: this.byId, hash: this.hash, events: this.events,
-      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null, ferryStandoff: 0, floes: [], floeSeats: [],
+      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null, ferryStandoff: 0, floes: [], floeSeats: [], floeIce: 0,
       damage: (t, f, by, src) => this.damage(t, f, by, src),
       devour: (p, f) => this.devour(p, f),
       cast: (e, slot, target) => {
@@ -589,7 +591,7 @@ export class Ecosystem {
 
     // A surfaced ferry Lapras draws the little ones to its side
     ctx.ferry = null; ctx.ferryStandoff = this.ferryStandoff;
-    ctx.floes = this.floes;
+    ctx.floes = this.floes; ctx.floeIce = this.floeIce;
     if (this.floes.length) { // who is on (or swimming to) which floe
       ctx.floeSeats.length = this.floes.length; ctx.floeSeats.fill(0);
       for (const e of this.alive) if (e.state === 'floeRest' || e.state === 'floeClimb') { const i = nearestFloe(this.floes, e.target.x, e.target.z); if (i >= 0) ctx.floeSeats[i]++; }
@@ -1135,7 +1137,7 @@ export class Ecosystem {
       : leaping ? GAME.SURFACE_Y + GAME.MANTINE_LEAP.HEIGHT[1] + e.species.size   // airborne: the arc owns the height
       : e.role === 'partner' ? GAME.SURFACE_Y + e.species.size * 0.35   // a companion rides the swell beside a surfaced trainer and fights from there
       : !ferrying ? -Math.max(0.8, e.species.size * 0.45)
-      : onFloe ? floeSitY(e)   // hauled out on an ice floe (Reef Festival)
+      : onFloe ? floeSitY(e, this.floeIce)   // hauled out on an ice floe (Reef Festival)
       : e.aboardT > 0 && fer ? fer.y + fer.species.size * 0.5 + e.species.size   // a rider may sit right up on the shell
       : GAME.SURFACE_Y + e.species.size;
     if (e.y > top) { e.y = top; if (e.vy > 0) e.vy = 0; }
@@ -1149,6 +1151,12 @@ export class Ecosystem {
       e.vy *= 0.35; e.wakeT = mantine ? 1.6 : 1.0;
       e.leapWith = -1;
       this.events.push({ type: 'leap', entityId: e.id, phase: 'splash', x: e.x, z: e.z, size: e.species.size, height: e.hopH, mantyke: mantine ? e.podN : 0 });
+    }
+    // the festival's slabs are solid: a wild or a companion at the swell goes round one or dips under it, never through
+    // (its own sitters, the ferry and a leaping Mantine excepted — they are on or over it by design)
+    if (this.floes.length && !ferrying && !leaping && !e.species.skyOnly) {
+      const fix = floeSolid(this.floes, this.floeIce, e.x, e.y, e.z, e.species.size * 0.35);
+      if (fix) { if (fix.y < e.y && e.vy > 0) e.vy = 0; e.x = fix.x; e.y = fix.y; e.z = fix.z; }
     }
     const r = Math.hypot(e.x, e.z);
     if (r > GAME.WORLD_RADIUS - 2) { const f = (GAME.WORLD_RADIUS - 2) / r; e.x *= f; e.z *= f; }
