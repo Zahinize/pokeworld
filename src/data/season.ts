@@ -1,9 +1,16 @@
 /**
- * Seasonal dressing of the home screens. The reef itself never changes with the calendar — a dive is a
- * dive — but the landing page and the menu reef behind it put on a show for a few weeks each year.
- * `SEASON` is resolved once at import from today's date; `?season=christmas` / `?season=none` in the URL
- * overrides it for testing and for the social-card screenshot. Node (sim/check scripts) sees the date only.
+ * Seasonal dressing of the game: for a few weeks each year the landing page, the menu reef behind it and every
+ * dive put on a show (see `session.festive`). `SEASON` is resolved once at import from today's date;
+ * `?season=christmas` / `?season=none` in the URL overrides it for testing and for the social-card screenshot.
+ * Node (sim/check scripts) sees the date only.
+ *
+ * THE KILL SWITCH: `FESTIVAL_ENABLED` below. Every festive change — UI, music, snow, hats, gifts, the cast —
+ * reads `seasonActive()`, so flipping it to false takes the whole festival off at once (before or after its
+ * window) with nothing to revert; `?season=christmas` still forces it on for a look.
  */
+
+/** Master switch for seasonal dressing. false = off everywhere, whatever the date (the URL override still works). */
+export const FESTIVAL_ENABLED = true;
 export type SeasonId = 'christmas';
 
 export interface Season {
@@ -43,6 +50,7 @@ function resolve(): Season {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('season') : null;
   if (q === 'none') return { id: null, name: '', startsAt: now, endsAt: now };
   if (q && q in SEASON_WINDOWS) { const id = q as SeasonId; const w = windowFor(id, now); return { id, name: SEASON_WINDOWS[id].name, startsAt: w.startsAt, endsAt: w.endsAt }; }
+  if (!FESTIVAL_ENABLED) return { id: null, name: '', startsAt: now, endsAt: now };
   return seasonAt(now);
 }
 

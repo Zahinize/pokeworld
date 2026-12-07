@@ -1,8 +1,8 @@
 /**
- * Wrapped gifts for the Reef Festival: two dozen little boxes with crossed ribbons scattered over the sea
- * floor around the landing page's opening shot, so the attract-mode reef reads as dressed for the season.
- * Two instanced meshes (box, ribbon) placed once from the level seed around session.demoAnchor; the
- * placement waits for the anchor and is redone only when the seed changes. Gated on session.festive.
+ * Wrapped gifts for the Reef Festival: little boxes with crossed ribbons scattered over the sea floor at
+ * every festival site (session.festivalSites: the opening shot on the menu reef; the start and each school's
+ * anchor on a dive), so the reef reads as dressed for the season. Two instanced meshes (box, ribbon) placed
+ * once from the level seed; the placement waits for the sites and is redone when the level changes. Gated on session.festive.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import { session } from '@/engine/GameSession';
 import { floorY } from '@/engine/world/terrain';
 import { RNG } from '@/engine/rng';
 
-const COUNT = 24;
+const COUNT = 36;
 const WRAP_COLORS = ['#d9323c', '#2e9b4f', '#2f6fd8', '#e8b84a', '#ffffff'];
 const RIBBON_COLORS = ['#ffffff', '#e8b84a'];
 
@@ -28,19 +28,21 @@ export function GiftLayer() {
   }, []);
   useEffect(() => () => { boxGeo.dispose(); ribbonGeo.dispose(); boxMat.dispose(); ribbonMat.dispose(); }, [boxGeo, ribbonGeo, boxMat, ribbonMat]);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(), c: new THREE.Color() }), []);
-  /** The seed the gifts were last placed for; null until the anchor is known. */
+  /** The level (seed, demo or dive) the gifts were last placed for; null until the sites are known. */
   const placedSeed = useRef<number | null>(null);
 
   useFrame(() => {
     const box = boxRef.current, ribbon = ribbonRef.current;
     if (!box || !ribbon) return;
-    const anchor = session.demoAnchor;
-    const show = session.festive && !!anchor;
-    if (show && anchor && placedSeed.current !== session.seed) {
+    const sites = session.festivalSites;
+    const key = (session.seed ^ (session.demo ? 1 : 0)) >>> 0;
+    const show = session.festive && sites.length > 0;
+    if (show && placedSeed.current !== key) {
       const rng = new RNG((session.seed ^ 0x61f7) >>> 0);
       const { m, q, e, p, s, c } = tmp;
       for (let i = 0; i < COUNT; i++) {
-        const a = rng.next() * Math.PI * 2, r = rng.range(6, 22);
+        const anchor = sites[i % sites.length];
+        const a = rng.next() * Math.PI * 2, r = sites.length > 1 ? rng.range(4, 16) : rng.range(6, 22);
         const x = anchor.x + Math.cos(a) * r, z = anchor.z + Math.sin(a) * r;
         const scale = rng.range(0.5, 0.9);
         p.set(x, floorY(x, z) + 0.4 * scale, z);
@@ -54,7 +56,7 @@ export function GiftLayer() {
       box.instanceMatrix.needsUpdate = ribbon.instanceMatrix.needsUpdate = true;
       if (box.instanceColor) box.instanceColor.needsUpdate = true;
       if (ribbon.instanceColor) ribbon.instanceColor.needsUpdate = true;
-      placedSeed.current = session.seed;
+      placedSeed.current = key;
     }
     box.visible = ribbon.visible = show && placedSeed.current !== null;
   });

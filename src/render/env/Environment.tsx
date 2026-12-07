@@ -490,7 +490,7 @@ export function Particles({ count, bubbles = false }: { count: number; bubbles?:
     const L = session.lighting;
     mat.uniforms.uTime.value = state.clock.elapsedTime; mat.uniforms.uCam.value.copy(state.camera.position);
     mat.uniforms.uFogColor.value.copy(L.sky); mat.uniforms.uFogDensity.value = L.fogDensity; mat.uniforms.uLight.value = 0.5 + L.ambient * 0.7; mat.uniforms.uDpr.value = state.gl.getPixelRatio();
-    if (!bubbles) mat.uniforms.uSnow.value = session.festive ? 1 : 0;
+    if (!bubbles) mat.uniforms.uSnow.value = session.snow;
   });
   return <points geometry={geo} material={mat} frustumCulled={false} />;
 }

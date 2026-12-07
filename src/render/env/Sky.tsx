@@ -379,8 +379,8 @@ function Rain({ count }: { count: number }) {
 
 /**
  * The Reef Festival's snow (SKY.SNOW): a fixed pool of small camera-facing flakes drifting down from 16 m onto the swell
- * within 40 m of the camera, wrapped around it as it moves, swaying as they fall and fading in with the season flag
- * (session.festive — the menu reef only). Nothing is allocated after mount; the mesh hides when the season is off.
+ * within 40 m of the camera, wrapped around it as it moves, swaying as they fall, as thick as the weather says
+ * (session.snow: always on the menu reef, in bands over a dive). Nothing is allocated after mount; the mesh hides when the season is off.
  */
 function Snow({ count }: { count: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -406,7 +406,7 @@ function Snow({ count }: { count: number }) {
   useFrame((state, dt) => {
     const mesh = ref.current;
     if (!mesh) return;
-    on.current += ((session.festive ? 1 : 0) - on.current) * Math.min(1, dt * 0.8);
+    on.current += (session.snow - on.current) * Math.min(1, dt * 0.8);
     mat.opacity = 0.85 * on.current;
     mesh.visible = on.current > 0.02 && count > 0;
     if (!mesh.visible) return;

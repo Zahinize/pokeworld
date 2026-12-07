@@ -42,7 +42,7 @@ import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persisten
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 import { seasonActive } from '@/data/season';
-import { festivalSky } from './world/festivalSky';
+import { festivalSky, festivalSnow } from './world/festivalSky';
 import { dressDemoCast } from './sim/demoCast';
 import { floorY } from './world/terrain';
 import { resolveQuality, batterySaverActive } from '@/render/power';
@@ -155,10 +155,15 @@ export class GameSession {
   primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
   /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
   get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
-  /** The Reef Festival (src/data/season.ts) dresses the MENU reef only — a real dive is never dressed. */
-  get festive(): boolean { return this.demo && seasonActive(); }
-  /** The opening shot's subject (menu reef): where the festival's cast gathers and its gifts lie. Fresh object. */
-  get demoAnchor(): { x: number; y: number; z: number } | null { return this.demoHero ? { x: this.demoHero.sx, y: this.demoHero.sy, z: this.demoHero.sz } : null; }
+  /** The Reef Festival (src/data/season.ts) dresses every reef, menu and dive alike: hats, gifts, festive halos, aurora after dark, snow (see `snow`). The menu reef alone also gets the festival's own night and cast. */
+  get festive(): boolean { return seasonActive(); }
+  /** How hard it snows right now, 0..1: always on the menu reef; in a dive the weather bands of `festivalSnow` (more often and heavier after dark). 0 out of season. */
+  snow = 0;
+  /** Where the festival's gifts lie: the opening shot's subject on the menu reef; the start and every school's anchor on a dive. Fresh array. */
+  get festivalSites(): { x: number; y: number; z: number }[] {
+    if (this.demo) return this.demoHero ? [{ x: this.demoHero.sx, y: this.demoHero.sy, z: this.demoHero.sz }] : [];
+    return this.gen ? [this.gen.playerStart, ...this.gen.groups.map((g) => g.anchor)] : [];
+  }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
@@ -696,6 +701,7 @@ export class GameSession {
     const festive = this.festive;
     this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
+    this.snow = festive ? 1 : 0;
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
     // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
@@ -1613,6 +1619,7 @@ export class GameSession {
     // Day cycle
     this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
+    this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, (this.seed % 1000) * 0.00628) : 0;
     // Player
     const inp = this.phase === 'playing' ? this.input : { forward: 0, strafe: 0, up: 0, sprint: false, lookDX: 0, lookDY: 0 };
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }

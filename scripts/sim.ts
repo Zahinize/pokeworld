@@ -222,6 +222,20 @@ for (const levelId of [1, 2]) {
   }
 }
 
+// ---- Reef Festival snowfall over a dive: some by day, most of the night, never stuck on or off ----
+{
+  const { festivalSnow } = await import('@/engine/world/festivalSky');
+  const frac = (night: number, phase: number) => { let on = 0, n = 0; for (let t = 0; t < 3600; t += 2) { n++; if (festivalSnow(t, night, phase) > 0.05) on++; } return on / n; };
+  let peakDay = 0, peakNight = 0;
+  for (let t = 0; t < 3600; t += 1) { peakDay = Math.max(peakDay, festivalSnow(t, 0, 1)); peakNight = Math.max(peakNight, festivalSnow(t, 1, 1)); }
+  for (const phase of [0, 1.7, 4.2]) {
+    const day = frac(0, phase), night = frac(1, phase);
+    if (day < 0.12 || day > 0.55 || night < 0.5 || night > 0.95 || night <= day) fail(`festival snow phase ${phase}: snowing ${(day * 100).toFixed(0)} % of the day, ${(night * 100).toFixed(0)} % of the night`);
+    else ok(`festival snow phase ${phase}: snowing ${(day * 100).toFixed(0)} % of the day, ${(night * 100).toFixed(0)} % of the night`);
+  }
+  if (peakDay > 0.6 || peakNight < 0.95) fail(`festival snow peaks: day ${peakDay.toFixed(2)}, night ${peakNight.toFixed(2)}`); else ok(`festival snow peaks: day ${peakDay.toFixed(2)} (light), night ${peakNight.toFixed(2)}`);
+}
+
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----
 {
   const { buildDemoPath, demoPose, buildArcLUT, arcT } = await import('@/engine/sim/demoPath');
