@@ -37,16 +37,8 @@ export interface UserStats {
   bestTimes: Record<string, number>;
   kyogreCaught: number;
   wailordCaught: number;
-  /** Balls thrown (hand or launcher) and the catches they made: the Sharpshooters accuracy. */
-  ballsThrown: number;
-  ballCatches: number;
-  /** Clears without losing a lifeline. */
-  flawlessClears: number;
-  /** Chest loot taken plus reef drops picked up. */
-  treasures: number;
-  /** Bosses defeated (any boss species in the collection). */
-  bossesDefeated: number;
-  /** Per-level records keyed by level id. Older documents lack this (and the scalars above): read with `?? {}` / `?? 0`. */
+  /** Per-level records keyed by level id. Older documents lack this: read with `?? {}` / `?? 0`. (Documents may still
+   *  carry ballsThrown/ballCatches/flawlessClears/treasures/bossesDefeated from the boards retired 2026-12-07; ignored.) */
   levels: Record<string, LevelStats>;
 }
 export interface UserDoc {
@@ -63,7 +55,7 @@ export interface UserDoc {
 export const emptyStats = (): UserStats => ({
   totalCaught: 0, distinctSpecies: 0, shinyCaught: 0,
   completedLevels: [], bestTimes: {}, kyogreCaught: 0, wailordCaught: 0,
-  ballsThrown: 0, ballCatches: 0, flawlessClears: 0, treasures: 0, bossesDefeated: 0, levels: {},
+  levels: {},
 });
 
 const hmacHex = (msg: string) => createHmac('sha256', SECRET).update(msg).digest('hex');

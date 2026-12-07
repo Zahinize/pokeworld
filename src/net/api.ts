@@ -4,9 +4,8 @@
  */
 export interface ApiUser { username: string; displayName: string; stats?: unknown }
 export interface LeaderboardRow { username: string; displayName: string; value: number; detail?: string }
-/** The global boards. Values are counts, except `speedrunners` (seconds) and `sharpshooters` (percent, detail "caught / thrown"). */
-export type GlobalBoardKey = 'topCatchers' | 'levelCompletion' | 'kyogre' | 'wailord'
-  | 'shinyHunters' | 'speciesCollectors' | 'speedrunners' | 'sharpshooters' | 'ironTrainers' | 'treasureHunters' | 'bossSlayers';
+/** The global boards. Values are counts. */
+export type GlobalBoardKey = 'topCatchers' | 'levelCompletion' | 'kyogre' | 'wailord' | 'shinyHunters' | 'speciesCollectors';
 /** One level's boards. `fastestDive` is seconds; the rest are counts. */
 export type LevelBoardKey = 'fastestDive' | 'fewestBalls' | 'flawless' | 'biggestHaul';
 export interface LeaderboardData {
