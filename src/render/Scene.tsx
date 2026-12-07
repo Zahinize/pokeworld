@@ -28,6 +28,7 @@ import { CatchConfetti } from './fx/CatchConfetti';
 import { SKY } from '@/data/sky';
 import { seasonActive } from '@/data/season';
 import { GiftLayer } from './env/GiftLayer';
+import { FloeLayer } from './env/FloeLayer';
 import { HatLayer } from './pokemon/HatLayer';
 import { PRIMAL } from '@/data/combatConfig';
 import { usePowerState, batterySaverActive, resolveQuality } from './power';
@@ -165,6 +166,7 @@ export function Scene() {
         <DiveFx />
         <ChestLayer />
         <GiftLayer />
+        <FloeLayer />
         <ThrowArc />
         <LaserFx />
         <PokemonShadows />

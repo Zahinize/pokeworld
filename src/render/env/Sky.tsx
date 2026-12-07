@@ -3,6 +3,7 @@
  * Sun, moon and stars live inside the WaterDome shader (one draw); this file adds the few
  * meshes that need real parallax. Everything hides when the camera sinks below the reef line.
  */
+import { FESTIVAL } from '@/data/festival';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
@@ -403,24 +404,29 @@ function Snow({ count }: { count: number }) {
   const p = useMemo(() => new THREE.Vector3(), []);
   const sc = useMemo(() => new THREE.Vector3(1, 1, 1), []);
   const on = useRef(0);
+  /** Integrated wind drift (m) and fall clock (s): a blizzard streaks the flakes sideways and hurries them down without them jumping. */
+  const drift = useRef({ x: 0, z: 0, fall: 0 });
   useFrame((state, dt) => {
     const mesh = ref.current;
     if (!mesh) return;
     on.current += (session.snow - on.current) * Math.min(1, dt * 0.8);
-    mat.opacity = 0.85 * on.current;
+    const k = session.blizzard, d = drift.current;
+    d.x += Math.cos(session.windDir) * FESTIVAL.BLIZZARD.WIND_MS * k * dt; d.z += Math.sin(session.windDir) * FESTIVAL.BLIZZARD.WIND_MS * k * dt; d.fall += dt * (1 + 1.5 * k);
+    mat.opacity = Math.min(1, 0.85 + 0.15 * k) * on.current;
     mesh.visible = on.current > 0.02 && count > 0;
     if (!mesh.visible) return;
     const t = state.clock.elapsedTime, cx = state.camera.position.x, cz = state.camera.position.z, wrap = 80;
     const q = state.camera.quaternion;
     for (let i = 0; i < seeds.length; i++) {
       const r = seeds[i];
-      const x = ((r.x - cx + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cx;
-      const z = ((r.z - cz + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cz;
-      const y = 16 - ((t * r.speed + r.phase) % 16.5) - 0.5;
+      const x = ((r.x + d.x - cx + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cx;
+      const z = ((r.z + d.z - cz + wrap / 2) % wrap + wrap) % wrap - wrap / 2 + cz;
+      const y = 16 - ((d.fall * r.speed + r.phase) % 16.5) - 0.5;
       p.set(x + Math.sin(t * 0.7 + r.sway) * 0.6, y, z + Math.cos(t * 0.5 + r.sway) * 0.4);
       // a flake drifting through the lens would fill the screen: those within arm's reach of the camera vanish
       const near = Math.hypot(p.x - cx, p.y - state.camera.position.y, p.z - cz);
-      sc.setScalar(near < 2.5 ? 0 : r.s * Math.min(1, (near - 2.5) / 3));
+      const g = near < 2.5 ? 0 : r.s * Math.min(1, (near - 2.5) / 3);
+      sc.set(g * (1 + 2.5 * k), g, 1); // streaks in a blizzard
       m.compose(p, q, sc);
       mesh.setMatrixAt(i, m);
     }

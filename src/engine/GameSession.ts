@@ -3,6 +3,8 @@
  * consumes events, and publishes throttled UI state to the store + sound to the audio manager.
  * React renders what the session computes; it never drives the simulation.
  */
+import { FESTIVAL } from '@/data/festival';
+import { placeFloes, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
@@ -42,7 +44,7 @@ import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persisten
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 import { seasonActive } from '@/data/season';
-import { festivalSky, festivalSnow } from './world/festivalSky';
+import { festivalSky, festivalSnow, festivalBlizzard, windDirAt, blizzardSky } from './world/festivalSky';
 import { dressDemoCast } from './sim/demoCast';
 import { floorY } from './world/terrain';
 import { resolveQuality, batterySaverActive } from '@/render/power';
@@ -159,6 +161,11 @@ export class GameSession {
   get festive(): boolean { return seasonActive(); }
   /** How hard it snows right now, 0..1: always on the menu reef; in a dive the weather bands of `festivalSnow` (more often and heavier after dark). 0 out of season. */
   snow = 0;
+  /** The blizzard right now, 0..1 (daytime and evening snow in a dive; never the menu reef), and where its wind blows to (sim x/z radians). */
+  blizzard = 0;
+  windDir = 0;
+  /** The festival's ice floes on this reef (empty out of season). */
+  floes: Floe[] = [];
   /** Where the festival's gifts lie: the opening shot's subject on the menu reef; the start and every school's anchor on a dive. Fresh array. */
   get festivalSites(): { x: number; y: number; z: number }[] {
     if (this.demo) return this.demoHero ? [{ x: this.demoHero.sx, y: this.demoHero.sy, z: this.demoHero.sz }] : [];
@@ -272,6 +279,7 @@ export class GameSession {
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
     this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
@@ -518,6 +526,7 @@ export class GameSession {
       if (festive && !this.sheets.has('articuno')) loadSpriteSheet('articuno', 'front').then((sh) => this.sheets.set('articuno', sh));
       this.gen = gen;
       this.eco = new Ecosystem(gen, maxHpOf);
+      this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
       this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
       this.eco.time = GAME.PREDATOR_GRACE; // the menu reef appears mid-life: no quiet opening
@@ -702,6 +711,8 @@ export class GameSession {
     this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     this.snow = festive ? 1 : 0;
+    this.blizzard = 0; // the landing stays serene: no blizzard on the menu reef
+    if (this.sky) { this.sky.windX = this.sky.windZ = this.sky.windChip = 0; }
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
     // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
@@ -1619,7 +1630,18 @@ export class GameSession {
     // Day cycle
     this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
-    this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, (this.seed % 1000) * 0.00628) : 0;
+    const festPhase = (this.seed % 1000) * 0.00628;
+    this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, festPhase) : 0;
+    // harsh blizzards during daytime and evening snow: a whiteout, and a wind the sky flock is carried by
+    this.blizzard = this.festive ? festivalBlizzard(eco.time, this.snow, this.lighting.nightness, festPhase) : 0;
+    this.windDir = windDirAt(eco.time, festPhase);
+    this.snow = Math.min(1, this.snow + FESTIVAL.BLIZZARD.SNOW_BOOST * this.blizzard); // a blizzard is heavy snow too
+    if (this.blizzard > 0) blizzardSky(this.lighting, this.blizzard);
+    if (this.sky) {
+      const w = FESTIVAL.BLIZZARD.WIND_MS * this.blizzard;
+      this.sky.windX = Math.cos(this.windDir) * w; this.sky.windZ = Math.sin(this.windDir) * w;
+      this.sky.windChip = FESTIVAL.BLIZZARD.CHIP_PER_S * this.blizzard;
+    }
     // Player
     const inp = this.phase === 'playing' ? this.input : { forward: 0, strafe: 0, up: 0, sprint: false, lookDX: 0, lookDY: 0 };
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }

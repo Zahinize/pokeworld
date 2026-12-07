@@ -3,6 +3,7 @@
  * Each think function reads the entity + context, accumulates steering into `acc`, and commits a desired velocity.
  * Nothing here knows about rendering.
  */
+import type { Floe } from '../world/floes';
 import type { Entity, EntityState, Group, EcoEvent, PlayerSnapshot, Vec3 } from './types';
 import { underSand } from './types';import { acc, accReset, accAdd, seek, fleeFrom, updateWander, depthPreference, floorAndSurface, containZone, containWorld, avoidObstacles, commit, len3 } from './steering';
 import type { Obstacle } from '../world/terrain';
@@ -38,6 +39,9 @@ export interface SimContext {
   ferry: Entity | null;
   /** The ferry never surfaces closer to the trainer than this (0 in play; the menu's festival keeps it out of the lens). */
   ferryStandoff: number;
+  /** Reef Festival ice floes (empty out of season) and how many of the ice crew sit on or swim to each. */
+  floes: Floe[];
+  floeSeats: number[];
   damage(target: Entity, fraction: number, by: 'predator' | 'ball', sourceId: number): void;
   /** A bottom hunter eats a listed prey it has reached (Toxapex and Mareanie on Corsola): gone at once. */
   devour(predator: Entity, prey: Entity): void;
@@ -962,7 +966,7 @@ export function curiousThink(e: Entity, ctx: SimContext, dt: number) {
   commit(e, speed * activityFactor(e, ctx));
 }
 
-const NO_BOARD = new Set<EntityState>(['flee', 'scatter', 'retaliate', 'duel', 'support', 'ko', 'caught', 'captureAttempt', 'inflate', 'faint', 'lured']);
+const NO_BOARD = new Set<EntityState>(['flee', 'scatter', 'retaliate', 'duel', 'support', 'ko', 'caught', 'captureAttempt', 'inflate', 'faint', 'lured', 'floeClimb', 'floeRest']);
 
 /** The ferry call (lore): Lapras sings out at a varying pitch every few seconds while it rises and
  *  waits, and a few of the little ones nearby answer back — talk marks over everyone involved. */

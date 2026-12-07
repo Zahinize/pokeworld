@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { DEMO } from '@/data/demo';
+import { FESTIVAL } from '@/data/festival';
 import type { LightingState } from './lighting';
 
 const ICE_HORIZON = new THREE.Color(DEMO.FESTIVE.HORIZON);
@@ -40,4 +41,34 @@ export function festivalSnow(t: number, nightness: number, phase: number): numbe
   const th = SNOW.THRESHOLD_DAY - SNOW.THRESHOLD_DROP * n;
   const k = Math.max(0, Math.min(1, (w - th) / SNOW.RAMP));
   return k * k * (3 - 2 * k) * (SNOW.DAY_CAP + (1 - SNOW.DAY_CAP) * n);
+}
+
+/* ---- blizzards (FESTIVAL.BLIZZARD) ---- */
+
+/** How hard the blizzard blows `t` seconds into a festival dive, 0..1: daytime and evening snow only, in gusts. Pure. */
+export function festivalBlizzard(t: number, snow: number, nightness: number, phase: number): number {
+  const B = FESTIVAL.BLIZZARD;
+  const snowGate = Math.max(0, Math.min(1, (snow - B.SNOW_MIN) / (B.SNOW_FULL - B.SNOW_MIN)));
+  const dayGate = Math.max(0, Math.min(1, (B.NIGHT_MAX - nightness) / 0.25));
+  if (snowGate <= 0 || dayGate <= 0) return 0;
+  const g = 0.5 + 0.5 * Math.sin((t * Math.PI * 2) / B.GUST_PERIOD_S + phase * 3.1);
+  const k = Math.max(0, Math.min(1, (g - B.THRESHOLD) / B.RAMP));
+  return k * k * (3 - 2 * k) * snowGate * dayGate;
+}
+
+/** Where the blizzard blows FROM-TO, radians in the sim's x/z plane (atan2(z, x)): veers slowly. Pure. */
+export const windDirAt = (t: number, phase: number): number => phase * 2 + t * FESTIVAL.BLIZZARD.VEER_RAD_S;
+
+const WHITEOUT_SKY = new THREE.Color('#c9d3dc');
+const WHITEOUT_HIGH = new THREE.Color('#8e9bab');
+/** Dress `L` in place for a blizzard of strength `k`: thick air fog, a snow-grey sky and far sea, the sun and stars smothered. */
+export function blizzardSky(L: LightingState, k: number): LightingState {
+  if (k <= 0) return L;
+  L.airFogDensity *= 1 + (FESTIVAL.BLIZZARD.FOG_MULT - 1) * k;
+  L.skyHorizon.lerp(WHITEOUT_SKY, 0.7 * k);
+  L.skyHigh.lerp(WHITEOUT_HIGH, 0.5 * k);
+  L.seaFar.lerp(WHITEOUT_HIGH, 0.5 * k);
+  L.sunIntensity *= 1 - 0.45 * k;
+  L.starIntensity *= 1 - k;
+  return L;
 }

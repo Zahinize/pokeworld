@@ -4,6 +4,7 @@
  * Deliberately NOT ecosystem entities: parametric flight, a fixed pool, no underwater AI,
  * no DOM, no per-frame allocation. The BallSystem talks to it through four small hooks.
  */
+import { FESTIVAL } from '@/data/festival';
 import { SPECIES, getSpecies } from '@/data/species';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { RNG } from '../rng';
@@ -98,6 +99,10 @@ export class SkyLife {
   teamSpots: (() => { x: number; z: number }[]) | null = null;
   /** Attract mode: dives never come down on the camera (USER RULING 2026-11-22). */
   peaceful = false;
+  /** Reef Festival blizzard: the wind (m/s, sim x/z) every flyer is carried by, and the share of max HP it strips per second (SkyLife never kills). */
+  windX = 0; windZ = 0; windChip = 0;
+  /** The push budget spent so far (m downwind), at most MAX_DRIFT_M, regenerating at RETURN_RATE/s. */
+  private driftX = 0; private driftZ = 0;
   /** Cramorant's fishing grounds: small ambient fish no deeper than `maxDepth` (the bird prefers `prefer`, Arrokuda). */
   fishSpots: ((prefer: string[], maxDepth: number) => { id: number; speciesId: string; x: number; y: number; z: number }[]) | null = null;
   /** Where a fish is right now (null once it is gone), and the bite: true when the reef gave the fish up. */
@@ -202,6 +207,28 @@ export class SkyLife {
     this.lastPx = px; this.lastPz = pz; this.lastL = L;
     this.lastT += dt;
     const dayW = 1 - L.nightness;
+    // ---- blizzard (Reef Festival): the wind carries every flyer downwind of its usual flight and wears it down a little ----
+    {
+      const B = FESTIVAL.BLIZZARD;
+      // a push budget: the wind's shove fades as the sky slides toward MAX_DRIFT_M, and the budget comes back at RETURN_RATE/s
+      // (the flock's own steering flies it home), so a long blizzard settles into a steady lean the birds can fight but not escape
+      const dmag = Math.hypot(this.driftX, this.driftZ);
+      const room = Math.max(0, 1 - dmag / B.MAX_DRIFT_M);
+      const wx = this.windX * dt * room, wz = this.windZ * dt * room;
+      const decay = Math.min(1, dt * B.RETURN_RATE);
+      this.driftX += wx - this.driftX * decay; this.driftZ += wz - this.driftZ * decay;
+      if (wx !== 0 || wz !== 0) {
+        for (const b of this.birds) if (b.state === 'flying' && b.fade > 0) { b.x += wx; b.z += wz; }
+        // a legendary flies a fixed curve: the whole curve drifts with it
+        this.ax += wx; this.bx += wx; this.cx2 += wx; this.az += wz; this.bz += wz; this.cz2 += wz;
+      }
+      const chip = this.windChip * dt;
+      if (chip > 0) for (const b of this.birds) {
+        if (b.state !== 'flying' || b.fade <= 0) continue;
+        const floor = b.maxHp * B.HP_FLOOR;
+        if (b.hp > floor) b.hp = Math.max(floor, b.hp - b.maxHp * chip);
+      }
+    }
     // retire caught birds after their ball's fade-out
     for (const b of this.birds) {
       if (b.state === 'caught') {

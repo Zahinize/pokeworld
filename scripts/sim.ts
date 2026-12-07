@@ -236,6 +236,84 @@ for (const levelId of [1, 2]) {
   if (peakDay > 0.6 || peakNight < 0.95) fail(`festival snow peaks: day ${peakDay.toFixed(2)}, night ${peakNight.toFixed(2)}`); else ok(`festival snow peaks: day ${peakDay.toFixed(2)} (light), night ${peakNight.toFixed(2)}`);
 }
 
+// ---- Reef Festival: blizzards blow the sky flock downwind and wear it down; the ice crew hauls out on the floes ----
+{
+  const { festivalBlizzard } = await import('@/engine/world/festivalSky');
+  const { SkyLife } = await import('@/engine/sky/SkyLife');
+  const { lightingAt } = await import('@/engine/world/lighting');
+  const { placeFloes, HAUL_OUT_SPECIES } = await import('@/engine/world/floes');
+  const { floeSitY } = await import('@/engine/ai/floeThink');
+  const { FESTIVAL } = await import('@/data/festival');
+  const { buildHeroShot } = await import('@/engine/sim/demoPath');
+  const { dressDemoCast } = await import('@/engine/sim/demoCast');
+  const { DEMO_LEVEL } = await import('@/data/demo');
+  const { GAME } = await import('@/data/gameConfig');
+  // the schedule: nothing at night or in light snow, gusts by day in heavy snow
+  let nightMax = 0, dayMax = 0, lightMax = 0, dayOn = 0;
+  for (let t = 0; t < 1200; t += 1) {
+    nightMax = Math.max(nightMax, festivalBlizzard(t, 1, 1, 0.7));
+    lightMax = Math.max(lightMax, festivalBlizzard(t, 0.2, 0, 0.7));
+    const d = festivalBlizzard(t, 0.55, 0, 0.7); dayMax = Math.max(dayMax, d); if (d > 0.3) dayOn++; // 0.55 = a daytime band's peak
+  }
+  if (nightMax > 0 || lightMax > 0 || dayMax < 0.95 || dayOn / 1200 < 0.1 || dayOn / 1200 > 0.5) fail(`blizzard schedule: night ${nightMax.toFixed(2)}, light snow ${lightMax.toFixed(2)}, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day`);
+  else ok(`blizzard schedule: none at night or in light snow, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day (at a daytime band's own peak)`);
+  // the wind: same seed, same sky, one with a 9 m/s westerly — the flyers end up downwind and lighter, never dead
+  const L = lightingAt(0.5);
+  const calm = new SkyLife(77), gale = new SkyLife(77);
+  for (let i = 0; i < 60 * 8; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
+  gale.windX = FESTIVAL.BLIZZARD.WIND_MS; gale.windChip = FESTIVAL.BLIZZARD.CHIP_PER_S;
+  for (let i = 0; i < 60 * 10; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
+  const fly = (s: InstanceType<typeof SkyLife>) => s.birds.filter((b) => b.state === 'flying' && b.fade > 0.5);
+  const cf = fly(calm), gf = fly(gale);
+  const meanX = (bs: { x: number }[]) => bs.reduce((a, b) => a + b.x, 0) / Math.max(1, bs.length);
+  const drift = meanX(gf) - meanX(cf);
+  // most flyers (a few joined mid-gust) are worn at least 10 % and none is under the floor
+  const worn = gf.filter((b) => b.hp <= b.maxHp * 0.9 + 1e-6).length >= gf.length * 0.6 && gf.every((b) => b.hp >= b.maxHp * FESTIVAL.BLIZZARD.HP_FLOOR - 1e-6);
+  gale.windChip = 5; // a hurricane of a chip for a second: the floor holds
+  for (let i = 0; i < 60; i++) gale.update(1 / 60, L, 0.5, 0, 0);
+  const floored = fly(gale).every((b) => b.hp >= b.maxHp * FESTIVAL.BLIZZARD.HP_FLOOR - 1e-6 && b.hp > 0);
+  // a whole minute of gale: the sky has slid no further than the cap and nobody blew off the edge of the world
+  gale.windChip = 0;
+  for (let i = 0; i < 60 * 60; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
+  const longDrift = meanX(fly(gale)) - meanX(fly(calm)), stillFlying = fly(gale).length;
+  gale.windX = 0;
+  for (let i = 0; i < 60 * 40; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
+  const backDrift = meanX(fly(gale)) - meanX(fly(calm));
+  if (cf.length < 4 || gf.length < 4 || drift < 12 || !worn || !floored || stillFlying < 4 || longDrift > FESTIVAL.BLIZZARD.MAX_DRIFT_M + 15 || Math.abs(backDrift) > 15) fail(`blizzard wind: ${cf.length}/${gf.length} flyers, drift ${drift.toFixed(1)} m downwind, worn ${worn}, floor held ${floored}, after a minute ${stillFlying} flyers at ${longDrift.toFixed(0)} m, ${backDrift.toFixed(0)} m once calm`);
+  else ok(`blizzard wind: ${gf.length} flyers carried ${drift.toFixed(0)} m downwind in 10 s (${longDrift.toFixed(0)} m after a minute, ${stillFlying} still flying, back within ${Math.abs(backDrift).toFixed(0)} m once calm), HP worn ≥ 10 %, never under the ${FESTIVAL.BLIZZARD.HP_FLOOR * 100} % floor`);
+  // the floes: placed near the crew, apart, in bounds; over a stepped festival reef the crew hauls out and sits on the deck
+  const gen = generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42);
+  dressDemoCast(gen, buildHeroShot(gen), new RNG(42 ^ 0xfe57));
+  const floes = placeFloes(gen, new RNG(42 ^ 0xf10e));
+  const crew = gen.spawns.filter((sp) => HAUL_OUT_SPECIES.has(sp.speciesId));
+  const nearCrew = floes.every((f) => crew.some((sp) => Math.hypot(sp.pos.x - f.x, sp.pos.z - f.z) <= FESTIVAL.FLOE.OFFSET_M[1] + 0.01));
+  const apart = floes.every((f, i) => floes.every((g, j) => i === j || Math.hypot(f.x - g.x, f.z - g.z) >= FESTIVAL.FLOE.MIN_GAP_M));
+  const inBounds = floes.every((f) => Math.hypot(f.x, f.z) <= GAME.WORLD_RADIUS - 15);
+  const pstub = { x: 0, y: -8, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
+  const exempt = (e: Entity) => e.state === 'floeRest' || e.state === 'floeClimb' || e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0 || e.species.skyOnly || e.leapWith >= 0 || e.state === 'breach';
+  // a floe-less control run of the same reef: the floes must not add surfacers beyond what the reef already does (hops, leaps)
+  const control = new Ecosystem(generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42), hp); control.peaceful = true;
+  let ctrlAir = 0;
+  for (let i = 0; i < 20 * 420; i++) { control.update(1 / 20, pstub, 0); for (const e of control.alive) if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) ctrlAir++; }
+  const eco = new Ecosystem(gen, hp);
+  eco.floes = floes; eco.peaceful = true;
+  let rests = 0, seated = 0, badAir = 0;
+  const wasResting = new Set<number>();
+  for (let i = 0; i < 20 * 420; i++) {
+    eco.update(1 / 20, pstub, 0);
+    for (const e of eco.alive) {
+      if (e.state === 'floeRest') {
+        if (!wasResting.has(e.id)) { wasResting.add(e.id); rests++; }
+        const f = floes.find((f) => Math.hypot(f.x - e.x, f.z - e.z) <= f.r + 0.5);
+        if (f && Math.abs(e.y - floeSitY(e)) < 0.3) seated++;
+      } else if (wasResting.has(e.id)) wasResting.delete(e.id);
+      if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) badAir++;
+    }
+  }
+  if (floes.length !== FESTIVAL.FLOE.COUNT || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100) fail(`floes: ${floes.length} placed (near crew ${nearCrew}, apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
+  else ok(`floes: ${floes.length} placed near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes`);
+}
+
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----
 {
   const { buildDemoPath, demoPose, buildArcLUT, arcT } = await import('@/engine/sim/demoPath');
