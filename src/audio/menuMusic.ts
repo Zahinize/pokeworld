@@ -1,5 +1,5 @@
 /**
- * The home screens' background tune (in season: the Reef Festival's carol medley, src/audio/menuThemes.ts).
+ * The home screens' background tune (in season: an anime-style original, src/audio/menuThemes.ts).
  * Browsers only let audio start inside a user gesture, so the first click or key anywhere on a home screen
  * unlocks the context and starts the music; afterwards `syncMenuMusic` keeps it in step with the screen and
  * the settings — playing on the menus, stopping (quickly, so a dive click never blips) when a dive begins.

@@ -1,15 +1,21 @@
 /**
- * The home screens' tunes — scores for the same procedural engine as the boss music (BossMusic.ts), but soft.
+ * The home screens' tunes — scores for the same procedural engine as the boss music (BossMusic.ts).
  *
- * `reefFestival` is a MEDLEY OF PUBLIC-DOMAIN CAROLS, transcribed from memory: "Deck the Halls" (the Welsh "Nos Galan",
- * 16th century), the "Jingle Bells" chorus (James Lord Pierpont, 1857) and "We Wish You a Merry Christmas" (English,
- * traditional). Quoting real tunes is something the boss themes deliberately never do — Pokémon music is copyrighted,
- * so those are originals written in its style — but these carols have been everyone's for over a century.
- * `reefMenu` is an original: a calm pentatonic tune over the same bed, for the rest of the year.
+ * All ORIGINALS, written in the style of the Pokémon anime's melodic cues (the openings, the on-the-road underscore,
+ * the rival themes) — the same rule as the boss themes: the game and anime scores are copyrighted, so nothing here
+ * quotes them, and nothing here quotes a carol either (USER RULINGS 2026-12-08: the carol medley was dropped — first
+ * the music box felt slow, then the 150 BPM battle-rock version didn't impress — and a soothing set was turned down
+ * for something MELODIOUS in the anime's own style).
  *
- * Mood: `reefFestival` is the boss music's energy on a sleigh — 150 BPM anime battle rock under the carols (USER RULING
- * 2026-12-08: the music-box medley felt slow). `reefMenu` stays a music box: 84 BPM, a sine bell over a choir, a pad, a
- * soft sub-bass and a shaker-like hat on every 8th — nothing that would wake the reef.
+ * Three candidates for the landing, one of which is the default (`DEFAULT_MENU_THEME`); `?music=<id>` on the URL
+ * auditions any of them, and /dev/music-preview.html lists them beside the boss themes:
+ *   `reef-adventure`     — 128 BPM, G major: the classic opening — flute verse, tightening pre-chorus, singalong chorus
+ *                          on pulse + brass over power-chord 8ths and rock drums.
+ *   `road-to-the-reef`   — 118 BPM, D major: the cheerful travelling cue — bright flute tune, bouncing bass, pluck
+ *                          arpeggio, brass answers, a lifting bridge.
+ *   `tide-of-champions`  — 136 BPM, E minor → G major: the heroic rival cue — minor verse on the pulse lead that breaks
+ *                          into a brass chorus in the major.
+ * `reefMenu` stays as the plain music box (84 BPM) for the rest of the year.
  *
  * Grid: 4 beats per bar (the player assumes 4/4). Melody strings: 'E5:1' = E5 for one beat, 'r:1' = rest, bars split by '|'.
  */
@@ -19,7 +25,7 @@ import { type BossTheme, type Chord, type Note, type Track, drums, melody, patte
 const tone = (chords: Chord[], bar: number, i: number, oct = 0) => chords[bar % chords.length].tones[i % chords[bar % chords.length].tones.length] + 12 * oct;
 const root = (chords: Chord[], bar: number, oct = 0) => chords[bar % chords.length].root + 12 * oct;
 
-/** Lead vel: the bell rings at 0.8 so the medley sits on top without pushing the compressor. */
+/** Lead vel: the bell rings at 0.8 so the tune sits on top without pushing the compressor. */
 const LEAD_VEL = 0.8;
 
 // ------------------------------------------------------------------ the shared bed
@@ -61,96 +67,202 @@ function bed(P: Chord[], bars: number, lead: Note[], o: { fillBars?: number[]; b
   return tracks;
 }
 
-// ------------------------------------------------------------------ 1. Reef Festival (anime battle rock meets the carols)
+// ------------------------------------------------------------------ 1. Reef Adventure (G major, 128 BPM)
 
 const every = (...bars: number[]) => (b: number) => bars.includes(b);
 const fillBar = (b: number) => b % 8 === 7;
+/** Straight 8ths through the bar. */
+const EIGHTHS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
 
 /**
- * The festival jingle: the carols sung the way an anime opening would — 150 BPM, galloping power chords, a driving
- * kick, sleigh bells on every 8th. Four 8-bar blocks: the Jingle Bells chorus on brass (twice, the second time
- * resolving home), an ORIGINAL anime-style hook on the pulse lead over I–V–vi–IV with a piano-like arpeggio under it,
- * Deck the Halls on brass, and an original finish that climbs to the loop. The carols are public domain (see the header);
- * the hook and the finish are written in the style of the TV series' battle cues, the way the boss themes are.
+ * The classic anime OPENING: a verse on a flute-like lead over a bouncing bass, a pre-chorus that tightens, and a big
+ * singalong chorus where the pulse lead and brass carry the hook in unison over power-chord 8ths and rock drums,
+ * with a chime an octave above. Four 8-bar blocks; the hook is written to be hummed.
  */
-function reefFestival(): BossTheme {
+function reefAdventure(): BossTheme {
   const bars = 32;
-  const bpm = 150;
-  // power chords (root + fifth voicings, octave 2) bar by bar
-  const PW = progression([
-    'G5', 'G5', 'G5', 'G5', 'C5', 'G5', 'D5', 'D5',   // Jingle bells, jingle bells, jingle all the way / oh what fun…
-    'G5', 'G5', 'G5', 'G5', 'C5', 'G5', 'D5', 'G5',   // …and home
-    'G5', 'D5', 'E5', 'C5', 'G5', 'D5', 'C5', 'D5',   // the hook: I V vi IV | I V IV V
-    'G5', 'C5', 'D5', 'G5', 'E5', 'C5', 'D5', 'G5',   // Deck the halls, then the finish
-  ], 2);
-  // full chords (octave 3) for the choir and the arpeggio
-  const P = progression([
-    'G', 'G', 'G', 'G', 'C', 'G', 'D7', 'D7', 'G', 'G', 'G', 'G', 'C', 'G', 'D7', 'G',
-    'G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D', 'G', 'C', 'D7', 'G', 'Em', 'C', 'D', 'G',
-  ], 3);
-  // galloping power chords, Showdown's gallop
-  const gallop = [{ at: 0, dur: 0.45 }, { at: 0.5, dur: 0.45 }, { at: 1, dur: 0.22, vel: 0.8 }, { at: 1.5, dur: 0.45 }, { at: 2, dur: 0.45 }, { at: 2.5, dur: 0.45 }, { at: 3, dur: 0.22, vel: 0.8 }, { at: 3.5, dur: 0.45 }];
-  const power: Note[] = pattern(bars, gallop, (b) => root(PW, b));
-  // 8th-note bass, the octave on the 4th and 8th
-  const bass: Note[] = pattern(bars, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((at) => ({ at, dur: 0.45 })), (b, i) => root(PW, b, -1) + (i === 3 || i === 7 ? 12 : 0));
-  // the carols on brass: Jingle Bells chorus ×2, silence through the hook, Deck the Halls, then the finish in unison with the pulse
-  const carols = melody(
-    'B4:1 B4:1 B4:2 | B4:1 B4:1 B4:2 | B4:1 D5:1 G4:1.5 A4:0.5 | B4:3.5 r:0.5 |' +
-    'C5:1 C5:1 C5:1.5 C5:0.5 | C5:1 B4:1 B4:1 B4:0.5 B4:0.5 | B4:1 A4:1 A4:1 B4:1 | A4:2 D5:2 |' +
-    'B4:1 B4:1 B4:2 | B4:1 B4:1 B4:2 | B4:1 D5:1 G4:1.5 A4:0.5 | B4:3.5 r:0.5 |' +
-    'C5:1 C5:1 C5:1.5 C5:0.5 | C5:1 B4:1 B4:1 B4:0.5 B4:0.5 | D5:1 D5:1 C5:1 A4:1 | G4:3 r:1 |' +
-    'r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 |' +
-    'D5:1.5 C5:0.5 B4:1 A4:1 | G4:1 A4:1 B4:1 G4:1 | A4:0.5 B4:0.5 C5:1 A4:1 B4:1 | A4:1.5 G4:0.5 F#4:1 G4:1 |' +
-    'G4:0.5 B4:0.5 D5:1 E5:1 D5:1 | C5:0.5 D5:0.5 E5:1 G5:1 E5:1 | D5:1 B4:1 A4:1 F#4:1 | G4:3 D4:0.5 D4:0.5',
-    4, 0.9,
+  const names = [
+    'G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D',      // verse
+    'Em', 'C', 'G', 'D', 'Em', 'C', 'D', 'D',     // pre-chorus
+    'G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D',      // chorus
+    'G', 'D', 'Em', 'C', 'Em', 'C', 'D', 'G',     // chorus, home
+  ];
+  const P = progression(names, 3);
+  const PW = progression(names.map((n) => n.replace('m', '') + '5'), 2);
+  const verse = melody(
+    'D5:0.5 G5:0.5 B5:1 A5:1 G5:1 | A5:1.5 F#5:0.5 D5:2 | E5:0.5 G5:0.5 B5:1 A5:0.5 G5:0.5 E5:1 | G5:1.5 E5:0.5 C5:2 |' +
+    'D5:0.5 G5:0.5 B5:1 D6:1 B5:1 | A5:1 F#5:1 D5:1 E5:1 | E5:0.5 G5:0.5 C6:1 B5:1 G5:1 | A5:3 r:1 |' +
+    'B5:1 G5:1 E5:1 G5:1 | A5:1.5 G5:0.5 E5:2 | G5:1 B5:1 D6:1.5 B5:0.5 | A5:2 F#5:2 |' +
+    'B5:1 G5:1 E5:1 G5:1 | A5:1 B5:1 C6:2 | D6:1 C6:1 B5:1 A5:1 | A5:2 r:0.5 D5:0.5 F#5:0.5 A5:0.5',
+    4, 0.8,
   );
-  // the hook on the pulse lead (bars 17–24), and the finish an octave over the brass (bars 29–32)
-  const hook = melody(
-    'r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 |' +
-    'D5:0.5 G5:0.5 B5:1 A5:0.5 G5:0.5 D5:1 | A5:0.5 F#5:0.5 D5:1 E5:0.5 F#5:0.5 A5:1 | G5:0.5 B5:0.5 E6:1 D6:0.5 B5:0.5 G5:1 | E5:1 G5:1 A5:2 |' +
-    'B5:0.5 A5:0.5 G5:1 D5:0.5 G5:0.5 B5:1 | A5:1 F#5:1 D5:1.5 E5:0.5 | E5:0.5 G5:0.5 C6:1 B5:0.5 A5:0.5 G5:1 | A5:1 B5:1 D6:2 |' +
-    'r:4 | r:4 | r:4 | r:4 |' +
-    'G5:0.5 B5:0.5 D6:1 E6:1 D6:1 | C6:0.5 D6:0.5 E6:1 G6:1 E6:1 | D6:1 B5:1 A5:1 F#5:1 | G5:3 D5:0.5 D5:0.5',
-    4, 0.85,
+  const chorus = melody(
+    'B5:1 B5:0.5 A5:0.5 G5:1 D5:1 | A5:1.5 B5:0.5 A5:1 F#5:1 | G5:1 G5:0.5 A5:0.5 B5:1 E5:1 | G5:1.5 A5:0.5 G5:1 E5:1 |' +
+    'B5:1 B5:0.5 A5:0.5 G5:1 D6:1 | D6:1 B5:1 A5:2 | C6:1 B5:0.5 A5:0.5 G5:1 E5:1 | A5:3 r:0.5 D5:0.5 |' +
+    'G5:0.5 B5:0.5 D6:1 D6:0.5 E6:0.5 D6:1 | A5:0.5 D6:0.5 F#6:1 E6:0.5 D6:0.5 A5:1 | B5:0.5 E6:0.5 G6:1 F#6:0.5 E6:0.5 B5:1 | C6:1 E6:1 G6:1 A6:1 |' +
+    'G6:1 E6:1 B5:1 D6:1 | E6:1 C6:1 A5:1 C6:1 | D6:1 B5:0.5 A5:0.5 F#5:1 A5:1 | G5:3 r:1',
+    4, 0.9, 16,
   );
-  // the sparkle: the carols an octave up on the bell, softer — the music box is still in there
-  const sparkle: Note[] = carols.map((n) => [n[0], n[1] + 12, n[2], n[3] * 0.55] as Note);
-  // a piano-like 8th-note arpeggio under the hook only: r 5 3' 5 r' 5 3' 5
-  const arpShape = [[0, 0], [2, 0], [1, 1], [2, 0], [0, 1], [2, 0], [1, 1], [2, 0]] as const;
+  const chime: Note[] = chorus.map((n) => [n[0], n[1] + 12, n[2], n[3] * 0.45] as Note);
+  // verse bass bounces (root, root, fifth, root); the chorus runs straight 8ths with the octave on the last
+  const bounce: Note[] = pattern(16, [{ at: 0, dur: 0.7 }, { at: 1.5, dur: 0.4, vel: 0.7 }, { at: 2, dur: 0.7 }, { at: 3.5, dur: 0.4, vel: 0.7 }], (b, i) => (i === 2 ? tone(PW, b, 1, -1) : root(PW, b, -1)));
+  const run: Note[] = [];
+  for (let b = 16; b < bars; b++) EIGHTHS.forEach((at, i) => run.push([b * 4 + at, root(PW, b, -1) + (i === 7 ? 12 : 0), 0.45, i % 2 === 0 ? 0.9 : 0.7]));
+  // power chords: offbeat chops in the pre-chorus, 8ths through the chorus
+  const power: Note[] = [];
+  for (let b = 8; b < 16; b++) for (const at of [1.5, 3.5]) power.push([b * 4 + at, root(PW, b), 0.4, 0.8]);
+  for (let b = 16; b < bars; b++) EIGHTHS.forEach((at, i) => power.push([b * 4 + at, root(PW, b), 0.45, i % 2 === 0 ? 0.9 : 0.7]));
+  // a pluck arpeggio under the verse (r 5 3' 5), the choir under the pre-chorus and chorus
+  const shape = [[0, 0], [2, 0], [1, 1], [2, 0]] as const;
   const arp: Note[] = [];
-  for (let b = 16; b < 24; b++) for (let i = 0; i < 8; i++) arp.push([b * 4 + i * 0.5, tone(P, b, arpShape[i][0], arpShape[i][1] + 1), 0.5, i % 2 === 0 ? 0.9 : 0.65]);
-  // brass stabs on the hook's downbeats and the "and" of 2
-  const stabs: Note[] = [];
-  for (let b = 16; b < 24; b++) { stabs.push([b * 4, root(P, b, 1), 0.6, 0.85]); stabs.push([b * 4 + 2.5, tone(P, b, 2, 1), 0.4, 0.75]); }
-  // the choir holds the chord under the carols (not the hook: the arpeggio owns that room)
+  for (let b = 0; b < 8; b++) for (let i = 0; i < 8; i++) arp.push([b * 4 + i * 0.5, tone(P, b, shape[i % 4][0], shape[i % 4][1] + 1), 0.5, i % 2 === 0 ? 0.85 : 0.6]);
   const choir: Note[] = [];
-  for (let b = 0; b < bars; b++) if (b < 16 || b >= 24) for (let i = 0; i < 3; i++) choir.push([b * 4, tone(P, b, i), 3.8, 0.7]);
-  // sleigh bells: a hat on every 8th, accented like a shaker; the crash opens each block
-  const shake = [1, 0.55, 0.75, 0.55];
-  const bells: Note[] = pattern(bars, Array.from({ length: 8 }, (_, i) => ({ at: i * 0.5, dur: 0.25, vel: shake[i % 4] })), () => 1);
+  for (let b = 8; b < bars; b++) for (let i = 0; i < 3; i++) choir.push([b * 4, tone(P, b, i), 3.8, 0.7]);
+  const pad: Note[] = pattern(bars, [{ at: 0, dur: 3.9, vel: 0.7 }], (b) => root(P, b, -1));
+  // brass: the chorus hook in unison, plus a two-note answer at the end of each verse phrase
+  const stabs: Note[] = [];
+  for (const b of [3, 7, 11, 15]) { stabs.push([b * 4 + 2, root(P, b, 1), 0.5, 0.8]); stabs.push([b * 4 + 3, tone(P, b, 2, 1), 0.5, 0.7]); }
   const tracks: Track[] = [
-    { inst: 'power', gain: 0.17, notes: power, pan: -0.25 },
-    { inst: 'bass', gain: 0.26, notes: bass },
-    { inst: 'brass', gain: 0.19, notes: carols, pan: 0.1 },
-    { inst: 'pulse', gain: 0.13, notes: hook, pan: -0.1 },
-    { inst: 'bell', gain: 0.09, notes: sparkle, pan: -0.3 },
-    { inst: 'pluck', gain: 0.15, notes: arp, pan: 0.3 },
-    { inst: 'brass', gain: 0.12, notes: stabs, pan: 0.35 },
+    { inst: 'tri', gain: 0.2, notes: verse, pan: -0.05 },
+    { inst: 'pulse', gain: 0.12, notes: chorus, pan: -0.1 },
+    { inst: 'brass', gain: 0.15, notes: [...chorus.map((n) => [n[0], n[1], n[2], n[3] * 0.9] as Note), ...stabs], pan: 0.15 },
+    { inst: 'bell', gain: 0.07, notes: chime, pan: -0.3 },
+    { inst: 'pluck', gain: 0.13, notes: arp, pan: 0.3 },
+    { inst: 'power', gain: 0.14, notes: power, pan: -0.25 },
+    { inst: 'bass', gain: 0.24, notes: [...bounce, ...run] },
     { inst: 'choir', gain: 0.06, notes: choir },
-    { inst: 'kick', gain: 0.6, notes: drums(bars, [0, 0.75, 2, 2.5]) },
-    { inst: 'snare', gain: 0.4, notes: [...drums(bars, [1, 3]), ...drums(bars, [1.5, 3.5], 0.5, (b) => b >= 16 && b < 24), ...drums(bars, [3.25, 3.5, 3.75], 0.7, fillBar)] },
-    { inst: 'hat', gain: 0.12, notes: bells, pan: 0.3 },
-    { inst: 'crash', gain: 0.24, notes: drums(bars, [0], 0.9, every(0, 8, 16, 24)) },
+    { inst: 'pad', gain: 0.05, notes: pad, pan: -0.1 },
+    { inst: 'kick', gain: 0.55, notes: [...drums(16, [0, 2.5], 0.85), ...drums(bars, [0, 1.5, 2, 2.5], 0.9, (b) => b >= 16)] },
+    { inst: 'snare', gain: 0.38, notes: [...drums(bars, [1, 3]), ...drums(bars, [3.25, 3.5, 3.75], 0.7, fillBar)] },
+    { inst: 'hat', gain: 0.1, notes: pattern(bars, EIGHTHS.map((at, i) => ({ at, dur: 0.2, vel: i % 2 === 0 ? 0.9 : 0.6 })), () => 1), pan: 0.3 },
+    { inst: 'crash', gain: 0.22, notes: drums(bars, [0], 0.9, every(0, 8, 16, 24)) },
   ];
   return {
-    id: 'reef-festival', name: 'Reef Festival',
-    tagline: 'Anime battle rock at 150 BPM — galloping power chords and sleigh bells under the carols on brass, with an original hook between them.',
-    inspiration: 'The Jingle Bells chorus (Pierpont, 1857) and Deck the Halls (Nos Galan, Welsh, 16th c.) — public domain — set to the TV series battle-cue feel of the Showdown boss theme; the hook and the finish are originals in that style.',
-    key: 'G major', bpm, bars, tracks,
+    id: 'reef-adventure', name: 'Reef Adventure',
+    tagline: 'The classic anime opening at 128 BPM — a flute verse, a tightening pre-chorus and a singalong chorus on pulse and brass.',
+    inspiration: "An original in the style of the series' opening themes: a hummable hook, power-chord 8ths and rock drums.",
+    key: 'G major', bpm: 128, bars, tracks,
   };
 }
 
-// ------------------------------------------------------------------ 2. Reef Menu (an original, for the rest of the year)
+// ------------------------------------------------------------------ 2. Road to the Reef (D major, 118 BPM)
+
+/**
+ * The cheerful "on the road" cue — the gang walking to the next town: a bright flute lead with a chime shadow, a
+ * bouncing bass, a pluck arpeggio, a light beat with hats on the 8ths and a brass answer at the end of each phrase.
+ * Sixteen bars of tune, then an 8-bar bridge that lifts before the loop.
+ */
+function roadToTheReef(): BossTheme {
+  const bars = 24;
+  const P = progression([
+    'D', 'A', 'Bm', 'G', 'D', 'A', 'G', 'A',
+    'D', 'A', 'Bm', 'G', 'Em', 'A7', 'D', 'D',
+    'G', 'A', 'F#m', 'Bm', 'Em', 'A7', 'D', 'A',
+  ], 3);
+  const lead = melody(
+    'F#5:0.5 A5:0.5 D6:1 A5:1 F#5:1 | E5:1 F#5:0.5 E5:0.5 C#5:2 | D5:0.5 F#5:0.5 B5:1 A5:0.5 F#5:0.5 D5:1 | B4:1 D5:1 G5:2 |' +
+    'F#5:0.5 A5:0.5 D6:1 E6:1 D6:1 | C#6:1 A5:1 E5:2 | G5:1 B5:1 D6:1 B5:1 | A5:3 r:1 |' +
+    'A5:1 F#5:1 D5:1 F#5:1 | E5:1.5 C#5:0.5 A4:2 | B4:0.5 D5:0.5 F#5:1 B5:1 A5:1 | G5:1.5 F#5:0.5 D5:2 |' +
+    'E5:1 G5:1 B5:1 E6:1 | C#6:1 A5:1 E5:1 G5:1 | F#5:1 A5:1 D6:2 | D6:2 r:1 A5:0.5 B5:0.5 |' +
+    'D6:1 B5:1 G5:1 B5:1 | C#6:1 A5:1 E5:2 | F#5:1 A5:1 C#6:1 A5:1 | B5:1.5 A5:0.5 F#5:2 |' +
+    'G5:1 B5:1 E6:1 D6:1 | C#6:1 E6:1 A5:2 | F#6:1 D6:1 A5:1 F#5:1 | E5:1 A5:2 r:1',
+    4, 0.82,
+  );
+  const shadow: Note[] = lead.map((n) => [n[0], n[1] + 12, n[2], n[3] * 0.4] as Note);
+  const shape = [[0, 0], [2, 0], [1, 1], [2, 0]] as const;
+  const arp: Note[] = [];
+  for (let b = 0; b < bars; b++) for (let i = 0; i < 8; i++) arp.push([b * 4 + i * 0.5, tone(P, b, shape[i % 4][0], shape[i % 4][1]), 0.5, i % 2 === 0 ? 0.85 : 0.6]);
+  const bass: Note[] = pattern(bars, [{ at: 0, dur: 0.7 }, { at: 1.5, dur: 0.4, vel: 0.7 }, { at: 2, dur: 0.7 }, { at: 3.5, dur: 0.4, vel: 0.7 }], (b, i) => (i === 2 ? tone(P, b, 2, -1) : i === 3 ? root(P, b) : root(P, b, -1)));
+  // brass answers on the held notes (bars 4, 8, 12, 16, 24) and chords through the bridge
+  const brass: Note[] = [];
+  for (const b of [3, 7, 11, 15]) { brass.push([b * 4 + 2, tone(P, b, 1, 1), 0.45, 0.8]); brass.push([b * 4 + 2.5, tone(P, b, 2, 1), 0.45, 0.7]); brass.push([b * 4 + 3, root(P, b, 2), 0.9, 0.85]); }
+  for (let b = 16; b < 22; b++) for (let i = 0; i < 3; i++) brass.push([b * 4, tone(P, b, i, 1), 1.6, 0.55]);
+  const choir: Note[] = [];
+  for (let b = 8; b < bars; b++) for (let i = 0; i < 3; i++) choir.push([b * 4, tone(P, b, i), 3.8, 0.65]);
+  const pad: Note[] = pattern(bars, [{ at: 0, dur: 3.9, vel: 0.7 }], (b) => root(P, b, -1));
+  const tracks: Track[] = [
+    { inst: 'tri', gain: 0.22, notes: lead, pan: -0.05 },
+    { inst: 'bell', gain: 0.07, notes: shadow, pan: -0.3 },
+    { inst: 'pluck', gain: 0.13, notes: arp, pan: 0.3 },
+    { inst: 'bass', gain: 0.22, notes: bass },
+    { inst: 'brass', gain: 0.12, notes: brass, pan: 0.2 },
+    { inst: 'choir', gain: 0.06, notes: choir },
+    { inst: 'pad', gain: 0.05, notes: pad, pan: -0.1 },
+    { inst: 'kick', gain: 0.45, notes: drums(bars, [0, 2], 0.8) },
+    { inst: 'snare', gain: 0.28, notes: [...drums(bars, [1, 3], 0.8), ...drums(bars, [3.5, 3.75], 0.6, fillBar)] },
+    { inst: 'hat', gain: 0.09, notes: pattern(bars, EIGHTHS.map((at, i) => ({ at, dur: 0.2, vel: i % 2 === 0 ? 0.9 : 0.6 })), () => 1), pan: 0.3 },
+    { inst: 'crash', gain: 0.18, notes: drums(bars, [0], 0.8, every(0, 16)) },
+  ];
+  return {
+    id: 'road-to-the-reef', name: 'Road to the Reef',
+    tagline: 'The cheerful travelling cue at 118 BPM — a bright flute tune over a bouncing bass, with brass answering every phrase.',
+    inspiration: "An original in the style of the series' on-the-road underscore, the walk to the next gym.",
+    key: 'D major', bpm: 118, bars, tracks,
+  };
+}
+
+// ------------------------------------------------------------------ 3. Tide of Champions (E minor → G major, 136 BPM)
+
+/**
+ * The heroic one — the "rival appears" cue that turns into a chorus: a minor verse on the pulse lead over driving
+ * power-chord 8ths and a choir, then the relative major breaks open and brass takes the tune with the pulse, a chime
+ * above and a crash on the turn. Rock drums with a fill every eight bars.
+ */
+function tideOfChampions(): BossTheme {
+  const bars = 32;
+  const names = [
+    'Em', 'C', 'G', 'D', 'Em', 'C', 'D', 'B7',    // verse
+    'Em', 'C', 'G', 'D', 'Em', 'C', 'D', 'B7',
+    'G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D',      // chorus, in the relative major
+    'G', 'D', 'Em', 'C', 'Em', 'C', 'D', 'D',
+  ];
+  const P = progression(names, 3);
+  const PW = progression(names.map((n) => n.replace(/m|7/g, '') + '5'), 2);
+  const verse = melody(
+    'E5:1 G5:0.5 A5:0.5 B5:2 | C6:1 B5:0.5 A5:0.5 G5:2 | B5:1 D6:1 B5:1 G5:1 | A5:1.5 F#5:0.5 D5:2 |' +
+    'E5:1 G5:0.5 A5:0.5 B5:1.5 E6:0.5 | E6:1 D6:0.5 C6:0.5 B5:2 | A5:1 B5:1 D6:1 A5:1 | B5:3 r:1 |' +
+    'B5:1 E6:1 D6:0.5 B5:0.5 G5:1 | A5:1 C6:1 B5:0.5 A5:0.5 G5:1 | B5:1 D6:1 G6:1 F#6:1 | D6:3 r:1 |' +
+    'E6:1 D6:0.5 B5:0.5 G5:1 B5:1 | C6:1 B5:0.5 A5:0.5 G5:1 E5:1 | F#5:1 A5:1 D6:1 F#6:1 | F#6:1 D#6:1 B5:1 D6:0.5 F#6:0.5',
+    4, 0.85,
+  );
+  const chorus = melody(
+    'G6:1 D6:0.5 B5:0.5 G5:1 B5:1 | A5:1.5 B5:0.5 D6:2 | E6:1 D6:0.5 B5:0.5 G5:1 E5:1 | G5:1.5 A5:0.5 C6:2 |' +
+    'B5:1 D6:0.5 G6:0.5 F#6:1 D6:1 | A5:1 D6:1 F#6:1 A6:1 | G6:1 E6:1 C6:1 E6:1 | D6:3 r:0.5 D5:0.5 |' +
+    'G5:0.5 B5:0.5 D6:1 G6:1 F#6:1 | D6:1 A5:1 F#5:2 | E5:0.5 G5:0.5 B5:1 E6:1 D6:1 | C6:1.5 B5:0.5 A5:1 G5:1 |' +
+    'B5:1 E6:1 G6:1 E6:1 | C6:1 E6:1 A6:1 G6:1 | F#6:1 D6:1 A5:1 C6:1 | B5:1 A5:1 F#5:1 D5:1',
+    4, 0.9, 16,
+  );
+  const chime: Note[] = chorus.map((n) => [n[0], n[1] + 12, n[2], n[3] * 0.45] as Note);
+  const power: Note[] = [];
+  for (let b = 0; b < bars; b++) EIGHTHS.forEach((at, i) => power.push([b * 4 + at, root(PW, b), 0.45, i % 2 === 0 ? 0.9 : 0.7]));
+  const bass: Note[] = [];
+  for (let b = 0; b < bars; b++) EIGHTHS.forEach((at, i) => bass.push([b * 4 + at, root(PW, b, -1) + (i === 7 ? 12 : 0), 0.45, i % 2 === 0 ? 0.9 : 0.7]));
+  const choir: Note[] = [];
+  for (let b = 0; b < bars; b++) for (let i = 0; i < 3; i++) choir.push([b * 4, tone(P, b, i), 3.8, 0.7]);
+  // brass: the chorus tune in unison, and a rising three-note call at the end of each verse half (bars 8 and 16)
+  const calls: Note[] = [];
+  for (const b of [7, 15]) { calls.push([b * 4 + 1, root(P, b, 1), 0.45, 0.8]); calls.push([b * 4 + 2, tone(P, b, 1, 1), 0.45, 0.85]); calls.push([b * 4 + 3, tone(P, b, 2, 1), 0.9, 0.9]); }
+  const tracks: Track[] = [
+    { inst: 'pulse', gain: 0.13, notes: [...verse, ...chorus], pan: -0.1 },
+    { inst: 'brass', gain: 0.16, notes: [...chorus.map((n) => [n[0], n[1], n[2], n[3] * 0.9] as Note), ...calls], pan: 0.15 },
+    { inst: 'bell', gain: 0.07, notes: chime, pan: -0.3 },
+    { inst: 'power', gain: 0.16, notes: power, pan: -0.25 },
+    { inst: 'bass', gain: 0.26, notes: bass },
+    { inst: 'choir', gain: 0.07, notes: choir },
+    { inst: 'kick', gain: 0.6, notes: drums(bars, [0, 1.5, 2, 2.5], 0.9) },
+    { inst: 'snare', gain: 0.4, notes: [...drums(bars, [1, 3]), ...drums(bars, [3.25, 3.5, 3.75], 0.7, fillBar)] },
+    { inst: 'hat', gain: 0.11, notes: pattern(bars, EIGHTHS.map((at, i) => ({ at, dur: 0.2, vel: i % 2 === 0 ? 0.9 : 0.6 })), () => 1), pan: 0.3 },
+    { inst: 'crash', gain: 0.24, notes: drums(bars, [0], 0.9, every(0, 8, 16, 24)) },
+  ];
+  return {
+    id: 'tide-of-champions', name: 'Tide of Champions',
+    tagline: 'A heroic rival cue at 136 BPM — a minor verse on the pulse lead that breaks into a brass chorus in the major.',
+    inspiration: "An original in the style of the series' battle-recap and rival themes: minor to major, power chords and a brass hook.",
+    key: 'E minor → G major', bpm: 136, bars, tracks,
+  };
+}
+
+// ------------------------------------------------------------------ 4. Reef Menu (the plain music box, for the rest of the year)
 
 function reefMenu(): BossTheme {
   const bars = 16;
@@ -170,7 +282,7 @@ function reefMenu(): BossTheme {
   return {
     id: 'reef-menu', name: 'Reef Menu',
     tagline: 'Calm pentatonic bells over a warm chord bed at 84 BPM — the reef at rest.',
-    inspiration: 'An original; the same instruments and tempo as the Reef Festival, without the carols.',
+    inspiration: 'An original; a sine bell over a choir, a pad and a shaker — nothing that would wake the reef.',
     key: 'G major', bpm: 84, bars, tracks,
   };
 }
@@ -178,16 +290,26 @@ function reefMenu(): BossTheme {
 // ------------------------------------------------------------------ exports
 
 /** Lazy builders by id: a theme is only assembled when something asks for it. */
-export const MENU_THEMES: Record<string, () => BossTheme> = { 'reef-festival': reefFestival, 'reef-menu': reefMenu };
+export const MENU_THEMES: Record<string, () => BossTheme> = { 'reef-adventure': reefAdventure, 'road-to-the-reef': roadToTheReef, 'tide-of-champions': tideOfChampions, 'reef-menu': reefMenu };
+
+/** What the landing plays unless the URL says otherwise. */
+export const DEFAULT_MENU_THEME = 'reef-adventure';
+
+/** The theme id to play: `?music=<id>` on the URL auditions a candidate; anything else is the default. */
+export function menuThemeId(): string {
+  if (typeof window === 'undefined') return DEFAULT_MENU_THEME;
+  const q = new URLSearchParams(window.location.search).get('music');
+  return q && q in MENU_THEMES ? q : DEFAULT_MENU_THEME;
+}
 
 const built = new Map<string, BossTheme>();
 
-/** The theme with this id (built once and cached); an unknown id falls back to the Reef Festival. */
-export function menuTheme(id = 'reef-festival'): BossTheme {
-  const key = id in MENU_THEMES ? id : 'reef-festival';
+/** The theme with this id (built once and cached); an unknown id falls back to the default. */
+export function menuTheme(id = menuThemeId()): BossTheme {
+  const key = id in MENU_THEMES ? id : DEFAULT_MENU_THEME;
   let t = built.get(key);
   if (!t) { t = MENU_THEMES[key](); built.set(key, t); }
   return t;
 }
 
-export { reefFestival, reefMenu };
+export { reefAdventure, roadToTheReef, tideOfChampions, reefMenu };

@@ -7,7 +7,7 @@
  */
 import { BossMusicPlayer } from './BossMusic';
 import { bossTheme } from './bossThemes';
-import { menuTheme } from './menuThemes';
+import { menuTheme, menuThemeId } from './menuThemes';
 
 export interface WhaleSource { id: number; x: number; y: number; z: number; size: number }
 
@@ -133,9 +133,10 @@ class AudioManagerImpl {
 
   // ------------------------------------------------------------------ Menu music
 
-  /** The home screens' tune (the Reef Festival's carol medley, src/audio/menuThemes.ts): the same player as the boss
-   *  themes, at a lower level, looping until a dive begins. Needs an unlocked context (`init()` inside a gesture). */
-  startMenuMusic(themeId = 'reef-festival') {
+  /** The home screens' tune (an anime-style original, src/audio/menuThemes.ts; `?music=<id>` picks a candidate):
+   *  the same player as the boss themes, at a lower level, looping until a dive begins. Needs an unlocked context
+   *  (`init()` inside a gesture). */
+  startMenuMusic(themeId = menuThemeId()) {
     if (!this.ctx || !this.master || !this.musicEnabled) return;
     if (this.music?.playing && this.menuMusic) return;
     if (!this.music) this.music = new BossMusicPlayer(this.ctx, this.master);

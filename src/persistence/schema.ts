@@ -70,7 +70,7 @@ export const emptyLevelStats = (): LevelStats => ({ flawless: 0, bestBalls: 0, b
 export interface Settings {
   audioEnabled: boolean;
   volume: number;
-  /** Menu music (the Reef Festival's carol medley) and boss themes; effects and ambience stay on. */
+  /** Menu music (the home screens' anime-style tune) and boss themes; effects and ambience stay on. */
   musicEnabled: boolean;
   ambience: 'deep-sea';
   sensitivity: number;
