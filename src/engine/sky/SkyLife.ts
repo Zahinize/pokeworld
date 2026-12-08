@@ -82,6 +82,7 @@ export type SkyEvent =
   | { type: 'birdSplash'; speciesId: string; birdId: number; x: number; z: number; up: boolean }
   | { type: 'gulp'; speciesId: string; birdId: number; eaten: string; x: number; y: number; z: number };
 
+const SLOT = { x: 0, y: 0, z: 0 }; // scratch: a member's formation slot this tick
 const LEGENDARY_POOL: Record<string, string[]> = { Day: ['articuno', 'lugia'], Evening: ['hooh'], Night: ['yveltal'], Dawn: [] };
 
 export class SkyLife {
@@ -111,6 +112,9 @@ export class SkyLife {
   private raidCoolT = 0;
   /** Attract mode: dives never come down on the camera (USER RULING 2026-11-22). */
   peaceful = false;
+  /** The menu reef's showcase keeps its flocks circling under the moon — the raids on the ice crew are part of the
+   *  show (GameSession.startDemo). Dives send the flocks home at dusk as ever. */
+  nightFlocks = false;
   /** Cramorant's fishing grounds: small ambient fish no deeper than `maxDepth` (the bird prefers `prefer`, Arrokuda). */
   fishSpots: ((prefer: string[], maxDepth: number) => { id: number; speciesId: string; x: number; y: number; z: number }[]) | null = null;
   /** Where a fish is right now (null once it is gone), and the bite: true when the reef gave the fish up. */
@@ -154,6 +158,14 @@ export class SkyLife {
       };
       const n = this.rng.int(spec.count[0], spec.count[1]);
       for (let i = 0; i < n; i++) f.members.push(this.spawnBird(spec.speciesId, this.flocks.length, i / n, i < f.shinyN));
+      // every member starts IN its slot, already on the wing: a flock that must leave at once (a reef that opens at
+      // night, like the festival's landing page) used to set off from one shared point and fly out as a single stack
+      for (const bi of f.members) {
+        const b = this.birds[bi];
+        this.slotOf(f, b.phase, 0, b);
+        const tang = f.angVel * f.orbitR;
+        b.vx = -Math.sin(f.angle + b.phase) * tang; b.vz = Math.cos(f.angle + b.phase) * tang;
+      }
       this.flocks.push(f);
     }
     // ducklett paddlers
@@ -175,6 +187,47 @@ export class SkyLife {
       b.x = this.rng.range(-50, 50); b.z = this.rng.range(-50, 50); b.y = SKY.CRAMORANT.y;
       b.heading = this.rng.next() * Math.PI * 2;
       b.diveT = this.rng.range(SKY.CRAMORANT.FIRST[0], SKY.CRAMORANT.FIRST[1]);
+    }
+  }
+
+  /** A member's slot in its flock's bunched formation at the flock's current angle (the circling anchor + its own weave). */
+  private slotOf(f: Flock, ph: number, t: number, out: { x: number; y: number; z: number }) {
+    const rj = f.orbitR + Math.sin(ph * 57.0) * 4; // radial stagger
+    out.x = f.cx + Math.cos(f.angle + ph) * rj;
+    out.z = f.cz + Math.sin(f.angle + ph) * rj;
+    out.y = f.alt + Math.sin(ph * 41.0) * 1.6 + Math.sin(f.angle * 2.3 + ph * 3.1) * 1.2 + Math.sin(t * 1.7 + ph * 9.0) * 0.8;
+  }
+
+  /** A member arriving from the horizon on bearing `brg`: abreast of its flockmates, not on top of them. */
+  private placeAtHorizon(f: Flock, b: SkyBird, brg: number) {
+    const R = SKY.EXIT_DESPAWN_R - 10;
+    const side = (b.phase / SKY.FLOCK_PHASE_SPREAD - 0.5) * f.orbitR * SKY.FLOCK_PHASE_SPREAD; // the arc they hold when circling
+    b.x = Math.cos(brg) * R - Math.sin(brg) * side;
+    b.z = Math.sin(brg) * R + Math.cos(brg) * side;
+    b.y = f.alt + Math.sin(b.phase * 41.0) * 1.6;
+  }
+
+  /** Flockmates never share a spot: a soft push apart under a body-and-a-bit of room, so sprites do not overlap
+   *  on the wing (the formation's slots already sit further apart than this; dives and returns can bunch them). */
+  private separate(f: Flock, dt: number) {
+    const k = Math.min(1, dt * 5);
+    const m = f.members;
+    for (let i = 0; i < m.length; i++) {
+      const a = this.birds[m[i]];
+      if (a.state !== 'flying') continue;
+      for (let j = i + 1; j < m.length; j++) {
+        const c = this.birds[m[j]];
+        if (c.state !== 'flying') continue;
+        const want = Math.max(2.2, Math.max(a.vis, c.vis) * 1.3);
+        let dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d >= want) continue;
+        if (d < 1e-3) { const ang = i * 2.399 + j * 0.7; dx = Math.cos(ang); dy = 0.3; dz = Math.sin(ang); } // stacked exactly: pick a side
+        else { dx /= d; dy /= d; dz /= d; }
+        const push = (want - d) * 0.5 * k;
+        a.x -= dx * push; a.y -= dy * push * 0.5; a.z -= dz * push;
+        c.x += dx * push; c.y += dy * push * 0.5; c.z += dz * push;
+      }
     }
   }
 
@@ -216,6 +269,7 @@ export class SkyLife {
     this.lastT += dt;
     if (this.raidCoolT > 0) this.raidCoolT -= dt;
     const dayW = 1 - L.nightness;
+    const flockDay = this.nightFlocks ? 1 : dayW; // the showcase's flocks fly all night; Ducklett and Cramorant still turn in
     // retire caught birds after their ball's fade-out
     for (const b of this.birds) {
       if (b.state === 'caught') {
@@ -227,18 +281,17 @@ export class SkyLife {
     // ---- flocks ----
     for (let fi = 0; fi < this.flocks.length; fi++) {
       const f = this.flocks[fi];
-      if (f.mode === 'circling' && dayW < 0.35) { f.mode = 'exiting'; }
+      if (f.mode === 'circling' && flockDay < 0.35) { f.mode = 'exiting'; }
       if (f.mode === 'absent') {
-        if (dayW > 0.5) {
+        if (flockDay > 0.5) {
           // dawn: the flock returns from the horizon
           f.mode = 'circling'; f.lost.length = 0;
           for (let i = 0; i < f.members.length; i++) {
             const b = this.birds[f.members[i]];
             if (b.state === 'gone') f.members[i] = this.claim(f.speciesId, fi, i / f.members.length, i < f.shinyN);
             const nb = this.birds[f.members[i]];
-            nb.x = Math.cos(f.exitBearing) * (SKY.EXIT_DESPAWN_R - 10);
-            nb.z = Math.sin(f.exitBearing) * (SKY.EXIT_DESPAWN_R - 10);
-            nb.y = f.alt; nb.fade = 0; nb.state = 'flying';
+            this.placeAtHorizon(f, nb, f.exitBearing);
+            nb.fade = 0; nb.state = 'flying';
           }
         }
         continue;
@@ -254,8 +307,7 @@ export class SkyLife {
         const bi = this.claim(f.speciesId, fi, lost.slot / f.members.length, lost.slot < f.shinyN);
         f.members[lost.slot] = bi;
         const nb = this.birds[bi];
-        const brg = this.rng.next() * Math.PI * 2;
-        nb.x = Math.cos(brg) * (SKY.EXIT_DESPAWN_R - 10); nb.z = Math.sin(brg) * (SKY.EXIT_DESPAWN_R - 10); nb.y = f.alt;
+        this.placeAtHorizon(f, nb, this.rng.next() * Math.PI * 2);
       }
       // chatter
       f.cryT -= dt;
@@ -390,16 +442,12 @@ export class SkyLife {
         }
         anyLeft = true;
         // circling: anchor + per-member weave inside a bunched formation
-        const ph = b.phase;
-        const rj = f.orbitR + Math.sin(ph * 57.0) * 4;              // radial stagger
-        const ax2 = f.cx + Math.cos(f.angle + ph) * rj;
-        const az2 = f.cz + Math.sin(f.angle + ph) * rj;
-        const ay2 = f.alt + Math.sin(ph * 41.0) * 1.6 + Math.sin(f.angle * 2.3 + ph * 3.1) * 1.2 + Math.sin(b.stateT * 1.7 + ph * 9.0) * 0.8;
+        this.slotOf(f, b.phase, b.stateT, SLOT);
         // velocity from pursuit of the moving slot (smooth, analytic-free)
         const k = Math.min(1, dt * 2.2);
-        b.vx += ((ax2 - b.x) * 2.2 - b.vx) * k;
-        b.vy += ((ay2 - b.y) * 2.2 - b.vy) * k;
-        b.vz += ((az2 - b.z) * 2.2 - b.vz) * k;
+        b.vx += ((SLOT.x - b.x) * 2.2 - b.vx) * k;
+        b.vy += ((SLOT.y - b.y) * 2.2 - b.vy) * k;
+        b.vz += ((SLOT.z - b.z) * 2.2 - b.vz) * k;
         // never faster than cruise — a bird far from its slot (back from a dive, in from the horizon)
         // flies home at its usual speed and cuts the corner to catch up, it does not sprint
         const cruise = skyCruiseSpeed(f.speciesId, 8);
@@ -408,6 +456,7 @@ export class SkyLife {
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         b.fade = Math.min(1, b.fade + dt * 0.7);
       }
+      this.separate(f, dt);
       if (f.mode === 'exiting' && !anyLeft) { f.mode = 'absent'; }
     }
     // ---- ducklett ----

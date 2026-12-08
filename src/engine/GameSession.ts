@@ -532,7 +532,8 @@ export class GameSession {
       this.balls = new BallSystem();
       this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
       this.sky.peaceful = true; // flocks dive for fish, never at the camera
-      this.bindFloeRaids(this.eco, this.sky); // …but they do raid the ice crew on the floes: a fight on the landing page
+      this.sky.nightFlocks = true; // …and fly all night: the festival's landing is a moonlit reef, and the flocks are in the show
+      this.bindFloeRaids(this.eco, this.sky); // …they do raid the ice crew on the floes: a fight on the landing page
       if (festive) {
         const lap = this.eco.alive.find((e) => e.species.id === 'lapras');
         if (lap) lap.t2 = DEMO.FESTIVE.FERRY_T2; // the ferry calls seconds into the show, in front of the camera…

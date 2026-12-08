@@ -831,6 +831,33 @@ for (const levelId of [1, 2]) {
   if (flying >= 9) ok(`sky: ${flying} birds circling by day, ${swimming} Ducklett paddling`); else fail(`sky: only ${flying} flying by day`);
   if (outOfBounds) fail(`sky: ${outOfBounds} birds out of bounds`); else ok('sky: all birds bounded');
   if (dayMs < 0.02) ok(`sky: ${dayMs.toFixed(4)} ms/step (< 0.02 budget)`); else fail(`sky: ${dayMs.toFixed(4)} ms/step exceeds 0.02`);
+  // flockmates never share a spot — at the start, through the day and on the way out at dusk (USER 2026-12-08: the
+  // landing's birds flew "stuck together": every member used to spawn at one point, and a reef that opens at night
+  // sent them all to the horizon from there as one stack)
+  const minSep = (sl: InstanceType<typeof SkyLife>) => {
+    let min = Infinity;
+    const fl = sl.birds.filter((b) => b.flockId >= 0 && b.state === 'flying' && !b.legendary);
+    for (let i = 0; i < fl.length; i++) for (let j = i + 1; j < fl.length; j++) {
+      if (fl[i].flockId !== fl[j].flockId) continue;
+      min = Math.min(min, Math.hypot(fl[i].x - fl[j].x, fl[i].y - fl[j].y, fl[i].z - fl[j].z));
+    }
+    return min;
+  };
+  const sepDay = minSep(sky);
+  if (sepDay > 1.8) ok(`sky: flockmates ${sepDay.toFixed(1)} m apart at the closest by day`); else fail(`sky: flockmates only ${sepDay.toFixed(2)} m apart by day`);
+  {
+    const nightOpen = new SkyLife(4321); // a reef that opens in the night (the festival's landing page)
+    const Ln = lightingAt(0.95);
+    let minExit = Infinity;
+    for (let i = 0; i < 20 * 60; i++) { nightOpen.update(1 / 60, Ln, 0.95, 0, 0); if (i % 30 === 29) minExit = Math.min(minExit, minSep(nightOpen)); }
+    if (minExit > 1.8) ok(`sky: a flock leaving a night-opened reef stays ${minExit.toFixed(1)} m apart at the closest`); else fail(`sky: a night-opened reef's flock leaves stacked (${minExit.toFixed(2)} m)`);
+    const show = new SkyLife(4321); show.nightFlocks = true; // the landing's showcase keeps them on the wing
+    let minShow = Infinity;
+    for (let i = 0; i < 60 * 60; i++) { show.update(1 / 60, Ln, 0.95, 0, 0); if (i % 60 === 59) minShow = Math.min(minShow, minSep(show)); }
+    const showFlying = show.birds.filter((b) => b.flockId >= 0 && (b.state === 'flying' || b.state === 'diving')).length;
+    if (showFlying >= 30 && minShow > 1.8) ok(`sky: the showcase keeps ${showFlying} flock birds circling at night, ${minShow.toFixed(1)} m apart at the closest`);
+    else fail(`sky: showcase night flocks — ${showFlying} on the wing, ${minShow.toFixed(2)} m closest`);
+  }
   stepSky(0.95, 180); // deep night: everyone flies home
   const atNight = sky.birds.filter((b) => (b.state === 'flying' || b.state === 'swimming') && !b.legendary).length;
   if (atNight === 0) ok('sky: flocks and Ducklett all gone by night'); else fail(`sky: ${atNight} birds still out at night`);
