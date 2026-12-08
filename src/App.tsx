@@ -56,7 +56,6 @@ export default function App() {
   const isTouch = useStore((s) => s.isTouch);
   const setIsTouch = useStore((s) => s.setIsTouch);
   const setOverlay = useStore((s) => s.setOverlay);
-  const boot = useStore((s) => s.boot);
   const paused = useStore((s) => s.paused);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadLabel, setLoadLabel] = useState('Preparing the reef…');
@@ -99,10 +98,9 @@ export default function App() {
     else if (screen !== 'loading' && !reducedMotion) void session.startDemo();
   }, [screen, reducedMotion]);
 
-  // Boot: load save, detect touch, warm PokeAPI cache
+  // Boot: load the signed-in trainer's save (or the guest's), detect touch, warm PokeAPI cache
   useEffect(() => {
-    boot();
-    useAuth.getState().init();  // background /me revalidation — never blocks
+    useAuth.getState().init();  // binds and loads the save (store.boot), then re-validates /me in the background — never blocks
     startSync();                // leaderboard stats push on save changes
     const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0;
     setIsTouch(touch);
@@ -116,7 +114,7 @@ export default function App() {
     // hard cap so a slow network never blocks the menu
     const cap = setTimeout(() => { if (done) return; done = true; useStore.getState().setScreen('start'); }, 9000);
     return () => clearTimeout(cap);
-  }, [boot, setIsTouch]);
+  }, [setIsTouch]);
 
   // Flush run progress when the tab is hidden / closed
   useEffect(() => {

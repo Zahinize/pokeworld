@@ -1,5 +1,6 @@
 import { useStore } from '@/state/store';
-import { Ic, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
+import { useAuth } from '@/state/auth';
+import { Ic, Home, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
 import { getTrainer } from '@/data/trainers';
 import { getLevel } from '@/data/levels';
 import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
@@ -13,6 +14,9 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
   const setScreen = useStore((s) => s.setScreen);
   const loadStatus = useStore((s) => s.loadStatus);
   const trainer = getTrainer(save.trainer?.id);
+  const { status, user } = useAuth();
+  // the account's name on the card (the avatar is Ash or Misty, the trainer is whoever signed in); guests go by the avatar
+  const name = status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer';
   const run = save.currentRun;
   const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
   const { id: nextLevel, worldDone } = nextLevelId(save);
@@ -29,12 +33,13 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
               <div className="row">
                 <TrainerAvatar trainer={trainer} size={48} />
                 <div>
-                  <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>{trainer?.name ?? 'Trainer'}</div>
+                  <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
                   <div className="muted small">{caughtSpecies} species caught · {save.stats.totalCaught} total · Level {save.progression.unlockedLevel} unlocked</div>
                 </div>
               </div>
               <div className="row">
                 {loadStatus === 'recovered' && <span className="badge gold">Save recovered</span>}
+                <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('start'); }}><Ic icon={Home} size={15} /> Home</button>
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('worlds'); }}><Ic icon={Globe} size={15} /> Worlds</button>
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('settings'); }}><Ic icon={Settings} size={15} /> Settings</button>
                 <SoundToggle className="menu-sound" />

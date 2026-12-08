@@ -138,7 +138,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
             <button type="button" className="btn ghost block" onClick={() => { Audio.uiClick(); playAsGuest(); onDone?.(); }}><Ic icon={User} /> Play as Guest</button>
           )}
           <p className="dim small center" style={{ margin: 0 }}>
-            {tab === 'signup' ? 'Accounts climb the leaderboard. Signing up uploads the progress on this device.' : 'Your progress on this device stays with you after you log in.'}
+            {tab === 'signup' ? 'Accounts climb the leaderboard. Every trainer keeps their own progress on this device.' : 'Your progress on this device stays with your trainer name.'}
           </p>
         </form>
       )}

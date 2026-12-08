@@ -3,7 +3,8 @@
  * dresses its Pokémon in a little red hat that rides the top of the sprite and follows its facing.
  * One instanced billboard quad per hat over a procedural 64×64 pixel-art texture; the brim lands on
  * the sprite's crown via a per-species inset, so Lapras's hat sits on its head, not on its hump.
- * Render-only and gated on session.festive (the season, menu reef and dives alike): nothing here touches the sim.
+ * Render-only and gated on session.festive && session.demo — the landing reef only; a dive's roster goes
+ * bare-headed (USER RULING 2026-12-08). Nothing here touches the sim.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -104,7 +105,7 @@ export function HatLayer() {
     const mesh = ref.current;
     if (!mesh) return;
     const eco = session.eco;
-    if (!session.festive || !eco) { mesh.count = 0; mesh.visible = false; return; }
+    if (!session.festive || !session.demo || !eco) { mesh.count = 0; mesh.visible = false; return; }
     mesh.visible = true;
     const time = clock.elapsedTime;
     const cx = camera.position.x, cz = camera.position.z;

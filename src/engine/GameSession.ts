@@ -158,7 +158,7 @@ export class GameSession {
   primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
   /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
   get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
-  /** The Reef Festival (src/data/season.ts) dresses every reef, menu and dive alike: hats, gifts, festive halos, the odd snow flurry (see `snow`), the ice floes. The menu reef alone also gets the festival's own night, the aurora and the showcase cast — a dive's sky keeps the reef's own colours. */
+  /** The Reef Festival (src/data/season.ts) dresses every reef, menu and dive alike: gifts, festive halos, the odd snow flurry (see `snow`), the ice floes. The menu reef alone also gets the Santa hats, the festival's own night, the aurora and the showcase cast — a dive's roster goes bare-headed and its sky keeps the reef's own colours. */
   get festive(): boolean { return seasonActive(); }
   /** How hard it snows right now, 0..1: always on the menu reef; in a dive the occasional flurry of `festivalSnow` (a few per play session, a little heavier after dark). 0 out of season. */
   snow = 0;

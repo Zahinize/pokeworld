@@ -33,7 +33,7 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
       <div className="setting"><div className="l"><b>Reduced motion</b><span>Disable camera sway</span></div><Switch on={settings.reducedMotion} label="Reduced motion" onChange={(v) => setSettings({ reducedMotion: v })} /></div>
       <div className="setting"><div className="l"><b>Trainer</b><span>Your avatar across the game</span></div><Segmented value={trainerId ?? 'ash'} options={TRAINERS.map((t) => ({ value: t.id, label: `${t.avatar} ${t.name}` }))} onChange={(v) => selectTrainer(v)} /></div>
       <div className="setting">
-        <div className="l"><b>Reset save</b><span>Erase trainer, progress and collection on this device</span></div>
+        <div className="l"><b>Reset save</b><span>Erase this trainer's avatar, progress and collection on this device</span></div>
         <button className="btn ghost" style={{ minHeight: 36 }} onClick={() => { Audio.uiClick(); setConfirmReset(true); }}>Reset…</button>
       </div>
       {confirmReset && (
