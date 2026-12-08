@@ -7,7 +7,7 @@
  * the music box felt slow, then the 150 BPM battle-rock version didn't impress — and a soothing set was turned down
  * for something MELODIOUS in the anime's own style).
  *
- * Three candidates for the landing, one of which is the default (`DEFAULT_MENU_THEME`); `?music=<id>` on the URL
+ * Three candidates for the landing; the user chose Road to the Reef (`DEFAULT_MENU_THEME`). `?music=<id>` on the URL
  * auditions any of them, and /dev/music-preview.html lists them beside the boss themes:
  *   `reef-adventure`     — 128 BPM, G major: the classic opening — flute verse, tightening pre-chorus, singalong chorus
  *                          on pulse + brass over power-chord 8ths and rock drums.
@@ -293,7 +293,7 @@ function reefMenu(): BossTheme {
 export const MENU_THEMES: Record<string, () => BossTheme> = { 'reef-adventure': reefAdventure, 'road-to-the-reef': roadToTheReef, 'tide-of-champions': tideOfChampions, 'reef-menu': reefMenu };
 
 /** What the landing plays unless the URL says otherwise. */
-export const DEFAULT_MENU_THEME = 'reef-adventure';
+export const DEFAULT_MENU_THEME = 'road-to-the-reef'; // USER'S PICK 2026-12-08 of the three candidates
 
 /** The theme id to play: `?music=<id>` on the URL auditions a candidate; anything else is the default. */
 export function menuThemeId(): string {
