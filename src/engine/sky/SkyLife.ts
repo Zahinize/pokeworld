@@ -105,17 +105,12 @@ export class SkyLife {
   /** Reef Festival: who rests on the ice floes right now (floeThink's `floeRest`): a dive may go for one of them instead
    *  (FESTIVAL.RAID) — and harry it from above the deck, a fight on the ice the trainer can watch. Menu reef included. */
   floeSitters: (() => { id: number; x: number; y: number; z: number }[]) | null = null;
-  /** The slabs themselves (solid: no paddler swims through one, no plunge lands inside one) and the ice stored on them. */
+  /** The slabs themselves (solid: no paddler swims through one, no plunge lands inside one). */
   floes: Floe[] = [];
-  floeIce: () => number = () => 0;
   /** Seconds until the sky may start another raid on the ice (FESTIVAL.RAID.GAP_S): one fight at a time, not a siege. */
   private raidCoolT = 0;
   /** Attract mode: dives never come down on the camera (USER RULING 2026-11-22). */
   peaceful = false;
-  /** Reef Festival blizzard: the wind (m/s, sim x/z) every flyer is carried by, and the share of max HP it strips per second (SkyLife never kills). */
-  windX = 0; windZ = 0; windChip = 0;
-  /** The push budget spent so far (m downwind), at most MAX_DRIFT_M, regenerating at RETURN_RATE/s. */
-  private driftX = 0; private driftZ = 0;
   /** Cramorant's fishing grounds: small ambient fish no deeper than `maxDepth` (the bird prefers `prefer`, Arrokuda). */
   fishSpots: ((prefer: string[], maxDepth: number) => { id: number; speciesId: string; x: number; y: number; z: number }[]) | null = null;
   /** Where a fish is right now (null once it is gone), and the bite: true when the reef gave the fish up. */
@@ -221,28 +216,6 @@ export class SkyLife {
     this.lastT += dt;
     if (this.raidCoolT > 0) this.raidCoolT -= dt;
     const dayW = 1 - L.nightness;
-    // ---- blizzard (Reef Festival): the wind carries every flyer downwind of its usual flight and wears it down a little ----
-    {
-      const B = FESTIVAL.BLIZZARD;
-      // a push budget: the wind's shove fades as the sky slides toward MAX_DRIFT_M, and the budget comes back at RETURN_RATE/s
-      // (the flock's own steering flies it home), so a long blizzard settles into a steady lean the birds can fight but not escape
-      const dmag = Math.hypot(this.driftX, this.driftZ);
-      const room = Math.max(0, 1 - dmag / B.MAX_DRIFT_M);
-      const wx = this.windX * dt * room, wz = this.windZ * dt * room;
-      const decay = Math.min(1, dt * B.RETURN_RATE);
-      this.driftX += wx - this.driftX * decay; this.driftZ += wz - this.driftZ * decay;
-      if (wx !== 0 || wz !== 0) {
-        for (const b of this.birds) if (b.state === 'flying' && b.fade > 0) { b.x += wx; b.z += wz; }
-        // a legendary flies a fixed curve: the whole curve drifts with it
-        this.ax += wx; this.bx += wx; this.cx2 += wx; this.az += wz; this.bz += wz; this.cz2 += wz;
-      }
-      const chip = this.windChip * dt;
-      if (chip > 0) for (const b of this.birds) {
-        if (b.state !== 'flying' || b.fade <= 0) continue;
-        const floor = b.maxHp * B.HP_FLOOR;
-        if (b.hp > floor) b.hp = Math.max(floor, b.hp - b.maxHp * chip);
-      }
-    }
     // retire caught birds after their ball's fade-out
     for (const b of this.birds) {
       if (b.state === 'caught') {
@@ -326,7 +299,7 @@ export class SkyLife {
             b.dtx = b.x + Math.cos(a) * r; b.dtz = b.z + Math.sin(a) * r;
           }
           if (b.raidId < 0) { // a splash never lands on a slab: the plunge is nudged off its rim
-            const fix = floeSolid(this.floes, this.floeIce(), b.dtx, 0, b.dtz, 1.5);
+            const fix = floeSolid(this.floes, b.dtx, 0, b.dtz, 1.5);
             if (fix) { b.dtx = fix.x; b.dtz = fix.z; }
           }
           b.state = 'diving'; b.divePhase = 1; b.stateT = 0;
@@ -530,7 +503,7 @@ export class SkyLife {
     // the slabs are solid to whoever paddles on the swell (Ducklett, a Cramorant between dives): round them, never through
     if (this.floes.length) for (const b of this.birds) {
       if (b.state !== 'swimming') continue;
-      const fix = floeSolid(this.floes, this.floeIce(), b.x, b.y, b.z, b.vis * 0.4);
+      const fix = floeSolid(this.floes, b.x, b.y, b.z, b.vis * 0.4);
       if (fix) { b.x = fix.x; b.z = fix.z; } // a paddler never dips under: it is shoved round the rim (y unchanged)
     }
     void timeOfDay;

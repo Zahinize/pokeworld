@@ -1,8 +1,7 @@
 /**
  * Ice floes for the Reef Festival (FESTIVAL.FLOE): two large slabs of sea ice on the swell near where the ice crew
  * lives, for Spheal, Walrein, Seel, Dewgong and Piplup to haul out on and rest together (src/engine/ai/floeThink.ts),
- * where the sky flock raids them and blizzards pile thick ice. Placed once per level from the seed, pure and DOM-free
- * so the sim can test it.
+ * where the sky flock raids them. Placed once per level from the seed, pure and DOM-free so the sim can test it.
  */
 import { FESTIVAL } from '@/data/festival';
 import { GAME } from '@/data/gameConfig';
@@ -37,19 +36,19 @@ export function placeFloes(gen: { spawns: { speciesId: string; pos: P3 }[]; play
   return floes;
 }
 
-/** The slab's underside and top (with `ice` 0..1 of stored blizzard ice on the deck). */
+/** The slab's underside and deck. */
 export const floeBottom = () => GAME.SURFACE_Y + FESTIVAL.FLOE.DECK - FESTIVAL.FLOE.THICK;
-export const floeTop = (ice: number) => GAME.SURFACE_Y + FESTIVAL.FLOE.DECK + FESTIVAL.ICE.CAP_H * ice;
+export const floeTop = () => GAME.SURFACE_Y + FESTIVAL.FLOE.DECK;
 
 /**
  * A slab is solid: nothing passes through it. For a body of radius `pad` centred at (x, y, z) that overlaps a slab
  * (its elliptical footprint — FloeLayer scales the drum r × 0.85r and turns it by yaw — between the underside and the
- * top of its ice), returns where to put it: out the nearest side, or under the slab, whichever is the shorter shove.
+ * deck), returns where to put it: out the nearest side, or under the slab, whichever is the shorter shove.
  * Null when clear. Pure; the ecosystem (wilds, companions), the trainer and the sky's paddlers all use it.
  */
-export function floeSolid(floes: Floe[], ice: number, x: number, y: number, z: number, pad: number): { x: number; y: number; z: number } | null {
+export function floeSolid(floes: Floe[], x: number, y: number, z: number, pad: number): { x: number; y: number; z: number } | null {
   if (!floes.length) return null;
-  const bottom = floeBottom() - pad, top = floeTop(ice) + pad;
+  const bottom = floeBottom() - pad, top = floeTop() + pad;
   if (y <= bottom || y >= top) return null;
   for (const f of floes) {
     const dx = x - f.x, dz = z - f.z;

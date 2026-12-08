@@ -236,10 +236,10 @@ for (const levelId of [1, 2]) {
   if (peakDay > 0.6 || peakNight < 0.95) fail(`festival snow peaks: day ${peakDay.toFixed(2)}, night ${peakNight.toFixed(2)}`); else ok(`festival snow peaks: day ${peakDay.toFixed(2)} (light), night ${peakNight.toFixed(2)}`);
 }
 
-// ---- Reef Festival: blizzards blow the sky flock downwind and wear it down; the ice crew hauls out on the floes ----
+// ---- Reef Festival: the ice crew hauls out on two solid slabs; the sky flock raids the sitters, who answer with their moves ----
 {
-  const { festivalBlizzard } = await import('@/engine/world/festivalSky');
   const { SkyLife } = await import('@/engine/sky/SkyLife');
+  const { SkyCombat } = await import('@/engine/sky/SkyCombat');
   const { lightingAt } = await import('@/engine/world/lighting');
   const { placeFloes, floeSolid, floeBottom, HAUL_OUT_SPECIES } = await import('@/engine/world/floes');
   const { floeSitY } = await import('@/engine/ai/floeThink');
@@ -248,39 +248,8 @@ for (const levelId of [1, 2]) {
   const { dressDemoCast } = await import('@/engine/sim/demoCast');
   const { DEMO_LEVEL } = await import('@/data/demo');
   const { GAME } = await import('@/data/gameConfig');
-  // the schedule: nothing in light snow, gusts whenever the snow is heavy — by day at a band's peak, and at night
-  let nightMax = 0, dayMax = 0, lightMax = 0, dayOn = 0;
-  for (let t = 0; t < 1200; t += 1) {
-    nightMax = Math.max(nightMax, festivalBlizzard(t, 1, 0.7));
-    lightMax = Math.max(lightMax, festivalBlizzard(t, 0.2, 0.7));
-    const d = festivalBlizzard(t, 0.55, 0.7); dayMax = Math.max(dayMax, d); if (d > 0.3) dayOn++; // 0.55 = a daytime band's peak
-  }
-  if (nightMax < 0.95 || lightMax > 0 || dayMax < 0.95 || dayOn / 1200 < 0.1 || dayOn / 1200 > 0.5) fail(`blizzard schedule: night peak ${nightMax.toFixed(2)}, light snow ${lightMax.toFixed(2)}, day peak ${dayMax.toFixed(2)}, blowing ${(dayOn / 12).toFixed(0)} % of a snowy day`);
-  else ok(`blizzard schedule: none in light snow, day peak ${dayMax.toFixed(2)} blowing ${(dayOn / 12).toFixed(0)} % of a snowy day, night peak ${nightMax.toFixed(2)}`);
-  // the wind: same seed, same sky, one with a 9 m/s westerly — the flyers end up downwind and lighter, never dead
+  const { combatStatsOf } = await import('@/pokeapi/client');
   const L = lightingAt(0.5);
-  const calm = new SkyLife(77), gale = new SkyLife(77);
-  for (let i = 0; i < 60 * 8; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
-  gale.windX = FESTIVAL.BLIZZARD.WIND_MS; gale.windChip = FESTIVAL.BLIZZARD.CHIP_PER_S;
-  for (let i = 0; i < 60 * 10; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
-  const fly = (s: InstanceType<typeof SkyLife>) => s.birds.filter((b) => b.state === 'flying' && b.fade > 0.5);
-  const cf = fly(calm), gf = fly(gale);
-  const meanX = (bs: { x: number }[]) => bs.reduce((a, b) => a + b.x, 0) / Math.max(1, bs.length);
-  const drift = meanX(gf) - meanX(cf);
-  // most flyers (a few joined mid-gust) are worn at least 10 % and none is under the floor
-  const worn = gf.filter((b) => b.hp <= b.maxHp * 0.9 + 1e-6).length >= gf.length * 0.6 && gf.every((b) => b.hp >= b.maxHp * FESTIVAL.BLIZZARD.HP_FLOOR - 1e-6);
-  gale.windChip = 5; // a hurricane of a chip for a second: the floor holds
-  for (let i = 0; i < 60; i++) gale.update(1 / 60, L, 0.5, 0, 0);
-  const floored = fly(gale).every((b) => b.hp >= b.maxHp * FESTIVAL.BLIZZARD.HP_FLOOR - 1e-6 && b.hp > 0);
-  // a whole minute of gale: the sky has slid no further than the cap and nobody blew off the edge of the world
-  gale.windChip = 0;
-  for (let i = 0; i < 60 * 60; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
-  const longDrift = meanX(fly(gale)) - meanX(fly(calm)), stillFlying = fly(gale).length;
-  gale.windX = 0;
-  for (let i = 0; i < 60 * 40; i++) { calm.update(1 / 60, L, 0.5, 0, 0); gale.update(1 / 60, L, 0.5, 0, 0); }
-  const backDrift = meanX(fly(gale)) - meanX(fly(calm));
-  if (cf.length < 4 || gf.length < 4 || drift < 12 || !worn || !floored || stillFlying < 4 || longDrift > FESTIVAL.BLIZZARD.MAX_DRIFT_M + 15 || Math.abs(backDrift) > 15) fail(`blizzard wind: ${cf.length}/${gf.length} flyers, drift ${drift.toFixed(1)} m downwind, worn ${worn}, floor held ${floored}, after a minute ${stillFlying} flyers at ${longDrift.toFixed(0)} m, ${backDrift.toFixed(0)} m once calm`);
-  else ok(`blizzard wind: ${gf.length} flyers carried ${drift.toFixed(0)} m downwind in 10 s (${longDrift.toFixed(0)} m after a minute, ${stillFlying} still flying, back within ${Math.abs(backDrift).toFixed(0)} m once calm), HP worn ≥ 10 %, never under the ${FESTIVAL.BLIZZARD.HP_FLOOR * 100} % floor`);
   // the floes: placed near the crew, apart, in bounds; over a stepped festival reef the crew hauls out and sits on the deck
   const gen = generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42);
   dressDemoCast(gen, buildHeroShot(gen), new RNG(42 ^ 0xfe57));
@@ -304,7 +273,7 @@ for (const levelId of [1, 2]) {
     eco.update(1 / 20, pstub, 0);
     for (const e of eco.alive) {
       // solid slabs: after every tick nobody but a sitter, a ferry party or a leaper sits inside a slab's band
-      if (!exempt(e) && floeSolid(floes, eco.floeIce, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) through++;
+      if (!exempt(e) && floeSolid(floes, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) through++;
       if (e.state === 'floeRest') {
         if (!wasResting.has(e.id)) { wasResting.add(e.id); rests++; }
         const f = floes.find((f) => Math.hypot(f.x - e.x, f.z - e.z) <= f.r + 0.5);
@@ -314,8 +283,8 @@ for (const levelId of [1, 2]) {
     }
   }
   // the trainer: a point inside a slab at the waterline is shoved out to open water or under the slab, never left inside
-  const f0 = floes[0], fixed = floeSolid(floes, 0, f0.x + 1, 0, f0.z, 0.6), fixedUnder = floeSolid(floes, 0, f0.x + 0.2, 0.2, f0.z + 0.2, 0.6);
-  const trainerOk = !!fixed && !floeSolid(floes, 0, fixed.x, fixed.y, fixed.z, 0.6) && !!fixedUnder && fixedUnder.y <= floeBottom() - 0.6 + 1e-6;
+  const f0 = floes[0], fixed = floeSolid(floes, f0.x + 1, 0, f0.z, 0.6), fixedUnder = floeSolid(floes, f0.x + 0.2, 0.2, f0.z + 0.2, 0.6);
+  const trainerOk = !!fixed && !floeSolid(floes, fixed.x, fixed.y, fixed.z, 0.6) && !!fixedUnder && fixedUnder.y <= floeBottom() - 0.6 + 1e-6;
   if (floes.length !== 2 || !large || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100 || through > 0 || !trainerOk) fail(`solid slabs: ${through} ticks of somebody inside a slab, trainer shove ok ${trainerOk}; ` + `floes: ${floes.length} placed (large ${large}, near crew ${nearCrew}, ${FESTIVAL.FLOE.MIN_GAP_M} m apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
   else ok(`floes: two large solid slabs (r ${floes.map((f) => f.r.toFixed(1)).join(' / ')} m) near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes, nobody ever inside a slab, the trainer shoved round or under`);
   // sky raids on the ice: with a sitter on a slab, a diving flock member goes for it and harries it, striking every
@@ -334,17 +303,37 @@ for (const levelId of [1, 2]) {
   const stuck = raidSky.birds.filter((b) => b.divePhase === 3).length;
   if (strikes < 3 || harried < 60 * 3 || stuck > 0) fail(`floe raids: ${strikes} strikes in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(1)} s of harrying, ${stuck} birds stuck over an empty deck`);
   else ok(`floe raids: ${strikes} strikes on the sitter in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(0)} s of harrying, every raider climbed out once it left`);
-  // thick ice: a blizzard lays it down, the night keeps it, only the sun takes it away (and a daytime whiteout still builds it)
-  const { floeIceStep } = await import('@/engine/world/festivalSky');
-  let ice = 0;
-  for (let i = 0; i < 20 * FESTIVAL.ICE.BUILD_S; i++) ice = floeIceStep(ice, 1, 0.6, 1 / 20); // a blizzard in daylight
-  const built = ice;
-  for (let i = 0; i < 20 * 600; i++) ice = floeIceStep(ice, 0, -0.5, 1 / 20); // a long clear night
-  const kept = ice;
-  let meltS = 0;
-  while (ice > 0 && meltS < 1000) { ice = floeIceStep(ice, 0, 0.6, 1 / 20); meltS += 1 / 20; } // the sun comes up
-  if (built < 0.95 || kept < built - 1e-6 || meltS > FESTIVAL.ICE.MELT_S * 1.1 || meltS < FESTIVAL.ICE.MELT_S * 0.9) fail(`floe ice: built ${built.toFixed(2)} in a ${FESTIVAL.ICE.BUILD_S} s blizzard, ${kept.toFixed(2)} after a night, melted in ${meltS.toFixed(0)} s of sun`);
-  else ok(`floe ice: a ${FESTIVAL.ICE.BUILD_S} s blizzard stores ${built.toFixed(2)} thick ice, a 10 min night keeps all of it, the sun melts it in ${meltS.toFixed(0)} s`);
+  // the answer from the deck: a sitter pointed at a raider's stand-in (as handleFloeStrike does) casts its moves from its seat,
+  // keeps its seat, and stops once the fight window closes
+  const fightSky = new SkyLife(91); fightSky.peaceful = true;
+  for (let i = 0; i < 60 * 8; i++) fightSky.update(1 / 60, L, 0.5, 0, 0);
+  const fightEco = new Ecosystem(gen, hp); fightEco.floes = floes; fightEco.peaceful = true;
+  const sc = new SkyCombat(fightSky, fightEco, combatStatsOf);
+  fightEco.externalCaster = (id) => sc.shimById.get(id);
+  const raider = fightSky.birds.find((b) => b.state === 'flying' && b.fade > 0.5)!;
+  let casts = 0;
+  const ctxAny = (fightEco as unknown as { ctx: { cast: (...a: unknown[]) => boolean } }).ctx;
+  const origCast = ctxAny.cast; let castWatch = -1;
+  ctxAny.cast = (...a: unknown[]) => { const r = origCast.apply(ctxAny, a); if (r && (a[0] as Entity).id === castWatch) casts++; return r; };
+  let seated1: Entity | null = null, seatHeld = true, afterWindow = 0;
+  for (let i = 0; i < 20 * 300 && !seated1; i++) { fightEco.update(1 / 20, pstub, 0); seated1 = fightEco.alive.find((e) => e.state === 'floeRest') ?? null; }
+  if (!seated1) fail('deck fight: nobody hauled out in 5 min to stage the fight');
+  else {
+    // the raider hovers over the seated1; its stand-in is ordered (targetable) and mirrors it each tick
+    raider.x = seated1.x; raider.z = seated1.z; raider.y = seated1.y + FESTIVAL.RAID.HOVER_M; raider.state = 'diving'; raider.divePhase = 3; raider.raidId = seated1.id; raider.raidT = 30;
+    const shim = sc.orderShim(raider, FESTIVAL.RAID.FIGHT_S + 2);
+    seated1.retaliateTarget = shim.id; seated1.t2 = seated1.stateT + FESTIVAL.RAID.FIGHT_S;
+    castWatch = seated1.id;
+    for (let i = 0; i < 20 * 12; i++) {
+      raider.x = seated1.x; raider.z = seated1.z; raider.y = seated1.y + FESTIVAL.RAID.HOVER_M; raider.raidT = 30; raider.stateT = 0;
+      sc.update(1 / 20, pstub, i / 20);
+      fightEco.update(1 / 20, pstub, 0);
+      if (seated1.state !== 'floeRest') seatHeld = false;
+      if (i > 20 * (FESTIVAL.RAID.FIGHT_S + 2.5)) { const c = casts; fightEco.update(0, pstub, 0); afterWindow += casts - c; }
+    }
+    if (casts < 2 || casts > 6 || !seatHeld || afterWindow > 0 || seated1.retaliateTarget !== -1) fail(`deck fight: ${casts} casts at the raider's stand-in, seat held ${seatHeld}, ${afterWindow} casts after the window, target ${seated1.retaliateTarget}`);
+    else ok(`deck fight: the ${seated1.species.id} cast ${casts} moves at the raider from its seat in ${FESTIVAL.RAID.FIGHT_S} s, kept its seat, and stood down once the window closed`);
+  }
 }
 
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----

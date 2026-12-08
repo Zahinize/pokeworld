@@ -44,7 +44,7 @@ import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persisten
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
 import { seasonActive } from '@/data/season';
-import { festivalSky, festivalSnow, festivalBlizzard, windDirAt, blizzardSky, floeIceStep } from './world/festivalSky';
+import { festivalSky, festivalSnow } from './world/festivalSky';
 import { dressDemoCast } from './sim/demoCast';
 import { floorY } from './world/terrain';
 import { resolveQuality, batterySaverActive } from '@/render/power';
@@ -162,11 +162,6 @@ export class GameSession {
   get festive(): boolean { return seasonActive(); }
   /** How hard it snows right now, 0..1: always on the menu reef; in a dive the weather bands of `festivalSnow` (more often and heavier after dark). 0 out of season. */
   snow = 0;
-  /** The blizzard right now, 0..1 (daytime and evening snow in a dive; never the menu reef), and where its wind blows to (sim x/z radians). */
-  blizzard = 0;
-  windDir = 0;
-  /** Thick ice stored on the slabs (FESTIVAL.ICE), 0..1: laid down by blizzards, melted by the sun. */
-  floeIce = 0;
   /** The festival's ice floes on this reef (empty out of season). */
   floes: Floe[] = [];
   /** Where the festival's gifts lie: the opening shot's subject on the menu reef; the start and every school's anchor on a dive. Fresh array. */
@@ -283,7 +278,6 @@ export class GameSession {
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
-    this.floeIce = this.eco.floeIce = 0;
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
     this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
@@ -532,8 +526,7 @@ export class GameSession {
       this.gen = gen;
       this.eco = new Ecosystem(gen, maxHpOf);
       this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
-      this.floeIce = this.eco.floeIce = 0;
-      this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
+        this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
       this.eco.time = GAME.PREDATOR_GRACE; // the menu reef appears mid-life: no quiet opening
       this.balls = new BallSystem();
@@ -718,9 +711,6 @@ export class GameSession {
     this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
     this.snow = festive ? 1 : 0;
-    this.blizzard = 0; // the landing stays serene — no blizzard, no stored ice: the live reef is what sells it (USER RULING 2026-12-07)
-    this.floeIce = eco.floeIce = 0;
-    if (this.sky) { this.sky.windX = this.sky.windZ = this.sky.windChip = 0; }
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
     // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
@@ -1641,20 +1631,7 @@ export class GameSession {
     lightingAt(this.timeOfDay, this.lighting);
     const festPhase = (this.seed % 1000) * 0.00628;
     this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, festPhase) : 0;
-    // harsh blizzards whenever the snow is heavy, day or night: a whiteout, and a wind the sky flock is carried by
-    this.blizzard = this.festive ? festivalBlizzard(eco.time, this.snow, festPhase) : 0;
-    this.windDir = windDirAt(eco.time, festPhase);
-    this.snow = Math.min(1, this.snow + FESTIVAL.BLIZZARD.SNOW_BOOST * this.blizzard); // a blizzard is heavy snow too
-    if (this.blizzard > 0) blizzardSky(this.lighting, this.blizzard);
-    // thick ice stored on the slabs through a blizzard, melted only by the sun
-    this.floeIce = floeIceStep(this.floeIce, this.blizzard, this.lighting.sunElevation, dt);
-    eco.floeIce = this.floeIce;
     if (this.floeToastT > 0) this.floeToastT -= dt;
-    if (this.sky) {
-      const w = FESTIVAL.BLIZZARD.WIND_MS * this.blizzard;
-      this.sky.windX = Math.cos(this.windDir) * w; this.sky.windZ = Math.sin(this.windDir) * w;
-      this.sky.windChip = FESTIVAL.BLIZZARD.CHIP_PER_S * this.blizzard;
-    }
     // Player
     const inp = this.phase === 'playing' ? this.input : { forward: 0, strafe: 0, up: 0, sprint: false, lookDX: 0, lookDY: 0 };
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }
@@ -1672,7 +1649,7 @@ export class GameSession {
     }
     this.player.update(dt, swim, eco.obstacles);
     if (this.floes.length) { // the festival's slabs are solid for the trainer too: round them or under them
-      const p = this.player, fix = floeSolid(this.floes, this.floeIce, p.x, p.y, p.z, 0.6);
+      const p = this.player, fix = floeSolid(this.floes, p.x, p.y, p.z, 0.6);
       if (fix) { if (fix.y < p.y && p.vy > 0) p.vy = 0; p.x = fix.x; p.y = fix.y; p.z = fix.z; }
     }
     this.input.lookDX = 0; this.input.lookDY = 0;
@@ -2445,22 +2422,26 @@ export class GameSession {
   /** Reef Festival: the sky's dives may go for whoever rests on the ice floes (FESTIVAL.RAID). */
   private bindFloeRaids(eco: Ecosystem, sky: SkyLife) {
     sky.floeSitters = () => eco.floes.length ? eco.alive.filter((e) => e.state === 'floeRest').map((e) => ({ id: e.id, x: e.x, y: e.y, z: e.z })) : [];
-    sky.floes = eco.floes; sky.floeIce = () => eco.floeIce; // …and the slabs are solid to its paddlers and plunges
+    sky.floes = eco.floes; // …and the slabs are solid to its paddlers and plunges
   }
 
-  /** A sky raider stoops on a floe sitter (SkyLife divePhase 3): the sitter takes STRIKE_FRAC and, often, bites back for
-   *  BITE_FRAC of the bird's HP — a fight on the ice. Worn under FLOE.LEAVE_HP the sitter slips into the water (floeThink);
-   *  a bird under RAID.FLEE_HP breaks off. `toasts` only in play (the menu reef has no HUD). */
+  /** A sky raider stoops on a floe sitter (SkyLife divePhase 3): the sitter takes STRIKE_FRAC, and in play the raider gets a
+   *  SkyCombat stand-in the reef's moves can target — the sitter and every other sitter within JOIN_M on the slab answer
+   *  from the deck with their moves for FIGHT_S (Ecosystem.deckFight), plus a reflexive snap (BITE_CHANCE). A sitter worn under
+   *  FLOE.LEAVE_HP slips into the water (floeThink); a bird under RAID.FLEE_HP breaks off. On the menu reef, which runs no
+   *  move system for the sky, the snap is the whole answer. `toasts` only in play (no HUD on the menu reef). */
   private handleFloeStrike(ev: { birdId: number; entityId: number; speciesId: string }, toasts: boolean) {
     const eco = this.eco, sky = this.sky;
     if (!eco || !sky) return;
     const e = eco.byId.get(ev.entityId);
     if (!e || e.state !== 'floeRest') return;
     const R = FESTIVAL.RAID;
-    // the bird's stand-in id lives below -1000 like SkyCombat's shims, so it never collides with a reef entity's id
-    eco.damage(e, R.STRIKE_FRAC, 'predator', -1000 - ev.birdId);
-    this.pushFx('hit', e.x, e.y + e.species.size * 0.3, e.z, 0.9, '#ffd27a');
     const b = sky.birds.find((x) => x.id === ev.birdId);
+    const shim = b && this.skyCombat && this.skyCombat.sky === sky ? this.skyCombat.orderShim(b, R.FIGHT_S + 2) : null;
+    // the stand-in's id (or, without one, a stand-in-shaped id below -1000) so the source never collides with a reef entity
+    eco.damage(e, R.STRIKE_FRAC, 'predator', shim ? shim.id : -1000 - ev.birdId);
+    this.pushFx('hit', e.x, e.y + e.species.size * 0.3, e.z, 0.9, '#ffd27a');
+    if (shim) for (const s of eco.alive) if (s.state === 'floeRest' && len3(s.x - e.x, 0, s.z - e.z) < R.JOIN_M) { s.retaliateTarget = shim.id; s.t2 = s.stateT + R.FIGHT_S; }
     if (b && Math.random() < R.BITE_CHANCE) {
       sky.applyDamage(b.id, Math.max(1, Math.round(b.maxHp * R.BITE_FRAC)), false);
       this.pushFx('hit', b.x, b.y + b.vis * 0.3, b.z, 0.8, '#cfeaff');
