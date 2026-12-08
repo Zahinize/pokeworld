@@ -968,6 +968,9 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 .landing-facts li { padding: 6px 12px; border-radius: 999px; font: 800 12.5px/1 var(--font-display); letter-spacing: .04em; color: #dff4ff; background: rgba(5,28,52,.62); border: 1px solid rgba(160,220,255,.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .landing-foot { width: min(100%, 1140px); justify-self: center; padding-top: 14px; color: rgba(223,240,255,.78); font-size: 11.5px; line-height: 1.5; text-shadow: 0 1px 2px rgba(0,0,0,.6); animation: fadeUp .7s .9s ease both; }
 .landing-foot a { color: #cfe9ff; }
+/* the builders' names: bold, in the display face, a size up, so they read as a signature at the end of the line */
+.landing-foot .builder { font-family: var(--font-display); font-weight: 800; font-size: 13px; color: #fff; letter-spacing: .02em; }
+.landing-foot a.builder { text-decoration-color: rgba(255,255,255,.5); }
 .landing-links { margin-top: 2px; }
 /* ?og: the social-card pose — wordmark and tagline alone, centred over the reef */
 .screen.landing.og .auth-card, .screen.landing.og .landing-foot, .screen.landing.og .logo-beta, .screen.landing.og .landing-facts, .screen.landing.og .landing-pitch { display: none; }

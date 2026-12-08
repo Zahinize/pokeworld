@@ -53,6 +53,13 @@ export function StartScreen({ onPlay, onResume }: { onPlay: (levelId: number) =>
             {SITE.contact && <> · <a href={`mailto:${SITE.contact}`}>Contact</a> · <a href={`mailto:${SITE.contact}?subject=Content%20removal`}>Content removal</a></>}
             {SITE.social.discord && <> · <a href={SITE.social.discord} target="_blank" rel="noreferrer">Discord</a></>}
             {SITE.social.x && <> · <a href={SITE.social.x} target="_blank" rel="noreferrer">X</a></>}
+            {' · '}{SITE.builders.lead}{' '}
+            {SITE.builders.names.map((b, i) => (
+              <span key={b.name}>
+                {i > 0 && ' and '}
+                {b.href ? <a className="builder" href={b.href} target="_blank" rel="noreferrer">{b.name}</a> : <b className="builder">{b.name}</b>}
+              </span>
+            ))}
           </p>
         </footer>
       </div>
