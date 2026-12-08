@@ -29,7 +29,8 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
             <Wordmark beta tagline="Where Pokémon live wild" />
           </div>
           <Panel style={{ padding: 22 }}>
-            <div className="row between wrap" style={{ marginBottom: 14 }}>
+            {/* the trainer chip and the Home / Worlds / Settings row sit centred, on one line or two (USER RULING 2026-12-08) */}
+            <div className="row wrap" style={{ marginBottom: 14, justifyContent: 'center' }}>
               <div className="row">
                 <TrainerAvatar trainer={trainer} size={48} />
                 <div>
