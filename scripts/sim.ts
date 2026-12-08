@@ -222,20 +222,23 @@ for (const levelId of [1, 2]) {
   }
 }
 
-// ---- Reef Festival snowfall over a dive: some by day, most of the night, never stuck on or off ----
+// ---- Reef Festival snow over a dive: an occasional flurry — a few per session, short, light enough to see through ----
 {
   const { festivalSnow } = await import('@/engine/world/festivalSky');
-  const frac = (night: number, phase: number) => { let on = 0, n = 0; for (let t = 0; t < 3600; t += 2) { n++; if (festivalSnow(t, night, phase) > 0.05) on++; } return on / n; };
-  let peakDay = 0, peakNight = 0;
-  for (let t = 0; t < 3600; t += 1) { peakDay = Math.max(peakDay, festivalSnow(t, 0, 1)); peakNight = Math.max(peakNight, festivalSnow(t, 1, 1)); }
   for (const phase of [0, 1.7, 4.2]) {
-    const day = frac(0, phase), night = frac(1, phase);
-    if (day < 0.12 || day > 0.55 || night < 0.5 || night > 0.95 || night <= day) fail(`festival snow phase ${phase}: snowing ${(day * 100).toFixed(0)} % of the day, ${(night * 100).toFixed(0)} % of the night`);
-    else ok(`festival snow phase ${phase}: snowing ${(day * 100).toFixed(0)} % of the day, ${(night * 100).toFixed(0)} % of the night`);
+    // an hour of dive time at 1 Hz: how often it snows, how many flurries, how long they run, how far apart they start
+    let on = 0, flurries = 0, cur = 0, longest = 0, shortest = 1e9, lastStart = -1e9, closest = 1e9, peakDay = 0, peakNight = 0;
+    for (let t = 0; t < 3600; t++) {
+      const d = festivalSnow(t, 0, phase), n = festivalSnow(t, 1, phase);
+      peakDay = Math.max(peakDay, d); peakNight = Math.max(peakNight, n);
+      if (d > 0.02) { on++; if (cur === 0) { flurries++; if (lastStart > -1e8) closest = Math.min(closest, t - lastStart); lastStart = t; } cur++; }
+      else if (cur > 0) { longest = Math.max(longest, cur); shortest = Math.min(shortest, cur); cur = 0; }
+    }
+    const frac = on / 3600;
+    const bad = frac > 0.17 || flurries < 7 || flurries > 12 || shortest < 35 || longest > 75 || closest < 90 || peakDay > 0.55 || peakNight < 0.65;
+    (bad ? fail : ok)(`festival flurries phase ${phase}: ${flurries}/h, ${shortest}–${longest} s long, ${(frac * 100).toFixed(0)} % of the time, ${closest} s apart at the closest, peaks day ${peakDay.toFixed(2)} night ${peakNight.toFixed(2)}`);
   }
-  if (peakDay > 0.6 || peakNight < 0.95) fail(`festival snow peaks: day ${peakDay.toFixed(2)}, night ${peakNight.toFixed(2)}`); else ok(`festival snow peaks: day ${peakDay.toFixed(2)} (light), night ${peakNight.toFixed(2)}`);
 }
-
 // ---- Reef Festival: the ice crew hauls out on two solid slabs; the sky flock raids the sitters, who answer with their moves ----
 {
   const { SkyLife } = await import('@/engine/sky/SkyLife');

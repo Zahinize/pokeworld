@@ -169,7 +169,8 @@ export function WaterDome() {
     const L = session.lighting;
     const u = mat.uniforms;
     u.uStorm.value += (session.storm - u.uStorm.value) * Math.min(1, dt * 1.6);
-    u.uAurora.value += ((session.festive ? 1 : 0) - u.uAurora.value) * Math.min(1, dt * 0.5);
+    // the aurora is the landing reef's alone (USER RULING 2026-12-08: a dive's night sky keeps the reef's own colours)
+    u.uAurora.value += ((session.festive && session.demo ? 1 : 0) - u.uAurora.value) * Math.min(1, dt * 0.5);
     u.uSky.value.copy(L.sky); u.uDeep.value.copy(L.deep);
     u.uSkyHigh.value.copy(L.skyHigh); u.uSkyHorizon.value.copy(L.skyHorizon); u.uSeaFar.value.copy(L.seaFar);
     u.uCelestial.value.copy(L.celestial); u.uSunDir.value.copy(L.sunDir); u.uMoonDir.value.copy(L.moonDir);

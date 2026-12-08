@@ -1,5 +1,5 @@
 /**
- * The Reef Festival's sky (src/data/season.ts): the menu reef's pinned moon (`festivalSky`) and every dive's snowfall (`festivalSnow`).
+ * The Reef Festival's sky (src/data/season.ts): the menu reef's pinned moon (`festivalSky`) and every dive's occasional snow flurry (`festivalSnow`).
  * The menu reef's night: `lightingAt` puts the moon opposite the
  * sun and 40–55° high after dusk — abeam of the opening shot and above its frame — so the festival pins it low
  * over the horizon ahead-right of the camera, where the island sits, and cools the horizon and the far sea
@@ -28,17 +28,23 @@ export function festivalSky(L: LightingState, yaw: number): LightingState {
 }
 
 /* ---- snowfall over a real dive ---- */
-/** Weather-band periods (s) and thresholds for `festivalSnow`: two slow sines make bands that come and go a few
- *  times per day cycle; the threshold the band must clear drops with the dark, so it snows about a third of the
- *  day and most of the evening and night, and the night's falls are the heavy ones. */
-const SNOW = { PERIOD_A: 170, PERIOD_B: 61, THRESHOLD_DAY: 0.62, THRESHOLD_DROP: 0.4, RAMP: 0.18, DAY_CAP: 0.55 } as const;
+/** Flurries (USER RULING 2026-12-08: the earlier weather bands — a third of the day, most of the night — cost the trainer
+ *  visibility on the surface and in the reef; snow is now an OCCASIONAL event): one flurry per PERIOD_S window, placed
+ *  at random inside it (never in the window's first LEAD_S), DUR_S long with RAMP_S edges, light by day and only a
+ *  little heavier at night — about two flurries per day cycle, a few per play session, snowing under a sixth of the time. */
+const FLURRY = { PERIOD_S: 360, LEAD_S: 60, DUR_S: [40, 70], RAMP_S: 8, DAY_CAP: 0.5, NIGHT_CAP: 0.7 } as const;
+
+const hash01 = (c: number, phase: number, k: number) => { const x = Math.sin(c * 127.1 + phase * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** How hard it snows `t` seconds into a festival dive, 0..1 — pure (sim-testable), `phase` from the level seed. */
 export function festivalSnow(t: number, nightness: number, phase: number): number {
-  const w = 0.5 + 0.3 * Math.sin((t * Math.PI * 2) / SNOW.PERIOD_A + phase) + 0.2 * Math.sin((t * Math.PI * 2) / SNOW.PERIOD_B + phase * 2.3);
-  const n = Math.max(0, Math.min(1, nightness));
-  const th = SNOW.THRESHOLD_DAY - SNOW.THRESHOLD_DROP * n;
-  const k = Math.max(0, Math.min(1, (w - th) / SNOW.RAMP));
-  return k * k * (3 - 2 * k) * (SNOW.DAY_CAP + (1 - SNOW.DAY_CAP) * n);
+  const F = FLURRY;
+  const c = Math.floor(t / F.PERIOD_S);
+  const dur = F.DUR_S[0] + hash01(c, phase, 1) * (F.DUR_S[1] - F.DUR_S[0]);
+  const start = c * F.PERIOD_S + F.LEAD_S + hash01(c, phase, 2) * (F.PERIOD_S - F.LEAD_S - dur);
+  const x = t - start;
+  if (x < 0 || x > dur) return 0;
+  const k = clamp01(Math.min(x, dur - x) / F.RAMP_S);
+  return k * k * (3 - 2 * k) * (F.DAY_CAP + (F.NIGHT_CAP - F.DAY_CAP) * clamp01(nightness));
 }
-
