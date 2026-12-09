@@ -177,6 +177,17 @@ export const SPECIES: Record<string, SpeciesConfig> = {
     rarity: 'common', catchBase: 1.0, fallbackStats: { hp: 45, atk: 90, def: 20, spAtk: 65, spDef: 20, speed: 65 },
     blurb: 'Small, savage and fast. Harasses the edges of schools.',
   },
+  // TRIAL (2026-12-09): Carvanha from the alternative sprite source (art/sprites-alt/carvanha-walk.png, left row via
+  // scripts/walkSheetToGif.mjs), fielded beside the Showdown Carvanha on Level 2 (LEVEL_2.spawn.ambient.always).
+  carvanha_alt: {
+    id: 'carvanha_alt', name: 'Carvanha (alt)', dexId: 318, sprite: '/sprites/pokemon/alt/318.gif', stage: 0, trial: true,
+    primary: 'predator', secondary: [],
+    prey: ['horsea', 'tympole', 'surskit', 'feebas', 'remoraid', 'finneon', 'arrokuda', 'luvdisc', 'chinchou', 'magikarp', 'wishiwashi'],
+    size: 1.0, speed: 2.0, burst: 5.6, depth: [6, 30], habitat: ['openReef', 'coral'],
+    groupSize: [1, 1], curiosity: 0.3, fear: 0.1, aggression: 0.7, activity: 'both',
+    rarity: 'common', catchBase: 1.0, fallbackStats: { hp: 45, atk: 90, def: 20, spAtk: 65, spDef: 20, speed: 65 },
+    blurb: 'The same Carvanha, drawn from another sprite sheet — hunting beside the original so the two can be compared.',
+  },
   sharpedo: {
     id: 'sharpedo', name: 'Sharpedo', dexId: 319, sprite: SPRITE(319), stage: 1,
     primary: 'predator', secondary: [],
