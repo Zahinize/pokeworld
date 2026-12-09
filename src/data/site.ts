@@ -22,5 +22,5 @@ export const SITE = {
   credit: { label: 'Pokémon sprites and data via PokeAPI', href: 'https://pokeapi.co/' },
   /** The builders' line at the end of the footer (USER COPY 2026-12-09): the names stand out in the display face;
    *  a name with an `href` links out. */
-  builders: { lead: '3D OpenWorld game built by', names: [{ name: 'Zahin', href: 'https://x.com/zahinize' }, { name: 'Neha' }] as { name: string; href?: string }[] },
+  builders: { lead: '3D OpenWorld fangame built by', names: [{ name: 'Zahin', href: 'https://x.com/zahinize' }, { name: 'Neha' }] as { name: string; href?: string }[] },
 };

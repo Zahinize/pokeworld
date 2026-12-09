@@ -427,7 +427,12 @@ a { color: var(--aqua); }
 .ride-row:hover { background: rgba(127,240,201,.14); border-color: rgba(127,240,201,.4); }
 .ride-row .rn { font-weight: 800; font-size: 13px; }
 .ride-row .rs { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.icon-btn { width: 42px; height: 42px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); display: grid; place-items: center; font-size: 18px; color: var(--text); }
+.icon-btn { position: relative; width: 42px; height: 42px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); display: grid; place-items: center; font-size: 18px; color: var(--text); }
+/* desktop key hints on the HUD (USER 2026-12-09): a badge on the corner buttons' lower edge, an inline cap on the pills */
+.key-badge { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); font-size: 9.5px; font-weight: 800; padding: 0 5px; line-height: 14px; color: #fff; background: rgba(5,11,23,.85); border-color: rgba(53,208,255,.55); white-space: nowrap; }
+.key-hint { font-size: 10px; font-weight: 800; padding: 1px 5px; color: #fff; background: rgba(5,11,23,.6); border-color: rgba(53,208,255,.5); }
+.mission-mini .key-hint { margin-left: 2px; }
+.mission-panel .head .key-hint { flex: none; margin-right: 4px; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
 .crosshair::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75); box-shadow: 0 0 8px rgba(0,0,0,.5), inset 0 0 8px rgba(0,0,0,.3); }
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; background: #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 6px rgba(0,0,0,.6); }
@@ -612,7 +617,8 @@ a { color: var(--aqua); }
 .berry-slot.active { border-color: var(--green); }
 .berry-slot .cdp { position: absolute; inset: 0; border-radius: 9px; pointer-events: none; }
 .berry-slot .cnt { position: absolute; right: -5px; top: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--green); color: #052e16; font-size: 10px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
-.berry-slot .kbd { position: absolute; left: -4px; bottom: -7px; font-size: 9px; padding: 0 4px; line-height: 14px; }
+/* the slot keys (R T Y U I, G H J K) read at a glance: a size up, bold, white on a dark cap with an aqua edge (USER 2026-12-09) */
+.berry-slot .kbd { position: absolute; left: -5px; bottom: -8px; font-size: 11px; font-weight: 800; padding: 0 5px; line-height: 16px; color: #fff; background: rgba(5,11,23,.85); border-color: rgba(53,208,255,.55); box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .berry-slot .held-dot { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 /* the loot bar shares the berry bar's look; the equipped weapon glows pink, an armed timer gold (held) */
 .loot-slot.equipped { border-color: #fde047; box-shadow: 0 0 0 1px rgba(253,224,71,.55), 0 0 14px rgba(253,224,71,.4); background: rgba(253,224,71,.1); }
