@@ -72,6 +72,10 @@ export interface SpeciesConfig {
   amphibious?: boolean;
   /** Boss-only species never appear in normal ecosystem generation. */
   bossOnly?: boolean;
+  /** A trial: a species fielded only where a level's `spawn.ambient.always` names it (e.g. a Pokémon redrawn from
+   *  another sprite source, swimming beside the real one for comparison). Never drawn from the wild pools, not in
+   *  the Pokédex, leaderboard total or arena roster. */
+  trial?: boolean;
   /** Lives above the waves: catchable from the surface, never a reef battle companion. */
   skyOnly?: boolean;
   /** Collection habitat text override (sky species have no underwater zone). */

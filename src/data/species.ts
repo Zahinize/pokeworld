@@ -56,6 +56,17 @@ export const SPECIES: Record<string, SpeciesConfig> = {
     rarity: 'uncommon', catchBase: 0.7, fallbackStats: { hp: 55, atk: 65, def: 95, spAtk: 95, spDef: 45, speed: 85 },
     blurb: 'Guardian of the Horsea school. Puts itself between the young and any danger.',
   },
+  // TRIAL (2026-12-09): Seadra from an alternative sprite source — an 8-direction PMD-style walk sheet
+  // (art/sprites-alt/seadra-walk.png) whose left-profile row scripts/walkSheetToGif.mjs cut into a 4-frame GIF.
+  // Fielded beside the Showdown Seadra on Level 2 (LEVEL_2.spawn.ambient.always) to judge the art in the reef.
+  seadra_alt: {
+    id: 'seadra_alt', name: 'Seadra (alt)', dexId: 117, sprite: '/sprites/pokemon/alt/117.gif', stage: 1, trial: true,
+    primary: 'curious', secondary: [],
+    size: 1.5, speed: 2.0, burst: 4.6, depth: [6, 26], habitat: ['coral', 'openReef'],
+    groupSize: [1, 1], curiosity: 0.6, fear: 0.2, aggression: 0.4, activity: 'both',
+    rarity: 'uncommon', catchBase: 0.7, fallbackStats: { hp: 55, atk: 65, def: 95, spAtk: 95, spDef: 45, speed: 85 },
+    blurb: 'The same Seadra, drawn from another sprite sheet — swimming beside the original so the two can be compared.',
+  },
   goldeen: {
     id: 'goldeen', name: 'Goldeen', dexId: 118, sprite: SPRITE(118), stage: 0,
     primary: 'schooling', secondary: [], guardedBy: ['seaking'],
@@ -887,6 +898,8 @@ for (const s of Object.values(SPECIES)) {
 }
 
 export const SPECIES_LIST: SpeciesConfig[] = Object.values(SPECIES);
+/** The Pokédex: every species but the trials (SpeciesConfig.trial) — the roster the landing, the trainer chip and the leaderboard count. */
+export const DEX_SIZE = SPECIES_LIST.filter((s) => !s.trial).length;
 
 /**
  * Shiny variants live beside their species everywhere (collection, party) as `<id>__shiny` tokens.

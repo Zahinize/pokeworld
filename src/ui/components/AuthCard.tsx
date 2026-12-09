@@ -14,7 +14,7 @@ import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
 import { TrainerAvatar, MEDAL_COLORS } from './common';
 import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, Medal, ChevronRight } from './icons';
-import { SPECIES } from '@/data/species';
+import { DEX_SIZE } from '@/data/species';
 import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
 
@@ -24,7 +24,7 @@ const PERK_ICON = { zap: Zap, save: Save, trophy: Trophy } as const;
 let topCatchersOnce: Promise<LeaderboardRow[]> | null = null;
 /** The leaderboard's top three catchers, fetched once per page load (soft-fails to an empty list offline). */
 const topCatchers = () => (topCatchersOnce ??= apiLeaderboard().then((d) => d?.boards.topCatchers?.slice(0, 3) ?? []).catch(() => []));
-const N_SPECIES = Object.keys(SPECIES).length;
+const N_SPECIES = DEX_SIZE;
 const N_LEVELS = LEVELS.filter((l) => l.status === 'playable').length;
 
 export function AuthCard({ mode, onPlay, onResume, onDone }: {

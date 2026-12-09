@@ -11,7 +11,7 @@ import { useAuth } from '@/state/auth';
 import { useStore } from '@/state/store';
 import { Audio } from '@/audio/AudioManager';
 import { LEVELS } from '@/data/levels';
-import { SPECIES_LIST } from '@/data/species';
+import { DEX_SIZE } from '@/data/species';
 import type { LucideIcon } from 'lucide-react';
 import {
   Ic, Target, Map, Waves, Anchor, Medal, ArrowLeft, LogIn,
@@ -72,7 +72,7 @@ function InfoTip({ title, text }: { title: string; text: string }) {
 }
 
 /** Species in the dex (shiny forms are the same species). */
-const SPECIES_TOTAL = SPECIES_LIST.length;
+const SPECIES_TOTAL = DEX_SIZE;
 
 function fmtLong(sec: number) {
   if (sec < 3600) return fmtTime(sec);

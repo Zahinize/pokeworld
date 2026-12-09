@@ -3,6 +3,8 @@
  * Run with `npm run check` (bundled by esbuild, executed in node — no browser needed).
  */
 import { SPECIES_LIST, SPECIES } from '@/data/species';
+/** A trial species (another sprite source) stands for the real one it redraws: the non-trial species of the same dex number. */
+const canonId = (id: string) => (SPECIES[id]?.trial ? SPECIES_LIST.find((s) => !s.trial && s.dexId === SPECIES[id].dexId)?.id ?? id : id);
 import { auditMoveKits, movesFor, companionMovesFor, MOVES } from '@/data/moves';
 import { toCombatStats, normStat } from '@/pokeapi/hp';
 import { computeDamage } from '@/engine/sim/combat';
@@ -136,6 +138,28 @@ console.log('Treasure chest');
   if (!bad) ok(`chest: L${CHEST.LEVELS.join('/L')} · ${CHEST.GUARDIANS.join(' + ')} · ${LOOT_ORDER.length} loot items on ${LOOT_KEYS.join(' ')} · icons present · magazine ${mag} · laser 1/2/3`);
 }
 
+console.log('Sprites & trial species');
+{
+  const { existsSync } = await import('node:fs');
+  const { getLevel } = await import('@/data/levels');
+  const { generateEcosystem } = await import('@/engine/ecosystem/generator');
+  let bad = 0;
+  // every species' front sheet is vendored (a missing one draws the plain-ellipse fallback, silently)
+  for (const s of SPECIES_LIST) if (!existsSync(`public${s.sprite}`)) { bad++; fail(`${s.id}: missing public${s.sprite}`); }
+  // trial species (another sprite source on trial) appear only where a level's `always` list fields them
+  const trials = SPECIES_LIST.filter((s) => s.trial).map((s) => s.id);
+  for (const l of [1, 2, 3, 4]) {
+    const always = getLevel(l).spawn.ambient.always ?? [];
+    for (const id of always) if (!SPECIES[id]) { bad++; fail(`L${l}: always lists unknown species ${id}`); }
+    for (let seed = 1; seed <= 6; seed++) {
+      const ids = generateEcosystem(getLevel(l), seed * 7919).spawns.map((sp) => sp.speciesId);
+      for (const id of always) if (!ids.includes(id)) { bad++; fail(`L${l} seed ${seed}: always-species ${id} not fielded`); }
+      for (const id of trials) if (!always.includes(id) && ids.includes(id)) { bad++; fail(`L${l} seed ${seed}: trial species ${id} rolled from a pool`); }
+    }
+  }
+  if (!bad) ok(`${SPECIES_LIST.length} front sheets present; ${trials.length} trial species (${trials.join(', ') || 'none'}) fielded only by a level's always list (L2: ${(getLevel(2).spawn.ambient.always ?? []).join(' + ')})`);
+}
+
 console.log('Shiny sprites');
 {
   const { existsSync } = await import('node:fs');
@@ -217,7 +241,7 @@ console.log('Whirlpool');
   // the six that carry it all learn Whirlpool in the games (PokeAPI learnsets, 82 of the 94 reef species do)
   const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('whirlpool')).map(([id]) => id);
   const learners = new Set(['seadra', 'octillery', 'gorebyss', 'lumineon', 'tentacruel', 'starmie', 'kingdra', 'horsea', 'milotic', 'gyarados', 'whiscash', 'mantine', 'poliwrath', 'wailmer', 'dewgong', 'lanturn', 'huntail', 'blastoise']);
-  const bad = carriers.filter((id) => !learners.has(id));
+  const bad = carriers.filter((id) => !learners.has(canonId(id)));
   const dials = W.TURNS[0] >= 2 && W.TURNS[1] <= 4 && W.TURNS[0] <= W.TURNS[1] && W.TURN_SECONDS > 0.5 && W.TURN_SECONDS <= 1.5 && W.ORBIT_R_MULT > 0 && W.ORBIT_R_MULT < 1
     && W.SPIN_DRAIN_MULT > 0 && W.SPIN_DRAIN_MULT <= 0.5 && W.PLAYER_DRAIN_MULT > 0 && W.PLAYER_DRAIN_MULT <= 0.25 && mv.cooldown >= 12 && Math.abs(mv.effect!.duration - W.TURNS[1] * W.TURN_SECONDS) < 1e-6; // toned down 2026-12-03
   if (mv && mv.kind === 'damage' && mv.effect?.type === 'trap' && carriers.length >= 4 && bad.length === 0 && dials)
@@ -234,7 +258,7 @@ console.log('Dive');
   // whoever carries it learns Dive in the games (PokeAPI learnsets, 79 of the 94 reef species do)
   const carriers = Object.entries(SPECIES_MOVES).filter(([, kit]) => kit.includes('dive')).map(([id]) => id);
   const learners = new Set(['sharpedo', 'carvanha', 'gyarados', 'lapras', 'wailmer', 'wailord', 'huntail', 'gorebyss', 'kingdra', 'seadra', 'mantine', 'dewgong', 'walrein', 'lanturn', 'relicanth', 'kabutops', 'starmie', 'milotic', 'kyogre', 'dondozo', 'octillery', 'whiscash', 'feraligatr', 'blastoise', 'vaporeon', 'greninja', 'barraskewda', 'arrokuda', 'lumineon', 'finneon', 'luvdisc', 'araquanid', 'drednaw', 'crawdaunt', 'spheal', 'seel']);
-  const bad = carriers.filter((id) => !learners.has(id));
+  const bad = carriers.filter((id) => !learners.has(canonId(id)));
   const dials = D.DOWN > 0 && D.UP > 0 && D.SPEED >= 10 && D.UNDER_MAX > 0 && D.UNDER_MAX <= 1.5 && D.DEPTH > 0 && D.PLAYER_LIFT > 0;
   if (mv && mv.kind === 'damage' && mv.category === 'physical' && mv.style === 'plunge' && carriers.length >= 11 && bad.length === 0 && dials)
     ok(`dive: physical ${mv.power}, plunge ${D.DOWN} s → under at ${D.SPEED} m/s (≤ ${D.UNDER_MAX} s) → burst ${D.UP} s, carried by ${carriers.join(', ')} — canon learners`);

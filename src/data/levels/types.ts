@@ -24,6 +24,9 @@ export interface LevelSpawn {
      *  fielding so the reef feels full — never mission targets. `schools` is one guardian-less school of that
      *  many fish, `drifters` one drifter group; the rest are solos. */
     extras?: { schools: number; drifters: number; curious: number; predators: number; bottom: number | readonly [number, number]; defensive: number };
+    /** Species always fielded here as one ambient solo each (in the start zone when their habitat allows), whatever
+     *  the pools roll — how a trial species (SpeciesConfig.trial) gets into the reef beside the real one. */
+    always?: readonly string[];
   };
 }
 

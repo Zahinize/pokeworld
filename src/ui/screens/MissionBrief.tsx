@@ -47,7 +47,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   const caught = useMemo(() => {
     const out: string[] = [];
     for (const sp of SPECIES_LIST) {
-      if (sp.bossOnly) continue;
+      if (sp.bossOnly || sp.trial) continue;
       if (sortBy === 'sky' && !sp.skyOnly) continue; // the Sky filter: flyers only
       if ((collection[sp.id]?.caught ?? 0) > 0) out.push(sp.id);
       if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0) out.push(makeToken(sp.id, true));

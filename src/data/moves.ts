@@ -184,6 +184,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   cloyster: ['icicleSpear', 'withdraw'],
   horsea: ['bubble', 'smokescreen'],
   seadra: ['whirlpool', 'twister'], // the spinner: Pokédex says it stirs whirlpools (2026-12-02)
+  seadra_alt: ['whirlpool', 'twister'], // the trial sprite keeps Seadra's kit
   goldeen: ['hornAttack', 'supersonicSlow'],
   seaking: ['waterfall', 'aquaRing'],
   gyarados: ['dive', 'hydroPump'], // the reef's most dramatic diver (Dive in place of Bite, USER RULING 2026-12-02); Hydro Pump stays for the bosses

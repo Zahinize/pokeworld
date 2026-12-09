@@ -81,7 +81,7 @@ export interface GeneratedEcosystem {
 const RARITY_W: Record<Rarity, number> = { common: 1, uncommon: 0.6, rare: 0.25, legendary: 0 };
 
 /** Species eligible for normal (non-boss) spawning. */
-const SPAWNABLE = SPECIES_LIST.filter((s) => !s.bossOnly && !s.skyOnly);
+const SPAWNABLE = SPECIES_LIST.filter((s) => !s.bossOnly && !s.skyOnly && !s.trial);
 
 function hasGuardian(s: SpeciesConfig) { return !!s.guardedBy && s.guardedBy.length > 0; }
 
@@ -416,6 +416,13 @@ export function generateEcosystem(level: LevelConfig, seed: number): GeneratedEc
     extraSolos('predator', ex.predators);
     extraSolos('bottom', Array.isArray(ex.bottom) ? rng.int(ex.bottom[0], ex.bottom[1]) : (ex.bottom as number)); // L1/L2: 8–12, rolled per dive
     extraSolos('defensive', ex.defensive);
+  }
+  // ---- Always fielded: one ambient solo per named species, in the start zone when its habitat allows, so a trial
+  // sprite swims where the trainer surfaces beside the real thing (never a mission target, never shiny) ----
+  for (const id of level.spawn.ambient.always ?? []) {
+    const s = getSpecies(id);
+    addSolo(s, 'solo', undefined, true, s.habitat.includes(level.playerStart.zone) ? level.playerStart.zone : undefined);
+    summary.ambient.push(`${s.name} (always)`);
   }
   // Legendary/boss species (Kyogre, Wailord, Dondozo, Tatsugiri) never spawn as ordinary Pokémon —
   // meeting them is reserved for boss fights. Scarcity keeps them special.

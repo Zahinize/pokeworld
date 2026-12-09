@@ -14,7 +14,7 @@ import { Ic, Settings } from '../components/icons';
 import { useStore } from '@/state/store';
 import { Audio } from '@/audio/AudioManager';
 import { SITE } from '@/data/site';
-import { SPECIES } from '@/data/species';
+import { DEX_SIZE } from '@/data/species';
 import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
 
@@ -23,7 +23,7 @@ const OG = typeof location !== 'undefined' && new URLSearchParams(location.searc
 export function StartScreen({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
   const [news, setNews] = useState(false);
   const setScreen = useStore((s) => s.setScreen);
-  const nSpecies = Object.keys(SPECIES).length;
+  const nSpecies = DEX_SIZE;
   const nLevels = LEVELS.filter((l) => l.status === 'playable').length;
   return (
     <>
