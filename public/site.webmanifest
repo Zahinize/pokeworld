@@ -1,0 +1,16 @@
+{
+  "name": "PokeWorld",
+  "short_name": "PokeWorld",
+  "description": "Free 3D Pokémon fan game in your browser: dive a living reef where wild Pokémon school, hunt and hide.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#03132a",
+  "theme_color": "#04162b",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
