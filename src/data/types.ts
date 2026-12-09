@@ -76,6 +76,9 @@ export interface SpeciesConfig {
    *  another sprite source, swimming beside the real one for comparison). Never drawn from the wild pools, not in
    *  the Pokédex, leaderboard total or arena roster. */
   trial?: boolean;
+  /** Draw the sprite this many times its `size` (looks only: hits, depth clamps and crowding keep using `size`). A tightly
+   *  cropped sheet reads smaller than a padded one at the same height — this evens a trial up against the original. */
+  spriteScale?: number;
   /** Lives above the waves: catchable from the surface, never a reef battle companion. */
   skyOnly?: boolean;
   /** Collection habitat text override (sky species have no underwater zone). */

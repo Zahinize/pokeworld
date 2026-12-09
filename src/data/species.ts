@@ -60,7 +60,7 @@ export const SPECIES: Record<string, SpeciesConfig> = {
   // (art/sprites-alt/seadra-walk.png) whose left-profile row scripts/walkSheetToGif.mjs cut into a 4-frame GIF.
   // Fielded beside the Showdown Seadra on Level 2 (LEVEL_2.spawn.ambient.always) to judge the art in the reef.
   seadra_alt: {
-    id: 'seadra_alt', name: 'Seadra (alt)', dexId: 117, sprite: '/sprites/pokemon/alt/117.gif', stage: 1, trial: true,
+    id: 'seadra_alt', name: 'Seadra (alt)', dexId: 117, sprite: '/sprites/pokemon/alt/117.gif', stage: 1, trial: true, spriteScale: 2, // drawn 2× for the playtest (2026-12-09)
     primary: 'curious', secondary: [],
     size: 1.5, speed: 2.0, burst: 4.6, depth: [6, 26], habitat: ['coral', 'openReef'],
     groupSize: [1, 1], curiosity: 0.6, fear: 0.2, aggression: 0.4, activity: 'both',
@@ -180,7 +180,7 @@ export const SPECIES: Record<string, SpeciesConfig> = {
   // TRIAL (2026-12-09): Carvanha from the alternative sprite source (art/sprites-alt/carvanha-walk.png, left row via
   // scripts/walkSheetToGif.mjs), fielded beside the Showdown Carvanha on Level 2 (LEVEL_2.spawn.ambient.always).
   carvanha_alt: {
-    id: 'carvanha_alt', name: 'Carvanha (alt)', dexId: 318, sprite: '/sprites/pokemon/alt/318.gif', stage: 0, trial: true,
+    id: 'carvanha_alt', name: 'Carvanha (alt)', dexId: 318, sprite: '/sprites/pokemon/alt/318.gif', stage: 0, trial: true, spriteScale: 2, // drawn 2× for the playtest (2026-12-09)
     primary: 'predator', secondary: [],
     prey: ['horsea', 'tympole', 'surskit', 'feebas', 'remoraid', 'finneon', 'arrokuda', 'luvdisc', 'chinchou', 'magikarp', 'wishiwashi'],
     size: 1.0, speed: 2.0, burst: 5.6, depth: [6, 30], habitat: ['openReef', 'coral'],

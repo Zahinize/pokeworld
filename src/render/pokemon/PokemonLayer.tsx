@@ -165,7 +165,7 @@ const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, 
  *  companions (COMBAT.COMPANION_GIANT_SHRINK) and no companion may draw taller than 2.4 m, so it never walls off the
  *  view; flyers draw at flock scale. Move effects that have to sit on the sprite (Water Spout's blowhole) use this too. */
 export function drawnScale(e: Entity): number {
-  if (e.role !== 'partner') return e.species.size * e.scaleMul;
+  if (e.role !== 'partner') return e.species.size * e.scaleMul * (e.species.spriteScale ?? 1);
   if (e.species.skyOnly) return skyPartnerScale(e.species.size) * e.scaleMul;
   return Math.min(e.species.size * e.scaleMul * 0.62 * (COMBAT.COMPANION_GIANT_SHRINK[e.species.id] ?? 1), 2.4);
 }
