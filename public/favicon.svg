@@ -4,7 +4,7 @@
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe76a"/><stop offset=".55" stop-color="#fccf00"/><stop offset="1" stop-color="#d9ad00"/></linearGradient>
     <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35d0ff"/><stop offset="1" stop-color="#0b86c4"/></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="80" fill="url(#bg)"/>
   <path d="M0 392 C60 362 110 362 170 392 S290 422 350 392 S470 362 512 392 V512 H0Z" fill="url(#sea)" opacity=".9"/>
   <path d="M0 420 C60 390 110 390 170 420 S290 450 350 420 S470 390 512 420" fill="none" stroke="#fff" stroke-width="10" opacity=".5"/>
   <g transform="rotate(-4 256 236)">
