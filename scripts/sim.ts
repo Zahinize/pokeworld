@@ -194,6 +194,151 @@ for (const levelId of [1, 2]) {
   else fail(`sling: adaptive spacing wrong (first ${firstGap.toFixed(2)}, max ${maxGap.toFixed(2)}, out-of-clamp ${outOfClamp})`);
 }
 
+// ---- Reef Festival: the dressed menu cast gathers around the opening shot and stays cheap ----
+{
+  const { buildHeroShot } = await import('@/engine/sim/demoPath');
+  const { dressDemoCast } = await import('@/engine/sim/demoCast');
+  const { DEMO_LEVEL, DEMO } = await import('@/data/demo');
+  const { GAME } = await import('@/data/gameConfig');
+  for (const seed of [5, 42, 909]) {
+    const gen = generateEcosystem({ ...DEMO_LEVEL, ferry: true }, seed);
+    const hero = buildHeroShot(gen);
+    const added = dressDemoCast(gen, hero, new RNG(seed ^ 0xfe57));
+    const near = (sp: { pos: { x: number; z: number } }) => Math.hypot(sp.pos.x - hero.sx, sp.pos.z - hero.sz);
+    const lapras = gen.spawns.filter((sp) => sp.speciesId === 'lapras');
+    const riders = gen.spawns.filter((sp) => { const s = SPECIES[sp.speciesId]; return s.amphibious && s.size <= GAME.FERRY_RIDER_MAX_SIZE && near(sp) < DEMO.FESTIVE.CAST_R + 6; });
+    const outside = gen.spawns.filter((sp) => Math.hypot(sp.pos.x, sp.pos.z) > GAME.WORLD_RADIUS - 10 || sp.pos.y < floorY(sp.pos.x, sp.pos.z) + 0.5 || sp.pos.y > 0).length;
+    const eco = new Ecosystem(gen, hp);
+    const pstub = { x: hero.sx, y: 1.7, z: hero.sz, vx: 0, vy: 0, vz: 0, speed: 0.4, lureActive: false };
+    const t0 = performance.now();
+    for (let i = 0; i < 60 * 60; i++) eco.update(1 / 60, pstub, 1);
+    const ms = (performance.now() - t0) / (60 * 60);
+    const want = ['spheal', 'walrein', 'seel', 'piplup', 'chinchou'].every((id) => added.includes(id));
+    if (lapras.length !== 1 || near(lapras[0]) > DEMO.FESTIVE.CAST_R + 1 || riders.length < 6 || !want || outside || ms > 0.4) {
+      fail(`festival seed ${seed}: lapras ${lapras.length} at ${lapras[0] ? near(lapras[0]).toFixed(0) : '-'}m, riders ${riders.length}, cast ${added.join('/')}, out-of-bounds ${outside}, ${ms.toFixed(2)} ms/step`);
+    } else {
+      ok(`festival seed ${seed}: Lapras ${near(lapras[0]).toFixed(0)}m from the shot, ${riders.length} riders-to-be, ${added.length} species added, ${ms.toFixed(2)} ms/step`);
+    }
+  }
+}
+
+// ---- Reef Festival snow over a dive: an occasional flurry — a few per session, short, light enough to see through ----
+{
+  const { festivalSnow } = await import('@/engine/world/festivalSky');
+  for (const phase of [0, 1.7, 4.2]) {
+    // an hour of dive time at 1 Hz: how often it snows, how many flurries, how long they run, how far apart they start
+    let on = 0, flurries = 0, cur = 0, longest = 0, shortest = 1e9, lastStart = -1e9, closest = 1e9, peakDay = 0, peakNight = 0;
+    for (let t = 0; t < 3600; t++) {
+      const d = festivalSnow(t, 0, phase), n = festivalSnow(t, 1, phase);
+      peakDay = Math.max(peakDay, d); peakNight = Math.max(peakNight, n);
+      if (d > 0.02) { on++; if (cur === 0) { flurries++; if (lastStart > -1e8) closest = Math.min(closest, t - lastStart); lastStart = t; } cur++; }
+      else if (cur > 0) { longest = Math.max(longest, cur); shortest = Math.min(shortest, cur); cur = 0; }
+    }
+    const frac = on / 3600;
+    const bad = frac > 0.17 || flurries < 7 || flurries > 12 || shortest < 35 || longest > 75 || closest < 90 || peakDay > 0.55 || peakNight < 0.65;
+    (bad ? fail : ok)(`festival flurries phase ${phase}: ${flurries}/h, ${shortest}–${longest} s long, ${(frac * 100).toFixed(0)} % of the time, ${closest} s apart at the closest, peaks day ${peakDay.toFixed(2)} night ${peakNight.toFixed(2)}`);
+  }
+}
+// ---- Reef Festival: the ice crew hauls out on two solid slabs; the sky flock raids the sitters, who answer with their moves ----
+{
+  const { SkyLife } = await import('@/engine/sky/SkyLife');
+  const { SkyCombat } = await import('@/engine/sky/SkyCombat');
+  const { lightingAt } = await import('@/engine/world/lighting');
+  const { placeFloes, floeSolid, floeBottom, HAUL_OUT_SPECIES } = await import('@/engine/world/floes');
+  const { floeSitY } = await import('@/engine/ai/floeThink');
+  const { FESTIVAL } = await import('@/data/festival');
+  const { buildHeroShot } = await import('@/engine/sim/demoPath');
+  const { dressDemoCast } = await import('@/engine/sim/demoCast');
+  const { DEMO_LEVEL } = await import('@/data/demo');
+  const { GAME } = await import('@/data/gameConfig');
+  const { combatStatsOf } = await import('@/pokeapi/client');
+  const L = lightingAt(0.5);
+  // the floes: placed near the crew, apart, in bounds; over a stepped festival reef the crew hauls out and sits on the deck
+  const gen = generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42);
+  dressDemoCast(gen, buildHeroShot(gen), new RNG(42 ^ 0xfe57));
+  const floes = placeFloes(gen, new RNG(42 ^ 0xf10e));
+  const crew = gen.spawns.filter((sp) => HAUL_OUT_SPECIES.has(sp.speciesId));
+  const nearCrew = floes.every((f) => crew.some((sp) => Math.hypot(sp.pos.x - f.x, sp.pos.z - f.z) <= FESTIVAL.FLOE.OFFSET_M[1] + 0.01));
+  const apart = floes.every((f, i) => floes.every((g, j) => i === j || Math.hypot(f.x - g.x, f.z - g.z) >= FESTIVAL.FLOE.MIN_GAP_M));
+  const inBounds = floes.every((f) => Math.hypot(f.x, f.z) <= GAME.WORLD_RADIUS - 15);
+  const large = floes.every((f) => f.r >= FESTIVAL.FLOE.RADIUS[0]);
+  const pstub = { x: 0, y: -8, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
+  const exempt = (e: Entity) => e.state === 'floeRest' || e.state === 'floeClimb' || e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0 || e.species.skyOnly || e.leapWith >= 0 || e.state === 'leapAir' || e.state === 'breach'; // a leaping Mantine clears a slab's rim: that is the jump over it
+  // a floe-less control run of the same reef: the floes must not add surfacers beyond what the reef already does (hops, leaps)
+  const control = new Ecosystem(generateEcosystem({ ...DEMO_LEVEL, ferry: true }, 42), hp); control.peaceful = true;
+  let ctrlAir = 0;
+  for (let i = 0; i < 20 * 420; i++) { control.update(1 / 20, pstub, 0); for (const e of control.alive) if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) ctrlAir++; }
+  const eco = new Ecosystem(gen, hp);
+  eco.floes = floes; eco.peaceful = true;
+  let rests = 0, seated = 0, badAir = 0, through = 0;
+  const wasResting = new Set<number>();
+  for (let i = 0; i < 20 * 420; i++) {
+    eco.update(1 / 20, pstub, 0);
+    for (const e of eco.alive) {
+      // solid slabs: after every tick nobody but a sitter, a ferry party or a leaper sits inside a slab's band
+      if (!exempt(e) && floeSolid(floes, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) through++;
+      if (e.state === 'floeRest') {
+        if (!wasResting.has(e.id)) { wasResting.add(e.id); rests++; }
+        const f = floes.find((f) => Math.hypot(f.x - e.x, f.z - e.z) <= f.r + 0.5);
+        if (f && Math.abs(e.y - floeSitY(e)) < 0.3) seated++;
+      } else if (wasResting.has(e.id)) wasResting.delete(e.id);
+      if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) badAir++;
+    }
+  }
+  // the trainer: a point inside a slab at the waterline is shoved out to open water or under the slab, never left inside
+  const f0 = floes[0], fixed = floeSolid(floes, f0.x + 1, 0, f0.z, 0.6), fixedUnder = floeSolid(floes, f0.x + 0.2, 0.2, f0.z + 0.2, 0.6);
+  const trainerOk = !!fixed && !floeSolid(floes, fixed.x, fixed.y, fixed.z, 0.6) && !!fixedUnder && fixedUnder.y <= floeBottom() - 0.6 + 1e-6;
+  if (floes.length !== 2 || !large || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100 || through > 0 || !trainerOk) fail(`solid slabs: ${through} ticks of somebody inside a slab, trainer shove ok ${trainerOk}; ` + `floes: ${floes.length} placed (large ${large}, near crew ${nearCrew}, ${FESTIVAL.FLOE.MIN_GAP_M} m apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
+  else ok(`floes: two large solid slabs (r ${floes.map((f) => f.r.toFixed(1)).join(' / ')} m) near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes, nobody ever inside a slab, the trainer shoved round or under`);
+  // sky raids on the ice: with a sitter on a slab, a diving flock member goes for it and harries it, striking every
+  // STRIKE_GAP_S; once the sitter is gone every raider climbs out — nobody hangs over an empty deck
+  const raidSky = new SkyLife(77); raidSky.peaceful = true;
+  let sitter: { id: number; x: number; y: number; z: number }[] = [{ id: 5, x: 20, y: 0.9, z: 0 }];
+  raidSky.floeSitters = () => sitter;
+  let strikes = 0, harried = 0, firstStrike = -1;
+  for (let i = 0; i < 60 * 240; i++) {
+    raidSky.update(1 / 60, L, 0.5, 0, 0);
+    if (raidSky.birds.some((b) => b.divePhase === 3)) harried++;
+    for (const ev of raidSky.drainEvents()) if (ev.type === 'floeStrike') { strikes++; if (firstStrike < 0) firstStrike = i / 60; if (ev.entityId !== 5) fail(`floe raid struck entity ${ev.entityId}`); }
+  }
+  sitter = [];
+  for (let i = 0; i < 60 * 10; i++) raidSky.update(1 / 60, L, 0.5, 0, 0);
+  const stuck = raidSky.birds.filter((b) => b.divePhase === 3).length;
+  if (strikes < 3 || harried < 60 * 3 || stuck > 0) fail(`floe raids: ${strikes} strikes in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(1)} s of harrying, ${stuck} birds stuck over an empty deck`);
+  else ok(`floe raids: ${strikes} strikes on the sitter in 4 min (first at ${firstStrike.toFixed(0)} s), ${(harried / 60).toFixed(0)} s of harrying, every raider climbed out once it left`);
+  // the answer from the deck: a sitter pointed at a raider's stand-in (as handleFloeStrike does) casts its moves from its seat,
+  // keeps its seat, and stops once the fight window closes
+  const fightSky = new SkyLife(91); fightSky.peaceful = true;
+  for (let i = 0; i < 60 * 8; i++) fightSky.update(1 / 60, L, 0.5, 0, 0);
+  const fightEco = new Ecosystem(gen, hp); fightEco.floes = floes; fightEco.peaceful = true;
+  const sc = new SkyCombat(fightSky, fightEco, combatStatsOf);
+  fightEco.externalCaster = (id) => sc.shimById.get(id);
+  const raider = fightSky.birds.find((b) => b.state === 'flying' && b.fade > 0.5)!;
+  let casts = 0;
+  const ctxAny = (fightEco as unknown as { ctx: { cast: (...a: unknown[]) => boolean } }).ctx;
+  const origCast = ctxAny.cast; let castWatch = -1;
+  ctxAny.cast = (...a: unknown[]) => { const r = origCast.apply(ctxAny, a); if (r && (a[0] as Entity).id === castWatch) casts++; return r; };
+  let seated1: Entity | null = null, seatHeld = true, afterWindow = 0;
+  for (let i = 0; i < 20 * 300 && !seated1; i++) { fightEco.update(1 / 20, pstub, 0); seated1 = fightEco.alive.find((e) => e.state === 'floeRest') ?? null; }
+  if (!seated1) fail('deck fight: nobody hauled out in 5 min to stage the fight');
+  else {
+    // the raider hovers over the seated1; its stand-in is ordered (targetable) and mirrors it each tick
+    raider.x = seated1.x; raider.z = seated1.z; raider.y = seated1.y + FESTIVAL.RAID.HOVER_M; raider.state = 'diving'; raider.divePhase = 3; raider.raidId = seated1.id; raider.raidT = 30;
+    const shim = sc.orderShim(raider, FESTIVAL.RAID.FIGHT_S + 2);
+    seated1.retaliateTarget = shim.id; seated1.t2 = seated1.stateT + FESTIVAL.RAID.FIGHT_S;
+    castWatch = seated1.id;
+    for (let i = 0; i < 20 * 12; i++) {
+      raider.x = seated1.x; raider.z = seated1.z; raider.y = seated1.y + FESTIVAL.RAID.HOVER_M; raider.raidT = 30; raider.stateT = 0;
+      sc.update(1 / 20, pstub, i / 20);
+      fightEco.update(1 / 20, pstub, 0);
+      if (seated1.state !== 'floeRest') seatHeld = false;
+      if (i > 20 * (FESTIVAL.RAID.FIGHT_S + 2.5)) { const c = casts; fightEco.update(0, pstub, 0); afterWindow += casts - c; }
+    }
+    if (casts < 2 || casts > 6 || !seatHeld || afterWindow > 0 || seated1.retaliateTarget !== -1) fail(`deck fight: ${casts} casts at the raider's stand-in, seat held ${seatHeld}, ${afterWindow} casts after the window, target ${seated1.retaliateTarget}`);
+    else ok(`deck fight: the ${seated1.species.id} cast ${casts} moves at the raider from its seat in ${FESTIVAL.RAID.FIGHT_S} s, kept its seat, and stood down once the window closed`);
+  }
+}
+
 // ---- Attract mode: the menu's cinematic lap is smooth, grounded, and shows reef AND sky ----
 {
   const { buildDemoPath, demoPose, buildArcLUT, arcT } = await import('@/engine/sim/demoPath');
@@ -686,6 +831,33 @@ for (const levelId of [1, 2]) {
   if (flying >= 9) ok(`sky: ${flying} birds circling by day, ${swimming} Ducklett paddling`); else fail(`sky: only ${flying} flying by day`);
   if (outOfBounds) fail(`sky: ${outOfBounds} birds out of bounds`); else ok('sky: all birds bounded');
   if (dayMs < 0.02) ok(`sky: ${dayMs.toFixed(4)} ms/step (< 0.02 budget)`); else fail(`sky: ${dayMs.toFixed(4)} ms/step exceeds 0.02`);
+  // flockmates never share a spot — at the start, through the day and on the way out at dusk (USER 2026-12-08: the
+  // landing's birds flew "stuck together": every member used to spawn at one point, and a reef that opens at night
+  // sent them all to the horizon from there as one stack)
+  const minSep = (sl: InstanceType<typeof SkyLife>) => {
+    let min = Infinity;
+    const fl = sl.birds.filter((b) => b.flockId >= 0 && b.state === 'flying' && !b.legendary);
+    for (let i = 0; i < fl.length; i++) for (let j = i + 1; j < fl.length; j++) {
+      if (fl[i].flockId !== fl[j].flockId) continue;
+      min = Math.min(min, Math.hypot(fl[i].x - fl[j].x, fl[i].y - fl[j].y, fl[i].z - fl[j].z));
+    }
+    return min;
+  };
+  const sepDay = minSep(sky);
+  if (sepDay > 1.8) ok(`sky: flockmates ${sepDay.toFixed(1)} m apart at the closest by day`); else fail(`sky: flockmates only ${sepDay.toFixed(2)} m apart by day`);
+  {
+    const nightOpen = new SkyLife(4321); // a reef that opens in the night (the festival's landing page)
+    const Ln = lightingAt(0.95);
+    let minExit = Infinity;
+    for (let i = 0; i < 20 * 60; i++) { nightOpen.update(1 / 60, Ln, 0.95, 0, 0); if (i % 30 === 29) minExit = Math.min(minExit, minSep(nightOpen)); }
+    if (minExit > 1.8) ok(`sky: a flock leaving a night-opened reef stays ${minExit.toFixed(1)} m apart at the closest`); else fail(`sky: a night-opened reef's flock leaves stacked (${minExit.toFixed(2)} m)`);
+    const show = new SkyLife(4321); show.nightFlocks = true; // the landing's showcase keeps them on the wing
+    let minShow = Infinity;
+    for (let i = 0; i < 60 * 60; i++) { show.update(1 / 60, Ln, 0.95, 0, 0); if (i % 60 === 59) minShow = Math.min(minShow, minSep(show)); }
+    const showFlying = show.birds.filter((b) => b.flockId >= 0 && (b.state === 'flying' || b.state === 'diving')).length;
+    if (showFlying >= 30 && minShow > 1.8) ok(`sky: the showcase keeps ${showFlying} flock birds circling at night, ${minShow.toFixed(1)} m apart at the closest`);
+    else fail(`sky: showcase night flocks — ${showFlying} on the wing, ${minShow.toFixed(2)} m closest`);
+  }
   stepSky(0.95, 180); // deep night: everyone flies home
   const atNight = sky.birds.filter((b) => (b.state === 'flying' || b.state === 'swimming') && !b.legendary).length;
   if (atNight === 0) ok('sky: flocks and Ducklett all gone by night'); else fail(`sky: ${atNight} birds still out at night`);

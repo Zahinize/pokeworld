@@ -67,7 +67,7 @@ function MoveCard({ m }: { m: MoveConfig }) {
 export function CollectionView({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
   const collection = useStore((s) => s.save.collection);
   const [sel, setSel] = useState<string | null>(null);
-  const list = useMemo(() => [...SPECIES_LIST].sort((a, b) => a.dexId - b.dexId), []);
+  const list = useMemo(() => SPECIES_LIST.filter((s) => !s.trial).sort((a, b) => a.dexId - b.dexId), []);
   const [sortBy, setSortBy] = useState<DexSort>('dex');
   // the cards: every species in Dex order with its shiny trophy right beside it — or, sorted by a stat, the ones you have
   // caught strongest-first (a stat only speaks for a Pokémon you have caught; the rest keep their Dex order after them)

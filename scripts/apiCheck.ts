@@ -86,7 +86,7 @@ const snap1 = {
 };
 const p1 = await call('/api/stats', { body: snap1, cookie: li.cookie });
 expect(p1.status === 200 && p1.json.stats.totalCaught === 30, 'stats snapshot stored');
-expect(p1.json.stats.ballsThrown === 60 && p1.json.stats.treasures === 5 && p1.json.stats.levels['1'].bestHaul === 9, 'new scalars and per-level records stored');
+expect(p1.json.stats.ballsThrown === undefined && p1.json.stats.treasures === undefined && p1.json.stats.levels['1'].bestHaul === 9, 'retired scalars (Sharpshooters & co.) dropped, per-level records stored');
 expect(JSON.stringify(Object.keys(p1.json.stats.levels).sort()) === '["1","2"]', 'sanitize drops non-level keys and non-object levels');
 
 // a LOWER re-post (cleared localStorage) must not regress anything; better bestTime must win
@@ -97,7 +97,6 @@ const p2 = await call('/api/stats', { body: {
 }, cookie: li.cookie });
 const st = p2.json.stats;
 expect(st.totalCaught === 30 && st.shinyCaught === 2 && st.kyogreCaught === 1, 'max-merge: counters never regress');
-expect(st.ballsThrown === 60 && st.ballCatches === 27 && st.flawlessClears === 1 && st.treasures === 5 && st.bossesDefeated === 2, 'max-merge: new scalars never regress (bad values read as 0)');
 expect(JSON.stringify(st.completedLevels) === '[1,2,3]', 'completedLevels union');
 expect(st.bestTimes['1'] === 90 && st.bestTimes['2'] === 300, 'bestTimes take the minimum');
 expect(st.levels['1'].flawless === 1 && st.levels['1'].bestHaul === 9, 'per-level counts max-merge');
@@ -123,9 +122,7 @@ expect(lb.json.boards.kyogre[0]?.username === 'misty' && lb.json.boards.kyogre.l
 expect(lb.json.boards.wailord.length === 1 && lb.json.boards.wailord[0]?.username === 'ash_k', 'wailord board excludes zero-catch users');
 const b = lb.json.boards;
 expect(b.shinyHunters[0]?.username === 'misty' && b.shinyHunters[0]?.value === 5 && b.speciesCollectors[1]?.value === 12, 'shiny hunters and species collectors boards');
-expect(b.speedrunners.length === 1 && b.speedrunners[0]?.username === 'misty' && b.speedrunners[0]?.value === 240, 'speedrunners: only a full world clear, total of best times');
-expect(b.sharpshooters.length === 1 && b.sharpshooters[0]?.username === 'ash_k' && b.sharpshooters[0]?.value === 45 && b.sharpshooters[0]?.detail === '27 / 60', 'sharpshooters: 50-throw minimum, rounded percent, caught / thrown detail');
-expect(b.ironTrainers[0]?.value === 3 && b.treasureHunters.length === 1 && b.treasureHunters[0]?.value === 5 && b.bossSlayers[0]?.value === 6, 'iron trainers, treasure hunters (zero filtered), boss slayers');
+expect(!('speedrunners' in b) && !('sharpshooters' in b) && !('ironTrainers' in b) && !('treasureHunters' in b) && !('bossSlayers' in b) && Object.keys(b).length === 6, 'retired boards absent: exactly six global boards');
 const l1 = lb.json.levels['1'], l2 = lb.json.levels['2'];
 expect(l1.fastestDive[0]?.username === 'misty' && l1.fastestDive[0]?.value === 60 && l1.fastestDive[1]?.value === 90, 'level 1 fastest dive ascending');
 expect(l1.fewestBalls[0]?.value === 5 && l1.fewestBalls[1]?.value === 7 && l2.fewestBalls.length === 1 && l2.fewestBalls[0]?.value === 9, 'fewest balls ascending; an unset 0 is left off');

@@ -1,21 +1,21 @@
 /**
- * The Hall of Fame from /api/leaderboard: eleven global boards, then four boards for the level
+ * The Hall of Fame from /api/leaderboard: six global boards, then four boards for the level
  * picked on the L1–L4 pills. Values arrive raw (counts, seconds, percents) and are formatted here.
  * Guests get a sign-in nudge; network failure shows a friendly error; an older server response
  * missing a board renders it empty.
  */
 import { useEffect, useRef, useState } from 'react';
-import { OceanBackdrop, Panel, fmtTime } from '../components/common';
+import { OceanBackdrop, Panel, fmtTime, MEDAL_COLORS } from '../components/common';
 import { apiLeaderboard, type GlobalBoardKey, type LeaderboardData, type LeaderboardRow, type LevelBoardKey } from '@/net/api';
 import { useAuth } from '@/state/auth';
 import { useStore } from '@/state/store';
 import { Audio } from '@/audio/AudioManager';
 import { LEVELS } from '@/data/levels';
-import { SPECIES_LIST } from '@/data/species';
+import { DEX_SIZE } from '@/data/species';
 import type { LucideIcon } from 'lucide-react';
 import {
   Ic, Target, Map, Waves, Anchor, Medal, ArrowLeft, LogIn,
-  Sparkles, BookOpen, Timer, Crosshair, Shield, Gem, Skull, Fish, Info,
+  Sparkles, BookOpen, Timer, Crosshair, Shield, Fish, Info,
 } from '../components/icons';
 
 /** `time` formats seconds (h:mm:ss past an hour); `pct` appends %; `×` sits on the number; a plain unit follows it.
@@ -35,16 +35,6 @@ const GLOBAL_BOARDS: BoardDef<GlobalBoardKey>[] = [
     blurb: 'Shiny Pokémon caught, counting every catch, not just the first of each kind.' },
   { key: 'speciesCollectors', icon: BookOpen, title: 'Species Collectors', unit: 'species',
     blurb: 'How many different species you have caught at least once, out of everything that lives in the reef and the sky above it.' },
-  { key: 'speedrunners', icon: Timer, title: 'Speedrunners', unit: 'all 4 levels', fmt: 'time',
-    blurb: 'Your best time on each of the four levels, added together. You need to have cleared every level to appear here. Lower is better.' },
-  { key: 'sharpshooters', icon: Crosshair, title: 'Sharpshooters', unit: 'accuracy', fmt: 'pct',
-    blurb: 'Catches made with a thrown ball, as a share of every ball you have thrown. You need at least 50 throws to appear here.' },
-  { key: 'ironTrainers', icon: Shield, title: 'Iron Trainers', unit: 'flawless clears',
-    blurb: 'Levels cleared without losing a single lifeline along the way.' },
-  { key: 'treasureHunters', icon: Gem, title: 'Treasure Hunters', unit: 'treasures',
-    blurb: 'Items taken from the treasure chest, plus stray items picked up off the reef floor.' },
-  { key: 'bossSlayers', icon: Skull, title: 'Boss Slayers', unit: 'bosses',
-    blurb: 'Bosses defeated: Dondozo, Tatsugiri, Basculegion, Wailord and Kyogre. Every victory counts.' },
 ];
 
 /** One board per skill: speed, precision, survival, exploration. */
@@ -81,9 +71,8 @@ function InfoTip({ title, text }: { title: string; text: string }) {
   );
 }
 
-const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
 /** Species in the dex (shiny forms are the same species). */
-const SPECIES_TOTAL = SPECIES_LIST.length;
+const SPECIES_TOTAL = DEX_SIZE;
 
 function fmtLong(sec: number) {
   if (sec < 3600) return fmtTime(sec);

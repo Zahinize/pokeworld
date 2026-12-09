@@ -1,12 +1,14 @@
 import { LEVELS, missionTotal } from '@/data/levels';
-import { Ic, Lock } from '../components/icons';
+import { Ic, Lock, Play } from '../components/icons';
 import { useStore } from '@/state/store';
 import { OceanBackdrop, Panel, fmtTime } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import { FullscreenButton } from '../components/FullscreenButton';
 
-export function LevelSelect({ onPlay }: { onPlay: (levelId: number) => void }) {
+export function LevelSelect({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
   const save = useStore((s) => s.save);
+  // the level with a dive in progress resumes it (clock, catches and tallies carry on); starting over is its own, smaller button
+  const run = save.currentRun && save.currentRun.total > 0 ? save.currentRun : null;
   const setScreen = useStore((s) => s.setScreen);
   return (
     <>
@@ -30,16 +32,21 @@ export function LevelSelect({ onPlay }: { onPlay: (levelId: number) => void }) {
                 const unlocked = lv.id <= save.progression.unlockedLevel && lv.status === 'playable';
                 const done = save.progression.completedLevels.includes(lv.id);
                 const best = save.progression.bestTimes[String(lv.id)];
+                const resumable = run && run.levelId === lv.id && unlocked ? run : null;
                 return (
-                  <button key={lv.id} className={`card level-card ${unlocked ? 'clickable' : 'locked'}`} disabled={!unlocked} onClick={() => { Audio.uiConfirm(); onPlay(lv.id); }}>
-                    <div className="row between">
-                      <div className="level-num">{lv.id}</div>
-                      {done ? <span className="badge green">✓ Complete</span> : lv.status === 'comingSoon' ? <span className="badge">Coming soon</span> : unlocked ? <span className="badge aqua">Open</span> : <span className="badge"><Ic icon={Lock} size={12} /> Locked</span>}
-                    </div>
-                    <h3>{lv.subtitle}</h3>
-                    <div className="muted small">{missionTotal(lv.mission)} Pokémon required</div>
-                    {best && <div className="dim small" style={{ marginTop: 6 }}>Best {fmtTime(best)}</div>}
-                  </button>
+                  <div key={lv.id} className="level-cell">
+                    <button className={`card level-card ${unlocked ? 'clickable' : 'locked'}`} disabled={!unlocked} onClick={() => { Audio.uiConfirm(); if (resumable) onResume(); else onPlay(lv.id); }}>
+                      <div className="row between">
+                        <div className="level-num">{lv.id}</div>
+                        {resumable ? <span className="badge gold"><Ic icon={Play} size={12} /> Resume · {resumable.caught} / {resumable.total}</span> : done ? <span className="badge green">✓ Complete</span> : lv.status === 'comingSoon' ? <span className="badge">Coming soon</span> : unlocked ? <span className="badge aqua">Open</span> : <span className="badge"><Ic icon={Lock} size={12} /> Locked</span>}
+                      </div>
+                      <h3>{lv.subtitle}</h3>
+                      <div className="muted small">{missionTotal(lv.mission)} Pokémon required</div>
+                      {resumable && <div className="dim small" style={{ marginTop: 6 }}>{fmtTime(resumable.elapsed ?? 0)} on the clock{(resumable.sittings ?? 1) > 1 ? ` · ${resumable.sittings} sittings` : ''}</div>}
+                      {best && <div className="dim small" style={{ marginTop: 6 }}>Best {fmtTime(best)}</div>}
+                    </button>
+                    {resumable && <button className="btn ghost block" style={{ minHeight: 32, fontSize: 12.5 }} onClick={() => { Audio.uiClick(); onPlay(lv.id); }}>Start over · the saved dive is dropped</button>}
+                  </div>
                 );
               })}
             </div>

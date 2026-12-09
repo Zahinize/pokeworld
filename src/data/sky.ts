@@ -188,8 +188,9 @@ export const SKY = {
 
   /** Flock/surface birds draw this much larger than true size so they read at orbit distance. */
   BIRD_RENDER_SCALE: 2.0,
-  /** Members of a flock bunch into this arc (radians) of their orbit — a group, not a ring. */
-  FLOCK_PHASE_SPREAD: 0.35,
+  /** Members of a flock bunch into this arc (radians) of their orbit — a group, not a ring (0.5: a wing apart at
+   *  render scale, SkyLife.separate keeps them from overlapping; USER 2026-12-08: birds flew "stuck together"). */
+  FLOCK_PHASE_SPREAD: 0.5,
   /** Legendaries draw at the same scale as every other bird — their species size already carries the
    *  canon (Lugia 5.2 m → 10 m, Articuno 1.7 m → 3.4 m): a great bird in the sky, not a mountain.
    *  (They used to draw at a flat ~17 m "presence"; the user asked for their usual sprite size.) */
@@ -198,6 +199,8 @@ export const SKY = {
   // ---- rendering budgets ----
   /** The whole sky group hides when the camera sinks below this. */
   SKY_VISIBLE_CAM_Y: -8,
+  /** Reef Festival snowflakes above the waves per render tier (Sky.tsx Snow) — a fixed pool like the Primordial Sea's rain. */
+  SNOW: { high: 700, medium: 350, low: 120 } as Record<'high' | 'medium' | 'low', number>,
   CLOUDS: { high: 5, medium: 4, low: 2 } as Record<string, number>,
   /** Horizon landmasses: footprint radius ~90*s, peaks ~46*s. Kept beyond the 140m swim
    *  bound and inside the 420m far plane. kind picks the silhouette. */

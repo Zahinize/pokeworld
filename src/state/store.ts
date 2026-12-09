@@ -97,13 +97,17 @@ interface AppState {
   lastCatch: { speciesId: string; shiny?: boolean; missionTarget: boolean; objectiveLabel?: string } | null;
   completeStats: {
     levelId: number; total: number; caught: number; timeSec: number; ballsUsed: number; worldComplete?: boolean;
+    /** Sittings the cleared run took (the clear time spans them all); 1 or undefined = played straight through. */
+    sittings?: number;
     roster?: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[];
   } | null;
   overlay: 'none' | 'mission' | 'collection' | 'pause' | 'settings';
 
   // actions
   boot(): void;
-  setScreen(s: Screen): void;
+  /** `from` is where the Settings screen's Back returns (the menu by default; the landing page sets itself). */
+  setScreen(s: Screen, from?: Screen): void;
+  settingsReturn: Screen;
   selectTrainer(id: string): void;
   setSettings(patch: Partial<Settings>): void;
   setInventory(inv: Record<BallId, number>): void;
@@ -152,6 +156,7 @@ let toastId = 1;
 
 export const useStore = create<AppState>((set, get) => ({
   screen: 'loading',
+  settingsReturn: 'menu',
   save: loadGame().save,
   loadStatus: 'new',
   isTouch: false,
@@ -170,7 +175,7 @@ export const useStore = create<AppState>((set, get) => ({
     const { save, status } = loadGame();
     set({ save, loadStatus: status, hud: { ...get().hud, restorationEndsAt: save.restoration.endsAt } });
   },
-  setScreen(screen) { set({ screen }); },
+  setScreen(screen, from) { set(from ? { screen, settingsReturn: from } : { screen }); },
   selectTrainer(id) {
     const save = { ...get().save, trainer: { id } };
     saveGame(save); set({ save });

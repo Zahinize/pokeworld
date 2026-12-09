@@ -4,6 +4,8 @@
  * Deliberately NOT ecosystem entities: parametric flight, a fixed pool, no underwater AI,
  * no DOM, no per-frame allocation. The BallSystem talks to it through four small hooks.
  */
+import { FESTIVAL } from '@/data/festival';
+import { floeSolid, type Floe } from '../world/floes';
 import { SPECIES, getSpecies } from '@/data/species';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { RNG } from '../rng';
@@ -36,8 +38,10 @@ export interface SkyBird {
   failedBalls: number;
   // ducklett wander heading
   heading: number;
-  /** Dive-hunt: splash target and phase (0 none, 1 plunging, 2 climbing out). */
-  dtx: number; dtz: number; divePhase: 0 | 1 | 2;
+  /** Dive-hunt: splash target and phase (0 none, 1 plunging, 2 climbing out, 3 harrying a floe sitter — FESTIVAL.RAID). */
+  dtx: number; dtz: number; divePhase: 0 | 1 | 2 | 3;
+  /** Floe raid: the sitter it is after (-1 none), the deck height it rests at, seconds of harrying left, until the next strike. */
+  raidId: number; raidY: number; raidT: number; strikeT: number;
   /** Cramorant: seconds until its next fishing dive, the fish it is diving for, and how long it holds the catch in its beak (Gulping form). */
   diveT: number; preyId: number; gulpT: number;
 }
@@ -69,6 +73,8 @@ export type SkyEvent =
   | { type: 'legendaryVanish'; speciesId: string }
   | { type: 'skyKo'; speciesId: string; birdId: number; x: number; y: number; z: number; shiny: boolean }
   | { type: 'dive'; speciesId: string; birdId: number; x: number; y: number; z: number }
+  // Reef Festival: a diving flock member strikes a Pokémon resting on an ice floe (GameSession.handleFloeStrike)
+  | { type: 'floeStrike'; speciesId: string; birdId: number; entityId: number; x: number; y: number; z: number }
   | { type: 'legendaryRampage'; speciesId: string }
   | { type: 'legendaryBlast'; speciesId: string; birdId: number; x: number; y: number; z: number }
   | { type: 'raidFlee'; speciesId: string; birdId: number; x: number; y: number; z: number }
@@ -76,6 +82,7 @@ export type SkyEvent =
   | { type: 'birdSplash'; speciesId: string; birdId: number; x: number; z: number; up: boolean }
   | { type: 'gulp'; speciesId: string; birdId: number; eaten: string; x: number; y: number; z: number };
 
+const SLOT = { x: 0, y: 0, z: 0 }; // scratch: a member's formation slot this tick
 const LEGENDARY_POOL: Record<string, string[]> = { Day: ['articuno', 'lugia'], Evening: ['hooh'], Night: ['yveltal'], Dawn: [] };
 
 export class SkyLife {
@@ -83,6 +90,11 @@ export class SkyLife {
   events: SkyEvent[] = [];
   /** Dev/E2E hook: the next roll spawns this species regardless of chance. */
   forceNextLegendary: string | null = null;
+  /** Cue a legendary: it crosses at the next roll, which is brought forward to `inS` seconds (the menu's festival uses this). */
+  /** Where a primed legendary's FIRST pass crosses, in sky-plane radians (atan2(z, x) from the player) — null leaves it to chance. */
+  private forcePassDir: number | null = null;
+  /** Cue `speciesId` within `inS` seconds; `passDir` (sky-plane radians) steers its first crossing through a camera's view, wide and low. */
+  primeLegendary(speciesId: string, inS: number, passDir: number | null = null) { this.forceNextLegendary = speciesId; this.forcePassDir = passDir; this.rollT = Math.min(this.rollT, inS); }
   /** The active legendary's bird index, or -1. */
   legendaryIdx = -1;
   /** A dive-hunt's splash: whoever answers true has taken the bird under (SkyCombat's raid). */
@@ -91,8 +103,18 @@ export class SkyLife {
   diveSpots: ((maxDepth: number) => { x: number; z: number }[]) | null = null;
   /** Where the trainer's submerged companions are (companion levels): a dive aimed at the trainer may pick one. */
   teamSpots: (() => { x: number; z: number }[]) | null = null;
+  /** Reef Festival: who rests on the ice floes right now (floeThink's `floeRest`): a dive may go for one of them instead
+   *  (FESTIVAL.RAID) — and harry it from above the deck, a fight on the ice the trainer can watch. Menu reef included. */
+  floeSitters: (() => { id: number; x: number; y: number; z: number }[]) | null = null;
+  /** The slabs themselves (solid: no paddler swims through one, no plunge lands inside one). */
+  floes: Floe[] = [];
+  /** Seconds until the sky may start another raid on the ice (FESTIVAL.RAID.GAP_S): one fight at a time, not a siege. */
+  private raidCoolT = 0;
   /** Attract mode: dives never come down on the camera (USER RULING 2026-11-22). */
   peaceful = false;
+  /** The menu reef's showcase keeps its flocks circling under the moon — the raids on the ice crew are part of the
+   *  show (GameSession.startDemo). Dives send the flocks home at dusk as ever. */
+  nightFlocks = false;
   /** Cramorant's fishing grounds: small ambient fish no deeper than `maxDepth` (the bird prefers `prefer`, Arrokuda). */
   fishSpots: ((prefer: string[], maxDepth: number) => { id: number; speciesId: string; x: number; y: number; z: number }[]) | null = null;
   /** Where a fish is right now (null once it is gone), and the bite: true when the reef gave the fish up. */
@@ -113,7 +135,7 @@ export class SkyLife {
   private lastPx = 0;
   private lastPz = 0;
   private lastL: LightingState | null = null;
-  private rollT = SKY.LEGENDARY_ROLL_PERIOD;
+  private rollT: number = SKY.LEGENDARY_ROLL_PERIOD;
   private cooldownT = 0;
 
   private hpOf: (speciesId: string) => number;
@@ -136,6 +158,14 @@ export class SkyLife {
       };
       const n = this.rng.int(spec.count[0], spec.count[1]);
       for (let i = 0; i < n; i++) f.members.push(this.spawnBird(spec.speciesId, this.flocks.length, i / n, i < f.shinyN));
+      // every member starts IN its slot, already on the wing: a flock that must leave at once (a reef that opens at
+      // night, like the festival's landing page) used to set off from one shared point and fly out as a single stack
+      for (const bi of f.members) {
+        const b = this.birds[bi];
+        this.slotOf(f, b.phase, 0, b);
+        const tang = f.angVel * f.orbitR;
+        b.vx = -Math.sin(f.angle + b.phase) * tang; b.vz = Math.cos(f.angle + b.phase) * tang;
+      }
       this.flocks.push(f);
     }
     // ducklett paddlers
@@ -160,6 +190,47 @@ export class SkyLife {
     }
   }
 
+  /** A member's slot in its flock's bunched formation at the flock's current angle (the circling anchor + its own weave). */
+  private slotOf(f: Flock, ph: number, t: number, out: { x: number; y: number; z: number }) {
+    const rj = f.orbitR + Math.sin(ph * 57.0) * 4; // radial stagger
+    out.x = f.cx + Math.cos(f.angle + ph) * rj;
+    out.z = f.cz + Math.sin(f.angle + ph) * rj;
+    out.y = f.alt + Math.sin(ph * 41.0) * 1.6 + Math.sin(f.angle * 2.3 + ph * 3.1) * 1.2 + Math.sin(t * 1.7 + ph * 9.0) * 0.8;
+  }
+
+  /** A member arriving from the horizon on bearing `brg`: abreast of its flockmates, not on top of them. */
+  private placeAtHorizon(f: Flock, b: SkyBird, brg: number) {
+    const R = SKY.EXIT_DESPAWN_R - 10;
+    const side = (b.phase / SKY.FLOCK_PHASE_SPREAD - 0.5) * f.orbitR * SKY.FLOCK_PHASE_SPREAD; // the arc they hold when circling
+    b.x = Math.cos(brg) * R - Math.sin(brg) * side;
+    b.z = Math.sin(brg) * R + Math.cos(brg) * side;
+    b.y = f.alt + Math.sin(b.phase * 41.0) * 1.6;
+  }
+
+  /** Flockmates never share a spot: a soft push apart under a body-and-a-bit of room, so sprites do not overlap
+   *  on the wing (the formation's slots already sit further apart than this; dives and returns can bunch them). */
+  private separate(f: Flock, dt: number) {
+    const k = Math.min(1, dt * 5);
+    const m = f.members;
+    for (let i = 0; i < m.length; i++) {
+      const a = this.birds[m[i]];
+      if (a.state !== 'flying') continue;
+      for (let j = i + 1; j < m.length; j++) {
+        const c = this.birds[m[j]];
+        if (c.state !== 'flying') continue;
+        const want = Math.max(2.2, Math.max(a.vis, c.vis) * 1.3);
+        let dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d >= want) continue;
+        if (d < 1e-3) { const ang = i * 2.399 + j * 0.7; dx = Math.cos(ang); dy = 0.3; dz = Math.sin(ang); } // stacked exactly: pick a side
+        else { dx /= d; dy /= d; dz /= d; }
+        const push = (want - d) * 0.5 * k;
+        a.x -= dx * push; a.y -= dy * push * 0.5; a.z -= dz * push;
+        c.x += dx * push; c.y += dy * push * 0.5; c.z += dz * push;
+      }
+    }
+  }
+
   private spawnBird(speciesId: string, flockId: number, phase01: number, shiny = false): number {
     const sp = getSpecies(speciesId);
     const legendary = !!sp.secondary.includes('legendary');
@@ -172,7 +243,7 @@ export class SkyLife {
       x: 0, y: 20, z: 0, vx: 0, vy: 0, vz: 0,
       state: 'flying', stateT: 0, flockId, phase,
       r: rendered * 0.42 + 0.55, vis: rendered, legendary, shiny,
-      fade: 0, heading: 0, dtx: 0, dtz: 0, divePhase: 0, diveT: 0, preyId: -1, gulpT: 0,
+      fade: 0, heading: 0, dtx: 0, dtz: 0, divePhase: 0, diveT: 0, preyId: -1, gulpT: 0, raidId: -1, raidY: 0, raidT: 0, strikeT: 0,
       hp: this.hpOf(speciesId) * (shiny ? SKY.SHINY.HP_MULT : 1), maxHp: this.hpOf(speciesId) * (shiny ? SKY.SHINY.HP_MULT : 1), failedBalls: 0,
     };
     this.birds.push(b);
@@ -186,7 +257,7 @@ export class SkyLife {
         const b = this.birds[i];
         b.flockId = flockId; b.phase = flockId >= 0 ? phase01 * SKY.FLOCK_PHASE_SPREAD : phase01 * Math.PI * 2; b.state = 'flying'; b.stateT = 0; b.fade = 0;
         b.vx = b.vy = b.vz = 0;
-        b.hp = b.maxHp; b.failedBalls = 0; b.divePhase = 0; b.diveT = 0; b.preyId = -1; b.gulpT = 0;
+        b.hp = b.maxHp; b.failedBalls = 0; b.divePhase = 0; b.diveT = 0; b.preyId = -1; b.gulpT = 0; b.raidId = -1;
         return i;
       }
     }
@@ -196,7 +267,9 @@ export class SkyLife {
   update(dt: number, L: LightingState, timeOfDay: number, px: number, pz: number) {
     this.lastPx = px; this.lastPz = pz; this.lastL = L;
     this.lastT += dt;
+    if (this.raidCoolT > 0) this.raidCoolT -= dt;
     const dayW = 1 - L.nightness;
+    const flockDay = this.nightFlocks ? 1 : dayW; // the showcase's flocks fly all night; Ducklett and Cramorant still turn in
     // retire caught birds after their ball's fade-out
     for (const b of this.birds) {
       if (b.state === 'caught') {
@@ -208,18 +281,17 @@ export class SkyLife {
     // ---- flocks ----
     for (let fi = 0; fi < this.flocks.length; fi++) {
       const f = this.flocks[fi];
-      if (f.mode === 'circling' && dayW < 0.35) { f.mode = 'exiting'; }
+      if (f.mode === 'circling' && flockDay < 0.35) { f.mode = 'exiting'; }
       if (f.mode === 'absent') {
-        if (dayW > 0.5) {
+        if (flockDay > 0.5) {
           // dawn: the flock returns from the horizon
           f.mode = 'circling'; f.lost.length = 0;
           for (let i = 0; i < f.members.length; i++) {
             const b = this.birds[f.members[i]];
             if (b.state === 'gone') f.members[i] = this.claim(f.speciesId, fi, i / f.members.length, i < f.shinyN);
             const nb = this.birds[f.members[i]];
-            nb.x = Math.cos(f.exitBearing) * (SKY.EXIT_DESPAWN_R - 10);
-            nb.z = Math.sin(f.exitBearing) * (SKY.EXIT_DESPAWN_R - 10);
-            nb.y = f.alt; nb.fade = 0; nb.state = 'flying';
+            this.placeAtHorizon(f, nb, f.exitBearing);
+            nb.fade = 0; nb.state = 'flying';
           }
         }
         continue;
@@ -235,8 +307,7 @@ export class SkyLife {
         const bi = this.claim(f.speciesId, fi, lost.slot / f.members.length, lost.slot < f.shinyN);
         f.members[lost.slot] = bi;
         const nb = this.birds[bi];
-        const brg = this.rng.next() * Math.PI * 2;
-        nb.x = Math.cos(brg) * (SKY.EXIT_DESPAWN_R - 10); nb.z = Math.sin(brg) * (SKY.EXIT_DESPAWN_R - 10); nb.y = f.alt;
+        this.placeAtHorizon(f, nb, this.rng.next() * Math.PI * 2);
       }
       // chatter
       f.cryT -= dt;
@@ -263,16 +334,25 @@ export class SkyLife {
             const k = this.rng.int(0, team.length);
             if (k === 0) { tx = px; tz = pz; } else { tx = team[k - 1].x; tz = team[k - 1].z; }
           }
+          else if (this.floeSitters && this.raidCoolT <= 0 && this.rng.chance(FESTIVAL.RAID.CHANCE) && this.pickSitter(b)) {
+            // a raid on the ice: straight at the sitter, no offset — the strike is the point (phase 1 plunges to above its deck)
+            tx = b.dtx; tz = b.dtz; this.raidCoolT = FESTIVAL.RAID.GAP_S;
+          }
           else if (this.diveSpots) {
             let best: number = SKY.DIVE.AT_TRAINER_R;
             for (const s of this.diveSpots(SKY.RAID.MAX_DEPTH)) { const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < best) { best = d; tx = s.x; tz = s.z; } }
           }
-          if (tx !== null) {
+          if (b.raidId >= 0) { /* target already set by pickSitter */ }
+          else if (tx !== null) {
             const r = this.rng.range(SKY.DIVE.AT_TRAINER_OFFSET[0], SKY.DIVE.AT_TRAINER_OFFSET[1]);
             b.dtx = tx + Math.cos(a) * r; b.dtz = tz + Math.sin(a) * r;
           } else {
             const r = this.rng.range(4, 14);
             b.dtx = b.x + Math.cos(a) * r; b.dtz = b.z + Math.sin(a) * r;
+          }
+          if (b.raidId < 0) { // a splash never lands on a slab: the plunge is nudged off its rim
+            const fix = floeSolid(this.floes, b.dtx, 0, b.dtz, 1.5);
+            if (fix) { b.dtx = fix.x; b.dtz = fix.z; }
           }
           b.state = 'diving'; b.divePhase = 1; b.stateT = 0;
         }
@@ -284,7 +364,42 @@ export class SkyLife {
         if (b.state === 'diving') {
           anyLeft = true;
           b.stateT += dt;
-          if (b.divePhase === 1) {
+          if (b.divePhase === 1 && b.raidId >= 0) {
+            // a floe raid: wings folded at the sitter on the deck, pulling up just above it to harry
+            const R = FESTIVAL.RAID;
+            const hy = b.raidY + R.HOVER_M;
+            const k = Math.min(1, dt * 3.2);
+            const dx2 = b.dtx - b.x, dy2 = hy - b.y, dz2 = b.dtz - b.z;
+            const dl = Math.hypot(dx2, dy2, dz2) || 1;
+            const sp = SKY.DIVE.PLUNGE_SPEED;
+            b.vx += ((dx2 / dl) * sp - b.vx) * k; b.vy += ((dy2 / dl) * sp - b.vy) * k; b.vz += ((dz2 / dl) * sp - b.vz) * k;
+            b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+            if (dl < 1.2 || b.stateT > 4) {
+              b.divePhase = 3; b.stateT = 0; b.raidT = this.rng.range(R.HOLD_S[0], R.HOLD_S[1]); b.strikeT = 0.2;
+              b.vx *= 0.3; b.vy = 0; b.vz *= 0.3;
+            }
+          } else if (b.divePhase === 3) {
+            // harrying: wheels tight over the sitter, stooping on it every STRIKE_GAP_S; it bites back through the
+            // session (applyDamage) — the bird breaks off when its time is up, its HP runs low or the sitter slips away
+            const R = FESTIVAL.RAID;
+            const sit = this.floeSitters ? this.floeSitters().find((x) => x.id === b.raidId) : undefined;
+            b.raidT -= dt; b.strikeT -= dt;
+            if (!sit || b.raidT <= 0 || b.hp < b.maxHp * R.FLEE_HP) { b.divePhase = 2; b.stateT = 0; b.raidId = -1; }
+            else {
+              const stoop = b.strikeT < 0.25 ? 1 - b.strikeT / 0.25 : 0; // the last quarter second before a strike dips at the sitter
+              const hx = sit.x + Math.cos(b.stateT * 2.6) * 1.1 * (1 - stoop), hz = sit.z + Math.sin(b.stateT * 2.6) * 1.1 * (1 - stoop);
+              const hy = sit.y + R.HOVER_M * (1 - 0.7 * stoop) + Math.sin(b.stateT * 5) * 0.12;
+              const k = Math.min(1, dt * 5);
+              b.vx += ((hx - b.x) * 4 - b.vx) * k; b.vy += ((hy - b.y) * 4 - b.vy) * k; b.vz += ((hz - b.z) * 4 - b.vz) * k;
+              const cv = Math.hypot(b.vx, b.vy, b.vz), cap = 7;
+              if (cv > cap) { b.vx *= cap / cv; b.vy *= cap / cv; b.vz *= cap / cv; }
+              b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+              if (b.strikeT <= 0) {
+                b.strikeT = R.STRIKE_GAP_S;
+                this.events.push({ type: 'floeStrike', speciesId: b.speciesId, birdId: b.id, entityId: sit.id, x: sit.x, y: sit.y, z: sit.z });
+              }
+            }
+          } else if (b.divePhase === 1) {
             // wings folded, straight down at the glitter under the surface
             const k = Math.min(1, dt * 3.2);
             const dx2 = b.dtx - b.x, dy2 = -0.3 - b.y, dz2 = b.dtz - b.z;
@@ -307,7 +422,7 @@ export class SkyLife {
             const cv = Math.hypot(b.vx, b.vy, b.vz);
             if (cv > climb) { b.vx *= climb / cv; b.vy *= climb / cv; b.vz *= climb / cv; }
             b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-            if (b.y >= f.alt - 3 || b.stateT > 6) { b.state = 'flying'; b.stateT = 0; b.divePhase = 0; }
+            if (b.y >= f.alt - 3 || b.stateT > 6) { b.state = 'flying'; b.stateT = 0; b.divePhase = 0; b.raidId = -1; }
           }
           continue;
         }
@@ -327,16 +442,12 @@ export class SkyLife {
         }
         anyLeft = true;
         // circling: anchor + per-member weave inside a bunched formation
-        const ph = b.phase;
-        const rj = f.orbitR + Math.sin(ph * 57.0) * 4;              // radial stagger
-        const ax2 = f.cx + Math.cos(f.angle + ph) * rj;
-        const az2 = f.cz + Math.sin(f.angle + ph) * rj;
-        const ay2 = f.alt + Math.sin(ph * 41.0) * 1.6 + Math.sin(f.angle * 2.3 + ph * 3.1) * 1.2 + Math.sin(b.stateT * 1.7 + ph * 9.0) * 0.8;
+        this.slotOf(f, b.phase, b.stateT, SLOT);
         // velocity from pursuit of the moving slot (smooth, analytic-free)
         const k = Math.min(1, dt * 2.2);
-        b.vx += ((ax2 - b.x) * 2.2 - b.vx) * k;
-        b.vy += ((ay2 - b.y) * 2.2 - b.vy) * k;
-        b.vz += ((az2 - b.z) * 2.2 - b.vz) * k;
+        b.vx += ((SLOT.x - b.x) * 2.2 - b.vx) * k;
+        b.vy += ((SLOT.y - b.y) * 2.2 - b.vy) * k;
+        b.vz += ((SLOT.z - b.z) * 2.2 - b.vz) * k;
         // never faster than cruise — a bird far from its slot (back from a dive, in from the horizon)
         // flies home at its usual speed and cuts the corner to catch up, it does not sprint
         const cruise = skyCruiseSpeed(f.speciesId, 8);
@@ -345,6 +456,7 @@ export class SkyLife {
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         b.fade = Math.min(1, b.fade + dt * 0.7);
       }
+      this.separate(f, dt);
       if (f.mode === 'exiting' && !anyLeft) { f.mode = 'absent'; }
     }
     // ---- ducklett ----
@@ -436,6 +548,12 @@ export class SkyLife {
           this.launchLegendary(pick, timeOfDay, L, px, pz);
         }
       }
+    }
+    // the slabs are solid to whoever paddles on the swell (Ducklett, a Cramorant between dives): round them, never through
+    if (this.floes.length) for (const b of this.birds) {
+      if (b.state !== 'swimming') continue;
+      const fix = floeSolid(this.floes, b.x, b.y, b.z, b.vis * 0.4);
+      if (fix) { b.x = fix.x; b.z = fix.z; } // a paddler never dips under: it is shoved round the rim (y unchanged)
     }
     void timeOfDay;
   }
@@ -559,10 +677,13 @@ export class SkyLife {
     this.cx2 = Math.cos(exit) * SKY.LEGENDARY_SPAWN_R; this.cz2 = Math.sin(exit) * SKY.LEGENDARY_SPAWN_R; this.cy2 = final ? 60 : 50;
     // solve the control point so the curve truly passes through the catchable window at u=0.5
     // (a quadratic bezier never reaches its control point: B(0.5) = (P0+P2)/4 + P1/2)
-    const passDir = this.rng.next() * Math.PI * 2;
-    const passOff = this.rng.range(SKY.LEGENDARY_PASS_OFFSET[0], SKY.LEGENDARY_PASS_OFFSET[1]);
+    // a steered pass (the landing page's Articuno) crosses at the far, low corner of the window so it sits in a level camera's frame
+    const steered = this.forcePassDir;
+    this.forcePassDir = null;
+    const passDir = steered ?? this.rng.next() * Math.PI * 2;
+    const passOff = steered != null ? SKY.LEGENDARY_PASS_OFFSET[1] : this.rng.range(SKY.LEGENDARY_PASS_OFFSET[0], SKY.LEGENDARY_PASS_OFFSET[1]);
     const tx = px + Math.cos(passDir) * passOff, tz = pz + Math.sin(passDir) * passOff;
-    const ty = this.rng.range(SKY.LEGENDARY_ALT[0], SKY.LEGENDARY_ALT[1]);
+    const ty = steered != null ? SKY.LEGENDARY_ALT[0] : this.rng.range(SKY.LEGENDARY_ALT[0], SKY.LEGENDARY_ALT[1]);
     this.bx = 2 * tx - (this.ax + this.cx2) / 2;
     this.by = 2 * ty - (this.ay + this.cy2) / 2;
     this.bz = 2 * tz - (this.az + this.cz2) / 2;
@@ -659,6 +780,16 @@ export class SkyLife {
         if (slot >= 0) f.lost.push({ slot, at: this.lastT + this.rng.range(SKY.FLOCK_REFILL[0], SKY.FLOCK_REFILL[1]) });
       }
     }
+  }
+
+  /** Floe raid (FESTIVAL.RAID): aim `b` at the nearest sitter within RANGE_M; true when there is one. */
+  private pickSitter(b: SkyBird): boolean {
+    if (!this.floeSitters) return false;
+    let best: number = FESTIVAL.RAID.RANGE_M, pick: { id: number; x: number; y: number; z: number } | null = null;
+    for (const s of this.floeSitters()) { const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < best) { best = d; pick = s; } }
+    if (!pick) return false;
+    b.raidId = pick.id; b.raidY = pick.y; b.dtx = pick.x; b.dtz = pick.z;
+    return true;
   }
 
   /** Seconds until a flock's next dive: 60 / its dives-per-minute, jittered (shiny flocks dive more). */

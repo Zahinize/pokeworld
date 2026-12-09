@@ -26,8 +26,12 @@ import { LaserFx } from './fx/LaserFx';
 import { ThrowArc } from './fx/ThrowArc';
 import { CatchConfetti } from './fx/CatchConfetti';
 import { SKY } from '@/data/sky';
+import { seasonActive } from '@/data/season';
+import { GiftLayer } from './env/GiftLayer';
+import { FloeLayer } from './env/FloeLayer';
+import { HatLayer } from './pokemon/HatLayer';
 import { PRIMAL } from '@/data/combatConfig';
-import { usePowerState, batterySaverActive } from './power';
+import { usePowerState, batterySaverActive, resolveQuality } from './power';
 
 function GameLoop() {
   useFrame((_, dt) => { session.update(dt); }, -1);
@@ -51,17 +55,10 @@ function RendererSetup() {
   return null;
 }
 
-export function resolveQuality(setting: 'auto' | 'high' | 'medium' | 'low', isTouch: boolean, saver = false): 'high' | 'medium' | 'low' {
-  if (setting !== 'auto') return setting;
-  const cores = navigator.hardwareConcurrency ?? 4;
-  const mem = (navigator as any).deviceMemory ?? 8;
-  const tier = isTouch ? (mem >= 6 && cores >= 6 ? 'medium' : 'low') : cores >= 6 ? 'high' : 'medium';
-  // the battery saver steps Auto down one tier (a chosen tier is the player's call and stays)
-  return saver ? (tier === 'high' ? 'medium' : 'low') : tier;
-}
 
 /** The most pixels the game renders per CSS pixel: 1.5 is where retina text and pixel art stop gaining, at 56% of the dpr-2 pixel count. */
 export const DPR_MAX = 1.5;
+export { resolveQuality } from './power';
 /** Resolution steps AdaptiveDpr walks down and back up. */
 const DPR_STEPS = [1, 1.25, DPR_MAX];
 /** Frame times that mark a struggling / comfortable renderer (averaged over a second). */
@@ -160,7 +157,7 @@ export function Scene() {
         {/* USER RULING 2026-11-22: a third of the bubbles on phones and tablets — the full cloud hid the reef and the sky there */}
         <Particles count={Math.round(q.particles * (isTouch ? 0.07 : 0.22))} bubbles />
         <Surface />
-        <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} rain={PRIMAL.RAIN[tier] ?? 0} />
+        <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} rain={PRIMAL.RAIN[tier] ?? 0} snow={seasonActive() ? SKY.SNOW[tier] ?? 0 : 0} />
         <SkyLifeLayer />
         <FeedCrumbs />
         <BerryLayer />
@@ -168,6 +165,8 @@ export function Scene() {
         <WhirlpoolFx />
         <DiveFx />
         <ChestLayer />
+        <GiftLayer />
+        <FloeLayer />
         <ThrowArc />
         <LaserFx />
         <PokemonShadows />
@@ -175,6 +174,7 @@ export function Scene() {
         <PartnerTags />
         <HealthBars />
         <TalkMarks />
+        <HatLayer />
         <Balls />
         <CatchConfetti />
         <MoveProjectiles />

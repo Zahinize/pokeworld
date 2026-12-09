@@ -12,6 +12,7 @@ import { nextLevelId } from './state/nextLevel';
 import { startSync } from './net/sync';
 import { StartScreen } from './ui/screens/StartScreen';
 import { installFullscreenHotkey } from './ui/components/FullscreenButton';
+import { armMenuMusic } from './audio/menuMusic';
 import { MainMenu } from './ui/screens/MainMenu';
 import { LevelSelect } from './ui/screens/LevelSelect';
 import { MissionBrief } from './ui/screens/MissionBrief';
@@ -55,7 +56,6 @@ export default function App() {
   const isTouch = useStore((s) => s.isTouch);
   const setIsTouch = useStore((s) => s.setIsTouch);
   const setOverlay = useStore((s) => s.setOverlay);
-  const boot = useStore((s) => s.boot);
   const paused = useStore((s) => s.paused);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadLabel, setLoadLabel] = useState('Preparing the reef…');
@@ -75,7 +75,7 @@ export default function App() {
     return () => { off(); };
   }, [screen]);
 
-  useEffect(() => { installFullscreenHotkey(); }, []); // F toggles fullscreen on every screen
+  useEffect(() => { installFullscreenHotkey(); armMenuMusic(); }, []); // F toggles fullscreen on every screen; the first gesture may start the menu tune
   // The move dojo (DEV): #arena jumps straight into the testing stage from any menu screen.
   useEffect(() => {
     if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
@@ -98,10 +98,9 @@ export default function App() {
     else if (screen !== 'loading' && !reducedMotion) void session.startDemo();
   }, [screen, reducedMotion]);
 
-  // Boot: load save, detect touch, warm PokeAPI cache
+  // Boot: load the signed-in trainer's save (or the guest's), detect touch, warm PokeAPI cache
   useEffect(() => {
-    boot();
-    useAuth.getState().init();  // background /me revalidation — never blocks
+    useAuth.getState().init();  // binds and loads the save (store.boot), then re-validates /me in the background — never blocks
     startSync();                // leaderboard stats push on save changes
     const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0;
     setIsTouch(touch);
@@ -115,7 +114,7 @@ export default function App() {
     // hard cap so a slow network never blocks the menu
     const cap = setTimeout(() => { if (done) return; done = true; useStore.getState().setScreen('start'); }, 9000);
     return () => clearTimeout(cap);
-  }, [boot, setIsTouch]);
+  }, [setIsTouch]);
 
   // Flush run progress when the tab is hidden / closed
   useEffect(() => {
@@ -125,7 +124,7 @@ export default function App() {
   }, []);
 
   // Apply audio settings
-  useEffect(() => { Audio.setEnabled(save.settings.audioEnabled); Audio.setVolume(save.settings.volume); }, [save.settings.audioEnabled, save.settings.volume]);
+  useEffect(() => { Audio.setEnabled(save.settings.audioEnabled); Audio.setVolume(save.settings.volume); Audio.setMusicEnabled(save.settings.musicEnabled); }, [save.settings.audioEnabled, save.settings.volume, save.settings.musicEnabled]);
   useEffect(() => { session.player.sensitivity = 0.0022; session.player.invertY = save.settings.invertY; }, [save.settings.invertY]);
 
   const goBrief = useCallback((levelId: number, seed?: number, resume?: CurrentRun | null) => {
@@ -163,7 +162,7 @@ export default function App() {
       case 'leaderboard': return <LeaderboardScreen />;
       case 'trainer': return <TrainerSelect onDone={() => goBrief(nextLevelId(save).id)} />; // a first-timer's pick leads straight into the dive
       case 'menu': return <MainMenu onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
-      case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} />;
+      case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
       case 'collection': return <CollectionScreen />;
       case 'arena': return <ArenaScreen onExit={() => { session.endArena(); window.location.hash = ''; setScreen('worlds'); }} />;
       case 'settings': return <SettingsScreen />;

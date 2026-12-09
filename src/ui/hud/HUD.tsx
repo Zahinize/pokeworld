@@ -59,6 +59,7 @@ export function MissionPanel({ compact, onToggle }: { compact: boolean; onToggle
         <span><Ic icon={Target} size={14} /></span>
         <b className="mono">{mission.caught}<small> / {mission.total}</small></b>
         <i className="mini-bar"><em style={{ width: `${pct}%` }} /></i>
+        <span className="kbd key-hint">M</span>
       </button>
     );
   }
@@ -74,7 +75,7 @@ export function MissionPanel({ compact, onToggle }: { compact: boolean; onToggle
         </button>
         {isTouch
           ? !compact && <button className="collapse-btn" aria-label="Close mission" onClick={() => { Audio.uiClick(); onToggle(); }}>✕</button>
-          : <button className="collapse-btn" title="Hide mission panel (M)" aria-label="Hide mission panel" onClick={() => { Audio.uiClick(); setSettings({ missionCollapsed: true }); }}>▾</button>}
+          : <><span className="kbd key-hint" title="M hides the mission panel">M</span><button className="collapse-btn" title="Hide mission panel (M)" aria-label="Hide mission panel" onClick={() => { Audio.uiClick(); setSettings({ missionCollapsed: true }); }}>▾</button></>}
       </div>
       <div className="progress"><i style={{ width: `${pct}%` }} /></div>
       <div className="mission-list" style={{ marginTop: 6 }}>
@@ -119,6 +120,7 @@ function BallChip() {
       <PokeballIcon ball={ballType} size={26} />
       <span className="count">{count}</span>
       <span className={`mode ${ballMode === 'pinned' ? 'pinned' : ''}`}>{ballMode === 'auto' ? 'AUTO' : BALLS[ballType].short}</span>
+      {!isTouch && <span className="kbd key-hint" title="1–4 pick a ball">1–4</span>}
     </button>
   );
 }
@@ -516,8 +518,8 @@ function StatusChips() {
     <div className="hud-top-right">
       <div className="row" style={{ gap: 8 }}>
         <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{hud.depth < 1 ? 'Surface' : `${Math.round(hud.depth)} m`}</span></span>
-        <FullscreenButton variant="icon" className="interactive" />
-        <button className="icon-btn interactive" title="Pause (P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} /></button>
+        <FullscreenButton variant="icon" className="interactive" hint={isTouch ? undefined : 'F'} />
+        <button className="icon-btn interactive" title="Pause (Esc · P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} />{!isTouch && <span className="kbd key-badge">Esc</span>}</button>
       </div>
       {hud.predatorAlert && hud.huntingSpecies && <span className="chip alert"><Ic icon={AlertTriangle} size={13} /> <SpriteImg id={hud.huntingSpecies} size={22} /> {isTouch ? SPECIES[hud.huntingSpecies].name : `${SPECIES[hud.huntingSpecies].name} is hunting nearby`}</span>}
       {hud.lureRemaining > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{Math.ceil(hud.lureRemaining)}s</span>}

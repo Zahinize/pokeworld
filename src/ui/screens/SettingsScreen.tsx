@@ -19,6 +19,7 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
         <button className="btn ghost" onClick={() => { Audio.uiClick(); onClose(); }}>{embedded ? '✕ Close' : '← Back'}</button>
       </div>
       <div className="setting"><div className="l"><b>Audio</b><span>Procedural deep-sea ambience and effects</span></div><Switch on={settings.audioEnabled} label="Audio" onChange={(v) => { setSettings({ audioEnabled: v }); Audio.init(); Audio.setEnabled(v); if (v) Audio.uiClick(); }} /></div>
+      <div className="setting"><div className="l"><b>Music</b><span>The menu's seasonal tune and the boss themes</span></div><Switch on={settings.musicEnabled} label="Music" onChange={(v) => { setSettings({ musicEnabled: v }); Audio.setMusicEnabled(v); if (v) Audio.uiClick(); }} /></div>
       <div className="setting"><div className="l"><b>Volume</b><span>{Math.round(settings.volume * 100)}%</span></div><input type="range" min={0} max={1} step={0.05} value={settings.volume} onChange={(e) => { const v = Number(e.target.value); setSettings({ volume: v }); Audio.setVolume(v); }} /></div>
       <div className="setting"><div className="l"><b>Look sensitivity</b><span>{settings.sensitivity.toFixed(2)}×</span></div><input type="range" min={0.3} max={2.5} step={0.05} value={settings.sensitivity} onChange={(e) => setSettings({ sensitivity: Number(e.target.value) })} /></div>
       <div className="setting"><div className="l"><b>Invert look Y</b><span>Flip vertical mouse / touch look</span></div><Switch on={settings.invertY} label="Invert Y" onChange={(v) => setSettings({ invertY: v })} /></div>
@@ -32,7 +33,7 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
       <div className="setting"><div className="l"><b>Reduced motion</b><span>Disable camera sway</span></div><Switch on={settings.reducedMotion} label="Reduced motion" onChange={(v) => setSettings({ reducedMotion: v })} /></div>
       <div className="setting"><div className="l"><b>Trainer</b><span>Your avatar across the game</span></div><Segmented value={trainerId ?? 'ash'} options={TRAINERS.map((t) => ({ value: t.id, label: `${t.avatar} ${t.name}` }))} onChange={(v) => selectTrainer(v)} /></div>
       <div className="setting">
-        <div className="l"><b>Reset save</b><span>Erase trainer, progress and collection on this device</span></div>
+        <div className="l"><b>Reset save</b><span>Erase this trainer's avatar, progress and collection on this device</span></div>
         <button className="btn ghost" style={{ minHeight: 36 }} onClick={() => { Audio.uiClick(); setConfirmReset(true); }}>Reset…</button>
       </div>
       {confirmReset && (
@@ -59,10 +60,11 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
 
 export function SettingsScreen() {
   const setScreen = useStore((s) => s.setScreen);
+  const back = useStore((s) => s.settingsReturn);
   return (
     <>
       <OceanBackdrop />
-      <div className="screen"><div className="screen-inner" style={{ maxWidth: 640 }}><SettingsView onClose={() => setScreen('menu')} /></div></div>
+      <div className="screen"><div className="screen-inner" style={{ maxWidth: 640 }}><SettingsView onClose={() => setScreen(back, 'menu')} /></div></div>
     </>
   );
 }

@@ -106,6 +106,7 @@ function sanitizeRun(r: any): SaveData['currentRun'] {
     chestLooted: !!r.chestLooted,
     ...(Number.isFinite(r.elapsed) && r.elapsed >= 0 ? { elapsed: Math.min(86_400, r.elapsed) } : null),
     ...(isObj(r.run) ? { run: sanitizeRunCounters(r.run) } : null),
+    ...(Number.isInteger(r.sittings) && r.sittings > 0 ? { sittings: Math.min(999, r.sittings) } : null),
     berries: sanitizeBerries(r.berries),
     ...(r.lootDrop !== undefined ? { lootDrop: sanitizeDrop(r.lootDrop) } : null),
     ...(Array.isArray(r.holes) ? { holes: r.holes.filter((h: any) => isObj(h) && [h.x, h.z, h.r, h.t].every((n: unknown) => Number.isFinite(n)) && h.r > 0 && h.r <= 12 && h.t > 0).slice(0, 48).map((h: any) => ({ x: h.x, z: h.z, r: h.r, t: Math.min(h.t, 3600), ambush: !!h.ambush, by: -1 })) } : null),

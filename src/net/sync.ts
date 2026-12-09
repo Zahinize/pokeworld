@@ -4,16 +4,12 @@
  */
 import type { SaveData } from '@/persistence/schema';
 import { baseSpeciesId, isShinyToken } from '@/data/species';
-import { LEVELS } from '@/data/levels';
 import { useStore } from '@/state/store';
 import { apiPushStats } from './api';
 import { useAuth } from '@/state/auth';
 
-/** Every boss the campaign fields (Dondozo, Tatsugiri, Basculegion, Wailord, Kyogre): a defeated boss is a collection entry. */
-const BOSS_SPECIES = new Set(LEVELS.flatMap((l) => l.bossPhases ?? []).flatMap((ph) => ph.bosses));
-
 export function buildSnapshot(save: SaveData) {
-  let shinyCaught = 0, kyogreCaught = 0, wailordCaught = 0, bossesDefeated = 0;
+  let shinyCaught = 0, kyogreCaught = 0, wailordCaught = 0;
   const species = new Set<string>();
   for (const [token, entry] of Object.entries(save.collection)) {
     if (!entry || entry.caught <= 0) continue;
@@ -22,7 +18,6 @@ export function buildSnapshot(save: SaveData) {
     if (isShinyToken(token)) shinyCaught += entry.caught;
     if (base === 'kyogre') kyogreCaught += entry.caught;
     if (base === 'wailord') wailordCaught += entry.caught;
-    if (BOSS_SPECIES.has(base)) bossesDefeated += entry.caught;
   }
   const st = save.stats;
   return {
@@ -33,12 +28,6 @@ export function buildSnapshot(save: SaveData) {
     bestTimes: save.progression.bestTimes,
     kyogreCaught,
     wailordCaught,
-    // the Sharpshooters, Iron Trainers, Treasure Hunters and Boss Slayers boards
-    ballsThrown: st.ballsThrown,
-    ballCatches: st.ballCatches,
-    flawlessClears: st.flawlessClears,
-    treasures: st.treasures,
-    bossesDefeated,
     // the per-level boards (flawless, bestBalls, bestHaul; Fastest Dive reads bestTimes)
     levels: save.progression.levels,
   };

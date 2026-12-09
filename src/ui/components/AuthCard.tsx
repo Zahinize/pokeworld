@@ -12,15 +12,20 @@ import { getTrainer } from '@/data/trainers';
 import { SITE } from '@/data/site';
 import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
-import { TrainerAvatar } from './common';
-import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User } from './icons';
+import { TrainerAvatar, MEDAL_COLORS } from './common';
+import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, Medal, ChevronRight } from './icons';
+import { DEX_SIZE } from '@/data/species';
+import { LEVELS } from '@/data/levels';
+import { seasonActive } from '@/data/season';
 
 type Tab = 'play' | 'login' | 'signup';
 const PERK_ICON = { zap: Zap, save: Save, trophy: Trophy } as const;
 
-let topCatcherOnce: Promise<LeaderboardRow | null> | null = null;
-/** The leaderboard's top catcher, fetched once per page load (soft-fails to null offline). */
-const topCatcher = () => (topCatcherOnce ??= apiLeaderboard().then((d) => d?.boards.topCatchers?.[0] ?? null));
+let topCatchersOnce: Promise<LeaderboardRow[]> | null = null;
+/** The leaderboard's top three catchers, fetched once per page load (soft-fails to an empty list offline). */
+const topCatchers = () => (topCatchersOnce ??= apiLeaderboard().then((d) => d?.boards.topCatchers?.slice(0, 3) ?? []).catch(() => []));
+const N_SPECIES = DEX_SIZE;
+const N_LEVELS = LEVELS.filter((l) => l.status === 'playable').length;
 
 export function AuthCard({ mode, onPlay, onResume, onDone }: {
   mode: 'landing' | 'auth';
@@ -35,8 +40,8 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [top, setTop] = useState<LeaderboardRow | null>(null);
-  useEffect(() => { let on = true; topCatcher().then((r) => { if (on) setTop(r); }); return () => { on = false; }; }, []);
+  const [top, setTop] = useState<LeaderboardRow[]>([]);
+  useEffect(() => { let on = true; topCatchers().then((r) => { if (on) setTop(r); }); return () => { on = false; }; }, []);
 
   const trainer = getTrainer(save.trainer?.id);
   const run = save.currentRun && save.currentRun.total > 0 ? save.currentRun : null;
@@ -75,7 +80,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
     : [{ id: 'play', label: status === 'anon' ? 'Guest' : 'Play' }, { id: 'login', label: 'Log in' }, { id: 'signup', label: 'Sign up' }];
 
   return (
-    <div className={`auth-card glass strong ${mode}`}>
+    <div className={`auth-card glass strong ${mode} ${seasonActive() ? 'festive' : ''}`}>
       <div className="auth-ribbon"><span className="pokeball-icon" aria-hidden /> <span>{greeting}</span></div>
       {tabs.length > 0 && (
         <div className="pill-tabs" role="tablist">
@@ -95,7 +100,8 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
                 <TrainerAvatar trainer={trainer} size={42} />
                 <div>
                   <div className="chip-name">{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
-                  <div className="muted small">{caughtSpecies} species caught · Level {save.progression.unlockedLevel} unlocked</div>
+                  <div className="muted small">{caughtSpecies} / {N_SPECIES} caught · Level {Math.min(save.progression.unlockedLevel, N_LEVELS)} of {N_LEVELS}</div>
+                  <div className="chip-bar" role="progressbar" aria-valuemin={0} aria-valuemax={N_SPECIES} aria-valuenow={caughtSpecies}><i style={{ width: `${Math.max(2, Math.round((caughtSpecies / N_SPECIES) * 100))}%` }} /></div>
                 </div>
               </div>
               {status === 'authed' && <button className="btn ghost" style={{ minHeight: 34, padding: '0 12px', fontSize: 13 }} onClick={() => { Audio.uiClick(); void logout(); }}><Ic icon={LogOut} size={14} /> Log out</button>}
@@ -132,15 +138,19 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
             <button type="button" className="btn ghost block" onClick={() => { Audio.uiClick(); playAsGuest(); onDone?.(); }}><Ic icon={User} /> Play as Guest</button>
           )}
           <p className="dim small center" style={{ margin: 0 }}>
-            {tab === 'signup' ? 'Accounts climb the leaderboard. Signing up uploads the progress on this device.' : 'Your progress on this device stays with you after you log in.'}
+            {tab === 'signup' ? 'Accounts climb the leaderboard. Every trainer keeps their own progress on this device.' : 'Your progress on this device stays with your trainer name.'}
           </p>
         </form>
       )}
 
-      {top && (
-        <button className="lb-teaser" onClick={toLeaderboard} title="Open the leaderboard">
-          <Ic icon={Trophy} size={14} /> <span className="dim">Top catcher</span> <b>{top.displayName}</b> <span className="muted">{top.value.toLocaleString()} caught</span>
-        </button>
+      {top.length > 0 && (
+        <div className="lb-teaser">
+          <div className="lb-head"><Ic icon={Trophy} size={14} /> <span className="dim">Top catchers</span></div>
+          <ol className="lb-top">
+            {top.map((r, i) => <li key={r.username}><Ic icon={Medal} size={14} color={MEDAL_COLORS[i]} /><b>{r.displayName}</b><span className="muted">{r.value.toLocaleString()} caught</span></li>)}
+          </ol>
+          <button className="btn ghost block" style={{ minHeight: 32, fontSize: 13 }} onClick={toLeaderboard}>View full leaderboard <Ic icon={ChevronRight} size={14} /></button>
+        </div>
       )}
     </div>
   );

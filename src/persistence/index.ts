@@ -12,10 +12,20 @@ export * from './schema';
 let adapter: StorageAdapter = localStorageAdapter;
 export function setStorageAdapter(a: StorageAdapter) { adapter = a; }
 
+/**
+ * Whose save the key points at (USER RULING 2026-12-08: one save per trainer on a device). A guest plays under the
+ * bare key; an account plays under its own key, so a trainer who signs up or logs in on a device that already
+ * has progress starts from their own save, not the device's. Switching owner never touches the other saves.
+ */
+let owner: string | null = null;
+export function setSaveOwner(username: string | null) { owner = username ? username.toLowerCase() : null; }
+export const saveOwner = () => owner;
+const saveKey = () => (owner ? `${GAME.SAVE_KEY}:${owner}` : GAME.SAVE_KEY);
+
 export interface LoadResult { save: SaveData; status: 'new' | 'loaded' | 'recovered' }
 
 export function loadGame(): LoadResult {
-  const raw = adapter.read(GAME.SAVE_KEY);
+  const raw = adapter.read(saveKey());
   if (!raw) return { save: createNewSave(), status: 'new' };
   try {
     const parsed = JSON.parse(raw);
@@ -30,11 +40,11 @@ export function loadGame(): LoadResult {
 
 export function saveGame(save: SaveData): void {
   const data = { ...save, updatedAt: Date.now() };
-  adapter.write(GAME.SAVE_KEY, JSON.stringify(data));
+  adapter.write(saveKey(), JSON.stringify(data));
 }
 
 export function resetGame(): SaveData {
-  adapter.remove(GAME.SAVE_KEY);
+  adapter.remove(saveKey());
   return createNewSave();
 }
 

@@ -1,8 +1,7 @@
 /**
- * Public leaderboard aggregated from every user document, cached 30s per instance: eleven
+ * Public leaderboard aggregated from every user document, cached 30s per instance: six
  * global boards plus four per level (1–4). Every board is the top 20 by one value, zero or
- * unset values left out, ties broken by who got there first. Times are raw seconds and
- * Sharpshooters is an integer percent — the client formats. O(users) on a cold cache — fine
+ * unset values left out, ties broken by who got there first. Times are raw seconds — the client formats. O(users) on a cold cache — fine
  * to ~1k players; the escape hatch is a precomputed leaderboard.json updated on stats POST.
  */
 import type { ApiRequest, ApiResponse } from './_lib/http.js';
@@ -13,8 +12,6 @@ import { listJSON } from './_lib/store.js';
 interface Row { username: string; displayName: string; value: number; detail?: string }
 const TOP = 20;
 const LEVEL_IDS = ['1', '2', '3', '4'] as const;
-/** Sharpshooters needs this many throws — one lucky dive is not a record. */
-const MIN_THROWS = 50;
 
 let cache: { at: number; data: unknown } | null = null;
 
@@ -39,13 +36,6 @@ function rank(users: UserDoc[], value: (u: UserDoc) => number | null, opts: Rank
 }
 
 const lv = (u: UserDoc, id: string): LevelStats => ({ ...emptyLevelStats(), ...(u.stats.levels?.[id] ?? {}) });
-const pct = (num: number, den: number) => Math.round((100 * num) / den);
-/** Sum of the best times over levels 1–4; null unless all four are cleared and timed. */
-const worldTime = (u: UserDoc): number | null => {
-  let t = 0;
-  for (const id of LEVEL_IDS) { const bt = u.stats.bestTimes[id]; if (!u.stats.completedLevels.includes(Number(id)) || !(bt > 0)) return null; t += bt; }
-  return t;
-};
 
 function levelBoards(users: UserDoc[], id: string) {
   const f = (k: keyof LevelStats) => (u: UserDoc) => lv(u, id)[k];
@@ -59,7 +49,6 @@ function levelBoards(users: UserDoc[], id: string) {
 
 function build(users: UserDoc[]) {
   const valid = users.filter((u) => u && u.v === 1 && u.stats);
-  const n = (v: number | undefined) => v ?? 0; // documents from before a field existed
   // sum of the best times over the levels a user has cleared (Infinity while one of them is untimed)
   const timeTotal = (u: UserDoc) => u.stats.completedLevels.reduce((s, l) => s + (u.stats.bestTimes[String(l)] ?? Infinity), 0);
   const boards = {
@@ -70,12 +59,6 @@ function build(users: UserDoc[]) {
     wailord: rank(valid, (u) => u.stats.wailordCaught),
     shinyHunters: rank(valid, (u) => u.stats.shinyCaught),
     speciesCollectors: rank(valid, (u) => u.stats.distinctSpecies),
-    speedrunners: rank(valid, worldTime, { lowerIsBetter: true }),
-    sharpshooters: rank(valid, (u) => (n(u.stats.ballsThrown) >= MIN_THROWS ? pct(n(u.stats.ballCatches), n(u.stats.ballsThrown)) : null),
-      { detail: (u) => `${n(u.stats.ballCatches)} / ${n(u.stats.ballsThrown)}` }),
-    ironTrainers: rank(valid, (u) => n(u.stats.flawlessClears)),
-    treasureHunters: rank(valid, (u) => n(u.stats.treasures)),
-    bossSlayers: rank(valid, (u) => n(u.stats.bossesDefeated)),
   };
   const levels = Object.fromEntries(LEVEL_IDS.map((id) => [id, levelBoards(valid, id)]));
   return { generatedAt: Date.now(), boards, levels };

@@ -887,6 +887,8 @@ for (const s of Object.values(SPECIES)) {
 }
 
 export const SPECIES_LIST: SpeciesConfig[] = Object.values(SPECIES);
+/** The Pokédex: every species but the trials (SpeciesConfig.trial) — the roster the landing, the trainer chip and the leaderboard count. */
+export const DEX_SIZE = SPECIES_LIST.filter((s) => !s.trial).length;
 
 /**
  * Shiny variants live beside their species everywhere (collection, party) as `<id>__shiny` tokens.

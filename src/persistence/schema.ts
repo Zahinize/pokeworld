@@ -37,6 +37,9 @@ export interface CurrentRun {
    *  damage for the leaderboard instead of starting its records afresh. Undefined = an older save. */
   elapsed?: number;
   run?: RunCounters;
+  /** Sittings this run has taken: 1 for a dive played straight through; every resume adds one. The clear time is
+   *  the dive clock summed over all of them (USER RULING 2026-12-09). Undefined = an older save (one sitting). */
+  sittings?: number;
 }
 
 export interface HoleSnapshot { x: number; z: number; r: number; t: number; ambush: boolean; by: number }
@@ -70,6 +73,8 @@ export const emptyLevelStats = (): LevelStats => ({ flawless: 0, bestBalls: 0, b
 export interface Settings {
   audioEnabled: boolean;
   volume: number;
+  /** Menu music (the home screens' anime-style tune) and boss themes; effects and ambience stay on. */
+  musicEnabled: boolean;
   ambience: 'deep-sea';
   sensitivity: number;
   invertY: boolean;
@@ -125,7 +130,7 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   // New trainers see the reef at its best — 'auto' stays available as an explicit downgrade path.
-  audioEnabled: true, volume: 0.8, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
+  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
 };
 
 export function createNewSave(): SaveData {

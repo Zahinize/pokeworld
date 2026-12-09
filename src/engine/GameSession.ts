@@ -3,6 +3,8 @@
  * consumes events, and publishes throttled UI state to the store + sound to the audio manager.
  * React renders what the session computes; it never drives the simulation.
  */
+import { FESTIVAL } from '@/data/festival';
+import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
@@ -41,6 +43,11 @@ import { len3 } from './ai/steering';
 import { emptyRunCounters, type CurrentRun, type RunCounters } from '@/persistence';
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { SKY, SKY_SPECIES_IDS, SKY_COMMON_SPECIES_IDS } from '@/data/sky';
+import { seasonActive } from '@/data/season';
+import { festivalSky, festivalSnow } from './world/festivalSky';
+import { dressDemoCast } from './sim/demoCast';
+import { floorY } from './world/terrain';
+import { resolveQuality, batterySaverActive } from '@/render/power';
 
 /** Exit pointer lock if held (desktop). Safe to call anywhere. */
 function releasePointer() {
@@ -93,6 +100,8 @@ export class GameSession {
   private demoHero: HeroShot | null = null;
   private demoClock = 0; // seconds since the demo began: the opening shot runs first, then the lap
   private demoLoopS: number = DEMO.MIN_LOOP_S;
+  private demoLegT = 0; // Reef Festival: seconds until Articuno is cued back once it has left
+  private floeToastT = 0; // Reef Festival: cooldown on the "fight on the ice" toast
   /** First-run tutorial (level 1, until settings.tutorialDone). Null once finished/skipped. */
   private tutorial: TutorialState | null = null;
   private tutObs = { threwWater: false, threwSky: false, caughtWater: 0, caughtSky: 0 };
@@ -105,7 +114,12 @@ export class GameSession {
   sheets = new Map<string, SpriteSheet>();
   timeOfDay = 0.4;
   lighting: LightingState = lightingAt(0.4);
+  /** The dive clock: seconds PLAYED on this run, over every sitting — it stops while paused and carries across quit
+   *  and resume (CurrentRun.elapsed), so a level paused today and cleared tomorrow records the time spent diving,
+   *  never the hours in between (USER RULING 2026-12-09). */
   elapsed = 0;
+  /** Sittings this run has taken (1 = straight through); shown beside the clear time. */
+  sittings = 1;
   ballsUsed = 0;
   /** This dive's leaderboard tallies (catches, ball catches, lifelines lost, treasures): saved with the run, reported at its end. */
   run: RunCounters = emptyRunCounters();
@@ -149,6 +163,17 @@ export class GameSession {
   primalFx: { kind: 'stream' | 'burst'; x: number; y: number; z: number; toId: number; t: number; dur: number }[] = [];
   /** The storm over the reef, 0 or 1: a rampaging sky legendary, or Primal Kyogre's Primordial Sea. */
   get storm(): number { return this.sky?.rampaging || this.eco?.primordialSea ? 1 : 0; }
+  /** The Reef Festival (src/data/season.ts) dresses every reef, menu and dive alike: gifts, festive halos, the odd snow flurry (see `snow`), the ice floes. The menu reef alone also gets the Santa hats, the festival's own night, the aurora and the showcase cast — a dive's roster goes bare-headed and its sky keeps the reef's own colours. */
+  get festive(): boolean { return seasonActive(); }
+  /** How hard it snows right now, 0..1: always on the menu reef; in a dive the occasional flurry of `festivalSnow` (a few per play session, a little heavier after dark). 0 out of season. */
+  snow = 0;
+  /** The festival's ice floes on this reef (empty out of season). */
+  floes: Floe[] = [];
+  /** Where the festival's gifts lie: the opening shot's subject on the menu reef; the start and every school's anchor on a dive. Fresh array. */
+  get festivalSites(): { x: number; y: number; z: number }[] {
+    if (this.demo) return this.demoHero ? [{ x: this.demoHero.sx, y: this.demoHero.sy, z: this.demoHero.sz }] : [];
+    return this.gen ? [this.gen.playerStart, ...this.gen.groups.map((g) => g.anchor)] : [];
+  }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
@@ -257,6 +282,7 @@ export class GameSession {
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
     this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
     this.eco.onPlayerDive = (casterId) => this.divePlayer(casterId);
@@ -269,6 +295,7 @@ export class GameSession {
     if (resume && resume.seed === this.seed) this.applyResume(resume);
     this.balls = new BallSystem();
     this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
+    this.bindFloeRaids(this.eco, this.sky);
     this.surfaceAtkReady.clear();
     const ps = this.gen.playerStart;
     this.player.reset(ps.x, ps.y, ps.z, this.initialYaw(ps.x, ps.z));
@@ -280,11 +307,12 @@ export class GameSession {
     this.berryHudKey = '';
     this.timeOfDay = this.level.timeOfDay;
     this.lighting = lightingAt(this.timeOfDay, this.lighting);
-    this.elapsed = 0; this.ballsUsed = 0; this.lureCooldown = 0; this.completeTimer = -1; this.hintStep = 0; this.hintTimer = 0;
+    this.elapsed = 0; this.sittings = 1; this.ballsUsed = 0; this.lureCooldown = 0; this.completeTimer = -1; this.hintStep = 0; this.hintTimer = 0;
     this.run = emptyRunCounters();
     if (resume && resume.seed === this.seed) {
-      // the dive clock and tallies carry on: a resumed clear is still one dive for the records
+      // the dive clock and tallies carry on: a resumed clear is still one dive for the records, its time the sum of every sitting
       this.elapsed = Math.max(0, resume.elapsed ?? 0);
+      this.sittings = Math.max(1, resume.sittings ?? 1) + 1;
       if (resume.run) { this.run = { ...resume.run }; this.ballsUsed = resume.run.balls; }
     }
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
@@ -414,6 +442,8 @@ export class GameSession {
   pause() { if (this.phase === 'playing') { this.phase = 'paused'; this.clearSlingAim(); Audio.setMusicPaused(true); useStore.getState().setPaused(true); this.emit(); } }
   resume() { if (this.phase === 'paused') { this.phase = 'playing'; Audio.setMusicPaused(false); useStore.getState().setPaused(false); this.emit(); } }
   end() {
+    // "Quit to menu · progress is saved": the run, its clock included, is written now — not left at the last autosave
+    if (this.phase === 'playing' || this.phase === 'paused') this.persistRun();
     disposeSheetsExcept(new Set());   // leaving the reef: give back every sheet
     this.sheets.clear();
     this.ride = null;
@@ -475,10 +505,18 @@ export class GameSession {
     if (this.demo || this.phase !== 'idle') return;
     this.demo = true;
     try {
-      this.level = DEMO_LEVEL; // the showcase cast: a packed reef, not the mission roster
+      // the Reef Festival (src/data/season.ts) adds the Lapras ferry and an ice crew around the opening shot, cues
+      // Articuno, and — where the device can afford its sheet — a Kyogre cruising the deep as an ordinary giant
+      const festive = seasonActive();
+      this.level = festive ? { ...DEMO_LEVEL, ferry: true } : DEMO_LEVEL; // the showcase cast: a packed reef, not the mission roster
       this.seed = randomSeed();
       const gen = generateEcosystem(this.level, this.seed);
-      const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS]));
+      const hero = buildHeroShot(gen);
+      if (festive) dressDemoCast(gen, hero, new RNG(this.seed ^ 0xfe57));
+      const st = useStore.getState();
+      const saver = batterySaverActive(st.save.settings.batterySaver);
+      const rich = festive && !saver && resolveQuality(st.save.settings.quality, st.isTouch, saver) !== 'low';
+      const ids = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_SPECIES_IDS, ...(rich ? ['kyogre'] : [])]));
       const spriteIds = Array.from(new Set([...gen.spawns.map((s) => s.speciesId), ...SKY_COMMON_SPECIES_IDS])); // a legendary's sheet loads if one crosses
       const keep = new Set<string>(spriteIds);
       for (const t of this.party) { const b = baseSpeciesId(t); for (const v of ['front', 'back', 'shiny', 'shinyback'] as const) keep.add(sheetKey(b, v)); }
@@ -489,24 +527,48 @@ export class GameSession {
         preloadSprites(spriteIds).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
       ]);
       if (!this.demo) return; // the player headed into a real dive while we loaded
+      // the ferry sails away from the camera, so it needs its back sheet (as in prepare())
+      if (festive && ids.includes('lapras') && !this.sheets.has(sheetKey('lapras', 'back'))) loadSpriteSheet('lapras', 'back').then((sh) => this.sheets.set(sheetKey('lapras', 'back'), sh));
+      // Articuno's sheet (several MB) loads behind the live demo rather than holding the landing page back; ensureSheets would catch it too
+      if (festive && !this.sheets.has('articuno')) loadSpriteSheet('articuno', 'front').then((sh) => this.sheets.set('articuno', sh));
       this.gen = gen;
       this.eco = new Ecosystem(gen, maxHpOf);
-      this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
+      this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
+        this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
       this.eco.time = GAME.PREDATOR_GRACE; // the menu reef appears mid-life: no quiet opening
       this.balls = new BallSystem();
       this.sky = new SkyLife(this.seed ^ 0x51ab1e, (sid) => combatStatsOf(sid).maxHp);
       this.sky.peaceful = true; // flocks dive for fish, never at the camera
-      this.timeOfDay = DEMO.TIME_OF_DAY;
-      this.lighting = lightingAt(this.timeOfDay, this.lighting);
+      this.sky.nightFlocks = true; // …and fly all night: the festival's landing is a moonlit reef, and the flocks are in the show
+      this.bindFloeRaids(this.eco, this.sky); // …they do raid the ice crew on the floes: a fight on the landing page
+      if (festive) {
+        const lap = this.eco.alive.find((e) => e.species.id === 'lapras');
+        if (lap) lap.t2 = DEMO.FESTIVE.FERRY_T2; // the ferry calls seconds into the show, in front of the camera…
+        this.eco.ferryStandoff = DEMO.FESTIVE.FERRY_STANDOFF; // …but not in its face
+        if (rich) {
+          // NOT a boss (spawnBoss would draw a dormant silhouette or charge the camera): a giant that wanders the deep
+          const a = hero.phi0 + Math.PI, x = hero.sx + Math.cos(a) * 30, z = hero.sz + Math.sin(a) * 30;
+          const y = Math.min(-9, Math.max(floorY(x, z) + 7, -26));
+          this.eco.spawn({ speciesId: 'kyogre', role: 'solo', groupIndex: -1, ambient: true, zone: zoneAt(x, z).id, pos: { x, y, z } });
+        }
+        // Articuno crosses the hero camera's view: its pass point is where the camera looks half a crossing after launch
+        const passK = (DEMO.FESTIVE.LEGENDARY_FIRST_S + SKY.LEGENDARY_PASS_DURATION / 2) / DEMO.HERO_S;
+        const vy = heroPose(hero, passK, DEMO.FESTIVE.HERO_PITCH_MIN).yaw;
+        this.sky.primeLegendary('articuno', DEMO.FESTIVE.LEGENDARY_FIRST_S, Math.atan2(-Math.cos(vy), -Math.sin(vy)));
+        this.demoLegT = DEMO.FESTIVE.LEGENDARY_REPRIME_S;
+      }
+      this.timeOfDay = festive ? DEMO.FESTIVE.TIME_OF_DAY : DEMO.TIME_OF_DAY;
       this.demoPath = buildDemoPath(gen);
       this.demoLUT = buildArcLUT(this.demoPath);
       const lapLen = this.demoLUT[this.demoLUT.length - 1];
       this.demoLoopS = Math.max(DEMO.MIN_LOOP_S, Math.min(DEMO.MAX_LOOP_S, lapLen / DEMO.CRUISE));
       this.demoT = 0;
-      this.demoHero = buildHeroShot(gen);
+      this.demoHero = hero;
       this.demoClock = 0;
-      const pose = heroPose(this.demoHero, 0);
+      const pose = heroPose(this.demoHero, 0, festive ? DEMO.FESTIVE.HERO_PITCH_MIN : undefined);
+      this.lighting = lightingAt(this.timeOfDay, this.lighting);
+      if (festive) festivalSky(this.lighting, pose.yaw);
       this.player.reset(pose.x, pose.y, pose.z, pose.yaw);
       this.shakeT = 0;
       useStore.getState().setDemoLive(true);
@@ -654,14 +716,16 @@ export class GameSession {
     if (!eco || !this.demoPath || !this.demoLUT) return;
     dt = Math.min(dt, 0.05);
     this.demoClock += dt;
-    this.timeOfDay = (this.timeOfDay + (dt * DEMO.DAY_DRIFT) / (this.level.dayCycleMinutes * 60)) % 1;
+    const festive = this.festive;
+    this.timeOfDay = (this.timeOfDay + (dt * (festive ? DEMO.FESTIVE.DAY_DRIFT : DEMO.DAY_DRIFT)) / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
+    this.snow = festive ? 1 : 0;
     const p = this.player;
     const px = p.x, py = p.y, pz = p.z;
     // the opening shot first (landing page), easing into the lap's first pose; then the lap, forever
     let pose: { x: number; y: number; z: number; yaw: number; pitch: number };
     if (this.demoHero && this.demoClock < DEMO.HERO_S) {
-      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S);
+      pose = heroPose(this.demoHero, this.demoClock / DEMO.HERO_S, festive ? DEMO.FESTIVE.HERO_PITCH_MIN : undefined);
       const bl = (this.demoClock - (DEMO.HERO_S - DEMO.HERO_BLEND_S)) / DEMO.HERO_BLEND_S;
       if (bl > 0) { const lp = { ...demoPose(this.demoPath, arcT(this.demoLUT, 0)) }; pose = mixPose(pose, lp, bl * bl * (3 - 2 * bl)); }
       this.demoT = 0;
@@ -670,6 +734,7 @@ export class GameSession {
       pose = demoPose(this.demoPath, arcT(this.demoLUT, this.demoT / this.demoLoopS));
     }
     p.x = pose.x; p.y = pose.y; p.z = pose.z; p.yaw = pose.yaw; p.pitch = pose.pitch;
+    if (festive) festivalSky(this.lighting, pose.yaw); // the moon rides ahead-right of wherever the camera looks
     p.vx = (p.x - px) / dt; p.vy = (p.y - py) / dt; p.vz = (p.z - pz) / dt;
     p.speed = Math.hypot(p.vx, p.vy, p.vz);
     p.swayT += dt * 0.7; // gentle breathing
@@ -685,9 +750,16 @@ export class GameSession {
     }
     eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, speed: p.speed, lureActive: false }, this.lighting.nightness);
     this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    // the festival's Articuno: cued back a little while after each crossing ends (its sheet stays loaded — the demo
+    // never runs the legendaryVanish handler that releases it in play)
+    if (festive && this.sky && this.sky.legendaryIdx < 0) {
+      this.demoLegT -= dt;
+      if (this.demoLegT <= 0) { this.sky.primeLegendary('articuno', 2); this.demoLegT = DEMO.FESTIVE.LEGENDARY_REPRIME_S; }
+    }
     this.ensureSheets(dt);
     // a display, not a play session: drain and discard everything
-    eco.drainEvents(); this.sky?.drainEvents(); this.balls.drainEvents();
+    eco.drainEvents(); this.balls.drainEvents();
+    if (this.sky) for (const ev of this.sky.drainEvents()) if (ev.type === 'floeStrike') this.handleFloeStrike(ev, false); // the ice fights are real even here
   }
 
   private sheetTick = 0;
@@ -1566,6 +1638,9 @@ export class GameSession {
     // Day cycle
     this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
     lightingAt(this.timeOfDay, this.lighting);
+    const festPhase = (this.seed % 1000) * 0.00628;
+    this.snow = this.festive ? festivalSnow(eco.time, this.lighting.nightness, festPhase) : 0;
+    if (this.floeToastT > 0) this.floeToastT -= dt;
     // Player
     const inp = this.phase === 'playing' ? this.input : { forward: 0, strafe: 0, up: 0, sprint: false, lookDX: 0, lookDY: 0 };
     if (eco.bossCurrent > 0) { const c = eco.bossCurrent; this.player.vx += Math.cos(eco.time * 0.4) * c * 2.4 * dt; this.player.vz += Math.sin(eco.time * 0.33) * c * 2.4 * dt; this.player.vy += Math.sin(eco.time * 0.5) * c * 0.8 * dt; }
@@ -1582,6 +1657,10 @@ export class GameSession {
       if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
     }
     this.player.update(dt, swim, eco.obstacles);
+    if (this.floes.length) { // the festival's slabs are solid for the trainer too: round them or under them
+      const p = this.player, fix = floeSolid(this.floes, p.x, p.y, p.z, 0.6);
+      if (fix) { if (fix.y < p.y && p.vy > 0) p.vy = 0; p.x = fix.x; p.y = fix.y; p.z = fix.z; }
+    }
     this.input.lookDX = 0; this.input.lookDY = 0;
     // Simulation
     const p = this.player;
@@ -2349,6 +2428,42 @@ export class GameSession {
     Audio.breach();
   }
 
+  /** Reef Festival: the sky's dives may go for whoever rests on the ice floes (FESTIVAL.RAID). */
+  private bindFloeRaids(eco: Ecosystem, sky: SkyLife) {
+    sky.floeSitters = () => eco.floes.length ? eco.alive.filter((e) => e.state === 'floeRest').map((e) => ({ id: e.id, x: e.x, y: e.y, z: e.z })) : [];
+    sky.floes = eco.floes; // …and the slabs are solid to its paddlers and plunges
+  }
+
+  /** A sky raider stoops on a floe sitter (SkyLife divePhase 3): the sitter takes STRIKE_FRAC, and in play the raider gets a
+   *  SkyCombat stand-in the reef's moves can target — the sitter and every other sitter within JOIN_M on the slab answer
+   *  from the deck with their moves for FIGHT_S (Ecosystem.deckFight), plus a reflexive snap (BITE_CHANCE). A sitter worn under
+   *  FLOE.LEAVE_HP slips into the water (floeThink); a bird under RAID.FLEE_HP breaks off. On the menu reef, which runs no
+   *  move system for the sky, the snap is the whole answer. `toasts` only in play (no HUD on the menu reef). */
+  private handleFloeStrike(ev: { birdId: number; entityId: number; speciesId: string }, toasts: boolean) {
+    const eco = this.eco, sky = this.sky;
+    if (!eco || !sky) return;
+    const e = eco.byId.get(ev.entityId);
+    if (!e || e.state !== 'floeRest') return;
+    const R = FESTIVAL.RAID;
+    const b = sky.birds.find((x) => x.id === ev.birdId);
+    const shim = b && this.skyCombat && this.skyCombat.sky === sky ? this.skyCombat.orderShim(b, R.FIGHT_S + 2) : null;
+    // the stand-in's id (or, without one, a stand-in-shaped id below -1000) so the source never collides with a reef entity
+    eco.damage(e, R.STRIKE_FRAC, 'predator', shim ? shim.id : -1000 - ev.birdId);
+    this.pushFx('hit', e.x, e.y + e.species.size * 0.3, e.z, 0.9, '#ffd27a');
+    if (shim) for (const s of eco.alive) if (s.state === 'floeRest' && len3(s.x - e.x, 0, s.z - e.z) < R.JOIN_M) { s.retaliateTarget = shim.id; s.t2 = s.stateT + R.FIGHT_S; }
+    if (b && Math.random() < R.BITE_CHANCE) {
+      sky.applyDamage(b.id, Math.max(1, Math.round(b.maxHp * R.BITE_FRAC)), false);
+      this.pushFx('hit', b.x, b.y + b.vis * 0.3, b.z, 0.8, '#cfeaff');
+      e.talkT = 0.7;
+    }
+    const p = this.player;
+    if (toasts && this.floeToastT <= 0 && p.y > -8 && len3(e.x - p.x, 0, e.z - p.z) < R.TOAST_R) {
+      this.floeToastT = R.TOAST_GAP_S;
+      const bird = getSpecies(ev.speciesId);
+      useStore.getState().pushToast({ kind: 'event', title: `${bird.name} raids the ice!`, body: `${e.species.name} fights back from the floe — surface and watch.`, speciesId: bird.id, ttl: 5 });
+    }
+  }
+
   private handleSkyEvents() {
     if (!this.sky) return;
     const store = useStore.getState();
@@ -2376,6 +2491,7 @@ export class GameSession {
           if (this.ride !== id && !this.party.some((t) => baseSpeciesId(t) === id)) { releaseSheet(id); this.sheets.delete(id); }
           break;
         }
+        case 'floeStrike': this.handleFloeStrike(ev, true); break;
         case 'dive': {
           // a sea bird crashes through the surface after prey — splash, panic in the shallows,
           // and sometimes it actually comes up with breakfast
@@ -2470,7 +2586,7 @@ export class GameSession {
     const roster = this.companionsEnabled
       ? this.party.map((t) => ({ speciesId: t, ...( this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }))
       : undefined;
-    store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
+    store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), sittings: this.sittings, ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
     if (this.recordsStats) store.recordRunResult(this.runResult(true)); // the leaderboard records, before completeLevel clears the run
     store.completeLevel(this.level.id, Math.round(this.elapsed));
     store.setScreen('complete');
@@ -2484,7 +2600,7 @@ export class GameSession {
     if (!this.mission || this.phase === 'complete' || this.phase === 'idle' || this.phase === 'preparing') return;
     useStore.getState().setCurrentRun({
       levelId: this.level.id, seed: this.seed, startedAt: Date.now() - this.elapsed * 1000,
-      elapsed: this.elapsed, run: { ...this.run, balls: this.ballsUsed },
+      elapsed: this.elapsed, sittings: this.sittings, run: { ...this.run, balls: this.ballsUsed },
       objectives: this.mission.objectives.map((o) => ({ id: o.id, caught: o.caught, guardianCaught: o.guardianCaught })),
       caught: this.mission.caught, total: this.mission.total, lives: this.lives,
       chestLooted: this.chest.state === 'looted',

@@ -53,12 +53,14 @@ export function useFullscreen(): { supported: boolean; active: boolean; toggle: 
 }
 
 /** The option itself. `icon` is the HUD corner square; `ghost`/`block` match the menus' ghost buttons. */
-export function FullscreenButton({ variant = 'ghost', style, className = '' }: { variant?: 'ghost' | 'block' | 'icon'; style?: React.CSSProperties; className?: string }) {
+export function FullscreenButton({ variant = 'ghost', style, className = '', hint }: { variant?: 'ghost' | 'block' | 'icon'; style?: React.CSSProperties; className?: string;
+  /** The icon variant's key badge ("F" on the desktop HUD; none on touch). */
+  hint?: string }) {
   const { supported, active, toggle } = useFullscreen();
   if (!supported) return null;
   const label = active ? 'Exit fullscreen' : 'Fullscreen';
   const icon = <Ic icon={active ? Minimize : Maximize} size={variant === 'icon' ? 16 : 15} />;
   const onClick = () => { Audio.uiClick(); void toggle(); };
-  if (variant === 'icon') return <button className={`icon-btn ${className}`} title={`${label} (F)`} aria-label={label} onClick={onClick} style={style}>{icon}</button>;
+  if (variant === 'icon') return <button className={`icon-btn ${className}`} title={`${label} (F)`} aria-label={label} onClick={onClick} style={style}>{icon}{hint && <span className="kbd key-badge">{hint}</span>}</button>;
   return <button className={`btn ghost ${variant === 'block' ? 'block' : ''} ${className}`} onClick={onClick} style={style}>{icon} {label}</button>;
 }

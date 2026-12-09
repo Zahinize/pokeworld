@@ -65,9 +65,7 @@ replaces, so stats never regress (`api/stats.ts`: counters take max, completed l
 best times and the per-level "fewest balls" record take min with 0 meaning unset). `api/leaderboard.ts` ranks the top 20 per board:
 
 - **Global** — Top Catchers, Level Completion, Kyogre and Wailord Catchers, Shiny Hunters,
-  Species Collectors, Speedrunners (sum of best times, all four levels cleared), Sharpshooters
-  (ball catches ÷ balls thrown, 50-throw minimum), Iron Trainers (clears without losing a
-  lifeline), Treasure Hunters (chest loot + reef drops), Boss Slayers.
+  Species Collectors.
 - **Per level (L1–L4)** — one board per skill: Fastest Dive (speed), Fewest Balls
   (precision), Flawless Clears (survival: no lifeline lost), Biggest Haul (exploration:
   catches in one dive, wipes included).

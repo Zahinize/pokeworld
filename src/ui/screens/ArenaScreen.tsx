@@ -21,7 +21,7 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
   const [species, setSpecies] = useState('corsola');
   const [bossFrac, setBossFrac] = useState(1);
   const roster = useMemo(
-    () => SPECIES_LIST.filter((sp) => SPECIES_MOVES[sp.id]).sort((a, b) => a.name.localeCompare(b.name)),
+    () => SPECIES_LIST.filter((sp) => SPECIES_MOVES[sp.id] && !sp.trial).sort((a, b) => a.name.localeCompare(b.name)),
     [],
   );
   const reef = roster.filter((sp) => !sp.skyOnly && !sp.bossOnly), sky = roster.filter((sp) => sp.skyOnly), bosses = roster.filter((sp) => sp.bossOnly || BOSS_TUNING[sp.id]); // every boss, Basculegion included (it is a reef wild too)

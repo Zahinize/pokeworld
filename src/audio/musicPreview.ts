@@ -1,18 +1,21 @@
-/** Dev-only listening page for the boss themes: /dev/music-preview.html on the Vite dev server. */
+/** Dev-only listening page for the boss themes and the home-screen candidates: /dev/music-preview.html on the Vite dev server. */
 import { BossMusicPlayer, type BossTheme } from './BossMusic';
 import { BOSS_THEMES } from './bossThemes';
+import { MENU_THEMES } from './menuThemes';
+
+const THEMES: BossTheme[] = [...Object.values(MENU_THEMES).map((build) => build()), ...BOSS_THEMES];
 
 const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
 const master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
 const player = new BossMusicPlayer(ctx, master);
 // expose for scripted checks
-(window as unknown as { __music: { ctx: AudioContext; player: BossMusicPlayer; themes: BossTheme[] } }).__music = { ctx, player, themes: BOSS_THEMES };
+(window as unknown as { __music: { ctx: AudioContext; player: BossMusicPlayer; themes: BossTheme[] } }).__music = { ctx, player, themes: THEMES };
 
 const cards = document.getElementById('cards')!;
 const status = document.getElementById('status')!;
 const cardEls = new Map<string, { card: HTMLElement; bars: HTMLElement[]; head: HTMLElement; play: HTMLButtonElement }>();
 
-for (const t of BOSS_THEMES) {
+for (const t of THEMES) {
   const card = document.createElement('section'); card.className = 'card'; card.dataset.id = t.id;
   const play = document.createElement('button'); play.className = 'play'; play.textContent = '▶'; play.setAttribute('aria-label', `Play ${t.name}`);
   const body = document.createElement('div');

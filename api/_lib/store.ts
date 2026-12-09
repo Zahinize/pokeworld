@@ -6,7 +6,8 @@
  *    injects BLOB_STORE_ID and the runtime provides VERCEL_OIDC_TOKEN.
  * Documents are written with access:'private' (no public URLs at all) and keys are still
  * HMAC-derived (see userKey in auth.ts) as defense in depth. A per-instance write-through
- * cache plus useCache:false reads keep a warm lambda from ever seeing its own stale write.
+ * cache plus useCache:false reads keep a warm lambda from ever seeing its own stale write;
+ * the file backend has no cache, so a document edited on disk is what the next request reads.
  */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -54,10 +55,9 @@ export async function getJSON(key: string): Promise<unknown | null> {
       return null;
     }
   }
+  // the file backend reads through: a document corrected on disk (a dev fixing a tester's stats) shows at once
   try {
-    const doc = JSON.parse(await fs.readFile(path.join(dataDir(), `${key}.json`), 'utf8'));
-    cache.set(key, doc);
-    return doc;
+    return JSON.parse(await fs.readFile(path.join(dataDir(), `${key}.json`), 'utf8'));
   } catch {
     return null;
   }
@@ -79,7 +79,7 @@ export async function putJSON(key: string, doc: unknown): Promise<void> {
     await fs.writeFile(tmp, body, 'utf8');
     await fs.rename(tmp, file);
   }
-  cache.set(key, JSON.parse(body)); // store a detached copy
+  if (useBlob()) cache.set(key, JSON.parse(body)); // store a detached copy
 }
 
 /** Every document under a prefix (leaderboard aggregation). */

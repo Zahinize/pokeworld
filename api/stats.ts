@@ -41,8 +41,6 @@ function sanitize(body: Record<string, unknown>): UserStats {
     totalCaught: num(body.totalCaught), distinctSpecies: num(body.distinctSpecies, 10_000),
     shinyCaught: num(body.shinyCaught), completedLevels: levels, bestTimes: bt,
     kyogreCaught: num(body.kyogreCaught, 10_000), wailordCaught: num(body.wailordCaught, 10_000),
-    ballsThrown: num(body.ballsThrown, 10_000_000), ballCatches: num(body.ballCatches, 10_000_000),
-    flawlessClears: num(body.flawlessClears), treasures: num(body.treasures), bossesDefeated: num(body.bossesDefeated),
     levels: sanitizeLevels(body.levels),
   };
 }
@@ -72,12 +70,7 @@ function merge(oldS: UserStats, inc: UserStats): UserStats {
     bestTimes,
     kyogreCaught: Math.max(oldS.kyogreCaught, inc.kyogreCaught),
     wailordCaught: Math.max(oldS.wailordCaught, inc.wailordCaught),
-    // documents written before these fields existed read as 0 / {}
-    ballsThrown: Math.max(oldS.ballsThrown ?? 0, inc.ballsThrown),
-    ballCatches: Math.max(oldS.ballCatches ?? 0, inc.ballCatches),
-    flawlessClears: Math.max(oldS.flawlessClears ?? 0, inc.flawlessClears),
-    treasures: Math.max(oldS.treasures ?? 0, inc.treasures),
-    bossesDefeated: Math.max(oldS.bossesDefeated ?? 0, inc.bossesDefeated),
+    // documents written before this field existed read as {} (retired scalars on old documents are dropped here)
     levels: mergeLevels(oldS.levels ?? {}, inc.levels),
   };
 }

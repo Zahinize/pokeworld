@@ -3,6 +3,8 @@
  * handles HP / damage / KO, predator respawn, mission reinforcement and the lure.
  * Renderer-agnostic; emits EcoEvents consumed by the game session.
  */
+import { floeThink, floeSitY } from '../ai/floeThink';
+import { nearestFloe, floeSolid, type Floe } from './floes';
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
@@ -92,6 +94,10 @@ export class Ecosystem {
   /** A Lapras ferry is surfaced right now (the reef's truce window). */
   get ferryActive(): boolean { return !!this.ctx.ferry; }
   private ctx: SimContext;
+  /** The ferry's minimum surfacing distance from the trainer (SimContext.ferryStandoff); the menu's festival sets it. */
+  ferryStandoff = 0;
+  /** Reef Festival ice floes (SimContext.floes); GameSession places them in season. */
+  floes: Floe[] = [];
   private current: Vec3 = { x: 0, y: 0, z: 0 };
   objectives: MissionObjective[];
   readonly seed: number;
@@ -111,7 +117,7 @@ export class Ecosystem {
     this.ctx = {
       time: 0, isNight: false, nightness: 0, player: this.player, rng: rngFn, obstacles: this.obstacles,
       groups: this.groups, byId: this.byId, hash: this.hash, events: this.events,
-      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null,
+      predatorGraceOver: false, playerGraceOver: false, nasty: COMBAT.PREDATOR_HUNT.LEVEL_NASTY[gen.levelId] ?? 1, partners: [], current: this.current, ferry: null, ferryStandoff: 0, floes: [], floeSeats: [],
       damage: (t, f, by, src) => this.damage(t, f, by, src),
       devour: (p, f) => this.devour(p, f),
       cast: (e, slot, target) => {
@@ -582,7 +588,12 @@ export class Ecosystem {
     }
 
     // A surfaced ferry Lapras draws the little ones to its side
-    ctx.ferry = null;
+    ctx.ferry = null; ctx.ferryStandoff = this.ferryStandoff;
+    ctx.floes = this.floes;
+    if (this.floes.length) { // who is on (or swimming to) which floe
+      ctx.floeSeats.length = this.floes.length; ctx.floeSeats.fill(0);
+      for (const e of this.alive) if (e.state === 'floeRest' || e.state === 'floeClimb') { const i = nearestFloe(this.floes, e.target.x, e.target.z); if (i >= 0) ctx.floeSeats[i]++; }
+    }
     for (const e of this.alive) if (e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark') { ctx.ferry = e; break; }
 
     // Groups (~4Hz)
@@ -760,6 +771,10 @@ export class Ecosystem {
     }
     // ferry riders: amphibious little ones near a surfaced Lapras clamber onto its shell
     if (this.ctx.ferry && e.species.amphibious && ferryRiderThink(e, this.ctx)) return;
+    // the ice crew hauls out on the festival's floes now and then (floeThink drives the climb and the rest) — and a sitter
+    // under a sky raid answers from the deck with its moves before the sit is driven
+    if (e.state === 'floeRest' && e.retaliateTarget <= -1000) this.deckFight(e);
+    if (this.ctx.floes.length && floeThink(e, this.ctx, dt)) return;
     if (e.isBoss) { this.bossThink(e, dt); return; }
     if (e.role === 'partner') { this.partnerThink(e, dt); return; }
     if (e.state === 'duel') { this.duelWildThink(e, dt); return; }
@@ -978,6 +993,20 @@ export class Ecosystem {
   private respawnMul(): number { return 1 - COMBAT.KO_PRESSURE.MAX_CUT * this.koPressure; }
 
   /** Face the attacker, fire the best ready move, then resume normal behavior (design §7). */
+  /** Reef Festival: a floe sitter under a sky raid fights back from the deck with its moves. GameSession.handleFloeStrike
+   *  points it (and the slab's other sitters) at the raider's SkyCombat stand-in for RAID.FIGHT_S after each strike; it holds
+   *  its seat and fires — it never slides off to chase — and the rest stretches so it does not slip away mid-fight. */
+  private deckFight(e: Entity) {
+    const tgt = e.retaliateTarget;
+    const a = this.externalCaster(tgt);
+    if (!a || a.state === 'removed' || e.stateT > e.t2) { e.retaliateTarget = -1; return; }
+    e.t1 = Math.max(e.t1, e.stateT + 3);
+    const d = len3(a.x - e.x, a.y - e.y, a.z - e.z);
+    e.facing = a.x < e.x ? -1 : 1;
+    const slot = this.moves.pickMove(e, d, false, true);
+    if (slot !== -1) this.ctx.cast(e, slot, { kind: 'entity', id: tgt });
+  }
+
   private retaliateThink(e: Entity, dt: number) {
     const tgt = e.retaliateTarget;
     const vsRaider = tgt <= -1000; // vs a sky raider it keeps fighting until the window closes, not one cast
@@ -1115,12 +1144,14 @@ export class Ecosystem {
     // nobody breaches: a surfaced trainer's companions wait fully submerged (and hidden),
     // so the open-air suffocation drain can never touch them — EXCEPT the Lapras ferry, which
     // comes all the way up and out, and the amphibious riders perched on its shell
-    const ferrying = e.state === 'ferry' || e.state === 'ferryRise' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0;
+    const onFloe = e.state === 'floeRest' || e.state === 'floeClimb';
+    const ferrying = e.state === 'ferry' || e.state === 'ferryRise' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark' || e.aboardT > 0 || onFloe;
     const fer = this.ctx.ferry;
     const top = e.species.skyOnly ? Infinity   // a flyer is as happy over the swell as under it
       : leaping ? GAME.SURFACE_Y + GAME.MANTINE_LEAP.HEIGHT[1] + e.species.size   // airborne: the arc owns the height
       : e.role === 'partner' ? GAME.SURFACE_Y + e.species.size * 0.35   // a companion rides the swell beside a surfaced trainer and fights from there
       : !ferrying ? -Math.max(0.8, e.species.size * 0.45)
+      : onFloe ? floeSitY(e)   // hauled out on an ice floe (Reef Festival)
       : e.aboardT > 0 && fer ? fer.y + fer.species.size * 0.5 + e.species.size   // a rider may sit right up on the shell
       : GAME.SURFACE_Y + e.species.size;
     if (e.y > top) { e.y = top; if (e.vy > 0) e.vy = 0; }
@@ -1134,6 +1165,12 @@ export class Ecosystem {
       e.vy *= 0.35; e.wakeT = mantine ? 1.6 : 1.0;
       e.leapWith = -1;
       this.events.push({ type: 'leap', entityId: e.id, phase: 'splash', x: e.x, z: e.z, size: e.species.size, height: e.hopH, mantyke: mantine ? e.podN : 0 });
+    }
+    // the festival's slabs are solid: a wild or a companion at the swell goes round one or dips under it, never through
+    // (its own sitters, the ferry and a leaping Mantine excepted — they are on or over it by design)
+    if (this.floes.length && !ferrying && !leaping && !e.species.skyOnly) {
+      const fix = floeSolid(this.floes, e.x, e.y, e.z, e.species.size * 0.35);
+      if (fix) { if (fix.y < e.y && e.vy > 0) e.vy = 0; e.x = fix.x; e.y = fix.y; e.z = fix.z; }
     }
     const r = Math.hypot(e.x, e.z);
     if (r > GAME.WORLD_RADIUS - 2) { const f = (GAME.WORLD_RADIUS - 2) / r; e.x *= f; e.z *= f; }

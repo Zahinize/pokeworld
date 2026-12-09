@@ -1,6 +1,7 @@
 /** The release notes behind the wordmark's Beta tag — newest first, one line of body each. Keep to the last six or so. */
 export interface WhatsNewEntry { date: string; title: string; body: string }
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { date: '2026-12-07', title: 'Reef Festival', body: 'Until 6 January every reef celebrates: the odd snow flurry over the waves, the ice crew hauling out together on two big ice floes the sky flock raids — and the crew fights back from the ice with its moves, festive Chinchou lights and gifts on the sea floor on every level — and on the landing page a snowy night under the aurora with Articuno circling the moon, Lapras ferrying hatted Spheal and Seel, and an anime-style travelling tune over the water.' },
   { date: '2026-12-04', title: 'Primal Kyogre', body: 'On half of Level 4 dives Kyogre takes back its true form at half HP: it drains the reef, grows to 9.5 m and brings the Primordial Sea — rain, lightning, whirlpools.' },
   { date: '2026-12-03', title: 'Boss signature moves', body: 'Origin Pulse, Water Spout and Wave Crash: every boss now fights with its own move from the games, telegraphed so you can read it.' },
   { date: '2026-12-03', title: 'Lighter on memory', body: 'A third less memory and an adaptive resolution with a battery saver, so the reef runs on more phones.' },
