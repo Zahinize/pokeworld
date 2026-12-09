@@ -35,7 +35,6 @@ export const CAST_FLOURISH: Record<string, CastFlourish> = {
   // serpents and seahorses wind into a coil and spring
   kingdra: { kind: 'coil' },
   seadra: { kind: 'coil' },
-  seadra_alt: { kind: 'coil' },
   horsea: { kind: 'coil' },
   huntail: { kind: 'coil' },
   gorebyss: { kind: 'coil' },

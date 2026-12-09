@@ -20,8 +20,6 @@ export const LEVEL_2: LevelConfig = {
       // more wild Pokémon from species the level is not already fielding (not mission targets); the bottom count is a
       // range rolled per dive (USER RULING 2026-11-23: 8–12 various dwellers to make the reef lively and dangerous)
       extras: { schools: 4, drifters: 4, curious: 4, predators: 2, bottom: [8, 12], defensive: 3 },
-      // sprite comparison (2026-12-09): the Showdown Seadra and Carvanha and their trials from the alternative sheets, all near the start
-      always: ['seadra', 'seadra_alt', 'carvanha', 'carvanha_alt'],
     },
   },
   mission: {
