@@ -114,7 +114,12 @@ export class GameSession {
   sheets = new Map<string, SpriteSheet>();
   timeOfDay = 0.4;
   lighting: LightingState = lightingAt(0.4);
+  /** The dive clock: seconds PLAYED on this run, over every sitting — it stops while paused and carries across quit
+   *  and resume (CurrentRun.elapsed), so a level paused today and cleared tomorrow records the time spent diving,
+   *  never the hours in between (USER RULING 2026-12-09). */
   elapsed = 0;
+  /** Sittings this run has taken (1 = straight through); shown beside the clear time. */
+  sittings = 1;
   ballsUsed = 0;
   /** This dive's leaderboard tallies (catches, ball catches, lifelines lost, treasures): saved with the run, reported at its end. */
   run: RunCounters = emptyRunCounters();
@@ -302,11 +307,12 @@ export class GameSession {
     this.berryHudKey = '';
     this.timeOfDay = this.level.timeOfDay;
     this.lighting = lightingAt(this.timeOfDay, this.lighting);
-    this.elapsed = 0; this.ballsUsed = 0; this.lureCooldown = 0; this.completeTimer = -1; this.hintStep = 0; this.hintTimer = 0;
+    this.elapsed = 0; this.sittings = 1; this.ballsUsed = 0; this.lureCooldown = 0; this.completeTimer = -1; this.hintStep = 0; this.hintTimer = 0;
     this.run = emptyRunCounters();
     if (resume && resume.seed === this.seed) {
-      // the dive clock and tallies carry on: a resumed clear is still one dive for the records
+      // the dive clock and tallies carry on: a resumed clear is still one dive for the records, its time the sum of every sitting
       this.elapsed = Math.max(0, resume.elapsed ?? 0);
+      this.sittings = Math.max(1, resume.sittings ?? 1) + 1;
       if (resume.run) { this.run = { ...resume.run }; this.ballsUsed = resume.run.balls; }
     }
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
@@ -436,6 +442,8 @@ export class GameSession {
   pause() { if (this.phase === 'playing') { this.phase = 'paused'; this.clearSlingAim(); Audio.setMusicPaused(true); useStore.getState().setPaused(true); this.emit(); } }
   resume() { if (this.phase === 'paused') { this.phase = 'playing'; Audio.setMusicPaused(false); useStore.getState().setPaused(false); this.emit(); } }
   end() {
+    // "Quit to menu · progress is saved": the run, its clock included, is written now — not left at the last autosave
+    if (this.phase === 'playing' || this.phase === 'paused') this.persistRun();
     disposeSheetsExcept(new Set());   // leaving the reef: give back every sheet
     this.sheets.clear();
     this.ride = null;
@@ -2578,7 +2586,7 @@ export class GameSession {
     const roster = this.companionsEnabled
       ? this.party.map((t) => ({ speciesId: t, ...( this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }))
       : undefined;
-    store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
+    store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), sittings: this.sittings, ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
     if (this.recordsStats) store.recordRunResult(this.runResult(true)); // the leaderboard records, before completeLevel clears the run
     store.completeLevel(this.level.id, Math.round(this.elapsed));
     store.setScreen('complete');
@@ -2592,7 +2600,7 @@ export class GameSession {
     if (!this.mission || this.phase === 'complete' || this.phase === 'idle' || this.phase === 'preparing') return;
     useStore.getState().setCurrentRun({
       levelId: this.level.id, seed: this.seed, startedAt: Date.now() - this.elapsed * 1000,
-      elapsed: this.elapsed, run: { ...this.run, balls: this.ballsUsed },
+      elapsed: this.elapsed, sittings: this.sittings, run: { ...this.run, balls: this.ballsUsed },
       objectives: this.mission.objectives.map((o) => ({ id: o.id, caught: o.caught, guardianCaught: o.guardianCaught })),
       caught: this.mission.caught, total: this.mission.total, lives: this.lives,
       chestLooted: this.chest.state === 'looted',

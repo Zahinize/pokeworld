@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { getLevel, missionTotal } from '@/data/levels';
 import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
-import { OceanBackdrop, Panel } from '../components/common';
+import { OceanBackdrop, Panel, fmtTime } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import type { CurrentRun } from '@/persistence';
 import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
@@ -155,7 +155,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
               {level.companions
                 ? 'The species are drawn fresh for every dive. Your team does the fighting, under the reef and on the swell — a knocked-out wild Pokémon is caught. Elite predators hunt the team.'
                 : 'The species are drawn fresh for every dive. Predators roam the reef — catch what you need before they get there first. Missed Poké Balls are lost.'}
-              {resume ? ' Resuming your previous dive.' : ''}
+              {resume ? ` Resuming your previous dive — ${fmtTime(resume.elapsed ?? 0)} on the clock so far; the dive time counts every sitting.` : ''}
             </p>
             </div>
             {level.companions && (

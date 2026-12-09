@@ -97,6 +97,8 @@ interface AppState {
   lastCatch: { speciesId: string; shiny?: boolean; missionTarget: boolean; objectiveLabel?: string } | null;
   completeStats: {
     levelId: number; total: number; caught: number; timeSec: number; ballsUsed: number; worldComplete?: boolean;
+    /** Sittings the cleared run took (the clear time spans them all); 1 or undefined = played straight through. */
+    sittings?: number;
     roster?: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[];
   } | null;
   overlay: 'none' | 'mission' | 'collection' | 'pause' | 'settings';

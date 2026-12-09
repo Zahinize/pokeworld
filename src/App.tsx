@@ -162,7 +162,7 @@ export default function App() {
       case 'leaderboard': return <LeaderboardScreen />;
       case 'trainer': return <TrainerSelect onDone={() => goBrief(nextLevelId(save).id)} />; // a first-timer's pick leads straight into the dive
       case 'menu': return <MainMenu onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
-      case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} />;
+      case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
       case 'collection': return <CollectionScreen />;
       case 'arena': return <ArenaScreen onExit={() => { session.endArena(); window.location.hash = ''; setScreen('worlds'); }} />;
       case 'settings': return <SettingsScreen />;

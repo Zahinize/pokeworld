@@ -37,6 +37,9 @@ export interface CurrentRun {
    *  damage for the leaderboard instead of starting its records afresh. Undefined = an older save. */
   elapsed?: number;
   run?: RunCounters;
+  /** Sittings this run has taken: 1 for a dive played straight through; every resume adds one. The clear time is
+   *  the dive clock summed over all of them (USER RULING 2026-12-09). Undefined = an older save (one sitting). */
+  sittings?: number;
 }
 
 export interface HoleSnapshot { x: number; z: number; r: number; t: number; ambush: boolean; by: number }

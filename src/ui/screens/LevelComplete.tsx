@@ -43,7 +43,7 @@ export function LevelComplete({ onContinue, onReplay, onMenu }: { onContinue: ()
           <p className="subtitle">You caught its Pokémon, weathered its predators, and defeated the rulers of the deep — even Kyogre itself.</p>
           <div className="progress gold" style={{ margin: '16px auto', maxWidth: 320 }}><i style={{ width: '100%' }} /></div>
           <div className="stat-grid" style={{ margin: '12px 0 20px' }}>
-            <div className="stat"><b>{fmtTime(stats.timeSec)}</b><span>Final dive</span></div>
+            <div className="stat"><b>{fmtTime(stats.timeSec)}</b><span>Final dive{stats.sittings && stats.sittings > 1 ? ` · ${stats.sittings} sittings` : ''}</span></div>
             <div className="stat"><b>{stats.caught}</b><span>Final captures</span></div>
             <div className="stat"><b>4 / 4</b><span>Levels cleared</span></div>
           </div>
@@ -66,7 +66,7 @@ export function LevelComplete({ onContinue, onReplay, onMenu }: { onContinue: ()
         <p className="subtitle">{stats.caught} / {stats.total} Pokémon captured · Mission Complete ✓</p>
         <div className="progress" style={{ margin: '16px auto', maxWidth: 320 }}><i style={{ width: '100%' }} /></div>
         <div className="stat-grid" style={{ margin: '12px 0 20px' }}>
-          <div className="stat"><b>{fmtTime(stats.timeSec)}</b><span>Dive time</span></div>
+          <div className="stat"><b>{fmtTime(stats.timeSec)}</b><span>Dive time{stats.sittings && stats.sittings > 1 ? ` · ${stats.sittings} sittings` : ''}</span></div>
           <div className="stat"><b>{stats.ballsUsed}</b><span>Balls thrown</span></div>
           <div className="stat"><b>{Math.min(100, Math.round((stats.total / Math.max(1, stats.ballsUsed)) * 100))}%</b><span>Accuracy</span></div>
         </div>
