@@ -154,10 +154,10 @@ export function Scene() {
         <Kelp count={q.grass} height={2.2} width={0.35} color="#5b8f3c" tip="#b7e06a" tall={false} />
         <LightShafts count={q.shafts} />
         <Particles count={q.particles} />
-        {/* USER RULING 2026-12-10: the bubble cloud hid the reef on every platform — half the 11-22 count on desktop, a tenth of it on phones
-            and tablets. Only the bubbles thin out: the marine-snow layer above (the Reef Festival's snow in the water) and the sky's snowfall
-            over the surface keep their counts everywhere. */}
-        <Particles count={Math.round(q.particles * (isTouch ? 0.007 : 0.11))} bubbles />
+        {/* USER RULING 2026-12-10 (twice): the bubble cloud hid the reef on every platform — a quarter of the 11-22 count on desktop and
+            a hundredth of it on phones and tablets (a lone bubble or two). Only the bubbles thin out: the marine-snow layer above (the Reef
+            Festival's snow in the water) and the sky's snowfall over the surface keep their counts everywhere. */}
+        <Particles count={Math.round(q.particles * (isTouch ? 0.0007 : 0.055))} bubbles />
         <Surface />
         <SkyWorld clouds={SKY.CLOUDS[tier] ?? 3} rain={PRIMAL.RAIN[tier] ?? 0} snow={seasonActive() ? SKY.SNOW[tier] ?? 0 : 0} />
         <SkyLifeLayer />
