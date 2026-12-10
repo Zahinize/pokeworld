@@ -676,6 +676,8 @@ a { color: var(--aqua); }
 .overlay .panel { width: min(100%, 560px); padding: 24px; }
 .overlay .panel.wide { width: min(100%, 960px); }
 .menu-list { display: flex; flex-direction: column; gap: 10px; }
+/* Home / Worlds / Settings / sound: wraps on narrow phones instead of widening the panel past the viewport (2026-12-10) */
+.menu-nav { flex-wrap: wrap; justify-content: center; }
 .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 13px; color: var(--muted); }
 .controls-grid b { color: var(--text); }
 
@@ -1093,6 +1095,8 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .trainer-card .trainer-avatar { --av: 72px; margin-bottom: 8px; }
   .trainer-name { font-size: 16px; }
   .trainer-foot { margin-top: 12px; }
+  .menu-nav { gap: 8px; }
+  .menu-nav .btn { padding: 0 12px; }
   /* the landing: a smaller wordmark and a tighter welcome card */
   .landing-hero .start-logo { font-size: clamp(40px, 11vw, 56px); }
   .landing-hero .start-tagline { font-size: 14px; margin: 2px 0 4px; }
@@ -1113,12 +1117,16 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .landing-foot .builder { font-size: 11.5px; }
   .landing-top .icon-btn { width: 34px; height: 34px; }
 }
-/* phone landscape: the hero and the card stay side by side, the pitch goes, and the card starts below the corner buttons */
+/* phone landscape (USER RULING 2026-12-10): one screen, no scroll. The screen itself becomes the two-column grid — the hero centred
+   in the left column with the footer under it, the card down the right below the corner buttons. The pitch and the leaderboard
+   teaser go (the Leaderboard button keeps the way in), which is what brings the card inside the viewport's height. */
 @media (max-height: 540px) and (orientation: landscape) {
-  .screen.landing { align-items: start; }
-  .landing-inner { grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); gap: 18px; align-items: start; }
-  .landing-hero { padding-top: 6px; }
+  .screen.landing { grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); grid-template-rows: minmax(0, 1fr) auto; column-gap: 18px; align-items: stretch; justify-items: stretch; }
+  .landing-inner { display: contents; }
+  .landing-hero { grid-column: 1; grid-row: 1; align-self: center; }
   .landing-hero .start-logo { font-size: clamp(40px, 5.5vw, 52px); }
   .landing-pitch { display: none; }
-  .auth-card { margin-top: 40px; }
+  .auth-card { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-top: 40px; max-width: none; }
+  .auth-card .lb-teaser { display: none; }
+  .landing-foot { grid-column: 1; grid-row: 2; width: auto; padding-top: 6px; }
 }
