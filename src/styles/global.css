@@ -68,7 +68,7 @@ a { color: var(--aqua); }
 @keyframes ping { 0% { transform: scale(.6); opacity: .9 } 100% { transform: scale(2.4); opacity: 0 } }
 
 /* ---------- Layout primitives ---------- */
-.screen { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)); overflow: auto; }
+.screen { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); overflow: auto; }
 /* Attract mode: the live reef canvas floats between the static backdrop and the menu UI */
 .demo-scene { position: fixed; inset: 0; z-index: 1; animation: demoIn 1.6s ease both; }
 .demo-scene .demo-scrim { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(3, 12, 26, .48) 0%, rgba(3, 12, 26, .12) 28%, rgba(3, 12, 26, .12) 68%, rgba(3, 12, 26, .55) 100%); }
@@ -171,11 +171,14 @@ a { color: var(--aqua); }
 /* ---------- Trainer cards ---------- */
 .trainer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .trainer-card { text-align: center; padding: 26px 18px; }
-.trainer-avatar { width: 96px; height: 96px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 44px; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.35), rgba(255,255,255,.05)); border: 2px solid var(--line-strong); box-shadow: inset 0 0 30px rgba(0,0,0,.25); }
+.trainer-avatar { --av: 96px; width: var(--av); height: var(--av); margin: 0; border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--av) * .46); background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.35), rgba(255,255,255,.05)); border: 2px solid var(--line-strong); box-shadow: inset 0 0 30px rgba(0,0,0,.25); }
 .trainer-name { font-family: var(--font-display); font-weight: 900; font-size: 22px; }
 .trainer-avatar { position: relative; overflow: hidden; }
 .trainer-avatar img { position: absolute; width: auto; max-width: none; }
-.trainer-card .trainer-avatar { width: 120px; height: 120px; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.28), rgba(255,255,255,.04) 70%); }
+.trainer-panel { padding: 28px; }
+.trainer-grid { margin-top: 22px; }
+.trainer-foot { margin-top: 24px; }
+.trainer-card .trainer-avatar { --av: 120px; margin: 0 auto 12px; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.28), rgba(255,255,255,.04) 70%); }
 
 /* ---------- Level cards ---------- */
 .level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
@@ -673,6 +676,8 @@ a { color: var(--aqua); }
 .overlay .panel { width: min(100%, 560px); padding: 24px; }
 .overlay .panel.wide { width: min(100%, 960px); }
 .menu-list { display: flex; flex-direction: column; gap: 10px; }
+/* Home / Worlds / Settings / sound: wraps on narrow phones instead of widening the panel past the viewport (2026-12-10) */
+.menu-nav { flex-wrap: wrap; justify-content: center; }
 .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 13px; color: var(--muted); }
 .controls-grid b { color: var(--text); }
 
@@ -966,7 +971,9 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
    Wordmark and pitch left, the welcome card right, the live reef behind both; the scrim weights the text side.
    Phones stack it: the wordmark on a dark band so nothing swims through it, the hero button above the fold. */
 .landing-scrim { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(3,12,26,.6) 0%, rgba(3,12,26,.34) 40%, rgba(3,12,26,.06) 64%, rgba(3,12,26,.4) 100%); }
-.screen.landing { grid-template-rows: minmax(0, 1fr) auto; align-items: center; padding-bottom: calc(8px + var(--safe-bottom)); }
+/* the first row is at least as tall as its content, so a card taller than the viewport pushes the footer down (the screen scrolls)
+   instead of the footer, pinned to the last viewport row, drawing over the card (phones, 2026-12-10) */
+.screen.landing { grid-template-rows: minmax(min-content, 1fr) auto; align-items: center; padding-bottom: calc(8px + var(--safe-bottom)); }
 .landing-inner { width: min(100%, 1140px); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 430px); gap: clamp(24px, 5vw, 64px); align-items: center; }
 .landing-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .landing-hero .start-logo { font-size: clamp(48px, 7.4vw, 104px); margin-left: .1em; }
@@ -1054,4 +1061,72 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .landing-top { top: calc(8px + var(--safe-top)); right: calc(8px + var(--safe-right, 0px)); gap: 6px; }
   .landing-top .icon-btn { width: 36px; height: 36px; }
   .landing-hero .start-logo { margin-top: 30px; }
+}
+
+/* ---------- Compact menus: phones and tablets ----------
+   USER RULING 2026-12-10 (iPhone 14 Pro Max screenshots): the menu screens were sized for a desktop window. In phone landscape the
+   wordmark, the titles, the welcome card and the trainer cards ran past the fold. Two steps down: tablets and short windows take
+   one, phones and short landscape take two; the game HUD has its own rules and is untouched. */
+@media (max-width: 1100px), (max-height: 760px) {
+  .title { font-size: clamp(24px, 4.2vw, 40px); }
+  .subtitle { font-size: clamp(13px, 1.5vw, 15.5px); }
+  .btn.big { min-height: 50px; font-size: 16px; padding: 0 24px; }
+  .start-logo { font-size: clamp(48px, 9vw, 96px); }
+  .start-tagline { font-size: clamp(14px, 2vw, 19px); margin-bottom: 24px; }
+  .trainer-panel { padding: 22px; }
+  .trainer-card .trainer-avatar { --av: 100px; }
+  .trainer-name { font-size: 20px; }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  .screen { padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left)); }
+  .eyebrow { font-size: 10px; letter-spacing: .18em; }
+  .title { font-size: clamp(21px, 5vw, 28px); }
+  .subtitle { font-size: 12.5px; }
+  .btn { min-height: 42px; font-size: 14px; padding: 0 16px; border-radius: 12px; }
+  .btn.big { min-height: 46px; font-size: 15px; padding: 0 20px; border-radius: 13px; }
+  .start-btn { min-height: 50px; font-size: 16px; }
+  .badge { font-size: 11px; padding: 3px 8px; }
+  .start-logo { font-size: clamp(40px, 11vw, 60px); }
+  .start-tagline { font-size: 14px; margin-bottom: 16px; }
+  /* the trainer picker: two slim cards side by side with the avatar at 72 px, so the frame and its Continue fit one phone screen */
+  .trainer-panel { padding: 16px 16px 14px; }
+  .trainer-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .trainer-card { padding: 12px 8px 10px; }
+  .trainer-card .trainer-avatar { --av: 72px; margin-bottom: 8px; }
+  .trainer-name { font-size: 16px; }
+  .trainer-foot { margin-top: 12px; }
+  .menu-nav { gap: 8px; }
+  .menu-nav .btn { padding: 0 12px; }
+  /* the landing: a smaller wordmark and a tighter welcome card */
+  .landing-hero .start-logo { font-size: clamp(40px, 11vw, 56px); }
+  .landing-hero .start-tagline { font-size: 14px; margin: 2px 0 4px; }
+  .landing-facts { gap: 6px; }
+  .landing-facts li { font-size: 11px; padding: 5px 10px; }
+  .auth-card { padding: 10px; gap: 8px; border-radius: 18px; }
+  .auth-ribbon { font-size: 16px; padding: 8px 12px; gap: 8px; }
+  .auth-ribbon .pokeball-icon { width: 18px; height: 18px; }
+  .pill { min-height: 32px; font-size: 13px; }
+  .auth-body { gap: 8px; }
+  .perks { gap: 5px; }
+  .perks li { font-size: 12.5px; padding: 5px 10px 5px 5px; gap: 8px; }
+  .perk-ic { width: 24px; height: 24px; }
+  .trainer-chip .chip-name { font-size: 14px; }
+  .lb-teaser { font-size: 11.5px; padding: 6px 8px; gap: 4px; }
+  .lb-top li { font-size: 12px; }
+  .landing-foot { font-size: 10px; padding-top: 10px; }
+  .landing-foot .builder { font-size: 11.5px; }
+  .landing-top .icon-btn { width: 34px; height: 34px; }
+}
+/* phone landscape (USER RULING 2026-12-10): one screen, no scroll. The screen itself becomes the two-column grid — the hero centred
+   in the left column with the footer under it, the card down the right below the corner buttons. The pitch and the leaderboard
+   teaser go (the Leaderboard button keeps the way in), which is what brings the card inside the viewport's height. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .screen.landing { grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); grid-template-rows: minmax(0, 1fr) auto; column-gap: 18px; align-items: stretch; justify-items: stretch; }
+  .landing-inner { display: contents; }
+  .landing-hero { grid-column: 1; grid-row: 1; align-self: center; }
+  .landing-hero .start-logo { font-size: clamp(40px, 5.5vw, 52px); }
+  .landing-pitch { display: none; }
+  .auth-card { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-top: 40px; max-width: none; }
+  .auth-card .lb-teaser { display: none; }
+  .landing-foot { grid-column: 1; grid-row: 2; width: auto; padding-top: 6px; }
 }

@@ -60,14 +60,17 @@ export function fmtTime(sec: number) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** Trainer avatar: in-game sprite with an icon fallback if the image cannot load. */
-export function TrainerAvatar({ trainer, size = 96, style }: { trainer?: TrainerConfig; size?: number; style?: React.CSSProperties }) {
+/** Trainer avatar: in-game sprite with an icon fallback if the image cannot load. The box and the face crop are sized by the `--av`
+ *  custom property: `size` sets it inline; leave it out and the stylesheet's `.trainer-avatar` rules size it, which lets a screen shrink
+ *  it per viewport (the trainer picker's cards on phones). */
+export function TrainerAvatar({ trainer, size, style }: { trainer?: TrainerConfig; size?: number; style?: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
+  const av = size === undefined ? {} : ({ '--av': `${size}px` } as React.CSSProperties);
   return (
-    <div className="trainer-avatar" style={{ width: size, height: size, fontSize: size * 0.46, margin: 0, ...style }}>
+    <div className="trainer-avatar" style={{ ...av, ...style }}>
       {trainer && !failed
-        ? <img src={trainer.image} alt={trainer.name} draggable={false} onError={() => setFailed(true)} style={{ height: size * trainer.face.scale, left: size * trainer.face.x, top: size * trainer.face.y }} />
-        : <span><Ic icon={Compass} size={Math.round(size * 0.42)} /></span>}
+        ? <img src={trainer.image} alt={trainer.name} draggable={false} onError={() => setFailed(true)} style={{ height: `calc(var(--av) * ${trainer.face.scale})`, left: `calc(var(--av) * ${trainer.face.x})`, top: `calc(var(--av) * ${trainer.face.y})` }} />
+        : <span><Ic icon={Compass} size={Math.round((size ?? 96) * 0.42)} /></span>}
     </div>
   );
 }

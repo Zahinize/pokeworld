@@ -38,7 +38,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
                   <div className="muted small">{caughtSpecies} species caught · {save.stats.totalCaught} total · Level {save.progression.unlockedLevel} unlocked</div>
                 </div>
               </div>
-              <div className="row">
+              <div className="row menu-nav">
                 {loadStatus === 'recovered' && <span className="badge gold">Save recovered</span>}
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('start'); }}><Ic icon={Home} size={15} /> Home</button>
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('worlds'); }}><Ic icon={Globe} size={15} /> Worlds</button>

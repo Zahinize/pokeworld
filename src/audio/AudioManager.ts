@@ -25,6 +25,7 @@ class AudioManagerImpl {
   private currentFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private enabled = true;
+  private hidden = false;  // the tab is not the one in front (another tab, window or app): the master bus is held at 0
   private volume = 0.8;
   private started = false;
   private nextBubble = 0;
@@ -44,7 +45,7 @@ class AudioManagerImpl {
       const AC = window.AudioContext || (window as any).webkitAudioContext;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.enabled ? this.volume : 0;
+      this.master.gain.value = this.enabled && !this.hidden ? this.volume : 0;
       this.master.connect(this.ctx.destination);
       this.ambGain = this.ctx.createGain(); this.ambGain.gain.value = 0; this.ambGain.connect(this.master);
       this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 0.9; this.sfxGain.connect(this.master);
@@ -55,8 +56,11 @@ class AudioManagerImpl {
 
   get ready() { return !!this.ctx; }
 
-  setEnabled(v: boolean) { this.enabled = v; if (this.master && this.ctx) this.master.gain.setTargetAtTime(v ? this.volume : 0, this.ctx.currentTime, 0.05); }
-  setVolume(v: number) { this.volume = v; if (this.master && this.ctx && this.enabled) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  setEnabled(v: boolean) { this.enabled = v; this.applyMaster(); }
+  setVolume(v: number) { this.volume = v; this.applyMaster(); }
+  /** USER RULING 2026-12-10: the tab goes silent while it is not in front and comes back when it is (wired at the foot of this file). */
+  setHidden(h: boolean) { if (this.hidden === h) return; this.hidden = h; this.applyMaster(h ? 0.03 : 0.12); }
+  private applyMaster(t = 0.05) { if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.enabled && !this.hidden ? this.volume : 0, this.ctx.currentTime, t); }
 
   private makeNoise(seconds: number): AudioBuffer {
     const ctx = this.ctx!;
@@ -450,4 +454,12 @@ class AudioManagerImpl {
 }
 
 export const Audio = new AudioManagerImpl();
+// Silence while another tab, window or app is in front: visibility covers tab switches and minimising, window focus covers another
+// window or app over this one. The context keeps running, so everything (music, ambience) picks up where it was.
+if (typeof window !== 'undefined') {
+  const sync = () => Audio.setHidden(document.hidden || !document.hasFocus());
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('blur', sync);
+  window.addEventListener('focus', sync);
+}
 if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pwAudio = Audio; // DEV handle, like window.pw
