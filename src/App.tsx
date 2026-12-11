@@ -58,7 +58,7 @@ export default function App() {
   const setOverlay = useStore((s) => s.setOverlay);
   const paused = useStore((s) => s.paused);
   const [loadProgress, setLoadProgress] = useState(0);
-  const [loadLabel, setLoadLabel] = useState('Preparing the reef…');
+  const [loadLabel, setLoadLabel] = useState('Fetching Pokédex…');
   const [brief, setBrief] = useState<{ levelId: number; seed?: number; resume?: CurrentRun | null }>({ levelId: 1 });
   const [dived, setDived] = useState(false);
   const demoLive = useStore((s) => s.demoLive);
@@ -106,7 +106,7 @@ export default function App() {
     setIsTouch(touch);
     let done = false;
     const t0 = performance.now();
-    setLoadLabel('Fetching Pokémon data…');
+    setLoadLabel('Fetching Pokédex…');
     preloadSpeciesData(undefined, (d, t) => setLoadProgress(d / t)).finally(() => {
       const wait = Math.max(0, 900 - (performance.now() - t0));
       setTimeout(() => { if (done) return; done = true; useStore.getState().setScreen('start'); }, wait);
