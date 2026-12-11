@@ -4,8 +4,10 @@
  * the roster too: pick one and the stage rises to the waterline — the bird hovers over the
  * swell beside you and the dummy surfaces to take its moves. The bosses are rostered as
  * well (their true kits, at companion scale), so a boss move can be rebuilt and reviewed here. Left click (or
- * the move buttons) casts move 1 at the dummy, right click casts move 2 — guaranteed
- * homing, zero stakes — so every move's design, animation and feel can be reviewed fast.
+ * the move buttons) casts move 1 at the dummy, right click casts move 2 — a guaranteed
+ * target, zero stakes — so every move's design, animation and feel can be reviewed fast.
+ * Target: me parks the companion across the stage and has it shoot at YOU (your HP never
+ * drops here), so a ranged move's bolt can be dodged and its speed and line judged first-hand.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { session } from '@/engine/GameSession';
@@ -19,6 +21,7 @@ import { SpriteImg, TypeIcon } from '../components/common';
 export function ArenaScreen({ onExit }: { onExit: () => void }) {
   const party = useStore((s) => s.hud.party);
   const [species, setSpecies] = useState('corsola');
+  const [atMe, setAtMe] = useState(session.arenaTarget === 'me');
   const [bossFrac, setBossFrac] = useState(1);
   const roster = useMemo(
     () => SPECIES_LIST.filter((sp) => SPECIES_MOVES[sp.id] && !sp.trial).sort((a, b) => a.name.localeCompare(b.name)),
@@ -53,6 +56,10 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
           <optgroup label="Bosses">{bosses.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}</optgroup>
         </select>
         <button className="btn ghost" style={{ minHeight: 32 }} onClick={() => session.arenaResetBoss()}><Ic icon={Target} size={14} /> Reset dummy</button>
+        <button className={`btn ${atMe ? 'primary' : 'ghost'}`} style={{ minHeight: 32 }} title="Who the companion shoots at: the dummy, or you (from 10 m, no damage) — dodge its bolts here"
+          onClick={() => { const v = session.arenaTarget === 'me' ? 'dummy' : 'me'; session.arenaTarget = v; setAtMe(v === 'me'); }}>
+          Target: {atMe ? 'me' : 'dummy'}
+        </button>
         <button className="btn ghost" style={{ minHeight: 32 }} onClick={onExit}><Ic icon={LogOut} size={14} /> Exit</button>
       </div>
 
@@ -79,7 +86,9 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
       </div>
 
       <div className="crosshair" />
-      <div className="arena-hint">Left click · move 1 &nbsp; Right click · move 2 &nbsp; WASD swims — the dummy never dies, never fights back</div>
+      <div className="arena-hint">{atMe
+        ? <>Left click · move 1 &nbsp; Right click · move 2 — the companion shoots at YOU from 10 m; swim to dodge, your HP never drops</>
+        : <>Left click · move 1 &nbsp; Right click · move 2 &nbsp; WASD swims — the dummy never dies, never fights back</>}</div>
     </div>
   );
 }

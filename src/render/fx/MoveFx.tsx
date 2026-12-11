@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH, PRIMAL } from '@/data/combatConfig';
+import { COMBAT, BOLT, ORIGIN_PULSE, WATER_SPOUT, WAVE_CRASH, PRIMAL } from '@/data/combatConfig';
 import { floorY } from '@/engine/world/terrain';
 import { getMove } from '@/data/moves';
 import { drawnScale, drawnCenterY } from '@/render/pokemon/PokemonLayer';
@@ -126,7 +126,8 @@ export function visFor(moveId: string, style: string): MoveVis {
   return v;
 }
 
-/** Styles that render as a continuous span from the caster's mouth to the projectile head. */
+/** Ray styles: drawn as a finite BOLT — a shaft of BOLT.LEN metres trailing the head, pinched at its tail — never a span held
+ *  back to the caster's mouth (USER RULING 2026-12-11: a dispatched beam/arrow, not a beam that keeps pouring from the Pokémon). */
 const SPAN = new Set<number>([ST.bubbles, ST.jet, ST.iceBeam, ST.aurora, ST.mudRay, ST.lamJet]);
 /** Camera-facing square billboards. */
 const BILLBOARD = new Set<number>([ST.ink, ST.pulse, ST.mud, ST.psy, ST.flash, ST.orb, ST.star, ST.swirl, ST.sound, ST.jaws, ST.shard, ST.vortex, ST.airBlade, ST.originOrb]);
@@ -669,7 +670,7 @@ export function MoveProjectiles() {
     if (eco) {
       // sky birds cast through stand-in entities (SkyCombat): look them up like any caster
       const casterOf = (id: number) => eco.byId.get(id) ?? session.skyCombat?.shimById.get(id);
-      // ---- projectiles: span styles stretch mouth→head; head styles fly with ghost trails
+      // ---- projectiles: ray styles fly as finite bolts behind the head; head styles fly with ghost trails
       const now = eco.time;
       for (let pi = 0; pi < eco.moves.projectiles.length; pi++) {
         const pr = eco.moves.projectiles[pi];
@@ -719,13 +720,23 @@ export function MoveProjectiles() {
         }
         if (SPAN.has(vis.s)) {
           const caster = casterOf(pr.casterId);
-          const ox = caster?.x ?? pr.x - pr.vx * 0.2, oy = caster?.y ?? pr.y, oz = caster?.z ?? pr.z;
-          const dx = pr.x - ox, dy = pr.y - oy, dz = pr.z - oz;
-          const len = Math.max(0.6, Math.hypot(dx, dy, dz));
-          put(vis.blend, ox + dx / 2, oy + dy / 2, oz + dz / 2, dx / len, dy / len, dz / len,
-            vis.s, vis.w, len, Math.min(1, pr.t * 8), seed, 0);
-          // the muzzle burst (Aurora Beam reference): a hot flash blooming at the mouth on launch
-          if (pr.t < 0.22) put(0, ox, oy, oz, 0, 1, 0, ST.flash, 0.9 + vis.w * 0.9, 1.4, 1 - pr.t / 0.22, seed, pr.t * 3);
+          const vl = Math.hypot(pr.vx, pr.vy, pr.vz) || 1;
+          const dx = pr.vx / vl, dy = pr.vy / vl, dz = pr.vz / vl;
+          // the bolt grows out of the mouth to its full length, then flies as that length (BOLT.LEN by style)
+          const full = BOLT.LEN[pr.style] ?? BOLT.LEN.default;
+          const len = Math.max(0.6, Math.min(full, pr.t * vl + 0.6));
+          put(vis.blend, pr.x - dx * len / 2, pr.y - dy * len / 2, pr.z - dz * len / 2, dx, dy, dz,
+            vis.s, vis.w, len, Math.min(1, pr.t * 10), seed, 0);
+          // the bolt's HEAD: a camera-facing glow in the move's colour riding the tip, brightest when the shot flies at the
+          // viewer — a ribbon seen end-on is a point, and a trainer must SEE what is coming to dodge it (BOLT)
+          const cp = state.camera.position;
+          const tcx = cp.x - pr.x, tcy = cp.y - pr.y, tcz = cp.z - pr.z;
+          const tcl = Math.hypot(tcx, tcy, tcz) || 1;
+          const align = Math.abs((dx * tcx + dy * tcy + dz * tcz) / tcl);
+          const headA = Math.min(1, pr.t * 10) * (0.35 + 0.65 * align * align);
+          put(0, pr.x, pr.y, pr.z, 0, 1, 0, ST.flash, vis.w * (0.9 + 0.9 * align), 1.2, headA, seed + 0.31, 0.15 + pr.t * 2);
+          // the muzzle burst (Aurora Beam reference): a hot flash blooming at the mouth on dispatch
+          if (pr.t < 0.22 && caster) put(0, caster.x, caster.y, caster.z, 0, 1, 0, ST.flash, 0.9 + vis.w * 0.9, 1.4, 1 - pr.t / 0.22, seed, pr.t * 3);
         } else if (vis.volley) {
           // reference grammar: a volley of chunky siblings trailing the lead — droplet
           // bursts and bubble trains — each a full projectile, not a ghost

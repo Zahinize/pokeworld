@@ -1180,3 +1180,27 @@ above the swell (PRIMAL.RAIN high 600 / medium 300 / low 0; nothing allocated af
 Pulse 31, Thunder 25, charges 9) to the base form's 67. In the reversion test 8 of the 10 wilds in reach were drained, HP
 49 % → ~71 % of the primal pool (65 % surge plus the reef's passive regen over the telegraph), Sp. Atk 600 → 720, 5
 whirlpools 9.5–12.7 m from the trainer.
+
+## Bolts: straight, fast, dodgeable ranged moves (2026-12-11)
+
+**USER RULING.** Playtest feedback: a Water Gun, Aurora Beam or Hyper Beam aimed at the trainer could not be dodged — the
+projectile steered after launch (light homing, 2.6 rad/s), it flew slowly enough to be out-swum, and ray styles were drawn
+as a span held back to the caster's mouth, so a beam read as a hose that kept pouring from the Pokémon while it turned.
+
+Now every ranged projectile is a **bolt** (`BOLT` in combatConfig; `MoveSystem.launch` / the flight loop):
+- **Aimed once, at the mouth, with lead.** The shot is aimed where the target will be — its live position led by its
+  velocity over the flight time (two passes) — then flies dead straight at full speed. Nothing steers after the mouth: a
+  steady swimmer is hit, a change of direction during the wind-up or the flight is a miss. `CombatHost.player` now carries
+  the trainer's velocity for the lead (the Ecosystem's `PlayerSnapshot` always had it).
+- **Faster.** `STYLE_SPEED` beam 34 → 56 m/s, jet 24 → 40, darts 26 → 40, bubbles 14 → 22, ring 16 → 26, crescent 21 → 32,
+  ink 13 → 20, motes 14 → 20, wind 16 → 26; Water Gun's own 34 → 50, Hydro Pump's 44 → 60. Origin Pulse keeps its 30
+  (its crescent's rhythm is tuned to it).
+- **Bounded.** A bolt lives for the aimed distance plus `BOLT.OVERSHOOT` 5 m at its speed (≤ 2.5 s) — a miss flies just past
+  the mark and dies. The hit test runs along the whole step (closest point on the segment), so a 56 m/s bolt cannot
+  tunnel through a body between frames. The beam "linger" (a full-span wave redrawn mouth → impact on a hit) is gone.
+- **Drawn as a bolt.** Ray styles (`SPAN` in MoveFx) draw a shaft of `BOLT.LEN` metres behind the head — beam 5, jet 3.5,
+  bubbles 3, darts 2.5 — growing out of the mouth to that length, then flying as it; the muzzle flash still blooms at the
+  mouth for the first 0.22 s. Head styles (volleys, orbs, darts) were already finite.
+- **Dojo.** `Target: me` (`session.arenaTarget`) parks the companion 10 m up the stage, a step to the side of the dummy's
+  line, holds it there through the wind-up and the flight (`arenaHoldT`), and casts at the trainer — whose HP never drops in
+  the dojo — so a bolt's speed, line and dodge window can be felt on every ranged move before a live playtest.

@@ -94,6 +94,10 @@ export class GameSession {
   arena = false;
   arenaBossId = -1;
   private arenaAnchor = { x: 0, y: -12, z: 0 };
+  /** Dojo target: 'dummy' (the default) or 'me' — the companion is held at the far side of the stage and shoots at the
+   *  trainer, whose HP never drops here, so a bolt's speed, line and dodge window can be felt first-hand (BOLT). */
+  arenaTarget: 'dummy' | 'me' = 'dummy';
+  private arenaHoldT = 0;
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
@@ -581,7 +585,7 @@ export class GameSession {
 
   /**
    * The move dojo: an empty reef, your chosen companion at your side, and an immortal
-   * Dondozo dummy 14m ahead. Clicks cast moves straight at the dummy (guaranteed homing),
+   * Dondozo dummy 14m ahead. Clicks cast moves straight at the dummy (a guaranteed target),
    * so every move's design/animation/feel can be reviewed without aiming or stakes.
    * DEV playtesting rig — entered via #arena, never part of the campaign flow.
    */
@@ -663,7 +667,23 @@ export class GameSession {
     if (!this.eco.moves.ready(partner, moveSlot)) return false;
     const mv = kitOf(partner)[moveSlot];
     if (isSupportive(mv)) return this.eco.moves.cast(partner, moveSlot, { kind: 'entity', id: partner.id });
+    if (this.arenaTarget === 'me') {
+      // the companion is parked across the stage (held there through the wind-up and the flight) and fires at the trainer
+      this.arenaHoldT = 1.6;
+      this.arenaHoldPartner(partner);
+      return this.eco.moves.cast(partner, moveSlot, { kind: 'player' });
+    }
     return this.orderCast(partner, moveSlot, boss);
+  }
+
+  /** The dojo's firing spot for Target: me — 10 m up the stage's line (inside every ranged move's reach), a step to the side of the dummy's line. */
+  private arenaHoldPartner(partner: Entity) {
+    const ps = this.gen?.playerStart; if (!ps) return;
+    const ax = this.arenaAnchor.x - ps.x, az = this.arenaAnchor.z - ps.z;
+    const al = Math.hypot(ax, az) || 1;
+    const fx = ax / al, fz = az / al;
+    partner.x = ps.x + fx * 10 + fz * 4; partner.z = ps.z + fz * 10 - fx * 4; partner.y = this.arenaAnchor.y;
+    partner.vx = partner.vy = partner.vz = 0;
   }
 
   /** Fresh dummy on demand. */
@@ -694,6 +714,8 @@ export class GameSession {
     // safety floor only — a constant refill would hide what heal moves like Aqua Ring restore
     const partner = eco.byId.get(this.activePartners[0]);
     if (partner && partner.hp < partner.maxHp * 0.2) partner.hp = partner.maxHp;
+    // Target: me — hold the shooter on its spot until the bolt has flown, then let it swim back to your side
+    if (partner && this.arenaHoldT > 0) { this.arenaHoldT -= 1 / 60; this.arenaHoldPartner(partner); }
   }
 
   endArena() {

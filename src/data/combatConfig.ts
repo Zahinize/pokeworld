@@ -2,6 +2,18 @@
  * Combat tunables — every balance dial for moves, retaliation, player HP and bosses lives here.
  * (Replaces the old percentage DAMAGE_TABLE from damageRules.ts.)
  */
+/**
+ * Ranged moves fly as BOLTS (USER RULING 2026-12-11): a beam, jet or glob leaves the mouth as a finite shot that flies
+ * straight and fast — it never steers after the mouth, so a trainer who changes direction during the wind-up or the flight
+ * dodges it. The aim leads the target by its velocity at launch (a steady swimmer is hit; a jink is not). A shot that
+ * misses flies OVERSHOOT m past where it was aimed and dies. LEN is the drawn length of the bolt by engine style (m);
+ * the speeds live beside the styles in moveSystem's STYLE_SPEED (and a move's own projSpeed).
+ */
+export const BOLT = {
+  OVERSHOOT: 5,
+  LEN: { beam: 5, jet: 3.5, bubbles: 3, darts: 2.5, default: 3 } as Record<string, number>,
+};
+
 export const COMBAT = {
   /** Damage formula: power/100 × (AtkEff/DefEff) × BASE_DAMAGE, ±VARIANCE, clamped to [MIN,MAX]×maxHp. */
   BASE_DAMAGE: 55,
