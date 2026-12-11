@@ -1580,6 +1580,13 @@ export class Ecosystem {
   private bossThink(e: Entity, dt: number) {
     const C = COMMANDER;
     const pair = this.pairOf(e);
+    // Dondozo fell (or was taken) with Tatsugiri in its mouth: the shelter is gone with it — the commander is spat out and
+    // exposed. Without this it stayed "inside" a corpse for good: unreachable, regenerating, an unwinnable Level 3 (found
+    // 2026-12-11 when faster bosses made the timing land on it).
+    if (e.pairBossId >= 0 && !pair && e.shelterT > 0) {
+      e.shelterT = 0; e.baitT = 0; e.exposeT = C.EXPOSE_FOR;
+      this.events.push({ type: 'bossShelter', entityId: e.id, inside: false });
+    }
     if (pair) {
       // ---- the commander (Tatsugiri): rides at the partner boss's side — never leaves Dondozo (lore)
       const saddle = (speedMul = 1) => {

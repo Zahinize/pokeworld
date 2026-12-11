@@ -305,7 +305,7 @@ export const BOSS_FIGHT_SPEED_MULT = 1.5;
 /** Swagger, part two: bosses ATTACK this much faster too — move cooldowns tick at this rate and every charge
  *  gap (the opening one, the ordered, dumb and soul-bought ones alike) is divided by it. The charge telegraph
  *  and the recovery stagger are untouched: the warning stays fair and the punish window stays open. */
-export const BOSS_ATTACK_RATE_MULT = 2.25;   // 1.5 swagger × 1.5 rage (2026-11-18: bosses attack half again as fast once more)
+export const BOSS_ATTACK_RATE_MULT = 3;      // 1.5 swagger × 1.5 rage = 2.25 (2026-11-18); 3 (USER RULING 2026-12-11): more agile bosses, harder fights — casts every 1.7–2.3 s, Kyogre charging every ~5 s
 /** Rage: every wild boss hits this much harder on top of BOSS_TUNING — its moves and its charge alike. Companion
  *  boss trophies (a caught Dondozo fighting for you) are untouched. */
 export const BOSS_ATK_MULT = 1.5;
