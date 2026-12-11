@@ -76,7 +76,8 @@ export const COMBAT = {
   /** Player. */
   PLAYER_MAX_HP: 100,
   PLAYER_DEF_NORM: 100,
-  PLAYER_REGEN_PER_SEC: 2,
+  /** USER RULING 2026-12-11: regen halved (was 2) — staying alive should take effort, for the trainer and the Pokémon alike. */
+  PLAYER_REGEN_PER_SEC: 1,
   PLAYER_REGEN_GRACE: 6,
   /** Downed → recovery countdown → random safe respawn. */
   PLAYER_RECOVERY_SECONDS: 5,
