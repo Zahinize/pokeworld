@@ -7,7 +7,8 @@ export const SITE = {
   /** The browser/tab title and social card title (USER COPY 2026-12-07). */
   title: 'PokeWorld · Free 3D Pokémon game in your browser',
   tagline: 'Where Pokémon live wild.',
-  pitch: 'Dive a living reef where wild Pokémon school, hunt and hide. Catch what the mission asks for, grow your collection, and face the bosses of the deep. No install — it plays on your phone and your desktop.',
+  /** One bold line under the tagline; it replaced the reef paragraph and the four fact pills (USER COPY 2026-12-11). */
+  pitch: 'Free 3D Pokémon openworld game in your browser.',
   /** Public contact for the footer's Contact and Content removal links; empty hides them. */
   contact: 'zahin.alwa@gmail.com',
   /** Shown as "Welcome, Trainer!" → the guest tab's three reassurances, PokéBonk-style. */
