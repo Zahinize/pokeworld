@@ -104,7 +104,9 @@ export interface SaveData {
     levels: Record<string, LevelStats>;
   };
   inventory: Record<BallId, number>;
-  restoration: { endsAt: number | null };
+  /** Poké Ball restock: seconds of DIVE time left — it ticks only while the trainer is playing, never while paused,
+   *  in a menu or in another tab (no wall-clock deadline to wait out elsewhere). */
+  restoration: { secondsLeft: number | null };
   collection: Record<string, CollectionEntry>;
   currentRun: CurrentRun | null;
   /** Last-used companion party (species ids, ≤6). */
@@ -141,7 +143,7 @@ export function createNewSave(): SaveData {
     trainer: null,
     progression: { unlockedLevel: 1, completedLevels: [], bestTimes: {}, levels: {} },
     inventory: { ...STARTING_INVENTORY },
-    restoration: { endsAt: null },
+    restoration: { secondsLeft: null },
     collection: {},
     currentRun: null,
     party: [],

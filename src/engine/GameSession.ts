@@ -228,6 +228,9 @@ export class GameSession {
   private huntToastCooldown = 0;
   private familyToastCooldown = 0;
   private ballToastCooldown = 0;
+  /** Poké Ball restock: seconds of dive time left, null when stocked. Ticks in update() only — so never while paused,
+   *  in a menu or in a background tab — and is written to the save with the run. */
+  private restockLeft: number | null = null;
   private hintStep = 0;
   private hintTimer = 0;
   private listeners = new Set<() => void>();
@@ -349,6 +352,8 @@ export class GameSession {
       store.setInventory({ ...STARTING_INVENTORY });
       store.setRestoration(null);
     }
+    this.restockLeft = useStore.getState().save.restoration.secondsLeft; // a resumed dive picks its countdown up where it stopped
+    store.setHud({ restockLeft: this.restockLeft });
     // Background: warm the remaining roster's HP cache
     preloadSpeciesData().catch(() => {});
     this.emit();
@@ -612,6 +617,7 @@ export class GameSession {
     this.sky = null;
     this.mission = null;
     this.tutorial = null;
+    this.restockLeft = null;
     const ps = this.gen.playerStart;
     this.player.reset(ps.x, ps.y, ps.z, 0);
     this.timeOfDay = 0.35; this.lighting = lightingAt(this.timeOfDay, this.lighting);
@@ -855,10 +861,10 @@ export class GameSession {
     if (this.hintStep === 0) { this.hintStep = 1; this.hintTimer = 0; }
     if (inv) {
       const total = BALL_ORDER.reduce((n, b) => n + inv![b], 0);
-      if (total === 0 && !store.save.restoration.endsAt) {
+      if (total === 0 && this.restockLeft === null) {
         const base = this.level.restockSeconds ?? GAME.RESTORE_DURATION_MS / 1000;
         const boosted = this.chest.takeTimerCharge(); // a Restock Timer charge, if there is one, pays for TIMER_CUT seconds of it
-        store.setRestoration(Date.now() + restockFor(base, boosted) * 1000);
+        this.setRestock(restockFor(base, boosted));
         // No duration in the copy — players discover the longer L3/L4 wait from the countdown itself
         store.pushToast({ kind: 'warn', title: 'Out of Poké Balls', body: boosted ? `Your supply is being restored — a Restock Timer charge took ${CHEST.TIMER_CUT} s off the wait.` : 'Your supply is being restored — watch the countdown.', ttl: 5 });
         if (boosted) this.syncChestHud(); // the banner's ×2 badge reads the snapshot
@@ -918,12 +924,11 @@ export class GameSession {
   useLoot(slot: number): boolean {
     if (!this.playing || this.recoveringT > 0 || this.arena || !this.eco) return false;
     const store = useStore.getState();
-    const endsAt = store.save.restoration.endsAt;
     const ok = this.chest.use(slot, {
       lives: this.lives, maxLives: COMBAT.PLAYER_LIVES_MAX, setLives: (n) => { this.lives = n; store.setHud({ lives: n }); this.persistRun(); },
       // J during a restock spends a charge on it right now (TIMER_CUT seconds off what is left)
-      restockLeft: endsAt && endsAt > Date.now() ? (endsAt - Date.now()) / 1000 : null,
-      cutRestock: (left) => store.setRestoration(Date.now() + left * 1000),
+      restockLeft: this.restockLeft,
+      cutRestock: (left) => this.setRestock(left),
     });
     this.handleChestEvents(); this.syncChestHud();
     return ok;
@@ -1738,7 +1743,7 @@ export class GameSession {
     this.audioAcc += dt; if (this.audioAcc > 0.1) { this.updateAudio(this.audioAcc); this.audioAcc = 0; }
     this.seenAcc += dt; if (this.seenAcc > 2 && !this.arena) { this.seenAcc = 0; this.updateSeen(); }
     this.saveAcc += dt; if (this.saveAcc > 20 && !this.arena) { this.saveAcc = 0; this.persistRun(); }
-    this.updateRestoration();
+    this.updateRestoration(dt);
     this.updateHints(dt);
     if (this.huntToastCooldown > 0) this.huntToastCooldown -= dt;
     if (this.familyToastCooldown > 0) this.familyToastCooldown -= dt;
@@ -2619,8 +2624,11 @@ export class GameSession {
   flush() { this.persistRun(); }
 
   private persistRun() {
-    if (!this.mission || this.phase === 'complete' || this.phase === 'idle' || this.phase === 'preparing') return;
-    useStore.getState().setCurrentRun({
+    // 'defeated' too: a wipe has already cleared the run, and neither the tab-hidden flush nor the autosave may write it back
+    if (!this.mission || this.phase === 'complete' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
+    const store = useStore.getState();
+    if (this.restockLeft !== store.save.restoration.secondsLeft) store.setRestoration(this.restockLeft);
+    store.setCurrentRun({
       levelId: this.level.id, seed: this.seed, startedAt: Date.now() - this.elapsed * 1000,
       elapsed: this.elapsed, sittings: this.sittings, run: { ...this.run, balls: this.ballsUsed },
       objectives: this.mission.objectives.map((o) => ({ id: o.id, caught: o.caught, guardianCaught: o.guardianCaught })),
@@ -2632,12 +2640,23 @@ export class GameSession {
     });
   }
 
-  private updateRestoration() {
+  /** Start, cut or clear the restock countdown: the save and the HUD banner follow. */
+  private setRestock(secondsLeft: number | null) {
+    this.restockLeft = secondsLeft;
+    useStore.getState().setRestoration(secondsLeft);
+  }
+
+  /** The restock counts dive time: this runs from update(), which a pause, a menu or a hidden tab stops — the HUD
+   *  banner re-renders only when the displayed second changes. */
+  private updateRestoration(dt: number) {
+    if (this.restockLeft === null || this.arena) return;
+    this.restockLeft = Math.max(0, this.restockLeft - dt);
     const store = useStore.getState();
-    const endsAt = store.save.restoration.endsAt;
-    if (endsAt && Date.now() >= endsAt) {
+    if (this.restockLeft > 0) {
+      if (Math.ceil(this.restockLeft) !== Math.ceil(store.hud.restockLeft ?? -1)) store.setHud({ restockLeft: this.restockLeft });
+    } else {
       store.setInventory({ ...STARTING_INVENTORY });
-      store.setRestoration(null);
+      this.setRestock(null);
       store.setHud({ ballType: 'pokeball' });
       Audio.restore();
       store.pushToast({ kind: 'info', title: 'Poké Balls restored', body: '8 Poké · 4 Great · 3 Ultra · 2 Master', ttl: 4 });

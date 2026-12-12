@@ -528,7 +528,9 @@ only roaming (`role: 'solo'`) predators hunt the trainer.
 
 ## 8a. Berries — per-heart power-ups
 
-Once the Poké Balls run out, a solo dive turns into hiding until the restock timer ends. Berries are
+Once the Poké Balls run out, a solo dive turns into hiding until the restock timer ends. The timer counts
+**dive time**: it ticks only while the trainer is playing, so pausing, quitting to the menu or switching to
+another tab freezes it (USER RULING 2026-12-12 — no waiting it out elsewhere). Berries are
 the tools for that stretch: a few wash onto the sea floor during every lifeline, the trainer swims onto
 one to pick it up (two-note chirp + toast naming its key), and eats it with **R T Y U I** (or a tap on
 the berry bar on touch). Everything about a berry belongs to the **heart that found it**: held berries,

@@ -35,7 +35,8 @@ export interface HudState {
   ballMode: 'auto' | 'pinned';
   lureRemaining: number;
   lureCooldown: number;
-  restorationEndsAt: number | null;
+  /** Seconds of dive time left on the Poké Ball restock; null when stocked. */
+  restockLeft: number | null;
   predatorAlert: boolean;
   huntingSpecies: string | null;
   timeOfDay: number;
@@ -112,7 +113,7 @@ interface AppState {
   setSettings(patch: Partial<Settings>): void;
   setInventory(inv: Record<BallId, number>): void;
   setLoot(loot: SaveData['loot']): void;
-  setRestoration(endsAt: number | null): void;
+  setRestoration(secondsLeft: number | null): void;
   recordCatch(speciesId: string, levelId: number): void;
   recordSeen(speciesId: string): void;
   setCurrentRun(run: CurrentRun | null): void;
@@ -165,7 +166,7 @@ export const useStore = create<AppState>((set, get) => ({
   mission: null,
   levelId: 1,
   seed: 0,
-  hud: { ballType: 'pokeball', ballMode: 'auto', lureRemaining: 0, lureCooldown: 0, restorationEndsAt: null, predatorAlert: false, huntingSpecies: null, timeOfDay: 0.4, zoneLabel: '', depth: 0, atRisk: [], nearestTarget: null, playerHp: 100, playerHitSeq: 0, recovering: 0, lives: 4, koBy: null, riding: null, rideAvail: false, ridePicker: false, party: { list: [], downed: [], active: [null, null] }, bossBar: null, bossIntro: null, swapPrompt: null, hint: null, tutorial: null, slingHot: false, attackHot: false, catchMode: true, fps: 60, ecoSummary: [], berries: null, chest: null },
+  hud: { ballType: 'pokeball', ballMode: 'auto', lureRemaining: 0, lureCooldown: 0, restockLeft: null, predatorAlert: false, huntingSpecies: null, timeOfDay: 0.4, zoneLabel: '', depth: 0, atRisk: [], nearestTarget: null, playerHp: 100, playerHitSeq: 0, recovering: 0, lives: 4, koBy: null, riding: null, rideAvail: false, ridePicker: false, party: { list: [], downed: [], active: [null, null] }, bossBar: null, bossIntro: null, swapPrompt: null, hint: null, tutorial: null, slingHot: false, attackHot: false, catchMode: true, fps: 60, ecoSummary: [], berries: null, chest: null },
   toasts: [],
   lastCatch: null,
   completeStats: null,
@@ -173,7 +174,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   boot() {
     const { save, status } = loadGame();
-    set({ save, loadStatus: status, hud: { ...get().hud, restorationEndsAt: save.restoration.endsAt } });
+    set({ save, loadStatus: status, hud: { ...get().hud, restockLeft: save.restoration.secondsLeft } });
   },
   setScreen(screen, from) { set(from ? { screen, settingsReturn: from } : { screen }); },
   selectTrainer(id) {
@@ -192,9 +193,9 @@ export const useStore = create<AppState>((set, get) => ({
     const save = { ...get().save, loot: { ...loot, ballGun: loot.ballGun ? { ...loot.ballGun } : null } };
     saveGame(save); set({ save });
   },
-  setRestoration(endsAt) {
-    const save = { ...get().save, restoration: { endsAt } };
-    saveGame(save); set({ save, hud: { ...get().hud, restorationEndsAt: endsAt } });
+  setRestoration(secondsLeft) {
+    const save = { ...get().save, restoration: { secondsLeft } };
+    saveGame(save); set({ save, hud: { ...get().hud, restockLeft: secondsLeft } });
   },
   recordCatch(speciesId, levelId) {
     const s = get().save;

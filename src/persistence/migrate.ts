@@ -31,7 +31,7 @@ export function migrateSave(raw: unknown): SaveData {
       ultraball: clampInt(r.inventory?.ultraball, 0, 99, STARTING_INVENTORY.ultraball),
       masterball: clampInt(r.inventory?.masterball, 0, 99, STARTING_INVENTORY.masterball),
     },
-    restoration: { endsAt: typeof r.restoration?.endsAt === 'number' ? r.restoration.endsAt : null },
+    restoration: { secondsLeft: sanitizeRestock(r.restoration) },
     collection: isObj(r.collection) ? sanitizeCollection(r.collection) : {},
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
@@ -95,6 +95,13 @@ function sanitizeCollection(c: Record<string, any>) {
     out[k] = { speciesId: k, seen: !!v.seen, caught: clampInt(v.caught, 0, 1e6, 0), firstCaughtLevel: Number.isInteger(v.firstCaughtLevel) ? v.firstCaughtLevel : null, firstCaughtAt: typeof v.firstCaughtAt === 'number' ? v.firstCaughtAt : null };
   }
   return out;
+}
+/** Seconds of dive time left on the Poké Ball restock. Saves before 2026-12-12 stored a wall-clock deadline (endsAt). */
+function sanitizeRestock(x: any): number | null {
+  if (!isObj(x)) return null;
+  if (typeof x.secondsLeft === 'number' && isFinite(x.secondsLeft)) return Math.max(0, Math.min(600, x.secondsLeft));
+  if (typeof x.endsAt === 'number' && isFinite(x.endsAt)) return Math.max(0, Math.min(600, (x.endsAt - Date.now()) / 1000));
+  return null;
 }
 function sanitizeRun(r: any): SaveData['currentRun'] {
   if (!isObj(r) || !Number.isInteger(r.levelId) || !Number.isFinite(r.seed)) return null;
