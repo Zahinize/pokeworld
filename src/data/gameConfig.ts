@@ -16,8 +16,9 @@ export const GAME = {
   LURE_RADIUS: 28,
   LURE_COOLDOWN: 300,
 
-  /** Health regen per second as fraction of max HP. */
-  HP_REGEN_PER_SEC: 0.01,
+  /** Health regen per second as fraction of max HP — every Pokémon in the reef, companions included.
+   *  USER RULING 2026-12-11: halved (was 0.01, 1 HP/s on a 100-HP body; now 1 HP every 2 s) — staying alive should take effort. */
+  HP_REGEN_PER_SEC: 0.005,
   /** Health bar visibility window after damage (s). */
   HEALTH_BAR_TTL: 5,
   /** Damage fraction a Poké Ball impact deals (feedback only). */

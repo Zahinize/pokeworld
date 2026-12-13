@@ -2,8 +2,8 @@ import type { LevelConfig } from './types';
 
 export const LEVEL_1: LevelConfig = {
   id: 1,
-  name: 'Sea Reef',
-  title: 'SEA REEF — LEVEL 1',
+  name: 'Sea World',
+  title: 'SEA WORLD — LEVEL 1',
   subtitle: 'The Sunlit Shallows',
   world: 'sea',
   timeOfDay: 0.38,

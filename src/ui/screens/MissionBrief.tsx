@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny } from '../components/icons';
 import type { LucideIcon } from 'lucide-react';
 import { getLevel, missionTotal } from '@/data/levels';
@@ -9,25 +9,22 @@ import { Audio } from '@/audio/AudioManager';
 import type { CurrentRun } from '@/persistence';
 import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { SpriteImg } from '../components/common';
-import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT } from '@/data/combatConfig';
-import { combatStatsOf } from '@/pokeapi/client';
+import { COMBAT } from '@/data/combatConfig';
+import { memberStats, rateTeam, adviseTeam, BAND_LABEL, BANDS } from './teamStrength';
 
 type StatKey = 'atk' | 'hp' | 'def' | 'spDef';
 /** Roster order: strongest-first by a stat, or only the sky Pokémon you have caught (sorted by Attack). */
 type RosterSort = StatKey | 'sky';
 const STAT_SUFFIX: Record<StatKey, string> = { atk: 'Atk', hp: 'HP', def: 'Def', spDef: 'SpD' };
 
-/** The roster-sort stat for a species token — boss trophies show their real (multiplied) battle values. */
+/** The roster-sort stat for a species token — boss trophies show their real (multiplied) battle values, shiny reef
+ *  companions their doubled HP/Attack (teamStrength.memberStats). Atk is the better of Attack and Sp. Atk. */
 function statOf(token: string, key: StatKey): number {
-  const base = baseSpeciesId(token);
-  const st = combatStatsOf(base);
-  const t = SPECIES[base]?.bossOnly ? BOSS_TUNING[base] : undefined;
-  const shinyMult = isShinyToken(token) ? (t ? BOSS_SHINY_MULT : 2) : 1; // a shiny reef companion fights at double strength
-  if (key === 'hp') return Math.round(st.maxHp * (t?.hp ?? 1) * shinyMult);
-  if (key === 'atk') return Math.round(Math.max(st.atk, st.spAtk) * (t?.atk ?? 1) * shinyMult);
-  if (key === 'spDef') return Math.round(st.spDef * (t?.spDef ?? 1)); // boss trophies keep their armour
-  return Math.round(st.def * (t?.def ?? 1));
+  const m = memberStats(token);
+  return key === 'atk' ? Math.max(m.atk, m.spAtk) : m[key];
 }
+/** The lineup's mini bars: HP · Atk · Def, each as a share of the strongest Pokémon the trainer owns. */
+const BAR_KEYS: StatKey[] = ['hp', 'atk', 'def'];
 
 export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { levelId: number; seed?: number; resume?: CurrentRun | null; onEnter: () => void; onBack: () => void }) {
   const level = getLevel(levelId);
@@ -64,6 +61,21 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     }
     return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey));
   }, [collection, statKey]);
+  // everything the trainer owns, unfiltered: the lineup bars scale to the strongest of it, the advice picks from it
+  const owned = useMemo(() => {
+    const out: string[] = [];
+    for (const sp of SPECIES_LIST) {
+      if (sp.trial) continue;
+      if ((collection[sp.id]?.caught ?? 0) > 0) out.push(sp.id);
+      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0) out.push(makeToken(sp.id, true));
+    }
+    return out;
+  }, [collection]);
+  const barMax = useMemo(() => {
+    const max: Record<StatKey, number> = { hp: 1, atk: 1, def: 1, spDef: 1 };
+    for (const t of owned) for (const k of BAR_KEYS) max[k] = Math.max(max[k], statOf(t, k));
+    return max;
+  }, [owned]);
   const isBossToken = (t: string) => !!SPECIES[baseSpeciesId(t)]?.bossOnly;
   const shinyCount = (list: string[]) => list.filter(isShinyToken).length;
   // at most PARTY_SHINY_MAX shinies per party, a shiny boss included (six shinies steamrolled L3/L4)
@@ -85,6 +97,26 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
       setShinyBlocked(false);
       return [...next, t];
     });
+  };
+  // Team strength against this level's bosses, and who to add (teamStrength.ts)
+  const rating = useMemo(() => (level.companions ? rateTeam(party, levelId) : null), [party, levelId, level.companions]);
+  const advice = useMemo(() => (rating ? adviseTeam(party, owned, rating) : null), [party, owned, rating]);
+  // Drag a lineup row onto another slot to reorder (pointer events: mouse, pen and touch alike). The row under the
+  // pointer is found with elementFromPoint, so the one- and two-column lineups both work.
+  const lineupRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const slotAt = (x: number, y: number): number => {
+    const el = document.elementFromPoint(x, y)?.closest('.lineup-row') as HTMLElement | null;
+    if (!el || !lineupRef.current?.contains(el)) return -1;
+    return Number(el.dataset.slot ?? -1);
+  };
+  const dragEnd = () => {
+    if (!drag) return;
+    const { from, over } = drag;
+    setDrag(null);
+    if (over < 0 || over === from) return;
+    Audio.uiClick();
+    setParty((prev) => { const next = [...prev]; const [m] = next.splice(from, 1); next.splice(Math.min(over, next.length), 0, m); return next; });
   };
   const enter = () => {
     if (level.companions) { setSavedParty(party); session.setParty(party); }
@@ -130,25 +162,55 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
             </div>
             {level.companions && (
               <>
-              <div className="eyebrow" style={{ margin: '16px 0 6px' }}>Your Lineup</div>
-              <div className="lineup">
+              <div className="row between" style={{ margin: '16px 0 6px', alignItems: 'baseline' }}>
+                <div className="eyebrow">Your Lineup</div>
+                <span className="muted small lineup-hint">{party.length > 1 ? 'drag to reorder · the first two swim with you' : 'the first two swim with you'}</span>
+              </div>
+              <div className={`lineup ${drag ? 'dragging' : ''}`} ref={lineupRef}>
                 {Array.from({ length: COMBAT.PARTY_SIZE }, (_, i) => {
                   const t = party[i];
-                  return t ? (
-                    <div key={i} className="lineup-row">
+                  const st = t ? memberStats(t) : null;
+                  return t && st ? (
+                    <div
+                      key={i} data-slot={i}
+                      className={`lineup-row ${drag?.from === i ? 'drag-src' : ''} ${drag && drag.over === i && drag.from !== i ? 'drag-over' : ''}`}
+                      title="Drag to reorder"
+                      onPointerDown={(e) => { if (e.button !== 0 && e.pointerType === 'mouse') return; e.currentTarget.setPointerCapture(e.pointerId); setDrag({ from: i, over: i }); }}
+                      onPointerMove={(e) => { if (!drag || drag.from !== i) return; const o = slotAt(e.clientX, e.clientY); if (o >= 0 && o !== drag.over) setDrag({ from: i, over: o }); }}
+                      onPointerUp={dragEnd} onPointerCancel={() => setDrag(null)}
+                    >
                       <b className="ln">{i + 1}</b>
                       <SpriteImg id={baseSpeciesId(t)} shiny={isShinyToken(t)} size={28} />
                       <span className="nm">{tokenLabel(t)}</span>
                       {i < 2 && <span className="badge aqua lr-active">Active</span>}
+                      <span className="bars" aria-label={`HP ${st.hp}, Attack ${Math.max(st.atk, st.spAtk)}, Defense ${st.def}`}>
+                        {BAR_KEYS.map((k) => { const v = statOf(t, k); return (
+                          <span key={k} className={`bar ${k}`} title={`${STAT_SUFFIX[k]} ${v}`}><small>{STAT_SUFFIX[k]}</small><i><em style={{ width: `${Math.round(100 * Math.min(1, v / barMax[k]))}%` }} /></i></span>
+                        ); })}
+                      </span>
+                      <span className="grip" aria-hidden>⋮⋮</span>
                     </div>
                   ) : (
-                    <div key={i} className="lineup-row empty">
+                    <div key={i} data-slot={i} className={`lineup-row empty ${drag && drag.over === i ? 'drag-over' : ''}`}>
                       <b className="ln">{i + 1}</b>
                       <span className="nm"><span className="nm-long">— pick from your collection —</span><span className="nm-short">— empty —</span></span>
                     </div>
                   );
                 })}
               </div>
+              {rating && advice && (
+                <div className={`team-strength ${rating.band}`}>
+                  <div className="row between" style={{ alignItems: 'baseline' }}>
+                    <div className="eyebrow">Team strength</div>
+                    <b className="ts-band">{party.length ? BAND_LABEL[rating.band] : '—'}</b>
+                  </div>
+                  <div className="ts-track" role="meter" aria-label="Team strength against this level's bosses" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rating.fill * 100)}
+                    style={{ '--weak': `${(BANDS.weak / BANDS.full) * 100}%`, '--strong': `${(BANDS.strong / BANDS.full) * 100}%` } as React.CSSProperties}>
+                    <i style={{ width: `${Math.round(rating.fill * 100)}%` }} />
+                  </div>
+                  <p className="ts-note small"><b>{advice.demands}</b> {advice.reorder ? <><span className="ts-reorder">{advice.reorder}</span> </> : null}{advice.plan}</p>
+                </div>
+              )}
               </>
             )}
             <p className="muted small brief-flavor">

@@ -90,7 +90,7 @@ export const MOVES: Record<string, MoveConfig> = {
   hornAttackFast: M({ id: 'hornAttackFast', type: 'normal', name: 'Horn Attack', desc: 'A blindingly fast jab with a sharpened horn.', kind: 'damage', category: 'physical', power: 65, cooldown: 3, range: 2.5, style: 'melee', color: '#fbcfe8' }),
   waterfall: M({ id: 'waterfall', type: 'water', name: 'Waterfall', desc: 'Charges with the force of a falling torrent.', kind: 'damage', category: 'physical', power: 80, cooldown: 5, range: 8, style: 'dash', color: '#60a5fa' }),
   bite: M({ id: 'bite', type: 'dark', name: 'Bite', desc: 'Snaps at the foe with sharp fangs.', kind: 'damage', category: 'physical', power: 60, cooldown: 3, range: 2.5, style: 'melee', color: '#f8fafc' }),
-  hydroPump: M({ id: 'hydroPump', type: 'water', name: 'Hydro Pump', desc: 'Blasts a huge volume of water under crushing pressure.', kind: 'damage', category: 'special', power: 110, cooldown: 7, range: 14, style: 'jet', color: '#3b82f6', chargeTime: 0.4, projSpeed: 44 }),
+  hydroPump: M({ id: 'hydroPump', type: 'water', name: 'Hydro Pump', desc: 'Blasts a huge volume of water under crushing pressure.', kind: 'damage', category: 'special', power: 110, cooldown: 7, range: 14, style: 'jet', color: '#3b82f6', chargeTime: 0.4, projSpeed: 60 }),
   // Canon: Ice Beam carries a 10% chance to FREEZE the target solid (Icicle Spear and
   // Ice Shard do not — one is a multi-hit, the other is pure priority speed).
   // A beam circle builds at the mouth for 1.2s, swelling from small to big — then the beam snaps out
@@ -100,7 +100,7 @@ export const MOVES: Record<string, MoveConfig> = {
   discharge: M({ id: 'discharge', type: 'electric', name: 'Discharge', desc: 'Releases a burst of electricity in every direction.', kind: 'damage', category: 'special', power: 80, cooldown: 7, range: 8, style: 'burst', color: '#facc15' }),
   bubbleBeam: M({ id: 'bubbleBeam', type: 'water', name: 'Bubble Beam', desc: 'A forceful stream of bursting bubbles.', kind: 'damage', category: 'special', power: 65, cooldown: 5, range: 11, style: 'bubbles', color: '#93c5fd' }),
   pinMissile: M({ id: 'pinMissile', type: 'bug', name: 'Pin Missile', desc: 'Fires a barrage of nine sharp pins like missiles.', kind: 'damage', category: 'physical', power: 50, cooldown: 3, range: 10, style: 'darts', projSpeed: 32, color: '#93c5fd' }),
-  waterGun: M({ id: 'waterGun', type: 'water', name: 'Water Gun', desc: 'Squirts a quick jet of water.', kind: 'damage', category: 'special', power: 40, cooldown: 3, range: 11, style: 'jet', projSpeed: 34, color: '#7dd3fc' }),
+  waterGun: M({ id: 'waterGun', type: 'water', name: 'Water Gun', desc: 'Squirts a quick jet of water.', kind: 'damage', category: 'special', power: 40, cooldown: 3, range: 11, style: 'jet', projSpeed: 50, color: '#7dd3fc' }),
   octazooka: M({ id: 'octazooka', type: 'water', name: 'Octazooka', desc: 'Sprays ink that can leave the target blinded.', kind: 'damage', category: 'special', power: 65, cooldown: 5, range: 11, style: 'ink', color: '#475569', effect: { type: 'blind', magnitude: 1, duration: 2, chance: 0.3 } }),
   // Canon: "attacks with a blade of air that slices even the sky. May also make the target flinch."
   // Per the anime reference: a volley of spinning blue-white discs of compressed air (Unfezant),

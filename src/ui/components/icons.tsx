@@ -46,6 +46,27 @@ export const Shiny = forwardRef<SVGSVGElement, LucideProps>(function Shiny({ siz
   );
 }) as unknown as LucideIcon;
 
+/**
+ * The podium trophy: a solid cup with handles, stem and plinth, drawn filled (like `Shiny`) so it keeps its silhouette
+ * at 14–16 px where lucide's outline Medal turned to a ring. Tinted by `color` (gold / silver / bronze on the boards)
+ * with a soft highlight. Same props as a lucide icon, so it drops into `Ic`.
+ */
+export const TrophyCup = forwardRef<SVGSVGElement, LucideProps>(function TrophyCup({ size = 24, color = 'currentColor', style, className, ...rest }, ref) {
+  return (
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={color} stroke="none" style={style} className={className} {...rest}>
+      {/* handles */}
+      <path d="M5.2 5.5H2.6a.9.9 0 0 0-.9.95c.2 3.1 1.9 5.3 4.6 6.1l-.6-2.2C4.5 9.7 3.8 8.5 3.6 7.1h1.9z" fillOpacity={0.85} />
+      <path d="M18.8 5.5h2.6a.9.9 0 0 1 .9.95c-.2 3.1-1.9 5.3-4.6 6.1l.6-2.2c1.2-.65 1.9-1.85 2.1-3.25h-1.9z" fillOpacity={0.85} />
+      {/* cup */}
+      <path d="M6.2 3.2h11.6c.5 0 .9.4.85.9l-.5 5.1c-.3 3.1-2.3 5.3-5.15 5.9V17h2.1c.5 0 .9.4.9.9v.6H8v-.6c0-.5.4-.9.9-.9H11v-1.9C8.15 14.5 6.15 12.3 5.85 9.2l-.5-5.1c-.05-.5.35-.9.85-.9z" />
+      {/* plinth */}
+      <path d="M6.6 19.2h10.8c.55 0 1 .45 1 1v.9H5.6v-.9c0-.55.45-1 1-1z" fillOpacity={0.9} />
+      {/* highlight */}
+      <path d="M8.1 4.9h1.6l.5 5.2c.1 1.1.5 2 1.1 2.7-1.5-.5-2.5-1.8-2.7-3.6z" fill="#fff" fillOpacity={0.4} />
+    </svg>
+  );
+}) as unknown as LucideIcon;
+
 /** Behavior groups → icons (replaces BEHAVIOR_GROUPS[..].icon emojis in the UI). */
 export const GROUP_ICONS: Record<string, LucideIcon> = {
   schooling: Fish,

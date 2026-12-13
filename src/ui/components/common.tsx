@@ -1,14 +1,40 @@
 import type { ReactNode } from 'react';
 import { seasonActive } from '@/data/season';
-import { Ic, Compass } from './icons';
+import { Ic, Compass, TrophyCup } from './icons';
+import { getTrainer } from '@/data/trainers';
+import type { FrameId, ProfileAvatar } from '@/data/frames';
 import { useState } from 'react';
-import { SPECIES } from '@/data/species';
+import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
+import { PORTRAITS } from '@/data/portraitManifest';
 import type { TrainerConfig } from '@/data/types';
 import { BALLS } from '@/data/balls';
 import type { BallId } from '@/data/types';
 
 /** Gold, silver, bronze — the leaderboard's top three, on the boards and the landing card alike. */
 export const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
+
+/** A row's place on a board: the podium trophy in its metal plus the number for 1–3, a dim number for the rest
+ *  (every row is numbered — boards run to 15 and beyond, USER FEEDBACK 2026-12-13). */
+export function RankBadge({ rank, size = 15 }: { rank: number; size?: number }) {
+  const i = rank - 1;
+  return (
+    <span className={`rank-badge ${i < 3 ? `podium p${rank}` : ''}`} style={{ fontSize: size - 2 }}>
+      {i < 3 && <Ic icon={TrophyCup} size={size} color={MEDAL_COLORS[i]} />}
+      <span className="rank-n">{rank}</span>
+    </span>
+  );
+}
+
+/** The trainer's framed avatar: a Pokémon portrait or the trainer picture inside its frame ring (`.av-frame.<id>`).
+ *  No avatar → the frame alone around a compass, so a row keeps its shape. */
+export function Avatar({ avatar, frame = 'driftwood', size = 28, className = '', title }: { avatar: ProfileAvatar | null | undefined; frame?: FrameId; size?: number; className?: string; title?: string }) {
+  const inner = Math.round(size * 0.78);
+  let face: ReactNode;
+  if (avatar?.kind === 'pokemon') face = <Portrait token={avatar.token} emotion={avatar.emotion} size={inner} className="av-face" />;
+  else if (avatar?.kind === 'trainer') face = <TrainerAvatar trainer={getTrainer(avatar.id)} size={inner} style={{ border: 'none', boxShadow: 'none' }} />;
+  else face = <span className="av-face av-empty" style={{ width: inner, height: inner }}><Ic icon={Compass} size={Math.round(inner * 0.55)} /></span>;
+  return <span className={`av av-frame ${frame} ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={!title}>{face}</span>;
+}
 
 export function OceanBackdrop() {
   const bubbles = Array.from({ length: 18 }, (_, i) => i);
@@ -33,6 +59,28 @@ export function SpriteImg({ id, size = 64, unseen = false, shiny = false, classN
   if (!s) return null;
   const src = shiny ? s.sprite.replace('/sprites/pokemon/', '/sprites/pokemon/shiny/') : s.sprite;
   return <img className={`sprite ${unseen ? 'unseen' : ''} ${className}`} src={src} width={size} height={size} alt={unseen ? 'Unknown Pokémon' : shiny ? `Shiny ${s.name}` : s.name} loading="lazy" draggable={false} style={style} />;
+}
+
+/** The portrait emotions vendored by scripts/fetchPortraits.mjs. */
+export type PortraitEmotion = 'Normal' | 'Happy' | 'Joyous' | 'Determined';
+/** A PMD Sprite Collab face (public/portraits, CC BY-NC 4.0) for a species token: the asked emotion if that species has
+ *  it, else Normal; the shiny set for a shiny token when it exists, else the plain one; null when there is no portrait. */
+export function portraitSrc(token: string, emotion: PortraitEmotion = 'Normal'): string | null {
+  const dex = SPECIES[baseSpeciesId(token)]?.dexId;
+  const m = dex ? PORTRAITS[dex] : undefined;
+  if (!m) return null;
+  const pick = (list: string[]) => (list.includes(emotion) ? emotion : list.includes('Normal') ? 'Normal' : list[0]);
+  if (isShinyToken(token) && m.s.length) return `/portraits/${dex}/shiny/${pick(m.s)}.png`;
+  if (m.n.length) return `/portraits/${dex}/${pick(m.n)}.png`;
+  return null;
+}
+/** A 40×40 portrait drawn pixel-crisp at `size`; falls back to the walking sprite for a species without one. */
+export function Portrait({ token, emotion = 'Normal', size = 26, className = '', style }: { token: string; emotion?: PortraitEmotion; size?: number; className?: string; style?: React.CSSProperties }) {
+  const src = portraitSrc(token, emotion);
+  const shiny = isShinyToken(token);
+  if (!src) return <SpriteImg id={baseSpeciesId(token)} shiny={shiny} size={size} className={className} style={style} />;
+  const label = tokenLabel(token);
+  return <img className={`portrait ${shiny ? 'shiny' : ''} ${className}`} src={src} width={size} height={size} alt={label} title={label} loading="lazy" draggable={false} style={style} />;
 }
 
 export function PokeballIcon({ ball, size = 30 }: { ball: BallId; size?: number }) {

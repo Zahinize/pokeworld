@@ -528,7 +528,9 @@ only roaming (`role: 'solo'`) predators hunt the trainer.
 
 ## 8a. Berries — per-heart power-ups
 
-Once the Poké Balls run out, a solo dive turns into hiding until the restock timer ends. Berries are
+Once the Poké Balls run out, a solo dive turns into hiding until the restock timer ends. The timer counts
+**dive time**: it ticks only while the trainer is playing, so pausing, quitting to the menu or switching to
+another tab freezes it (USER RULING 2026-12-12 — no waiting it out elsewhere). Berries are
 the tools for that stretch: a few wash onto the sea floor during every lifeline, the trainer swims onto
 one to pick it up (two-note chirp + toast naming its key), and eats it with **R T Y U I** (or a tap on
 the berry bar on touch). Everything about a berry belongs to the **heart that found it**: held berries,
@@ -1180,3 +1182,117 @@ above the swell (PRIMAL.RAIN high 600 / medium 300 / low 0; nothing allocated af
 Pulse 31, Thunder 25, charges 9) to the base form's 67. In the reversion test 8 of the 10 wilds in reach were drained, HP
 49 % → ~71 % of the primal pool (65 % surge plus the reef's passive regen over the telegraph), Sp. Atk 600 → 720, 5
 whirlpools 9.5–12.7 m from the trainer.
+
+## Bolts: straight, fast, dodgeable ranged moves (2026-12-11)
+
+**USER RULING.** Playtest feedback: a Water Gun, Aurora Beam or Hyper Beam aimed at the trainer could not be dodged — the
+projectile steered after launch (light homing, 2.6 rad/s), it flew slowly enough to be out-swum, and ray styles were drawn
+as a span held back to the caster's mouth, so a beam read as a hose that kept pouring from the Pokémon while it turned.
+
+Now every ranged projectile is a **bolt** (`BOLT` in combatConfig; `MoveSystem.launch` / the flight loop):
+- **Aimed once, at the mouth, with lead.** The shot is aimed where the target will be — its live position led by its
+  velocity over the flight time (two passes) — then flies dead straight at full speed. Nothing steers after the mouth: a
+  steady swimmer is hit, a change of direction during the wind-up or the flight is a miss. `CombatHost.player` now carries
+  the trainer's velocity for the lead (the Ecosystem's `PlayerSnapshot` always had it).
+- **Faster.** `STYLE_SPEED` beam 34 → 56 m/s, jet 24 → 40, darts 26 → 40, bubbles 14 → 22, ring 16 → 26, crescent 21 → 32,
+  ink 13 → 20, motes 14 → 20, wind 16 → 26; Water Gun's own 34 → 50, Hydro Pump's 44 → 60. Origin Pulse keeps its 30
+  (its crescent's rhythm is tuned to it).
+- **Bounded.** A bolt lives for the aimed distance plus `BOLT.OVERSHOOT` 5 m at its speed (≤ 2.5 s) — a miss flies just past
+  the mark and dies. The hit test runs along the whole step (closest point on the segment), so a 56 m/s bolt cannot
+  tunnel through a body between frames. The beam "linger" (a full-span wave redrawn mouth → impact on a hit) is gone.
+- **Drawn as a bolt.** Ray styles (`SPAN` in MoveFx) draw a shaft of `BOLT.LEN` metres behind the head — beam 5, jet 3.5,
+  bubbles 3, darts 2.5 — growing out of the mouth to that length, then flying as it; the muzzle flash still blooms at the
+  mouth for the first 0.22 s. Head styles (volleys, orbs, darts) were already finite.
+- **Dojo.** `Target: me` (`session.arenaTarget`) parks the companion 10 m up the stage, a step to the side of the dummy's
+  line, holds it there through the wind-up and the flight (`arenaHoldT`), and casts at the trainer — whose HP never drops in
+  the dojo — so a bolt's speed, line and dodge window can be felt on every ranged move before a live playtest.
+
+## Bolts, long and lean (2026-12-13)
+
+USER FEEDBACK: the jet and beam bolts (Water Gun, Aurora Beam, Dragon Pulse…) read thick and short. `BOLT.LEN` is doubled
+(beam 10 m, jet 7, bubbles 6, darts 5, default 6) and the shaft and head glow draw at `BOLT.WIDTH` = 0.7 of the style's
+width — a 6:1 capsule where it was 2:1. Flight speed, aim and the hit test are untouched; the longer shaft trails the
+same head. Every SPAN-drawn style is covered, Dragon Pulse (aurora visual on a 'ring' projectile) included.
+
+## Defeat screen: the party's battle report (2026-12-13)
+
+A lost L3/L4 dive (team wiped or lifelines gone) shows the same battle report as a clear — damage dealt and taken, KOs,
+assists, the MVP starred — so the loss can be read and the lineup fixed. `session.defeatRoster` is captured in
+`triggerDefeat`; `RosterReport` is shared with the complete screen.
+
+## Mission brief: lineup bars, team strength, drag to reorder (2026-12-13)
+
+The L3/L4 brief's lineup shows **HP · Atk · Def** mini bars on every row, each as a share of the strongest Pokémon the
+trainer owns, and the rows **drag to reorder** (pointer events — mouse, pen, touch): slots 1–2 are the actives, so the
+order is the opening pair. Under the lineup a **Team strength** bar (red weak / yellow average / green strong) rates the
+party against the level's bosses (`src/ui/screens/teamStrength.ts`): offence = Σ best of Atk/boss Def and Sp. Atk/boss
+Sp. Def over the lineup ÷ boss HP; bulk = Σ HP × mean defence ÷ boss attack (tuned, raged, shiny-wave ×1.5). Actives
+count in full, the bench at 0.35; each axis is held to the hardest boss and expressed against the Kingdra + Gyarados pair
+the sim clears L3/L4 with (1.0 = average; weak < 0.85, strong ≥ 1.5, full at 2). The note under the bar names what each
+boss demands (Dondozo a physical wall, Tatsugiri a special one, Kyogre armoured both sides, a shiny wave hitting ×3),
+flags when two bench members would score clearly better as the actives (`REORDER_GAIN` 1.15), and names up to two
+caught Pokémon that would lift the weaker axis (respecting the shiny cap and the one-boss rule). The level eyebrow reads
+"SEA WORLD — LEVEL N" (USER RULING 2026-12-13).
+
+## Leaderboard: the catching party as PMD Sprite Collab portraits (2026-12-13)
+
+The Kyogre and Wailord Catchers boards show, on every row, the six Pokémon that were fielded when that trainer last
+caught the boss (USER FEEDBACK 2026-12-13; rulings: the team that caught it, not the last-used party; mood by rank;
+vendored assets). Data path: `bossDefeated` → `store.setBossParty` (`SaveData.bossParties.kyogre|wailord`, ≤ 6 tokens) →
+`buildSnapshot.bossParties` → `POST /api/stats` (sanitised to `/^[a-z0-9-]{1,32}(__shiny)?$/`, latest non-empty wins, an
+empty one never erases) → `UserStats.bossParties` → `rank({ party })` puts `party` on the row → `<Portrait>`. Portraits are
+PMD Sprite Collab faces (40×40, CC BY-NC 4.0) vendored by `npm run portraits` into `public/portraits/<dex>/[shiny/]<Emotion>.png`
+(Normal, Happy, Joyous, Determined; `src/data/portraitManifest.ts` says which exist), credited in the landing footer and
+per artist in `public/portraits/CREDITS.md`. Mood by rank: gold Joyous, silver Happy, bronze Determined, the rest Normal;
+a species without that emotion shows Normal, a shiny without a shiny set shows the plain face, no portrait at all shows
+the walking sprite. Rows recorded before this feature have no party and draw as before until the trainer catches that
+boss again.
+
+## Trainer profile, framed avatars and the full-board page (2026-12-13)
+
+**Trainer card** (`src/ui/screens/ProfileScreen.tsx`, screen `profile`): a framed avatar, the display name, the title, when the
+trainer joined, lifetime tiles, L1–L4 records, the boss-catching teams and the partner career. Your own card reads the local
+save; another trainer's comes from `GET /api/profile?u=` (opened from any leaderboard row, the header chip on the menu /
+worlds screens, or a `#trainer/<username>` link — the card's "Copy card link"). USER FEEDBACK 2026-12-13; references:
+PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), without their shops, seasons or clans.
+- **Avatar**: any Pokémon the trainer has caught (the shiny face needs the shiny caught) in one of the four vendored PMD
+  Collab moods, or the Ash / Misty picture. **Frames** (`src/data/frames.ts`, shared by client and API — keep it free of
+  `@/` imports) are CSS rings unlocked by milestones: Driftwood (start), Coral / Kelp / Moonlit / Abyss (clear L1–L4),
+  Flawless (5 flawless clears), Gilded (10 shinies), Tide (Kyogre), Leviathan (Wailord), Dex Master (every species), Primal
+  (shiny Kyogre). The **title** is the highest tier reached, derived, never stored. The server re-checks the frame's unlock
+  and the avatar's catch against the MERGED stats on every `/api/stats` post; a post without a profile keeps the stored one.
+- **Boss teams** (`save.bossCatches`, USER FEEDBACK 2026-12-13 evening): every Kyogre / Wailord catch records the party and the
+  time; the save, the sync and the server keep the latest `BOSS_CATCHES_KEPT` (3) per boss, newest first (the server unions
+  by time + party across devices). The card lists them with spaced portraits and a "13 Dec 2026, 7:34 PM" date; a pre-timestamp
+  save keeps its last party as an undated catch (`at: 0`, shown as "earlier" — `migrate.ts` `withLegacyCatch`, so the
+  next catch starts a history instead of overwriting it) (USER FEEDBACK 2026-12-13 night: earlier catches never stored a team, only counts; the
+  "N earlier catches · team not recorded" note was tried and removed on the user's ruling).
+  `save.bossParties` (the latest party) stays for the Catchers boards. The partner career table lists the top 10
+  partners (`PARTNERS_SHOWN`; the sync carries 12).
+- **Companion tags in the dive** (`src/render/pokemon/PartnerTags.tsx`, USER FEEDBACK 2026-12-13 night): the floating pill
+  under each companion shows the trainer card's framed avatar (`ownAvatar` + `save.profile.frame`) and the account username
+  (a guest: the trainer's first name), not the fixed Ash / Misty picture.
+- **Partner career** (`save.career`, `src/persistence/career.ts`): at dive end (clear or wipe, `recordsStats` only) the battle
+  report folds into lifetime dealt / taken / KOs / dives per fielded token, totals, and casts per move id (counted in
+  `handleEcoEvents` `case 'cast'` for partners and the surface strike). Synced as totals + top 12 partners + top 6 moves;
+  the server max-merges per field. `caught` (every token) is synced too — the avatar pool and the Primal proof.
+- **Landing card** (`AuthCard`): the chip carries the framed avatar and opens the card; `TopBoards` cycles the top 3 of
+  every global board every 6 s (held while hovered / focused; dots jump). Board definitions moved to `src/ui/screens/boards.ts`.
+- **Leaderboard**: every row is `RankBadge` (a solid `TrophyCup` in gold / silver / bronze plus the number for 1–3, a dim
+  number after) · framed `Avatar` · name (opens the card) · party portraits · value. The bundle carries 15 rows per board;
+  "Show more…" opens `BoardScreen` (`?board=<key>[&level=N]`, top 100, the viewer's own rank pinned when off the page).
+
+## World cards as paintings (2026-12-13)
+
+The world picker's three buttons are full-bleed posters (`src/ui/art/WorldArt.tsx`, `.world-card` / `.wpaint` / `.wcap`):
+hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as PokeAPI's Dream World vector art
+(`public/sprites/dream`, `npm run art:worlds`, guarded by `npm run check`). USER FEEDBACK 2026-12-13.
+- **Sea World** at noon — blue-white sky, clouds, the far island, the wave line; Kyogre breaching, Gyarados rearing on the
+  left edge, Lapras in the foreground. **Forest World** at golden hour — sunbeams, a river, Celebi glowing mid-air,
+  Sceptile on the bank, Leafeon in the ferns. **Volcanic Island** at dusk — ember sky, the plume, Groudon rising from the
+  caldera, Charizard overhead, Typhlosion on the basalt.
+- Layers carry `data-depth` 0–3; the painting is still until hovered, when the card sets `--px` / `--py` from the pointer
+  and CSS translates each layer by its depth (3 / 6 / 10 px), the glow brightens in the world's tint, and the card lifts.
+  `prefers-reduced-motion` pins the layers. Locked worlds keep the full painting, desaturated under a light mist with the
+  "Coming soon" pill. Each Pokémon faces into its scene (`mirror` flips the few that don't).
+

@@ -3,7 +3,8 @@ import { useAuth } from '@/state/auth';
 import { Ic, Home, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
 import { getTrainer } from '@/data/trainers';
 import { getLevel } from '@/data/levels';
-import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
+import { OceanBackdrop, Panel, Avatar } from '../components/common';
+import { deriveCounts, ownAvatar } from '@/net/sync';
 import { Wordmark } from '../components/Wordmark';
 import { SoundToggle } from '../components/SoundToggle';
 import { nextLevelId } from '@/state/nextLevel';
@@ -12,13 +13,14 @@ import { Audio } from '@/audio/AudioManager';
 export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
   const save = useStore((s) => s.save);
   const setScreen = useStore((s) => s.setScreen);
+  const openProfile = useStore((s) => s.openProfile);
   const loadStatus = useStore((s) => s.loadStatus);
   const trainer = getTrainer(save.trainer?.id);
   const { status, user } = useAuth();
   // the account's name on the card (the avatar is Ash or Misty, the trainer is whoever signed in); guests go by the avatar
   const name = status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer';
   const run = save.currentRun;
-  const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
+  const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")
   const { id: nextLevel, worldDone } = nextLevelId(save);
   return (
     <>
@@ -31,13 +33,13 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
           <Panel style={{ padding: 22 }}>
             {/* the trainer chip and the Home / Worlds / Settings row sit centred, on one line or two (USER RULING 2026-12-08) */}
             <div className="row wrap" style={{ marginBottom: 14, justifyContent: 'center' }}>
-              <div className="row">
-                <TrainerAvatar trainer={trainer} size={48} />
+              <button type="button" className="row card-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
+                <Avatar avatar={ownAvatar(save)} frame={save.profile.frame} size={48} />
                 <div>
                   <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
                   <div className="muted small">{caughtSpecies} species caught · {save.stats.totalCaught} total · Level {save.progression.unlockedLevel} unlocked</div>
                 </div>
-              </div>
+              </button>
               <div className="row menu-nav">
                 {loadStatus === 'recovered' && <span className="badge gold">Save recovered</span>}
                 <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('start'); }}><Ic icon={Home} size={15} /> Home</button>

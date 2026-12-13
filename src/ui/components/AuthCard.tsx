@@ -7,13 +7,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
-import { apiLeaderboard, type LeaderboardRow } from '@/net/api';
+import { apiLeaderboard, type LeaderboardData } from '@/net/api';
+import { deriveCounts, ownAvatar } from '@/net/sync';
+import { GLOBAL_BOARDS, SPECIES_TOTAL, fmtValue } from '../screens/boards';
 import { getTrainer } from '@/data/trainers';
 import { SITE } from '@/data/site';
 import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
-import { TrainerAvatar, MEDAL_COLORS } from './common';
-import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, Medal, ChevronRight } from './icons';
+import { RankBadge, Avatar } from './common';
+import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, ChevronRight } from './icons';
 import { DEX_SIZE } from '@/data/species';
 import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
@@ -21,9 +23,11 @@ import { seasonActive } from '@/data/season';
 type Tab = 'play' | 'login' | 'signup';
 const PERK_ICON = { zap: Zap, save: Save, trophy: Trophy } as const;
 
-let topCatchersOnce: Promise<LeaderboardRow[]> | null = null;
-/** The leaderboard's top three catchers, fetched once per page load (soft-fails to an empty list offline). */
-const topCatchers = () => (topCatchersOnce ??= apiLeaderboard().then((d) => d?.boards.topCatchers?.slice(0, 3) ?? []).catch(() => []));
+let boardsOnce: Promise<LeaderboardData | null> | null = null;
+/** The leaderboard bundle, fetched once per page load (soft-fails to null offline). */
+const boards = () => (boardsOnce ??= apiLeaderboard().catch(() => null));
+/** How long each board stays on the landing card's carousel. */
+const SLIDE_MS = 6000;
 const N_SPECIES = DEX_SIZE;
 const N_LEVELS = LEVELS.filter((l) => l.status === 'playable').length;
 
@@ -40,13 +44,14 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [top, setTop] = useState<LeaderboardRow[]>([]);
-  useEffect(() => { let on = true; topCatchers().then((r) => { if (on) setTop(r); }); return () => { on = false; }; }, []);
+  const openProfile = useStore((s) => s.openProfile);
+  const [lb, setLb] = useState<LeaderboardData | null>(null);
+  useEffect(() => { let on = true; boards().then((d) => { if (on) setLb(d); }); return () => { on = false; }; }, []);
 
   const trainer = getTrainer(save.trainer?.id);
   const run = save.currentRun && save.currentRun.total > 0 ? save.currentRun : null;
   const { id: nextId, worldDone } = nextLevelId(save);
-  const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
+  const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")
   const name = (status === 'authed' && user?.displayName) || trainer?.name || 'Trainer';
   const greeting = status === 'anon' ? 'Welcome, Trainer!' : `Welcome back, ${name}!`;
 
@@ -96,14 +101,14 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
             </ul>
           ) : (
             <div className="row between wrap trainer-chip">
-              <div className="row">
-                <TrainerAvatar trainer={trainer} size={42} />
+              <button type="button" className="row card-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
+                <Avatar avatar={ownAvatar(save)} frame={save.profile.frame} size={42} />
                 <div>
                   <div className="chip-name">{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
                   <div className="muted small">{caughtSpecies} / {N_SPECIES} caught · Level {Math.min(save.progression.unlockedLevel, N_LEVELS)} of {N_LEVELS}</div>
                   <div className="chip-bar" role="progressbar" aria-valuemin={0} aria-valuemax={N_SPECIES} aria-valuenow={caughtSpecies}><i style={{ width: `${Math.max(2, Math.round((caughtSpecies / N_SPECIES) * 100))}%` }} /></div>
                 </div>
-              </div>
+              </button>
               {status === 'authed' && <button className="btn ghost" style={{ minHeight: 34, padding: '0 12px', fontSize: 13 }} onClick={() => { Audio.uiClick(); void logout(); }}><Ic icon={LogOut} size={14} /> Log out</button>}
             </div>
           )}
@@ -143,15 +148,47 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
         </form>
       )}
 
-      {top.length > 0 && (
-        <div className="lb-teaser">
-          <div className="lb-head"><Ic icon={Trophy} size={14} /> <span className="dim">Top catchers</span></div>
-          <ol className="lb-top">
-            {top.map((r, i) => <li key={r.username}><Ic icon={Medal} size={14} color={MEDAL_COLORS[i]} /><b>{r.displayName}</b><span className="muted">{r.value.toLocaleString()} caught</span></li>)}
-          </ol>
-          <button className="btn ghost block" style={{ minHeight: 32, fontSize: 13 }} onClick={toLeaderboard}>View full leaderboard <Ic icon={ChevronRight} size={14} /></button>
+      {lb && <TopBoards data={lb} onOpen={toLeaderboard} onTrainer={(u) => { Audio.uiClick(); openProfile(u); }} />}
+    </div>
+  );
+}
+
+/** The top three of every global board, one board at a time, sliding every six seconds (USER FEEDBACK 2026-12-13).
+ *  Hovering or focusing the card holds the slide; the dots jump to a board. */
+function TopBoards({ data, onOpen, onTrainer }: { data: LeaderboardData; onOpen: () => void; onTrainer: (username: string) => void }) {
+  const slides = GLOBAL_BOARDS.filter((b) => (data.boards[b.key]?.length ?? 0) > 0);
+  const [i, setI] = useState(0);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (held || slides.length < 2) return;
+    const t = setInterval(() => setI((k) => (k + 1) % slides.length), SLIDE_MS);
+    return () => clearInterval(t);
+  }, [held, slides.length]);
+  if (slides.length === 0) return null;
+  const b = slides[i % slides.length];
+  const rows = (data.boards[b.key] ?? []).slice(0, 3);
+  const value = (v: number) => b.key === 'speciesCollectors' ? `${v} / ${SPECIES_TOTAL} species` : `${fmtValue(v, b.fmt)}${b.unit === '×' ? '×' : b.unit ? ` ${b.unit}` : ''}`;
+  return (
+    <div className="lb-teaser" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} aria-live="polite">
+      <div key={b.key} className="lb-slide">
+        <div className="lb-head"><Ic icon={b.icon} size={14} /> <span className="dim">{b.title}</span></div>
+        <ol className="lb-top">
+          {rows.map((r, k) => (
+            <li key={r.username}>
+              <RankBadge rank={k + 1} size={13} />
+              <Avatar avatar={r.avatar ?? null} frame={r.avatar?.frame} size={22} />
+              <b><button type="button" className="lb-name" onClick={() => onTrainer(r.username)} title={`${r.displayName}'s trainer card`}>{r.displayName}</button></b>
+              <span className="muted">{value(r.value)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {slides.length > 1 && (
+        <div className="lb-dots" role="tablist" aria-label="Boards">
+          {slides.map((s, k) => <button key={s.key} role="tab" aria-selected={k === i % slides.length} aria-label={s.title} className={k === i % slides.length ? 'on' : ''} onClick={() => { Audio.uiClick(); setI(k); }} />)}
         </div>
       )}
+      <button className="btn ghost block" style={{ minHeight: 32, fontSize: 13 }} onClick={onOpen}>View full leaderboard <Ic icon={ChevronRight} size={14} /></button>
     </div>
   );
 }

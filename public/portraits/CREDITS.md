@@ -1,0 +1,110 @@
+# Pokémon portrait credits
+
+The Pokémon faces on the leaderboard (`/portraits/<dex>/…png`) come from the **PMD Sprite Collab**
+(https://sprites.pmdcollab.org/, repository https://github.com/PMDCollab/SpriteCollab), used under the
+**CC BY-NC 4.0** license (https://creativecommons.org/licenses/by-nc/4.0/). PokeWorld is free and non-commercial.
+Artists per species, as listed in each portrait set's credits.txt at the time of vendoring:
+
+- **#7 Squirtle** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#8 Wartortle** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#9 Blastoise** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin), Top_Kec
+- **#54 Psyduck** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Felis-Licht](https://www.deviantart.com/felis-licht/), [Morei](https://bsky.app/profile/murpia57.bsky.social)
+- **#60 Poliwag** — [CHUNSOFT](https://www.spike-chunsoft.com/), Axcel
+- **#62 Poliwrath** — [CHUNSOFT](https://www.spike-chunsoft.com/), Magu, JustAGunk
+- **#72 Tentacool** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Caitemis](https://caitemis-art.tumblr.com/), [brookriver](https://brookriver.carrd.co/)
+- **#73 Tentacruel** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#86 Seel** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#87 Dewgong** — [CHUNSOFT](https://www.spike-chunsoft.com/), Blanca
+- **#90 Shellder** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#91 Cloyster** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#98 Krabby** — [CHUNSOFT](https://www.spike-chunsoft.com/), <@!967585139485999154>
+- **#99 Kingler** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#116 Horsea** — [CHUNSOFT](https://www.spike-chunsoft.com/), [frostibirb](https://twitter.com/frostibirb), [Blanky](https://www.tumblr.com/theblankest123)
+- **#117 Seadra** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#118 Goldeen** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#119 Seaking** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#120 Staryu** — [CHUNSOFT](https://www.spike-chunsoft.com/), JustAGunk
+- **#121 Starmie** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#129 Magikarp** — [CHUNSOFT](https://www.spike-chunsoft.com/), [JemDragons](https://twitter.com/JemDragons?s=09)
+- **#130 Gyarados** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#131 Lapras** — [CHUNSOFT](https://www.spike-chunsoft.com/), C_Pariah, [silverfox88](https://twitter.com/realsilverfox88)
+- **#134 Vaporeon** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#138 Omanyte** — [CHUNSOFT](https://www.spike-chunsoft.com/), Frostdrop1
+- **#139 Omastar** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#140 Kabuto** — [CHUNSOFT](https://www.spike-chunsoft.com/), Frostdrop1, [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#141 Kabutops** — [CHUNSOFT](https://www.spike-chunsoft.com/), [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#144 Articuno** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#158 Totodile** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#160 Feraligatr** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Noo](https://artfight.net/~NooNoo_Skidoo)
+- **#170 Chinchou** — [CHUNSOFT](https://www.spike-chunsoft.com/), JFain
+- **#171 Lanturn** — [CHUNSOFT](https://www.spike-chunsoft.com/), <@!571847167489343507>
+- **#199 Slowking** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#211 Qwilfish** — [CHUNSOFT](https://www.spike-chunsoft.com/), [brookriver](https://brookriver.carrd.co/)
+- **#222 Corsola** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin), Fearless-Quit
+- **#223 Remoraid** — [CHUNSOFT](https://www.spike-chunsoft.com/), JFain, [Caitemis](https://caitemis-art.tumblr.com/)
+- **#224 Octillery** — [CHUNSOFT](https://www.spike-chunsoft.com/), Top_Kec
+- **#226 Mantine** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#230 Kingdra** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#249 Lugia** — [CHUNSOFT](https://www.spike-chunsoft.com/), [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#250 Ho-Oh** — [CHUNSOFT](https://www.spike-chunsoft.com/), CamusZekeSirius
+- **#270 Lotad** — [CHUNSOFT](https://www.spike-chunsoft.com/), [smartini](https://github.com/CSCMe), [Morei](https://bsky.app/profile/murpia57.bsky.social)
+- **#271 Lombre** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron, [Estelarists](https://bsky.app/profile/estelarists.bsky.social)
+- **#272 Ludicolo** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#278 Wingull** — [CHUNSOFT](https://www.spike-chunsoft.com/), snarbs
+- **#279 Pelipper** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron, [Caitemis](https://caitemis-art.tumblr.com/)
+- **#283 Surskit** — [CHUNSOFT](https://www.spike-chunsoft.com/), JFain, Fearless-Quit
+- **#318 Carvanha** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#319 Sharpedo** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron
+- **#320 Wailmer** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Noo](https://artfight.net/~NooNoo_Skidoo), [Caitemis](https://caitemis-art.tumblr.com/)
+- **#321 Wailord** — [CHUNSOFT](https://www.spike-chunsoft.com/), [FalafelPorpoise](https://bsky.app/profile/falafel-porpoise.bsky.social)
+- **#339 Barboach** — [CHUNSOFT](https://www.spike-chunsoft.com/), chikorene
+- **#340 Whiscash** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Noo](https://artfight.net/~NooNoo_Skidoo), [Emmuffin](https://twitter.com/Ernmuffin), baronessfaron
+- **#342 Crawdaunt** — [CHUNSOFT](https://www.spike-chunsoft.com/), [0palite](https://zeropalart.tumblr.com/), Top_Kec
+- **#349 Feebas** — [CHUNSOFT](https://www.spike-chunsoft.com/), <@!828520880299966525>
+- **#350 Milotic** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#363 Spheal** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#365 Walrein** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#366 Clamperl** — [CHUNSOFT](https://www.spike-chunsoft.com/), baronessfaron, Magu
+- **#367 Huntail** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#368 Gorebyss** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#369 Relicanth** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#370 Luvdisc** — [CHUNSOFT](https://www.spike-chunsoft.com/), [FlowerSnek](https://twitter.com/EthanLac13)
+- **#382 Kyogre** — [CHUNSOFT](https://www.spike-chunsoft.com/), Top_Kec
+- **#393 Piplup** — [CHUNSOFT](https://www.spike-chunsoft.com/)
+- **#456 Finneon** — [CHUNSOFT](https://www.spike-chunsoft.com/), <@!776403448220483615>, JFain, [Morei](https://bsky.app/profile/murpia57.bsky.social)
+- **#457 Lumineon** — [CHUNSOFT](https://www.spike-chunsoft.com/), Emboarger
+- **#458 Mantyke** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Estelarists](https://bsky.app/profile/estelarists.bsky.social)
+- **#489 Phione** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#490 Manaphy** — [CHUNSOFT](https://www.spike-chunsoft.com/), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#535 Tympole** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social), JustAGunk
+- **#550 Basculin** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#580 Ducklett** — [Noo](https://artfight.net/~NooNoo_Skidoo), Emboarger
+- **#581 Swanna** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#592 Frillish** — [mucrush](https://www.deviantart.com/mucrush), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#593 Jellicent** — [Emmuffin](https://twitter.com/Ernmuffin), [Soulja](https://twitter.com/OlSoulja)
+- **#594 Alomomola** — [Estelarists](https://bsky.app/profile/estelarists.bsky.social), [Soulja](https://twitter.com/OlSoulja)
+- **#658 Greninja** — [Emmuffin](https://twitter.com/Ernmuffin)
+- **#690 Skrelp** — baronessfaron, [brookriver](https://brookriver.carrd.co/)
+- **#691 Dragalge** — baronessfaron
+- **#693 Clawitzer** — baronessfaron, TDLoriat
+- **#717 Yveltal** — Top_Kec
+- **#746 Wishiwashi** — chime
+- **#747 Mareanie** — [Aviivix](https://twitter.com/aviivix/), baronessfaron
+- **#748 Toxapex** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#751 Dewpider** — [Soulja](https://twitter.com/OlSoulja)
+- **#752 Araquanid** — [Soulja](https://twitter.com/OlSoulja)
+- **#767 Wimpod** — [Soulja](https://twitter.com/OlSoulja)
+- **#779 Bruxish** — baronessfaron
+- **#816 Sobble** — [Emmuffin](https://twitter.com/Ernmuffin), [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#834 Drednaw** — [EzerArt](https://twitter.com/EzerArt_), [Emmuffin](https://twitter.com/Ernmuffin)
+- **#845 Cramorant** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#846 Arrokuda** — [Caitemis](https://caitemis-art.tumblr.com/)
+- **#847 Barraskewda** — baronessfaron
+- **#882 Dracovish** — [Emmuffin](https://twitter.com/Ernmuffin)
+- **#883 Arctovish** — [Soulja](https://twitter.com/OlSoulja)
+- **#902 Basculegion** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#960 Wiglett** — [Emmuffin](https://twitter.com/Ernmuffin)
+- **#963 Finizen** — [Emmuffin](https://twitter.com/Ernmuffin), ◥θ┴θ◤
+- **#976 Veluza** — [G〜](https://bsky.app/profile/justtr4sh.pmd.social)
+- **#977 Dondozo** — baronessfaron
+- **#978 Tatsugiri** — [Emmuffin](https://twitter.com/Ernmuffin)

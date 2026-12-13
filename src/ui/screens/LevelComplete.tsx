@@ -4,13 +4,14 @@ import { getLevel, LEVELS } from '@/data/levels';
 import { Panel, fmtTime, SpriteImg } from '../components/common';
 import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 
-function RosterReport({ roster }: { roster: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[] }) {
+/** The party's battle report: damage dealt/taken, KOs, assists, the MVP starred. Shown on a clear and on a defeat alike. */
+export function RosterReport({ roster, title = "Your Party's Battle Report" }: { roster: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[]; title?: string }) {
   if (!roster.length) return null;
   const sorted = [...roster].sort((a, b) => b.dealt - a.dealt);
   const mvp = sorted[0]?.dealt > 0 ? sorted[0].speciesId : null;
   return (
     <div className="roster-report">
-      <div className="eyebrow" style={{ marginBottom: 8 }}>Your Party's Battle Report</div>
+      <div className="eyebrow" style={{ marginBottom: 8 }}>{title}</div>
       <div className="roster-head"><span /><span>Pokémon</span><b>DMG dealt</b><b>DMG taken</b><b>KOs</b><b>Assists</b></div>
       {sorted.map((r) => (
         <div key={r.speciesId} className="roster-row">

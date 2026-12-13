@@ -94,6 +94,10 @@ export class GameSession {
   arena = false;
   arenaBossId = -1;
   private arenaAnchor = { x: 0, y: -12, z: 0 };
+  /** Dojo target: 'dummy' (the default) or 'me' — the companion is held at the far side of the stage and shoots at the
+   *  trainer, whose HP never drops here, so a bolt's speed, line and dodge window can be felt first-hand (BOLT). */
+  arenaTarget: 'dummy' | 'me' = 'dummy';
+  private arenaHoldT = 0;
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
@@ -176,6 +180,9 @@ export class GameSession {
   }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
+  /** Partner casts per move id this dive — the career's favourite-move tally. */
+  private castCounts = new Map<string, number>();
+  private countCast(moveId: string) { this.castCounts.set(moveId, (this.castCounts.get(moveId) ?? 0) + 1); }
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
   private recentDmg = new Map<number, Map<string, number>>();
   private lastHitter = new Map<number, { speciesId: string; isPartner: boolean }>();
@@ -212,6 +219,9 @@ export class GameSession {
   lives: number = COMBAT.PLAYER_LIVES;
   /** Why the last defeat screen came up: the party fell, or the lifelines ran out. */
   defeatCause: 'party' | 'lives' = 'party';
+  /** The party's battle report at the moment of defeat (companion levels), for the defeat screen — a lost L3/L4 fight is
+   *  the one worth analysing (USER FEEDBACK 2026-12-13). */
+  defeatRoster: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[] | null = null;
   /** Post-respawn calm: incoming damage ignored. */
   private calmT = 0;
   private regenGrace = 0;
@@ -224,6 +234,9 @@ export class GameSession {
   private huntToastCooldown = 0;
   private familyToastCooldown = 0;
   private ballToastCooldown = 0;
+  /** Poké Ball restock: seconds of dive time left, null when stocked. Ticks in update() only — so never while paused,
+   *  in a menu or in a background tab — and is written to the save with the run. */
+  private restockLeft: number | null = null;
   private hintStep = 0;
   private hintTimer = 0;
   private listeners = new Set<() => void>();
@@ -318,7 +331,7 @@ export class GameSession {
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
     this.bossWave = this.level.bossPhases?.length ? 0 : -1; this.bossPhaseActive = false; this.bossIds = []; this.shakeT = 0; this.autoSend = [];
     this.bossEncounter = 'none'; this.pendingWaveConfig = null; this.eco.bossesActive = true;
-    this.battleStats.clear(); this.recentDmg.clear(); this.lastHitter.clear();
+    this.battleStats.clear(); this.castCounts.clear(); this.recentDmg.clear(); this.lastHitter.clear();
     this.eco.onPlayerDamage = (amount, casterId) => {
       const attacker = this.eco?.byId.get(casterId) ?? this.skyCombat?.shimById.get(casterId);
       // elite = a shiny (reef or sky) or a legendary: it keeps a harder hit under the level's cap
@@ -345,6 +358,8 @@ export class GameSession {
       store.setInventory({ ...STARTING_INVENTORY });
       store.setRestoration(null);
     }
+    this.restockLeft = useStore.getState().save.restoration.secondsLeft; // a resumed dive picks its countdown up where it stopped
+    store.setHud({ restockLeft: this.restockLeft });
     // Background: warm the remaining roster's HP cache
     preloadSpeciesData().catch(() => {});
     this.emit();
@@ -437,7 +452,7 @@ export class GameSession {
   private get recordsStats() { return !this.demo && !this.arena && this.level.id <= 4; }
   /** The dive as the leaderboard sees it. */
   private runResult(cleared: boolean): RunResult {
-    return { levelId: this.level.id, cleared, ...this.run, balls: this.ballsUsed };
+    return { levelId: this.level.id, cleared, ...this.run, balls: this.ballsUsed, roster: this.companionsEnabled ? this.battleRoster() : [], casts: Object.fromEntries(this.castCounts) };
   }
   pause() { if (this.phase === 'playing') { this.phase = 'paused'; this.clearSlingAim(); Audio.setMusicPaused(true); useStore.getState().setPaused(true); this.emit(); } }
   resume() { if (this.phase === 'paused') { this.phase = 'playing'; Audio.setMusicPaused(false); useStore.getState().setPaused(false); this.emit(); } }
@@ -581,7 +596,7 @@ export class GameSession {
 
   /**
    * The move dojo: an empty reef, your chosen companion at your side, and an immortal
-   * Dondozo dummy 14m ahead. Clicks cast moves straight at the dummy (guaranteed homing),
+   * Dondozo dummy 14m ahead. Clicks cast moves straight at the dummy (a guaranteed target),
    * so every move's design/animation/feel can be reviewed without aiming or stakes.
    * DEV playtesting rig — entered via #arena, never part of the campaign flow.
    */
@@ -608,6 +623,7 @@ export class GameSession {
     this.sky = null;
     this.mission = null;
     this.tutorial = null;
+    this.restockLeft = null;
     const ps = this.gen.playerStart;
     this.player.reset(ps.x, ps.y, ps.z, 0);
     this.timeOfDay = 0.35; this.lighting = lightingAt(this.timeOfDay, this.lighting);
@@ -615,7 +631,7 @@ export class GameSession {
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
     this.bossWave = -1; this.bossPhaseActive = false; this.bossIds = []; this.shakeT = 0; this.autoSend = [];
     this.bossEncounter = 'none'; this.pendingWaveConfig = null; this.eco.bossesActive = true;
-    this.battleStats.clear(); this.recentDmg.clear(); this.lastHitter.clear();
+    this.battleStats.clear(); this.castCounts.clear(); this.recentDmg.clear(); this.lastHitter.clear();
     this.party = []; this.activePartners = [-1, -1]; this.downedSpecies = [];
     const [fx, , fz] = this.player.forward();
     this.arenaAnchor = { x: ps.x + fx * 14, y: ps.y, z: ps.z + fz * 14 };
@@ -663,7 +679,23 @@ export class GameSession {
     if (!this.eco.moves.ready(partner, moveSlot)) return false;
     const mv = kitOf(partner)[moveSlot];
     if (isSupportive(mv)) return this.eco.moves.cast(partner, moveSlot, { kind: 'entity', id: partner.id });
+    if (this.arenaTarget === 'me') {
+      // the companion is parked across the stage (held there through the wind-up and the flight) and fires at the trainer
+      this.arenaHoldT = 1.6;
+      this.arenaHoldPartner(partner);
+      return this.eco.moves.cast(partner, moveSlot, { kind: 'player' });
+    }
     return this.orderCast(partner, moveSlot, boss);
+  }
+
+  /** The dojo's firing spot for Target: me — 10 m up the stage's line (inside every ranged move's reach), a step to the side of the dummy's line. */
+  private arenaHoldPartner(partner: Entity) {
+    const ps = this.gen?.playerStart; if (!ps) return;
+    const ax = this.arenaAnchor.x - ps.x, az = this.arenaAnchor.z - ps.z;
+    const al = Math.hypot(ax, az) || 1;
+    const fx = ax / al, fz = az / al;
+    partner.x = ps.x + fx * 10 + fz * 4; partner.z = ps.z + fz * 10 - fx * 4; partner.y = this.arenaAnchor.y;
+    partner.vx = partner.vy = partner.vz = 0;
   }
 
   /** Fresh dummy on demand. */
@@ -694,6 +726,8 @@ export class GameSession {
     // safety floor only — a constant refill would hide what heal moves like Aqua Ring restore
     const partner = eco.byId.get(this.activePartners[0]);
     if (partner && partner.hp < partner.maxHp * 0.2) partner.hp = partner.maxHp;
+    // Target: me — hold the shooter on its spot until the bolt has flown, then let it swim back to your side
+    if (partner && this.arenaHoldT > 0) { this.arenaHoldT -= 1 / 60; this.arenaHoldPartner(partner); }
   }
 
   endArena() {
@@ -833,10 +867,10 @@ export class GameSession {
     if (this.hintStep === 0) { this.hintStep = 1; this.hintTimer = 0; }
     if (inv) {
       const total = BALL_ORDER.reduce((n, b) => n + inv![b], 0);
-      if (total === 0 && !store.save.restoration.endsAt) {
+      if (total === 0 && this.restockLeft === null) {
         const base = this.level.restockSeconds ?? GAME.RESTORE_DURATION_MS / 1000;
         const boosted = this.chest.takeTimerCharge(); // a Restock Timer charge, if there is one, pays for TIMER_CUT seconds of it
-        store.setRestoration(Date.now() + restockFor(base, boosted) * 1000);
+        this.setRestock(restockFor(base, boosted));
         // No duration in the copy — players discover the longer L3/L4 wait from the countdown itself
         store.pushToast({ kind: 'warn', title: 'Out of Poké Balls', body: boosted ? `Your supply is being restored — a Restock Timer charge took ${CHEST.TIMER_CUT} s off the wait.` : 'Your supply is being restored — watch the countdown.', ttl: 5 });
         if (boosted) this.syncChestHud(); // the banner's ×2 badge reads the snapshot
@@ -896,12 +930,11 @@ export class GameSession {
   useLoot(slot: number): boolean {
     if (!this.playing || this.recoveringT > 0 || this.arena || !this.eco) return false;
     const store = useStore.getState();
-    const endsAt = store.save.restoration.endsAt;
     const ok = this.chest.use(slot, {
       lives: this.lives, maxLives: COMBAT.PLAYER_LIVES_MAX, setLives: (n) => { this.lives = n; store.setHud({ lives: n }); this.persistRun(); },
       // J during a restock spends a charge on it right now (TIMER_CUT seconds off what is left)
-      restockLeft: endsAt && endsAt > Date.now() ? (endsAt - Date.now()) / 1000 : null,
-      cutRestock: (left) => store.setRestoration(Date.now() + left * 1000),
+      restockLeft: this.restockLeft,
+      cutRestock: (left) => this.setRestock(left),
     });
     this.handleChestEvents(); this.syncChestHud();
     return ok;
@@ -1331,6 +1364,7 @@ export class GameSession {
   private triggerDefeat(cause: 'party' | 'lives' = 'party') {
     if (this.phase === 'defeated') return;
     this.defeatCause = cause;
+    this.defeatRoster = this.companionsEnabled ? this.battleRoster() : null;
     if (this.recordsStats) useStore.getState().recordRunResult(this.runResult(false)); // a wipe still counts its haul and ball catches
     this.dismount(true);
     this.phase = 'defeated';
@@ -1716,7 +1750,7 @@ export class GameSession {
     this.audioAcc += dt; if (this.audioAcc > 0.1) { this.updateAudio(this.audioAcc); this.audioAcc = 0; }
     this.seenAcc += dt; if (this.seenAcc > 2 && !this.arena) { this.seenAcc = 0; this.updateSeen(); }
     this.saveAcc += dt; if (this.saveAcc > 20 && !this.arena) { this.saveAcc = 0; this.persistRun(); }
-    this.updateRestoration();
+    this.updateRestoration(dt);
     this.updateHints(dt);
     if (this.huntToastCooldown > 0) this.huntToastCooldown -= dt;
     if (this.familyToastCooldown > 0) this.familyToastCooldown -= dt;
@@ -1876,6 +1910,7 @@ export class GameSession {
         case 'cast': {
           const e = eco.byId.get(ev.casterId) ?? this.skyCombat?.shimById.get(ev.casterId);
           if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId, e?.species.id);
+          if (e?.role === 'partner') this.countCast(ev.moveId);
           break;
         }
         case 'moveHit': {
@@ -2186,6 +2221,8 @@ export class GameSession {
           }
           // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry)
           store.recordCatch(token, this.level.id);
+          // the team that did it: its Catchers board shows these six as portraits
+          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, [...this.party]);
           this.run.catches++;
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();
@@ -2364,6 +2401,7 @@ export class GameSession {
       sky.applyDamage(best.id, dmg);
       this.pushNumber(`-${dmg}`, '#ff8091', best.x, cy + 0.6, best.z, dmg >= best.maxHp * 0.3);
       this.statsOf(this.tok(e)).dealt += dmg;
+      this.countCast(move.id); // a surface strike is a cast too
       this.surfaceAtkReady.set(id, eco.time + move.cooldown);
     }
   }
@@ -2583,9 +2621,7 @@ export class GameSession {
     releasePointer();
     Audio.stopBossMusic(2);
     Audio.levelComplete();
-    const roster = this.companionsEnabled
-      ? this.party.map((t) => ({ speciesId: t, ...( this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }))
-      : undefined;
+    const roster = this.companionsEnabled ? this.battleRoster() : undefined;
     store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), sittings: this.sittings, ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
     if (this.recordsStats) store.recordRunResult(this.runResult(true)); // the leaderboard records, before completeLevel clears the run
     store.completeLevel(this.level.id, Math.round(this.elapsed));
@@ -2593,12 +2629,20 @@ export class GameSession {
     this.emit();
   }
 
+  /** Every party member with its damage dealt/taken, KOs and assists this dive (the complete and defeat screens). */
+  private battleRoster() {
+    return this.party.map((t) => ({ speciesId: t, ...(this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }));
+  }
+
   /** Persist the current run immediately (used on page hide / visibility loss). */
   flush() { this.persistRun(); }
 
   private persistRun() {
-    if (!this.mission || this.phase === 'complete' || this.phase === 'idle' || this.phase === 'preparing') return;
-    useStore.getState().setCurrentRun({
+    // 'defeated' too: a wipe has already cleared the run, and neither the tab-hidden flush nor the autosave may write it back
+    if (!this.mission || this.phase === 'complete' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
+    const store = useStore.getState();
+    if (this.restockLeft !== store.save.restoration.secondsLeft) store.setRestoration(this.restockLeft);
+    store.setCurrentRun({
       levelId: this.level.id, seed: this.seed, startedAt: Date.now() - this.elapsed * 1000,
       elapsed: this.elapsed, sittings: this.sittings, run: { ...this.run, balls: this.ballsUsed },
       objectives: this.mission.objectives.map((o) => ({ id: o.id, caught: o.caught, guardianCaught: o.guardianCaught })),
@@ -2610,12 +2654,23 @@ export class GameSession {
     });
   }
 
-  private updateRestoration() {
+  /** Start, cut or clear the restock countdown: the save and the HUD banner follow. */
+  private setRestock(secondsLeft: number | null) {
+    this.restockLeft = secondsLeft;
+    useStore.getState().setRestoration(secondsLeft);
+  }
+
+  /** The restock counts dive time: this runs from update(), which a pause, a menu or a hidden tab stops — the HUD
+   *  banner re-renders only when the displayed second changes. */
+  private updateRestoration(dt: number) {
+    if (this.restockLeft === null || this.arena) return;
+    this.restockLeft = Math.max(0, this.restockLeft - dt);
     const store = useStore.getState();
-    const endsAt = store.save.restoration.endsAt;
-    if (endsAt && Date.now() >= endsAt) {
+    if (this.restockLeft > 0) {
+      if (Math.ceil(this.restockLeft) !== Math.ceil(store.hud.restockLeft ?? -1)) store.setHud({ restockLeft: this.restockLeft });
+    } else {
       store.setInventory({ ...STARTING_INVENTORY });
-      store.setRestoration(null);
+      this.setRestock(null);
       store.setHud({ ballType: 'pokeball' });
       Audio.restore();
       store.pushToast({ kind: 'info', title: 'Poké Balls restored', body: '8 Poké · 4 Great · 3 Ultra · 2 Master', ttl: 4 });

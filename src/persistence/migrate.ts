@@ -1,4 +1,5 @@
-import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, type LevelStats, type RunCounters } from './schema';
+import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer, BOSS_CATCHES_KEPT } from './schema';
+import { MOVE_ID_RE, TOKEN_RE, parseProfile } from '@/data/frames';
 import { STARTING_INVENTORY } from '@/data/balls';
 import { BERRY_IDS, type BerryId } from '@/data/berries';
 import { LOOT_ORDER, type LootId } from '@/data/chest';
@@ -31,10 +32,14 @@ export function migrateSave(raw: unknown): SaveData {
       ultraball: clampInt(r.inventory?.ultraball, 0, 99, STARTING_INVENTORY.ultraball),
       masterball: clampInt(r.inventory?.masterball, 0, 99, STARTING_INVENTORY.masterball),
     },
-    restoration: { endsAt: typeof r.restoration?.endsAt === 'number' ? r.restoration.endsAt : null },
+    restoration: { secondsLeft: sanitizeRestock(r.restoration) },
     collection: isObj(r.collection) ? sanitizeCollection(r.collection) : {},
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
+    bossParties: sanitizeBossParties(r.bossParties),
+    bossCatches: withLegacyCatch(sanitizeBossCatches(r.bossCatches), sanitizeBossParties(r.bossParties)),
+    career: sanitizeCareer(r.career),
+    profile: parseProfile(r.profile),
     loot: sanitizeLoot(r.loot),
     settings: { ...DEFAULT_SETTINGS, ...(isObj(r.settings) ? r.settings : {}) },
     stats: {
@@ -93,6 +98,66 @@ function sanitizeCollection(c: Record<string, any>) {
   for (const [k, v] of Object.entries(c)) {
     if (!isObj(v)) continue;
     out[k] = { speciesId: k, seen: !!v.seen, caught: clampInt(v.caught, 0, 1e6, 0), firstCaughtLevel: Number.isInteger(v.firstCaughtLevel) ? v.firstCaughtLevel : null, firstCaughtAt: typeof v.firstCaughtAt === 'number' ? v.firstCaughtAt : null };
+  }
+  return out;
+}
+/** Seconds of dive time left on the Poké Ball restock. Saves before 2026-12-12 stored a wall-clock deadline (endsAt). */
+function sanitizeRestock(x: any): number | null {
+  if (!isObj(x)) return null;
+  if (typeof x.secondsLeft === 'number' && isFinite(x.secondsLeft)) return Math.max(0, Math.min(600, x.secondsLeft));
+  if (typeof x.endsAt === 'number' && isFinite(x.endsAt)) return Math.max(0, Math.min(600, (x.endsAt - Date.now()) / 1000));
+  return null;
+}
+/** kyogre / wailord → up to six string tokens; anything else is dropped. */
+function sanitizeBossParties(b: any): SaveData['bossParties'] {
+  const out: SaveData['bossParties'] = {};
+  if (!isObj(b)) return out;
+  for (const k of ['kyogre', 'wailord'] as const) {
+    if (Array.isArray(b[k])) { const list = b[k].filter((x: unknown) => typeof x === 'string').slice(0, 6); if (list.length) out[k] = list; }
+  }
+  return out;
+}
+/** kyogre / wailord → up to BOSS_CATCHES_KEPT { party (≤6 tokens), at ≥ 0 } entries, newest first; junk entries dropped. */
+function sanitizeBossCatches(b: any): SaveData['bossCatches'] {
+  const out: SaveData['bossCatches'] = {};
+  if (!isObj(b)) return out;
+  for (const k of ['kyogre', 'wailord'] as const) {
+    if (!Array.isArray(b[k])) continue;
+    const list = b[k].flatMap((e: any) => {
+      if (!isObj(e) || !Array.isArray(e.party) || typeof e.at !== 'number' || !isFinite(e.at) || e.at < 0) return [];
+      const party = e.party.filter((x: unknown) => typeof x === 'string' && TOKEN_RE.test(x as string)).slice(0, 6);
+      return party.length ? [{ party, at: Math.round(e.at) }] : [];
+    }).sort((a: { at: number }, b2: { at: number }) => b2.at - a.at).slice(0, BOSS_CATCHES_KEPT);
+    if (list.length) out[k] = list;
+  }
+  return out;
+}
+/** A save from before catches were timestamped only knows its last party per boss: keep it as an undated catch (at 0) so the history starts from it instead of losing it on the next catch. */
+function withLegacyCatch(catches: SaveData['bossCatches'], parties: SaveData['bossParties']): SaveData['bossCatches'] {
+  for (const k of ['kyogre', 'wailord'] as const) {
+    const p = parties[k];
+    if (!catches[k]?.length && p?.length) catches[k] = [{ party: p, at: 0 }];
+  }
+  return catches;
+}
+/** Lifetime tallies: known tokens / move ids only, ints clamped, bounded in size. */
+function sanitizeCareer(c: unknown): Career {
+  const out = emptyCareer();
+  if (!isObj(c)) return out;
+  out.damageDealt = clampInt(c.damageDealt, 0, 1e9, 0); out.kos = clampInt(c.kos, 0, 1e9, 0);
+  if (isObj(c.partners)) {
+    for (const [k, v] of Object.entries(c.partners).slice(0, 400)) {
+      if (!TOKEN_RE.test(k) || !isObj(v)) continue;
+      const p = { dealt: 0, taken: 0, kos: 0, dives: 0 } as PartnerCareer;
+      for (const f of PARTNER_CAREER_KEYS) p[f] = clampInt(v[f], 0, 1e9, 0);
+      out.partners[k] = p;
+    }
+  }
+  if (isObj(c.moves)) {
+    for (const [k, v] of Object.entries(c.moves).slice(0, 300)) {
+      const n = clampInt(v, 0, 1e9, 0);
+      if (MOVE_ID_RE.test(k) && n > 0) out.moves[k] = n;
+    }
   }
   return out;
 }

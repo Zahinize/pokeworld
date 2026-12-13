@@ -539,14 +539,12 @@ function StatusChips() {
 }
 
 function RestoreBanner() {
-  const endsAt = useStore((s) => s.save.restoration.endsAt);
+  // dive-time seconds, ticked by the session only while playing — a pause or a hidden tab freezes the count
+  const left = useStore((s) => s.hud.restockLeft);
   const boosted = useStore((s) => !!s.hud.chest?.restockBoosted);
-  const [, tick] = useState(0);
-  useEffect(() => { if (!endsAt) return; const id = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(id); }, [endsAt]);
-  if (!endsAt) return null;
-  const rem = Math.max(0, endsAt - Date.now());
-  const s = Math.ceil(rem / 1000);
-  return <Panel className="restore-banner strong"><div className="eyebrow">Restocking Poké Balls{boosted && <span className="boost">−{CHEST.TIMER_CUT} s</span>}</div><b>{Math.floor(s / 60)}:{(s % 60).toString().padStart(2, '0')}</b><div className="muted small">Observe the reef while you wait</div></Panel>;
+  if (left === null) return null;
+  const s = Math.ceil(left);
+  return <Panel className="restore-banner strong"><div className="eyebrow">Restocking Poké Balls{boosted && <span className="boost">−{CHEST.TIMER_CUT} s</span>}</div><b>{Math.floor(s / 60)}:{(s % 60).toString().padStart(2, '0')}</b><div className="muted small">Counts down while you dive</div></Panel>;
 }
 
 export function ControlsLegend({ isTouch }: { isTouch: boolean }) {
@@ -624,7 +622,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
   const hint = useStore((s) => s.hud.hint);
   const lureRem = useStore((s) => s.hud.lureRemaining);
   const paused = useStore((s) => s.paused);
-  const restocking = useStore((s) => !!s.save.restoration.endsAt);
+  const restocking = useStore((s) => s.hud.restockLeft !== null);
   const small = () => window.innerWidth < 760 || window.innerHeight < 560;
   const [compact, setCompact] = useState(() => isTouch || small());
   useEffect(() => { const f = () => setCompact(isTouch || small()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [isTouch]);

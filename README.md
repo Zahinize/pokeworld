@@ -38,7 +38,11 @@ Touch: left stick swims, drag the right side to look, 🔴 throws, ▲▼ swim u
 PokeWorld is a fully static single-page app — **no backend and no environment variables**. Player saves live in the
 browser's localStorage; Pokémon base stats come from the public PokeAPI (fetched client-side, cached in localStorage,
 with embedded fallback stats if it is unreachable). All sprites and trainer portraits are vendored under
-`public/sprites/`, so the game does not depend on any third-party image host.
+`public/sprites/`, so the game does not depend on any third-party image host. The leaderboard's Pokémon faces are
+PMD Sprite Collab portraits (CC BY-NC 4.0) vendored under `public/portraits/` by `npm run portraits`, with the
+artists listed in `public/portraits/CREDITS.md`. Trainer cards (`/api/profile`) and the frame rules in `src/data/frames.ts` are shared by the
+client and the API, so that file must stay free of `@/` imports. The world-picker paintings (`src/ui/art/WorldArt.tsx`) are hand-drawn SVG scenes
+with PokeAPI's Dream World vector art for the Pokémon, vendored under `public/sprites/dream/` by `npm run art:worlds`.
 
 1. Push the repository to GitHub and import it at [vercel.com/new](https://vercel.com/new).
 2. Vercel auto-detects Vite; the included [`vercel.json`](vercel.json) pins the settings and adds cache headers:

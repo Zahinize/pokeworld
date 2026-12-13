@@ -14,8 +14,6 @@ import { Ic, Settings } from '../components/icons';
 import { useStore } from '@/state/store';
 import { Audio } from '@/audio/AudioManager';
 import { SITE } from '@/data/site';
-import { DEX_SIZE } from '@/data/species';
-import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
 
 const OG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('og');
@@ -23,8 +21,6 @@ const OG = typeof location !== 'undefined' && new URLSearchParams(location.searc
 export function StartScreen({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
   const [news, setNews] = useState(false);
   const setScreen = useStore((s) => s.setScreen);
-  const nSpecies = DEX_SIZE;
-  const nLevels = LEVELS.filter((l) => l.status === 'playable').length;
   return (
     <>
       <OceanBackdrop />
@@ -39,17 +35,16 @@ export function StartScreen({ onPlay, onResume }: { onPlay: (levelId: number) =>
           <section className="landing-hero">
             <Wordmark className="start-logo" beta onBeta={() => setNews(true)} />
             <Tagline className="start-tagline" text={SITE.tagline} />
-            <p className="landing-pitch">{SITE.pitch}</p>
-            <ul className="landing-facts" aria-label="At a glance">
-              <li>{nSpecies} Pokémon</li><li>{nLevels} levels</li><li>Boss fights</li><li>Free · no install</li>
-            </ul>
+            <p className="landing-pitch"><strong>{SITE.pitch}</strong></p>
           </section>
           <AuthCard mode="landing" onPlay={onPlay} onResume={onResume} />
         </div>
         <footer className="landing-foot">
           <p>{SITE.legal}</p>
           <p className="landing-links">
-            <a href={SITE.credit.href} target="_blank" rel="noreferrer">{SITE.credit.label}</a>
+            {SITE.credits.map((c, i) => (
+              <span key={c.href}>{i > 0 && ' · '}<a href={c.href} target="_blank" rel="noreferrer">{c.label}</a>{c.credits && <> (<a href={c.credits} target="_blank" rel="noreferrer">artist credits</a>)</>}</span>
+            ))}
             {SITE.contact && <> · <a href={`mailto:${SITE.contact}`}>Contact</a> · <a href={`mailto:${SITE.contact}?subject=Content%20removal`}>Content removal</a></>}
             {SITE.social.discord && <> · <a href={SITE.social.discord} target="_blank" rel="noreferrer">Discord</a></>}
             {SITE.social.x && <> · <a href={SITE.social.x} target="_blank" rel="noreferrer">X</a></>}

@@ -274,9 +274,11 @@ console.log('Save migration');
 {
   const { migrateSave, createNewSave } = await import('@/persistence');
   // garbage in → a fresh save; the leaderboard fields all start at zero / empty
-  const fresh = migrateSave({ version: 1, progression: 'nope', stats: null, currentRun: 'x' });
+  const fresh = migrateSave({ version: 1, progression: 'nope', stats: null, currentRun: 'x', bossParties: 'junk', bossCatches: 'junk', career: 'junk', profile: 42 });
   const blank = createNewSave();
-  const zeroed = JSON.stringify(fresh.progression.levels) === '{}' && fresh.stats.ballCatches === 0 && fresh.stats.flawlessClears === 0 && fresh.stats.treasures === 0 && fresh.stats.runsEnded === 0 && fresh.currentRun === null
+  const zeroed = JSON.stringify(fresh.progression.levels) === '{}' && fresh.stats.ballCatches === 0 && fresh.stats.flawlessClears === 0 && fresh.stats.treasures === 0 && fresh.stats.runsEnded === 0 && fresh.currentRun === null && JSON.stringify(fresh.bossParties) === '{}'
+    && JSON.stringify(fresh.career) === '{"damageDealt":0,"kos":0,"partners":{},"moves":{}}' && JSON.stringify(fresh.profile) === '{"avatar":null,"frame":"driftwood"}'
+    && Object.keys(fresh).sort().join() === Object.keys(blank).sort().join()
     && Object.keys(fresh.stats).sort().join() === Object.keys(blank.stats).sort().join();
   if (zeroed) ok('garbage save → defaults; stats keys match createNewSave'); else fail(`migrateSave defaults: ${JSON.stringify({ levels: fresh.progression.levels, stats: fresh.stats })}`);
   // a valid save round-trips; corrupt entries are clamped or dropped, never thrown on
@@ -286,13 +288,64 @@ console.log('Save migration');
     progression: { unlockedLevel: 3, completedLevels: [1, 2], bestTimes: { '1': 120, '2': -5, 'x': 30 }, levels: { '1': lv, '2': { ...lv, bestHaul: -9, flawless: NaN, bogus: 1 }, 'abc': lv, '3': 'junk' } },
     stats: { ...blank.stats, ballsThrown: 60.4, ballCatches: -1, treasures: 'five', runsEnded: 3 },
     currentRun: { levelId: 1, seed: 7, startedAt: 1, objectives: [], caught: 0, total: 5, lives: 3, elapsed: 61.5, sittings: 3, run: { balls: 4, catches: 2, ballCatches: 2, livesLost: 1, treasures: 'x' } },
+    bossParties: { kyogre: ['kingdra', 7, 'lapras'], wailord: ['lapras'], dondozo: ['x'] },
+    bossCatches: { kyogre: [{ party: ['kingdra', 'bad token!'], at: 1000 }, { party: ['lapras'], at: 4000 }, 'junk', { party: [], at: 2000 }, { party: ['gyarados__shiny'], at: 3000 }, { party: ['wingull'], at: 500 }, { party: ['kyogre'], at: -5 }], wailord: [{ party: ['lapras'], at: 'x' }], dondozo: [] },
+    career: { damageDealt: 5000.6, kos: -3, partners: { kingdra: { dealt: 3000, taken: 1200, kos: 25, dives: 3, bogus: 1 }, 'bad token!': { dealt: 1 }, lapras: 'junk' }, moves: { hydroPump: 120, 'bad move!': 2, surf: NaN } },
+    profile: { avatar: { kind: 'pokemon', token: 'gyarados__shiny', emotion: 'Grumpy' }, frame: 'platinum' },
   });
   const l1 = m.progression.levels['1'], l2 = m.progression.levels['2'], run = m.currentRun?.run;
   const good = JSON.stringify(l1) === JSON.stringify(lv) && l2.bestHaul === 0 && l2.flawless === 0 && !('bogus' in l2) && Object.keys(m.progression.levels).sort().join() === '1,2'
     && JSON.stringify(m.progression.bestTimes) === '{"1":120}'
     && m.stats.ballsThrown === 60 && m.stats.ballCatches === 0 && m.stats.treasures === 0 && m.stats.runsEnded === 3
-    && m.currentRun?.elapsed === 61.5 && m.currentRun.sittings === 3 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0;
+    && m.currentRun?.elapsed === 61.5 && m.currentRun.sittings === 3 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0
+    && JSON.stringify(m.bossParties) === '{"kyogre":["kingdra","lapras"],"wailord":["lapras"]}'
+    && JSON.stringify(m.bossCatches) === '{"kyogre":[{"party":["lapras"],"at":4000},{"party":["gyarados__shiny"],"at":3000},{"party":["kingdra"],"at":1000}],"wailord":[{"party":["lapras"],"at":0}]}'
+    && m.career.damageDealt === 5001 && m.career.kos === 0 && Object.keys(m.career.partners).join() === 'kingdra' && JSON.stringify(m.career.partners.kingdra) === '{"dealt":3000,"taken":1200,"kos":25,"dives":3}' && JSON.stringify(m.career.moves) === '{"hydroPump":120}'
+    && m.profile.frame === 'driftwood' && m.profile.avatar?.kind === 'pokemon' && m.profile.avatar.emotion === 'Normal'
+    && migrateSave({ ...blank, profile: { avatar: { kind: 'trainer', id: 'brock' }, frame: 'kelp' } }).profile.avatar === null;
+  // the species tally counts a shiny form with its species, never twice (the landing card once showed "110 / 103")
+  {
+    const s = migrateSave({ ...blank, collection: { gyarados: { caught: 2 }, gyarados__shiny: { caught: 1 }, lapras__shiny: { caught: 1 }, kingdra: { caught: 0 } } });
+    const { deriveCounts } = await import('@/net/sync');
+    const d = deriveCounts(s);
+    if (d.distinctSpecies === 2 && d.shinyCaught === 2 && d.caught.join() === 'gyarados,gyarados__shiny,lapras__shiny') ok('distinct species: shiny forms fold into their species'); else fail(`deriveCounts: ${JSON.stringify(d)}`);
+  }
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
+}
+
+console.log('World paintings');
+{
+  const { existsSync, readFileSync } = await import('node:fs');
+  const ids = ['kyogre', 'lapras', 'gyarados', 'celebi', 'sceptile', 'leafeon', 'groudon', 'charizard', 'typhlosion'];
+  let bad = 0;
+  for (const id of ids) {
+    const p = `public/sprites/dream/${id}.svg`;
+    if (!existsSync(p)) { bad++; fail(`missing ${p} (npm run art:worlds)`); continue; }
+    if (!/<svg[\s>]/.test(readFileSync(p, 'utf8').slice(0, 400))) { bad++; fail(`${p} is not an SVG`); }
+  }
+  if (!bad) ok('the nine Dream World SVGs behind the world cards are vendored');
+}
+
+console.log('Frames & career');
+{
+  const { FRAMES_DEX_SIZE, TRAINER_IDS, PORTRAIT_EMOTIONS, FRAME_ORDER, unlockedFrames, titleFor, emptyFrameInputs } = await import('@/data/frames');
+  const { DEX_SIZE } = await import('@/data/species');
+  const { TRAINERS } = await import('@/data/trainers');
+  const { PORTRAITS } = await import('@/data/portraitManifest');
+  const { foldCareer } = await import('@/persistence/career');
+  const { emptyCareer } = await import('@/persistence/schema');
+  const emotions = [...new Set(Object.values(PORTRAITS).flatMap((p) => [...p.n, ...p.s]))].sort().join();
+  if (FRAMES_DEX_SIZE === DEX_SIZE) ok(`FRAMES_DEX_SIZE matches DEX_SIZE (${DEX_SIZE})`); else fail(`FRAMES_DEX_SIZE ${FRAMES_DEX_SIZE} ≠ DEX_SIZE ${DEX_SIZE}`);
+  if (TRAINER_IDS.join() === TRAINERS.map((t) => t.id).join()) ok('TRAINER_IDS matches TRAINERS'); else fail(`TRAINER_IDS ${TRAINER_IDS} vs ${TRAINERS.map((t) => t.id)}`);
+  if ([...PORTRAIT_EMOTIONS].sort().join() === emotions) ok('PORTRAIT_EMOTIONS matches the vendored manifest'); else fail(`emotions: ${emotions}`);
+  const none = unlockedFrames(emptyFrameInputs());
+  const all = unlockedFrames({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] });
+  if (none.join() === 'driftwood' && titleFor(emptyFrameInputs()) === 'Reef Diver') ok('a fresh trainer has Driftwood and the Reef Diver title'); else fail(`fresh frames: ${none}`);
+  if (all.length === FRAME_ORDER.length - 1 && !all.includes('leviathan') && titleFor({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] }) === 'Primal Diver') ok('every frame but Leviathan unlocks on the full inputs; the title is the highest tier'); else fail(`full frames: ${all}`);
+  const roster = [{ speciesId: 'kingdra', dealt: 100, taken: 5, kills: 2, assists: 0 }, { speciesId: 'lapras', dealt: 0, taken: 0, kills: 0, assists: 0 }];
+  const c1 = foldCareer(emptyCareer(), roster, { hydroPump: 3 }), c2 = foldCareer(c1, roster, { hydroPump: 3 }), c3 = foldCareer(c2, [], {});
+  const folded = JSON.stringify(c2.partners.kingdra) === '{"dealt":200,"taken":10,"kos":4,"dives":2}' && c2.partners.lapras.dives === 2 && c2.damageDealt === 200 && c2.kos === 4 && c2.moves.hydroPump === 6 && JSON.stringify(c3) === JSON.stringify(c2) && c1.partners.kingdra.dives === 1;
+  if (folded) ok('foldCareer accumulates per token, totals and casts; an empty dive changes nothing'); else fail(`foldCareer: ${JSON.stringify(c2)}`);
 }
 
 if (failures) { console.error(`\n${failures} check(s) FAILED`); process.exit(1); }

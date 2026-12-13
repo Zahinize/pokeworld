@@ -2,8 +2,18 @@
  * Thin client for the account/leaderboard API. Every call soft-fails: a typed result or
  * null, never a throw — the game must keep playing with the network down.
  */
+import type { FrameId, ProfileAvatar, Profile } from '@/data/frames';
+
 export interface ApiUser { username: string; displayName: string; stats?: unknown }
-export interface LeaderboardRow { username: string; displayName: string; value: number; detail?: string }
+/** The framed avatar drawn on a leaderboard row. */
+export type RowAvatar = ProfileAvatar & { frame: FrameId };
+export interface LeaderboardRow {
+  username: string; displayName: string; value: number; detail?: string;
+  /** The Catchers boards: the party (≤ 6 species tokens) fielded when that boss was last caught — drawn as portraits. */
+  party?: string[];
+  /** The trainer's profile avatar + frame, when they have set one. */
+  avatar?: RowAvatar;
+}
 /** The global boards. Values are counts. */
 export type GlobalBoardKey = 'topCatchers' | 'levelCompletion' | 'kyogre' | 'wailord' | 'shinyHunters' | 'speciesCollectors';
 /** One level's boards. `fastestDive` is seconds; the rest are counts. */
@@ -14,6 +24,22 @@ export interface LeaderboardData {
   /** Keyed by level id ('1'..'4'). Absent from older server responses. */
   levels?: Record<string, Partial<Record<LevelBoardKey, LeaderboardRow[]>>>;
 }
+export type BoardKey = GlobalBoardKey | LevelBoardKey;
+/** One board in full (`GET /api/leaderboard?board=`): up to 100 rows, how many trainers are on it, and the viewer's own rank. */
+export interface BoardData { generatedAt: number; board: BoardKey; level?: number; rows: LeaderboardRow[]; total: number; me?: { rank: number; value: number } }
+/** A partner's synced career line and the public stats a profile page reads (mirrors the server's UserStats). */
+export interface CareerPartner { t: string; dealt: number; kos: number; dives: number }
+export interface PublicStats {
+  totalCaught: number; distinctSpecies: number; shinyCaught: number; completedLevels: number[]; bestTimes: Record<string, number>;
+  kyogreCaught: number; wailordCaught: number; levels: Record<string, { flawless: number; bestBalls: number; bestHaul: number }>;
+  bossParties?: { kyogre?: string[]; wailord?: string[] };
+  bossCatches?: { kyogre?: { party: string[]; at: number }[]; wailord?: { party: string[]; at: number }[] };
+  caught?: string[];
+  career?: { damageDealt: number; kos: number; dives: number; partners: CareerPartner[]; moves: { m: string; n: number }[] };
+  profile?: Profile;
+}
+export interface PublicProfile { username: string; displayName: string; createdAt: number; title: string; stats: PublicStats }
+
 export type AuthResult = { ok: true; user: ApiUser } | { ok: false; message: string };
 
 async function req(path: string, init?: RequestInit): Promise<{ status: number; json: any } | null> {
@@ -49,4 +75,14 @@ export const apiPushStats = (snapshot: unknown) => req('/api/stats', { method: '
 export const apiLeaderboard = async (): Promise<LeaderboardData | null> => {
   const r = await req('/api/leaderboard');
   return r?.status === 200 ? (r.json as LeaderboardData) : null;
+};
+export const apiBoard = async (key: BoardKey, level?: number): Promise<BoardData | null> => {
+  const r = await req(`/api/leaderboard?board=${encodeURIComponent(key)}${level === undefined ? '' : `&level=${level}`}`);
+  return r?.status === 200 ? (r.json as BoardData) : null;
+};
+/** Another trainer's public card; `status` 404 = no such trainer, 0 = network. */
+export const apiProfile = async (username: string): Promise<{ ok: true; user: PublicProfile } | { ok: false; status: number }> => {
+  const r = await req(`/api/profile?u=${encodeURIComponent(username)}`);
+  if (!r) return { ok: false, status: 0 };
+  return r.status === 200 && r.json?.user ? { ok: true, user: r.json.user as PublicProfile } : { ok: false, status: r.status };
 };

@@ -1,5 +1,5 @@
 /**
- * Move execution: cooldowns, charge-ups, pooled projectiles with light homing, melee strikes,
+ * Move execution: cooldowns, charge-ups, pooled projectiles (straight, fast, target-led bolts — BOLT), melee strikes,
  * damage + status effect application. Owned by the Ecosystem; renderer reads `projectiles` directly.
  * Design: docs/moves-combat-design.md §3–7.
  */
@@ -25,7 +25,7 @@ export function kitOf(e: Entity): [MC, MC] {
   if (e.kitOverride) return [getMove(e.kitOverride[0]), getMove(e.kitOverride[1])];
   return movesFor(e.species.id);
 }
-import { COMBAT, WHIRLPOOL, DIVE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
+import { COMBAT, BOLT, WHIRLPOOL, DIVE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
 import { computeDamage } from './combat';
@@ -48,6 +48,8 @@ export interface Projectile {
   target: MoveTarget;
   t: number;
   speed: number;
+  /** Seconds the shot lives: the aimed distance plus BOLT.OVERSHOOT at its speed — a miss dies just past the mark. */
+  life: number;
 }
 
 interface PendingCast { at: number; casterId: number; moveId: string; target: MoveTarget; slot: number }
@@ -91,7 +93,7 @@ export interface CombatHost {
   time: number;
   byId: Map<number, Entity>;
   events: EcoEvent[];
-  player: { x: number; y: number; z: number };
+  player: { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number };
   /** Apply absolute damage to an entity (handles KO). */
   damageAbs(target: Entity, amount: number, sourceId: number): void;
   /** Apply damage to the player (HP handled by the session). */
@@ -113,9 +115,9 @@ export interface CombatHost {
 }
 
 const PROJECTILE_SPEED = 18;
-/** Canonical pacing: beams snap across the reef, streams surge, lobbed globs arc slower. */
-const STYLE_SPEED: Record<string, number> = { beam: 34, jet: 24, darts: 26, bubbles: 14, ring: 16, crescent: 21, ink: 13, motes: 14, wind: 16, barrage: 30 };
-const HOMING_RATE = 2.6; // rad/s steering toward the target
+/** Canonical pacing: beams snap across the reef, streams surge, lobbed globs arc slower. Quickened across the board on
+ *  2026-12-11 (USER RULING): every shot is a dispatched bolt that must be dodged in the wind-up, not out-swum in flight. */
+const STYLE_SPEED: Record<string, number> = { beam: 56, jet: 40, darts: 40, bubbles: 22, ring: 26, crescent: 32, ink: 20, motes: 20, wind: 26, barrage: 30 };
 const MELEE_WINDUP = 0.35;
 /** Default wind-up before a move leaves the caster — long enough that the rear-back
  *  anticipation reads as a deliberate, forceful throw (moves may override via chargeTime). */
@@ -188,7 +190,7 @@ export class MoveSystem {
   constructor(host: CombatHost) {
     this.host = host;
     for (let i = 0; i < COMBAT.MAX_PROJECTILES; i++) {
-      this.projectiles.push({ active: false, moveId: '', style: 'jet', color: '#fff', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, casterId: -1, target: { kind: 'player' }, t: 0, speed: PROJECTILE_SPEED });
+      this.projectiles.push({ active: false, moveId: '', style: 'jet', color: '#fff', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, casterId: -1, target: { kind: 'player' }, t: 0, speed: PROJECTILE_SPEED, life: 0 });
     for (let i = 0; i < VISUAL_CAP; i++)
       this.visuals.push({ active: false, kind: 'impact', moveId: '', style: '', color: '#fff', x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, t: 0, dur: 0, consumed: false, casterId: -1 });
     }
@@ -342,29 +344,23 @@ export class MoveSystem {
       if (!pr.active) continue;
       pr.t += dt;
       const tp = this.targetPos(pr.target);
-      if (!tp || pr.t > 2.5) { pr.active = false; continue; }
-      // light homing toward the target
-      const dx = tp.x - pr.x, dy = tp.y - pr.y, dz = tp.z - pr.z;
-      const d = len3(dx, dy, dz) || 1e-4;
-      const k = Math.min(1, HOMING_RATE * dt);
-      const vl = len3(pr.vx, pr.vy, pr.vz) || 1e-4;
-      pr.vx += ((dx / d) * pr.speed - pr.vx) * k;
-      pr.vy += ((dy / d) * pr.speed - pr.vy) * k;
-      pr.vz += ((dz / d) * pr.speed - pr.vz) * k;
-      const nl = len3(pr.vx, pr.vy, pr.vz) || 1e-4;
-      pr.vx *= pr.speed / nl; pr.vy *= pr.speed / nl; pr.vz *= pr.speed / nl;
+      if (!tp || pr.t > pr.life) { pr.active = false; continue; }
+      // a bolt flies dead straight (BOLT): the aim was settled at the mouth, the flight never steers
+      const x0 = pr.x, y0 = pr.y, z0 = pr.z;
       pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.z += pr.vz * dt;
-      void vl;
-      // hit test against the intended target
+      // hit test against the intended target along the whole step (a 56 m/s bolt crosses ~1 m a frame — a point test would skip a body)
       // tiny species (Wishiwashi, Wiglett…) keep a floor so projectiles can actually connect
       const hitR = (pr.target.kind === 'player' ? 0.9 : Math.max(0.9, this.targetSize(pr.target)) * 0.45) + 0.35;
-      if (len3(tp.x - pr.x, tp.y - pr.y, tp.z - pr.z) < hitR) {
+      const sx = pr.x - x0, sy = pr.y - y0, sz = pr.z - z0;
+      const sl2 = sx * sx + sy * sy + sz * sz;
+      const u = sl2 > 1e-8 ? Math.max(0, Math.min(1, ((tp.x - x0) * sx + (tp.y - y0) * sy + (tp.z - z0) * sz) / sl2)) : 0;
+      const cx = x0 + sx * u, cy = y0 + sy * u, cz = z0 + sz * u;
+      if (len3(tp.x - cx, tp.y - cy, tp.z - cz) < hitR) {
         const caster = this.casterOf(pr.casterId);
         pr.active = false;
+        pr.x = cx; pr.y = cy; pr.z = cz;
         const mv = getMove(pr.moveId);
         this.pushVisual('impact', mv, pr.x, pr.y, pr.z, pr.x, pr.y, pr.z, 0.5);
-        // beams linger for a beat after connecting instead of vanishing mid-air
-        if (caster && mv.style === 'beam') this.pushVisual('wave', mv, caster.x, caster.y, caster.z, pr.x, pr.y, pr.z, 0.22);
         // the gust lands: the whirl wraps the target and unwinds around it
         if (mv.style === 'wind') this.pushVisual('wave', mv, pr.x, pr.y, pr.z, tp.x, tp.y, tp.z, 0.5);
         if (caster) this.applyHit(caster, pr.target, mv);
@@ -496,22 +492,42 @@ export class MoveSystem {
     return e;
   }
 
+  /** The target's velocity (m/s) for the bolt's lead; still for anything that does not report one. */
+  private targetVel(t: MoveTarget, out: Vec3): Vec3 {
+    out.x = out.y = out.z = 0;
+    if (t.kind === 'player') { const p = this.host.player; out.x = p.vx ?? 0; out.y = p.vy ?? 0; out.z = p.vz ?? 0; }
+    else if (t.kind === 'entity') { const e = this.host.byId.get(t.id) ?? this.host.externalCaster?.(t.id); if (e) { out.x = e.vx; out.y = e.vy; out.z = e.vz; } }
+    return out;
+  }
+  private velScratch: Vec3 = { x: 0, y: 0, z: 0 };
+
+  /** BOLT: the shot leaves the mouth aimed where the target WILL be (its position led by its velocity over the flight) and
+   *  then flies straight at full speed — no steering, so a jink after the aim is settled makes it miss. */
   private launch(caster: Entity, target: MoveTarget, move: MoveConfig) {
     const pr = this.projectiles.find((p) => !p.active);
     if (!pr) return; // pool exhausted — skip quietly (perf cap)
     const tp = this.targetPos(target);
     if (!tp) return;
-    const dx = tp.x - caster.x, dy = tp.y - caster.y, dz = tp.z - caster.z;
+    const speed = move.projSpeed ?? STYLE_SPEED[move.style] ?? PROJECTILE_SPEED;
+    // lead the aim: two passes of "where will it be when the bolt gets there"
+    const v = this.targetVel(target, this.velScratch);
+    let ax = tp.x, ay = tp.y, az = tp.z;
+    for (let i = 0; i < 2; i++) {
+      const tt = len3(ax - caster.x, ay - caster.y, az - caster.z) / speed;
+      ax = tp.x + v.x * tt; ay = tp.y + v.y * tt; az = tp.z + v.z * tt;
+    }
+    const dx = ax - caster.x, dy = ay - caster.y, dz = az - caster.z;
     const d = len3(dx, dy, dz) || 1e-4;
     pr.active = true; pr.moveId = move.id; pr.style = move.style; pr.color = move.color;
     // leave the body along the firing line — but never spawn PAST a close target (a legendary's 23 m
-    // body would put the shot behind the bird, flying dead away from it with nothing for homing to turn)
+    // body would put the shot behind the bird, flying dead away from it)
     const off = Math.min(caster.species.size * 0.5, d * 0.5);
     pr.x = caster.x + (dx / d) * off;
     pr.y = caster.y + (dy / d) * off;
     pr.z = caster.z + (dz / d) * off;
-    pr.speed = move.projSpeed ?? STYLE_SPEED[move.style] ?? PROJECTILE_SPEED;
-    pr.vx = (dx / d) * pr.speed; pr.vy = (dy / d) * pr.speed; pr.vz = (dz / d) * pr.speed;
+    pr.speed = speed;
+    pr.vx = (dx / d) * speed; pr.vy = (dy / d) * speed; pr.vz = (dz / d) * speed;
+    pr.life = Math.min(2.5, (d - off + BOLT.OVERSHOOT) / speed);
     pr.casterId = caster.id; pr.target = target; pr.t = 0;
   }
 

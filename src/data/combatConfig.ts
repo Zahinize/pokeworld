@@ -2,6 +2,21 @@
  * Combat tunables — every balance dial for moves, retaliation, player HP and bosses lives here.
  * (Replaces the old percentage DAMAGE_TABLE from damageRules.ts.)
  */
+/**
+ * Ranged moves fly as BOLTS (USER RULING 2026-12-11): a beam, jet or glob leaves the mouth as a finite shot that flies
+ * straight and fast — it never steers after the mouth, so a trainer who changes direction during the wind-up or the flight
+ * dodges it. The aim leads the target by its velocity at launch (a steady swimmer is hit; a jink is not). A shot that
+ * misses flies OVERSHOOT m past where it was aimed and dies. LEN is the drawn length of the bolt by engine style (m);
+ * the speeds live beside the styles in moveSystem's STYLE_SPEED (and a move's own projSpeed).
+ */
+export const BOLT = {
+  OVERSHOOT: 5,
+  /** Shaft length by style, metres. Doubled 2026-12-13 (USER FEEDBACK: "thick and short" → long, lean beams). */
+  LEN: { beam: 10, jet: 7, bubbles: 6, darts: 5, default: 6 } as Record<string, number>,
+  /** Shaft and head width as a share of the style's base width (0.7 = 30 % leaner, same ruling). */
+  WIDTH: 0.7,
+};
+
 export const COMBAT = {
   /** Damage formula: power/100 × (AtkEff/DefEff) × BASE_DAMAGE, ±VARIANCE, clamped to [MIN,MAX]×maxHp. */
   BASE_DAMAGE: 55,
@@ -64,7 +79,8 @@ export const COMBAT = {
   /** Player. */
   PLAYER_MAX_HP: 100,
   PLAYER_DEF_NORM: 100,
-  PLAYER_REGEN_PER_SEC: 2,
+  /** USER RULING 2026-12-11: regen halved (was 2) — staying alive should take effort, for the trainer and the Pokémon alike. */
+  PLAYER_REGEN_PER_SEC: 1,
   PLAYER_REGEN_GRACE: 6,
   /** Downed → recovery countdown → random safe respawn. */
   PLAYER_RECOVERY_SECONDS: 5,
@@ -292,7 +308,7 @@ export const BOSS_FIGHT_SPEED_MULT = 1.5;
 /** Swagger, part two: bosses ATTACK this much faster too — move cooldowns tick at this rate and every charge
  *  gap (the opening one, the ordered, dumb and soul-bought ones alike) is divided by it. The charge telegraph
  *  and the recovery stagger are untouched: the warning stays fair and the punish window stays open. */
-export const BOSS_ATTACK_RATE_MULT = 2.25;   // 1.5 swagger × 1.5 rage (2026-11-18: bosses attack half again as fast once more)
+export const BOSS_ATTACK_RATE_MULT = 3;      // 1.5 swagger × 1.5 rage = 2.25 (2026-11-18); 3 (USER RULING 2026-12-11): more agile bosses, harder fights — casts every 1.7–2.3 s, Kyogre charging every ~5 s
 /** Rage: every wild boss hits this much harder on top of BOSS_TUNING — its moves and its charge alike. Companion
  *  boss trophies (a caught Dondozo fighting for you) are untouched. */
 export const BOSS_ATK_MULT = 1.5;
