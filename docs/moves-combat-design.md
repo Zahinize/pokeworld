@@ -1264,7 +1264,11 @@ PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), 
 - **Boss teams** (`save.bossCatches`, USER FEEDBACK 2026-12-13 evening): every Kyogre / Wailord catch records the party and the
   time; the save, the sync and the server keep the latest `BOSS_CATCHES_KEPT` (3) per boss, newest first (the server unions
   by time + party across devices). The card lists them with spaced portraits and a "13 Dec 2026, 7:34 PM" date; a pre-timestamp
-  save still shows its last party as "earlier". `save.bossParties` (the latest party) stays for the Catchers boards.
+  save keeps its last party as an undated catch (`at: 0`, shown as "earlier" — `migrate.ts` `withLegacyCatch`, so the
+  next catch starts a history instead of overwriting it); catches beyond the recorded teams are noted as "N earlier
+  catches · team not recorded" (USER FEEDBACK 2026-12-13 night: earlier catches never stored a team, only counts).
+  `save.bossParties` (the latest party) stays for the Catchers boards. The partner career table lists the top 10
+  partners (`PARTNERS_SHOWN`; the sync carries 12).
 - **Partner career** (`save.career`, `src/persistence/career.ts`): at dive end (clear or wipe, `recordsStats` only) the battle
   report folds into lifetime dealt / taken / KOs / dives per fielded token, totals, and casts per move id (counted in
   `handleEcoEvents` `case 'cast'` for partners and the surface strike). Synced as totals + top 12 partners + top 6 moves;

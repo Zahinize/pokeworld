@@ -288,8 +288,8 @@ console.log('Save migration');
     progression: { unlockedLevel: 3, completedLevels: [1, 2], bestTimes: { '1': 120, '2': -5, 'x': 30 }, levels: { '1': lv, '2': { ...lv, bestHaul: -9, flawless: NaN, bogus: 1 }, 'abc': lv, '3': 'junk' } },
     stats: { ...blank.stats, ballsThrown: 60.4, ballCatches: -1, treasures: 'five', runsEnded: 3 },
     currentRun: { levelId: 1, seed: 7, startedAt: 1, objectives: [], caught: 0, total: 5, lives: 3, elapsed: 61.5, sittings: 3, run: { balls: 4, catches: 2, ballCatches: 2, livesLost: 1, treasures: 'x' } },
-    bossParties: { kyogre: ['kingdra', 7, 'lapras'], dondozo: ['x'] },
-    bossCatches: { kyogre: [{ party: ['kingdra', 'bad token!'], at: 1000 }, { party: ['lapras'], at: 4000 }, 'junk', { party: [], at: 2000 }, { party: ['gyarados__shiny'], at: 3000 }, { party: ['wingull'], at: 500 }], wailord: [{ party: ['lapras'], at: 'x' }], dondozo: [] },
+    bossParties: { kyogre: ['kingdra', 7, 'lapras'], wailord: ['lapras'], dondozo: ['x'] },
+    bossCatches: { kyogre: [{ party: ['kingdra', 'bad token!'], at: 1000 }, { party: ['lapras'], at: 4000 }, 'junk', { party: [], at: 2000 }, { party: ['gyarados__shiny'], at: 3000 }, { party: ['wingull'], at: 500 }, { party: ['kyogre'], at: -5 }], wailord: [{ party: ['lapras'], at: 'x' }], dondozo: [] },
     career: { damageDealt: 5000.6, kos: -3, partners: { kingdra: { dealt: 3000, taken: 1200, kos: 25, dives: 3, bogus: 1 }, 'bad token!': { dealt: 1 }, lapras: 'junk' }, moves: { hydroPump: 120, 'bad move!': 2, surf: NaN } },
     profile: { avatar: { kind: 'pokemon', token: 'gyarados__shiny', emotion: 'Grumpy' }, frame: 'platinum' },
   });
@@ -298,8 +298,8 @@ console.log('Save migration');
     && JSON.stringify(m.progression.bestTimes) === '{"1":120}'
     && m.stats.ballsThrown === 60 && m.stats.ballCatches === 0 && m.stats.treasures === 0 && m.stats.runsEnded === 3
     && m.currentRun?.elapsed === 61.5 && m.currentRun.sittings === 3 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0
-    && JSON.stringify(m.bossParties) === '{"kyogre":["kingdra","lapras"]}'
-    && JSON.stringify(m.bossCatches) === '{"kyogre":[{"party":["lapras"],"at":4000},{"party":["gyarados__shiny"],"at":3000},{"party":["kingdra"],"at":1000}]}'
+    && JSON.stringify(m.bossParties) === '{"kyogre":["kingdra","lapras"],"wailord":["lapras"]}'
+    && JSON.stringify(m.bossCatches) === '{"kyogre":[{"party":["lapras"],"at":4000},{"party":["gyarados__shiny"],"at":3000},{"party":["kingdra"],"at":1000}],"wailord":[{"party":["lapras"],"at":0}]}'
     && m.career.damageDealt === 5001 && m.career.kos === 0 && Object.keys(m.career.partners).join() === 'kingdra' && JSON.stringify(m.career.partners.kingdra) === '{"dealt":3000,"taken":1200,"kos":25,"dives":3}' && JSON.stringify(m.career.moves) === '{"hydroPump":120}'
     && m.profile.frame === 'driftwood' && m.profile.avatar?.kind === 'pokemon' && m.profile.avatar.emotion === 'Normal'
     && migrateSave({ ...blank, profile: { avatar: { kind: 'trainer', id: 'brock' }, frame: 'kelp' } }).profile.avatar === null;

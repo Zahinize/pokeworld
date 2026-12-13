@@ -37,7 +37,7 @@ export function migrateSave(raw: unknown): SaveData {
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
     bossParties: sanitizeBossParties(r.bossParties),
-    bossCatches: sanitizeBossCatches(r.bossCatches),
+    bossCatches: withLegacyCatch(sanitizeBossCatches(r.bossCatches), sanitizeBossParties(r.bossParties)),
     career: sanitizeCareer(r.career),
     profile: parseProfile(r.profile),
     loot: sanitizeLoot(r.loot),
@@ -117,20 +117,28 @@ function sanitizeBossParties(b: any): SaveData['bossParties'] {
   }
   return out;
 }
-/** kyogre / wailord → up to BOSS_CATCHES_KEPT { party (≤6 tokens), at } entries, newest first; junk entries dropped. */
+/** kyogre / wailord → up to BOSS_CATCHES_KEPT { party (≤6 tokens), at ≥ 0 } entries, newest first; junk entries dropped. */
 function sanitizeBossCatches(b: any): SaveData['bossCatches'] {
   const out: SaveData['bossCatches'] = {};
   if (!isObj(b)) return out;
   for (const k of ['kyogre', 'wailord'] as const) {
     if (!Array.isArray(b[k])) continue;
     const list = b[k].flatMap((e: any) => {
-      if (!isObj(e) || !Array.isArray(e.party) || typeof e.at !== 'number' || !isFinite(e.at) || e.at <= 0) return [];
+      if (!isObj(e) || !Array.isArray(e.party) || typeof e.at !== 'number' || !isFinite(e.at) || e.at < 0) return [];
       const party = e.party.filter((x: unknown) => typeof x === 'string' && TOKEN_RE.test(x as string)).slice(0, 6);
       return party.length ? [{ party, at: Math.round(e.at) }] : [];
     }).sort((a: { at: number }, b2: { at: number }) => b2.at - a.at).slice(0, BOSS_CATCHES_KEPT);
     if (list.length) out[k] = list;
   }
   return out;
+}
+/** A save from before catches were timestamped only knows its last party per boss: keep it as an undated catch (at 0) so the history starts from it instead of losing it on the next catch. */
+function withLegacyCatch(catches: SaveData['bossCatches'], parties: SaveData['bossParties']): SaveData['bossCatches'] {
+  for (const k of ['kyogre', 'wailord'] as const) {
+    const p = parties[k];
+    if (!catches[k]?.length && p?.length) catches[k] = [{ party: p, at: 0 }];
+  }
+  return catches;
 }
 /** Lifetime tallies: known tokens / move ids only, ints clamped, bounded in size. */
 function sanitizeCareer(c: unknown): Career {

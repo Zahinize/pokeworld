@@ -116,7 +116,7 @@ function mergeBossParties(oldP: BossParties, inc: BossParties): BossParties {
 
 const BOSS_CATCHES_KEPT = 3;
 type BossCatches = NonNullable<UserStats['bossCatches']>;
-/** kyogre / wailord → ≤ 3 { party (≤ 6 tokens), at (a past ms epoch) }, newest first; junk entries dropped. */
+/** kyogre / wailord → ≤ 3 { party (≤ 6 tokens), at (a past ms epoch; 0 = a catch from before timestamps) }, newest first; junk entries dropped. */
 function sanitizeBossCatches(v: unknown): BossCatches {
   const out: BossCatches = {};
   if (!v || typeof v !== 'object') return out;
@@ -127,7 +127,7 @@ function sanitizeBossCatches(v: unknown): BossCatches {
     const kept = list.flatMap((e) => {
       if (!e || typeof e !== 'object') return [];
       const { party, at } = e as { party?: unknown; at?: unknown };
-      if (!Array.isArray(party) || typeof at !== 'number' || !Number.isFinite(at) || at <= 0 || at > latest) return [];
+      if (!Array.isArray(party) || typeof at !== 'number' || !Number.isFinite(at) || at < 0 || at > latest) return [];
       const tokens = party.filter((t): t is string => typeof t === 'string' && TOKEN.test(t)).slice(0, 6);
       return tokens.length ? [{ party: tokens, at: Math.round(at) }] : [];
     }).sort((a, b) => b.at - a.at).slice(0, BOSS_CATCHES_KEPT);

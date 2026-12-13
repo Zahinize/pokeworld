@@ -20,6 +20,7 @@ export interface RunObjectiveProgress { id: string; caught: number; guardianCaug
 export type BossPartyKey = 'kyogre' | 'wailord';
 export const BOSS_PARTY_KEYS: readonly BossPartyKey[] = ['kyogre', 'wailord'];
 /** One boss catch: the party fielded (≤6 tokens) and when (ms epoch). The profile shows the latest few per boss. */
+/** One boss catch: the party and its time (ms epoch). `at` 0 marks a catch from before catches were timestamped (shown as "earlier"). */
 export interface BossCatch { party: string[]; at: number }
 /** How many catches the trainer card keeps per boss (USER FEEDBACK 2026-12-13). */
 export const BOSS_CATCHES_KEPT = 3;

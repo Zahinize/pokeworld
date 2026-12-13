@@ -30,6 +30,8 @@ interface Card {
   levels: { id: number; name: string; bestTime?: number; bestBalls: number; bestHaul: number; flawless: number }[];
   /** The latest catches per boss, newest first; `at` is null for a party recorded before catches were timestamped. */
   bossTeams: Record<'kyogre' | 'wailord', { party: string[]; at: number | null }[]>;
+  /** Lifetime catches per boss — catches beyond the recorded teams are noted as "team not recorded". */
+  bossCaught: Record<'kyogre' | 'wailord', number>;
   career: { damageDealt: number; kos: number; dives: number; partners: Partner[]; moves: { m: string; n: number }[] };
 }
 
@@ -42,7 +44,7 @@ const whenCaught = (t: number) => new Date(t).toLocaleString(undefined, { day: '
 function bossTeams(catches: { kyogre?: { party: string[]; at: number }[]; wailord?: { party: string[]; at: number }[] } | undefined, parties: { kyogre?: string[]; wailord?: string[] } | undefined): Card['bossTeams'] {
   const one = (b: 'kyogre' | 'wailord') => {
     const list = catches?.[b] ?? [];
-    if (list.length) return list.map((c) => ({ party: c.party, at: c.at }));
+    if (list.length) return list.map((c) => ({ party: c.party, at: c.at > 0 ? c.at : null }));
     const p = parties?.[b];
     return p?.length ? [{ party: p, at: null }] : [];
   };
@@ -73,6 +75,7 @@ function ownCard(save: ReturnType<typeof useStore.getState>['save'], user: { use
     avatar: ownAvatar(save), frame: save.profile.frame, inputs, tiles,
     levels: LEVELS.map((l) => ({ id: l.id, name: l.subtitle, bestTime: pr.bestTimes[String(l.id)], ...(pr.levels[String(l.id)] ?? { bestBalls: 0, bestHaul: 0, flawless: 0 }) })),
     bossTeams: bossTeams(save.bossCatches, save.bossParties),
+    bossCaught: { kyogre: inputs.kyogreCaught, wailord: inputs.wailordCaught },
     career: {
       damageDealt: save.career.damageDealt, kos: save.career.kos, dives: st.runsEnded,
       partners: Object.entries(save.career.partners).map(([t, p]) => ({ t, ...p })).sort((a, b) => b.dealt - a.dealt),
@@ -101,6 +104,7 @@ function publicCard(u: PublicProfile): Card {
     avatar: s.profile?.avatar ?? null, frame: s.profile?.frame ?? 'driftwood', inputs, tiles,
     levels: LEVELS.map((l) => { const r = s.levels?.[String(l.id)]; return { id: l.id, name: l.subtitle, bestTime: s.bestTimes?.[String(l.id)], bestBalls: r?.bestBalls ?? 0, bestHaul: r?.bestHaul ?? 0, flawless: r?.flawless ?? 0 }; }),
     bossTeams: bossTeams(s.bossCatches, s.bossParties),
+    bossCaught: { kyogre: inputs.kyogreCaught, wailord: inputs.wailordCaught },
     career: { damageDealt: c?.damageDealt ?? 0, kos: c?.kos ?? 0, dives: c?.dives ?? 0, partners: c?.partners ?? [], moves: c?.moves ?? [] },
   };
 }
@@ -235,6 +239,9 @@ export function ProfileScreen() {
                               <span className="bteam-when muted small">{c.at === null ? 'earlier' : <time dateTime={new Date(c.at).toISOString()}>{whenCaught(c.at)}</time>}{i === 0 && c.at !== null ? <span className="badge" style={{ marginLeft: 8 }}>Latest</span> : null}</span>
                             </li>
                           ))}
+                          {card.bossCaught[b] > card.bossTeams[b].length && card.bossTeams[b].length < BOSS_CATCHES_KEPT ? (
+                            <li className="bteam-note muted small">{card.bossCaught[b] - card.bossTeams[b].length} earlier {card.bossCaught[b] - card.bossTeams[b].length === 1 ? 'catch' : 'catches'} · team not recorded</li>
+                          ) : null}
                         </ol>
                       </div>
                     ) : null)}
@@ -256,8 +263,11 @@ export function ProfileScreen() {
   );
 }
 
+/** How many partners the career table lists (USER FEEDBACK 2026-12-13: top 10, not 6). The sync carries 12. */
+const PARTNERS_SHOWN = 10;
+
 function PartnerCareer({ career }: { career: Card['career'] }) {
-  const top = career.partners.slice(0, 6);
+  const top = career.partners.slice(0, PARTNERS_SHOWN);
   const mvp = top[0];
   const mostFielded = [...career.partners].sort((a, b) => b.dives - a.dives)[0];
   const fav = career.moves[0];
