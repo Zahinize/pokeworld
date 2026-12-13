@@ -274,9 +274,9 @@ console.log('Save migration');
 {
   const { migrateSave, createNewSave } = await import('@/persistence');
   // garbage in → a fresh save; the leaderboard fields all start at zero / empty
-  const fresh = migrateSave({ version: 1, progression: 'nope', stats: null, currentRun: 'x' });
+  const fresh = migrateSave({ version: 1, progression: 'nope', stats: null, currentRun: 'x', bossParties: 'junk' });
   const blank = createNewSave();
-  const zeroed = JSON.stringify(fresh.progression.levels) === '{}' && fresh.stats.ballCatches === 0 && fresh.stats.flawlessClears === 0 && fresh.stats.treasures === 0 && fresh.stats.runsEnded === 0 && fresh.currentRun === null
+  const zeroed = JSON.stringify(fresh.progression.levels) === '{}' && fresh.stats.ballCatches === 0 && fresh.stats.flawlessClears === 0 && fresh.stats.treasures === 0 && fresh.stats.runsEnded === 0 && fresh.currentRun === null && JSON.stringify(fresh.bossParties) === '{}'
     && Object.keys(fresh.stats).sort().join() === Object.keys(blank.stats).sort().join();
   if (zeroed) ok('garbage save → defaults; stats keys match createNewSave'); else fail(`migrateSave defaults: ${JSON.stringify({ levels: fresh.progression.levels, stats: fresh.stats })}`);
   // a valid save round-trips; corrupt entries are clamped or dropped, never thrown on
@@ -286,12 +286,14 @@ console.log('Save migration');
     progression: { unlockedLevel: 3, completedLevels: [1, 2], bestTimes: { '1': 120, '2': -5, 'x': 30 }, levels: { '1': lv, '2': { ...lv, bestHaul: -9, flawless: NaN, bogus: 1 }, 'abc': lv, '3': 'junk' } },
     stats: { ...blank.stats, ballsThrown: 60.4, ballCatches: -1, treasures: 'five', runsEnded: 3 },
     currentRun: { levelId: 1, seed: 7, startedAt: 1, objectives: [], caught: 0, total: 5, lives: 3, elapsed: 61.5, sittings: 3, run: { balls: 4, catches: 2, ballCatches: 2, livesLost: 1, treasures: 'x' } },
+    bossParties: { kyogre: ['kingdra', 7, 'lapras'], dondozo: ['x'] },
   });
   const l1 = m.progression.levels['1'], l2 = m.progression.levels['2'], run = m.currentRun?.run;
   const good = JSON.stringify(l1) === JSON.stringify(lv) && l2.bestHaul === 0 && l2.flawless === 0 && !('bogus' in l2) && Object.keys(m.progression.levels).sort().join() === '1,2'
     && JSON.stringify(m.progression.bestTimes) === '{"1":120}'
     && m.stats.ballsThrown === 60 && m.stats.ballCatches === 0 && m.stats.treasures === 0 && m.stats.runsEnded === 3
-    && m.currentRun?.elapsed === 61.5 && m.currentRun.sittings === 3 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0;
+    && m.currentRun?.elapsed === 61.5 && m.currentRun.sittings === 3 && run?.balls === 4 && run.livesLost === 1 && run.treasures === 0
+    && JSON.stringify(m.bossParties) === '{"kyogre":["kingdra","lapras"]}';
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
 }
 

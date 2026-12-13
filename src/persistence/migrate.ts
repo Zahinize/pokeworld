@@ -35,6 +35,7 @@ export function migrateSave(raw: unknown): SaveData {
     collection: isObj(r.collection) ? sanitizeCollection(r.collection) : {},
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
+    bossParties: sanitizeBossParties(r.bossParties),
     loot: sanitizeLoot(r.loot),
     settings: { ...DEFAULT_SETTINGS, ...(isObj(r.settings) ? r.settings : {}) },
     stats: {
@@ -102,6 +103,15 @@ function sanitizeRestock(x: any): number | null {
   if (typeof x.secondsLeft === 'number' && isFinite(x.secondsLeft)) return Math.max(0, Math.min(600, x.secondsLeft));
   if (typeof x.endsAt === 'number' && isFinite(x.endsAt)) return Math.max(0, Math.min(600, (x.endsAt - Date.now()) / 1000));
   return null;
+}
+/** kyogre / wailord → up to six string tokens; anything else is dropped. */
+function sanitizeBossParties(b: any): SaveData['bossParties'] {
+  const out: SaveData['bossParties'] = {};
+  if (!isObj(b)) return out;
+  for (const k of ['kyogre', 'wailord'] as const) {
+    if (Array.isArray(b[k])) { const list = b[k].filter((x: unknown) => typeof x === 'string').slice(0, 6); if (list.length) out[k] = list; }
+  }
+  return out;
 }
 function sanitizeRun(r: any): SaveData['currentRun'] {
   if (!isObj(r) || !Number.isInteger(r.levelId) || !Number.isFinite(r.seed)) return null;

@@ -20,7 +20,11 @@ export const SITE = {
   legal: 'Unofficial, free, non-profit fan game. Not affiliated with Nintendo, The Pokémon Company, Creatures Inc. or GAME FREAK inc.',
   /** Community links for the footer; left out until there is somewhere to send people. */
   social: {} as { discord?: string; x?: string },
-  credit: { label: 'Pokémon sprites and data via PokeAPI', href: 'https://pokeapi.co/' },
+  /** Attribution lines in the footer. `credits` links the per-artist list a CC BY-NC source asks for. */
+  credits: [
+    { label: 'Pokémon sprites and data via PokeAPI', href: 'https://pokeapi.co/' },
+    { label: 'Pokémon portraits by the PMD Sprite Collab artists (CC BY-NC 4.0)', href: 'https://sprites.pmdcollab.org/', credits: '/portraits/CREDITS.md' },
+  ] as { label: string; href: string; credits?: string }[],
   /** The builders' line at the end of the footer (USER COPY 2026-12-09): the names stand out in the display face;
    *  a name with an `href` links out. */
   builders: { lead: '3D OpenWorld fangame built by', names: [{ name: 'Zahin', href: 'https://x.com/zahinize' }, { name: 'Neha' }] as { name: string; href?: string }[] },

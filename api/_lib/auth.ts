@@ -40,6 +40,9 @@ export interface UserStats {
   /** Per-level records keyed by level id. Older documents lack this: read with `?? {}` / `?? 0`. (Documents may still
    *  carry ballsThrown/ballCatches/flawlessClears/treasures/bossesDefeated from the boards retired 2026-12-07; ignored.) */
   levels: Record<string, LevelStats>;
+  /** The party fielded at the last Kyogre / Wailord catch (≤ 6 species tokens such as `kingdra`, `gyarados__shiny`) —
+   *  portraits on the Catchers boards. Older documents lack it: read with `?? {}`. */
+  bossParties?: { kyogre?: string[]; wailord?: string[] };
 }
 export interface UserDoc {
   v: 1;
@@ -55,7 +58,7 @@ export interface UserDoc {
 export const emptyStats = (): UserStats => ({
   totalCaught: 0, distinctSpecies: 0, shinyCaught: 0,
   completedLevels: [], bestTimes: {}, kyogreCaught: 0, wailordCaught: 0,
-  levels: {},
+  levels: {}, bossParties: {},
 });
 
 const hmacHex = (msg: string) => createHmac('sha256', SECRET).update(msg).digest('hex');

@@ -5,13 +5,13 @@
  * missing a board renders it empty.
  */
 import { useEffect, useRef, useState } from 'react';
-import { OceanBackdrop, Panel, fmtTime, MEDAL_COLORS } from '../components/common';
+import { OceanBackdrop, Panel, fmtTime, MEDAL_COLORS, Portrait, type PortraitEmotion } from '../components/common';
 import { apiLeaderboard, type GlobalBoardKey, type LeaderboardData, type LeaderboardRow, type LevelBoardKey } from '@/net/api';
 import { useAuth } from '@/state/auth';
 import { useStore } from '@/state/store';
 import { Audio } from '@/audio/AudioManager';
 import { LEVELS } from '@/data/levels';
-import { DEX_SIZE } from '@/data/species';
+import { DEX_SIZE, tokenLabel } from '@/data/species';
 import type { LucideIcon } from 'lucide-react';
 import {
   Ic, Target, Map, Waves, Anchor, Medal, ArrowLeft, LogIn,
@@ -81,6 +81,11 @@ function fmtLong(sec: number) {
 }
 const fmtValue = (v: number, fmt?: 'time' | 'pct') => (fmt === 'time' ? fmtLong(v) : fmt === 'pct' ? `${v}%` : `${v}`);
 
+/** The Catchers boards draw the party that caught the boss as PMD Sprite Collab portraits, in a mood by rank:
+ *  gold Joyous, silver Happy, bronze Determined, the rest Normal (USER FEEDBACK 2026-12-13). */
+const MOOD_BY_RANK: PortraitEmotion[] = ['Joyous', 'Happy', 'Determined'];
+const PARTY_BOARDS = new Set<string>(['kyogre', 'wailord']);
+
 function Board<K extends string>({ def, rows, me }: { def: BoardDef<K>; rows: LeaderboardRow[]; me: string | null }) {
   const { icon, title, unit, fmt, blurb } = def;
   return (
@@ -94,17 +99,23 @@ function Board<K extends string>({ def, rows, me }: { def: BoardDef<K>; rows: Le
       {rows.map((r, i) => {
         const mine = me !== null && r.username === me;
         const detail = def.key === 'speciesCollectors' ? `/ ${SPECIES_TOTAL} species` : r.detail;
+        const party = PARTY_BOARDS.has(def.key) && r.party?.length ? r.party.slice(0, 6) : null;
         return (
-          <div key={r.username} className="row between" style={{
+          <div key={r.username} className="row between lb-row" style={{
             padding: '7px 10px', borderRadius: 10, marginBottom: 2,
             background: mine ? 'rgba(53,208,255,.14)' : i % 2 ? 'rgba(255,255,255,.03)' : 'transparent',
             border: mine ? '1px solid rgba(53,208,255,.4)' : '1px solid transparent',
           }}>
-            <div className="row" style={{ gap: 8, minWidth: 0 }}>
+            <div className="row lb-left" style={{ gap: 8, minWidth: 0 }}>
               <span style={{ width: 26, textAlign: 'center' }}>{i < 3 ? <Ic icon={Medal} size={16} color={MEDAL_COLORS[i]} /> : `${i + 1}`}</span>
               <span style={{ fontWeight: mine ? 800 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {r.displayName}{mine ? ' (you)' : ''}
               </span>
+              {party && (
+                <span className="lb-party" role="img" aria-label={`Team: ${party.map(tokenLabel).join(', ')}`}>
+                  {party.map((t, k) => <Portrait key={k} token={t} emotion={MOOD_BY_RANK[i] ?? 'Normal'} size={26} />)}
+                </span>
+              )}
             </div>
             <div className="row" style={{ gap: 8, flexShrink: 0 }}>
               {detail && <span className="dim small">{detail}</span>}

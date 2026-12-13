@@ -15,6 +15,10 @@ export interface CollectionEntry {
 
 export interface RunObjectiveProgress { id: string; caught: number; guardianCaught: boolean }
 
+/** The leaderboard bosses whose catching party is remembered (portraits on their Catchers boards). */
+export type BossPartyKey = 'kyogre' | 'wailord';
+export const BOSS_PARTY_KEYS: readonly BossPartyKey[] = ['kyogre', 'wailord'];
+
 export interface CurrentRun {
   levelId: number;
   seed: number;
@@ -111,6 +115,9 @@ export interface SaveData {
   currentRun: CurrentRun | null;
   /** Last-used companion party (species ids, ≤6). */
   party: string[];
+  /** The party fielded the last time each leaderboard boss was caught (≤6 tokens) — synced, shown as portraits on
+   *  that boss's Catchers board (2026-12-13). */
+  bossParties: Partial<Record<BossPartyKey, string[]>>;
   /** Treasure-chest loot (L1/L2): the launcher's magazine, laser rounds, timer charges, blue hearts. Survives
    *  heart losses, resumes and later dives. */
   loot: { ballGun: Record<BallId, number> | null; laserGun: number | null; timer: number | null; blueHeart: number | null };
@@ -147,6 +154,7 @@ export function createNewSave(): SaveData {
     collection: {},
     currentRun: null,
     party: [],
+    bossParties: {},
     loot: { ballGun: null, laserGun: null, timer: null, blueHeart: null },
     settings: { ...DEFAULT_SETTINGS },
     stats: { totalCaught: 0, levelsCompleted: 0, ballsThrown: 0, ballCatches: 0, flawlessClears: 0, treasures: 0, runsEnded: 0 },

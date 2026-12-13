@@ -30,6 +30,8 @@ export function buildSnapshot(save: SaveData) {
     wailordCaught,
     // the per-level boards (flawless, bestBalls, bestHaul; Fastest Dive reads bestTimes)
     levels: save.progression.levels,
+    // the party fielded at the last Kyogre / Wailord catch (portraits on the Catchers boards)
+    bossParties: save.bossParties ?? {},
   };
 }
 

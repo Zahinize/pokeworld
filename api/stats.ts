@@ -27,6 +27,28 @@ function sanitizeLevels(raw: unknown): Record<string, LevelStats> {
   return out;
 }
 
+/** A species token: `kingdra`, `gyarados__shiny`. */
+const TOKEN = /^[a-z0-9-]{1,32}(__shiny)?$/;
+const BOSS_PARTY_KEYS = ['kyogre', 'wailord'] as const;
+type BossParties = NonNullable<UserStats['bossParties']>;
+function sanitizeBossParties(v: unknown): BossParties {
+  const out: BossParties = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const k of BOSS_PARTY_KEYS) {
+    const list = (v as Record<string, unknown>)[k];
+    if (!Array.isArray(list)) continue;
+    const tokens = list.filter((t): t is string => typeof t === 'string' && TOKEN.test(t)).slice(0, 6);
+    if (tokens.length) out[k] = tokens;
+  }
+  return out;
+}
+/** Latest non-empty party wins; an empty or missing one never erases a stored party (a cleared localStorage re-posts {}). */
+function mergeBossParties(oldP: BossParties, inc: BossParties): BossParties {
+  const out: BossParties = { ...oldP };
+  for (const k of BOSS_PARTY_KEYS) if (inc[k]?.length) out[k] = inc[k];
+  return out;
+}
+
 function sanitize(body: Record<string, unknown>): UserStats {
   const levels = Array.isArray(body.completedLevels)
     ? [...new Set(body.completedLevels.filter((x): x is number => Number.isInteger(x) && x >= 1 && x <= 100))].slice(0, 100)
@@ -42,6 +64,7 @@ function sanitize(body: Record<string, unknown>): UserStats {
     shinyCaught: num(body.shinyCaught), completedLevels: levels, bestTimes: bt,
     kyogreCaught: num(body.kyogreCaught, 10_000), wailordCaught: num(body.wailordCaught, 10_000),
     levels: sanitizeLevels(body.levels),
+    bossParties: sanitizeBossParties(body.bossParties),
   };
 }
 
@@ -72,6 +95,7 @@ function merge(oldS: UserStats, inc: UserStats): UserStats {
     wailordCaught: Math.max(oldS.wailordCaught, inc.wailordCaught),
     // documents written before this field existed read as {} (retired scalars on old documents are dropped here)
     levels: mergeLevels(oldS.levels ?? {}, inc.levels),
+    bossParties: mergeBossParties(oldS.bossParties ?? {}, inc.bossParties ?? {}),
   };
 }
 

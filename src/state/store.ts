@@ -118,6 +118,8 @@ interface AppState {
   recordSeen(speciesId: string): void;
   setCurrentRun(run: CurrentRun | null): void;
   setSavedParty(party: string[]): void;
+  /** Remember the party that just caught a leaderboard boss (its Catchers board shows it as portraits). */
+  setBossParty(boss: 'kyogre' | 'wailord', party: string[]): void;
   completeLevel(levelId: number, timeSec: number): void;
   /** A dive ends, cleared or wiped: fold its tallies into the level records and the global counters. */
   recordRunResult(r: RunResult): void;
@@ -217,6 +219,10 @@ export const useStore = create<AppState>((set, get) => ({
   },
   setSavedParty(party) {
     const save = { ...get().save, party: party.slice(0, 6) };
+    saveGame(save); set({ save });
+  },
+  setBossParty(boss, party) {
+    const save = { ...get().save, bossParties: { ...get().save.bossParties, [boss]: party.slice(0, 6) } };
     saveGame(save); set({ save });
   },
   completeLevel(levelId, timeSec) {

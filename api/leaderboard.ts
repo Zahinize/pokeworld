@@ -9,7 +9,7 @@ import { methodGuard, sendJson } from './_lib/http.js';
 import { emptyLevelStats, type LevelStats, type UserDoc } from './_lib/auth.js';
 import { listJSON } from './_lib/store.js';
 
-interface Row { username: string; displayName: string; value: number; detail?: string }
+interface Row { username: string; displayName: string; value: number; detail?: string; party?: string[] }
 const TOP = 20;
 const LEVEL_IDS = ['1', '2', '3', '4'] as const;
 
@@ -20,6 +20,8 @@ interface RankOpts {
   /** Secondary key, same direction as the value, consulted on a tie before "who got there first". */
   tiebreak?: (u: UserDoc) => number;
   detail?: (u: UserDoc) => string | undefined;
+  /** Species tokens drawn as portraits on the row (the Catchers boards). */
+  party?: (u: UserDoc) => string[] | undefined;
 }
 /** Rank users by one value: null/0 leaves a user off the board; `lowerIsBetter` for times and fewest-of boards. */
 function rank(users: UserDoc[], value: (u: UserDoc) => number | null, opts: RankOpts = {}): Row[] {
@@ -31,6 +33,7 @@ function rank(users: UserDoc[], value: (u: UserDoc) => number | null, opts: Rank
   return scored.slice(0, TOP).map(({ u, v }) => {
     const row: Row = { username: u.username, displayName: u.displayName, value: v };
     const d = opts.detail?.(u); if (d) row.detail = d;
+    const p = opts.party?.(u); if (p?.length) row.party = p.slice(0, 6);
     return row;
   });
 }
@@ -55,8 +58,8 @@ function build(users: UserDoc[]) {
     topCatchers: rank(valid, (u) => u.stats.totalCaught, { tiebreak: (u) => u.stats.distinctSpecies, detail: (u) => `${u.stats.distinctSpecies} species` }),
     // more levels first, the quicker total of best times on a tie
     levelCompletion: rank(valid, (u) => u.stats.completedLevels.length, { tiebreak: (u) => -timeTotal(u), detail: (u) => (Number.isFinite(timeTotal(u)) ? `best ${fmtTime(timeTotal(u))}` : undefined) }),
-    kyogre: rank(valid, (u) => u.stats.kyogreCaught),
-    wailord: rank(valid, (u) => u.stats.wailordCaught),
+    kyogre: rank(valid, (u) => u.stats.kyogreCaught, { party: (u) => u.stats.bossParties?.kyogre }),
+    wailord: rank(valid, (u) => u.stats.wailordCaught, { party: (u) => u.stats.bossParties?.wailord }),
     shinyHunters: rank(valid, (u) => u.stats.shinyCaught),
     speciesCollectors: rank(valid, (u) => u.stats.distinctSpecies),
   };

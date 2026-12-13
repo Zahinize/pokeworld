@@ -3,7 +3,11 @@
  * null, never a throw — the game must keep playing with the network down.
  */
 export interface ApiUser { username: string; displayName: string; stats?: unknown }
-export interface LeaderboardRow { username: string; displayName: string; value: number; detail?: string }
+export interface LeaderboardRow {
+  username: string; displayName: string; value: number; detail?: string;
+  /** The Catchers boards: the party (≤ 6 species tokens) fielded when that boss was last caught — drawn as portraits. */
+  party?: string[];
+}
 /** The global boards. Values are counts. */
 export type GlobalBoardKey = 'topCatchers' | 'levelCompletion' | 'kyogre' | 'wailord' | 'shinyHunters' | 'speciesCollectors';
 /** One level's boards. `fastestDive` is seconds; the rest are counts. */

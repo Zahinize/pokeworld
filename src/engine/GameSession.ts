@@ -2217,6 +2217,8 @@ export class GameSession {
           }
           // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry)
           store.recordCatch(token, this.level.id);
+          // the team that did it: its Catchers board shows these six as portraits
+          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, [...this.party]);
           this.run.catches++;
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();

@@ -1234,3 +1234,17 @@ flags when two bench members would score clearly better as the actives (`REORDER
 caught Pokémon that would lift the weaker axis (respecting the shiny cap and the one-boss rule). The level eyebrow reads
 "SEA WORLD — LEVEL N" (USER RULING 2026-12-13).
 
+## Leaderboard: the catching party as PMD Sprite Collab portraits (2026-12-13)
+
+The Kyogre and Wailord Catchers boards show, on every row, the six Pokémon that were fielded when that trainer last
+caught the boss (USER FEEDBACK 2026-12-13; rulings: the team that caught it, not the last-used party; mood by rank;
+vendored assets). Data path: `bossDefeated` → `store.setBossParty` (`SaveData.bossParties.kyogre|wailord`, ≤ 6 tokens) →
+`buildSnapshot.bossParties` → `POST /api/stats` (sanitised to `/^[a-z0-9-]{1,32}(__shiny)?$/`, latest non-empty wins, an
+empty one never erases) → `UserStats.bossParties` → `rank({ party })` puts `party` on the row → `<Portrait>`. Portraits are
+PMD Sprite Collab faces (40×40, CC BY-NC 4.0) vendored by `npm run portraits` into `public/portraits/<dex>/[shiny/]<Emotion>.png`
+(Normal, Happy, Joyous, Determined; `src/data/portraitManifest.ts` says which exist), credited in the landing footer and
+per artist in `public/portraits/CREDITS.md`. Mood by rank: gold Joyous, silver Happy, bronze Determined, the rest Normal;
+a species without that emotion shows Normal, a shiny without a shiny set shows the plain face, no portrait at all shows
+the walking sprite. Rows recorded before this feature have no party and draw as before until the trainer catches that
+boss again.
+

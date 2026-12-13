@@ -83,17 +83,21 @@ const snap1 = {
   totalCaught: 30, distinctSpecies: 12, shinyCaught: 2, completedLevels: [1, 2], bestTimes: { '1': 120, '2': 300 }, kyogreCaught: 1, wailordCaught: 1,
   ballsThrown: 60, ballCatches: 27, flawlessClears: 1, treasures: 5, bossesDefeated: 2,
   levels: { '1': L1, '2': { ...L1, bestBalls: 0 }, 'x': L1, '7': 'junk' },
+  // the catching parties: a seventh token is cut, a junk token dropped, an unknown boss ignored
+  bossParties: { kyogre: ['gyarados__shiny', 'kingdra', 'lapras', 'feraligatr', 'drednaw__shiny', 'barraskewda', 'seventh'], wailord: ['bad token!', 'lapras', 7], dondozo: ['x'] },
 };
 const p1 = await call('/api/stats', { body: snap1, cookie: li.cookie });
 expect(p1.status === 200 && p1.json.stats.totalCaught === 30, 'stats snapshot stored');
 expect(p1.json.stats.ballsThrown === undefined && p1.json.stats.treasures === undefined && p1.json.stats.levels['1'].bestHaul === 9, 'retired scalars (Sharpshooters & co.) dropped, per-level records stored');
 expect(JSON.stringify(Object.keys(p1.json.stats.levels).sort()) === '["1","2"]', 'sanitize drops non-level keys and non-object levels');
+expect(p1.json.stats.bossParties.kyogre.length === 6 && p1.json.stats.bossParties.kyogre[5] === 'barraskewda' && JSON.stringify(p1.json.stats.bossParties.wailord) === '["lapras"]' && !('dondozo' in p1.json.stats.bossParties), 'boss parties: six tokens max, junk tokens and unknown bosses dropped');
 
 // a LOWER re-post (cleared localStorage) must not regress anything; better bestTime must win
 const p2 = await call('/api/stats', { body: {
   totalCaught: 5, distinctSpecies: 3, shinyCaught: 0, completedLevels: [3], bestTimes: { '1': 90 }, kyogreCaught: 0, wailordCaught: 0,
   ballsThrown: 10, ballCatches: 1, flawlessClears: 0, treasures: 'nope', bossesDefeated: -4,
   levels: { '1': { flawless: 0, bestBalls: 7, bestHaul: 2 }, '2': { bestBalls: 9 }, '3': { bestHaul: 1 } },
+  bossParties: { kyogre: [], wailord: ['kingdra'] },
 }, cookie: li.cookie });
 const st = p2.json.stats;
 expect(st.totalCaught === 30 && st.shinyCaught === 2 && st.kyogreCaught === 1, 'max-merge: counters never regress');
@@ -102,6 +106,7 @@ expect(st.bestTimes['1'] === 90 && st.bestTimes['2'] === 300, 'bestTimes take th
 expect(st.levels['1'].flawless === 1 && st.levels['1'].bestHaul === 9, 'per-level counts max-merge');
 expect(st.levels['1'].bestBalls === 7 && st.levels['2'].bestHaul === 9, 'fewest balls: a better value wins; a 0 never overrides a record');
 expect(st.levels['2'].bestBalls === 9, 'fewest balls: a real value replaces an unset 0');
+expect(st.bossParties.kyogre.length === 6 && JSON.stringify(st.bossParties.wailord) === '["kingdra"]', 'boss parties: the latest non-empty party wins, an empty one never erases');
 expect(JSON.stringify(Object.keys(st.levels).sort()) === '["1","2","3"]' && st.levels['3'].bestHaul === 1 && st.levels['3'].flawless === 0, 'level keys union, missing fields default to 0');
 const noAuth = await call('/api/stats', { body: snap1 });
 expect(noAuth.status === 401, 'stats without session → 401');
@@ -120,6 +125,10 @@ expect(lb.json.boards.topCatchers[0]?.username === 'misty' && lb.json.boards.top
 expect(lb.json.boards.levelCompletion[0]?.username === 'misty' && lb.json.boards.levelCompletion[0]?.value === 4 && lb.json.boards.levelCompletion[0]?.detail === 'best 4:00', 'level completion ranked by DISTINCT completed levels, best-time detail');
 expect(lb.json.boards.kyogre[0]?.username === 'misty' && lb.json.boards.kyogre.length === 2, 'kyogre board: both catchers, misty first');
 expect(lb.json.boards.wailord.length === 1 && lb.json.boards.wailord[0]?.username === 'ash_k', 'wailord board excludes zero-catch users');
+{
+  const mine = lb.json.boards.kyogre.find((r: any) => r.username === 'ash_k'), theirs = lb.json.boards.kyogre.find((r: any) => r.username === 'misty');
+  expect(mine?.party?.length === 6 && mine.party[0] === 'gyarados__shiny' && theirs && !('party' in theirs) && JSON.stringify(lb.json.boards.wailord[0].party) === '["kingdra"]' && !('party' in lb.json.boards.topCatchers[0]), 'catchers boards carry the catching party; a user without one has no party field; other boards never do');
+}
 const b = lb.json.boards;
 expect(b.shinyHunters[0]?.username === 'misty' && b.shinyHunters[0]?.value === 5 && b.speciesCollectors[1]?.value === 12, 'shiny hunters and species collectors boards');
 expect(!('speedrunners' in b) && !('sharpshooters' in b) && !('ironTrainers' in b) && !('treasureHunters' in b) && !('bossSlayers' in b) && Object.keys(b).length === 6, 'retired boards absent: exactly six global boards');
