@@ -30,7 +30,7 @@ export function WorldsScreen() {
       <div className="screen">
         <div className="screen-inner" style={{ maxWidth: 860 }}>
           <div className="row between wrap" style={{ marginBottom: 14 }}>
-            <button type="button" className="row trainer-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
+            <button type="button" className="row card-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
               <Avatar avatar={ownAvatar(save)} frame={save.profile.frame} size={48} />
               <div>
                 <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>

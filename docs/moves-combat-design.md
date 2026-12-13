@@ -1265,6 +1265,8 @@ PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), 
   report folds into lifetime dealt / taken / KOs / dives per fielded token, totals, and casts per move id (counted in
   `handleEcoEvents` `case 'cast'` for partners and the surface strike). Synced as totals + top 12 partners + top 6 moves;
   the server max-merges per field. `caught` (every token) is synced too — the avatar pool and the Primal proof.
+- **Landing card** (`AuthCard`): the chip carries the framed avatar and opens the card; `TopBoards` cycles the top 3 of
+  every global board every 6 s (held while hovered / focused; dots jump). Board definitions moved to `src/ui/screens/boards.ts`.
 - **Leaderboard**: every row is `RankBadge` (a solid `TrophyCup` in gold / silver / bronze plus the number for 1–3, a dim
   number after) · framed `Avatar` · name (opens the card) · party portraits · value. The bundle carries 15 rows per board;
   "Show more…" opens `BoardScreen` (`?board=<key>[&level=N]`, top 100, the viewer's own rank pinned when off the page).

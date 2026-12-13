@@ -33,7 +33,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
           <Panel style={{ padding: 22 }}>
             {/* the trainer chip and the Home / Worlds / Settings row sit centred, on one line or two (USER RULING 2026-12-08) */}
             <div className="row wrap" style={{ marginBottom: 14, justifyContent: 'center' }}>
-              <button type="button" className="row trainer-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
+              <button type="button" className="row card-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
                 <Avatar avatar={ownAvatar(save)} frame={save.profile.frame} size={48} />
                 <div>
                   <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>{name}{status === 'guest' && <span className="badge" style={{ marginLeft: 8 }}>Guest</span>}</div>
