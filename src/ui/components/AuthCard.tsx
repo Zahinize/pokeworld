@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { apiLeaderboard, type LeaderboardData } from '@/net/api';
-import { ownAvatar } from '@/net/sync';
+import { deriveCounts, ownAvatar } from '@/net/sync';
 import { GLOBAL_BOARDS, SPECIES_TOTAL, fmtValue } from '../screens/boards';
 import { getTrainer } from '@/data/trainers';
 import { SITE } from '@/data/site';
@@ -51,7 +51,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
   const trainer = getTrainer(save.trainer?.id);
   const run = save.currentRun && save.currentRun.total > 0 ? save.currentRun : null;
   const { id: nextId, worldDone } = nextLevelId(save);
-  const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
+  const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")
   const name = (status === 'authed' && user?.displayName) || trainer?.name || 'Trainer';
   const greeting = status === 'anon' ? 'Welcome, Trainer!' : `Welcome back, ${name}!`;
 

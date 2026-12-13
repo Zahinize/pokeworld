@@ -4,7 +4,7 @@ import { Ic, Home, Globe, Settings, Play, Waves, Map, BookOpen } from '../compon
 import { getTrainer } from '@/data/trainers';
 import { getLevel } from '@/data/levels';
 import { OceanBackdrop, Panel, Avatar } from '../components/common';
-import { ownAvatar } from '@/net/sync';
+import { deriveCounts, ownAvatar } from '@/net/sync';
 import { Wordmark } from '../components/Wordmark';
 import { SoundToggle } from '../components/SoundToggle';
 import { nextLevelId } from '@/state/nextLevel';
@@ -20,7 +20,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
   // the account's name on the card (the avatar is Ash or Misty, the trainer is whoever signed in); guests go by the avatar
   const name = status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer';
   const run = save.currentRun;
-  const caughtSpecies = Object.values(save.collection).filter((c) => c.caught > 0).length;
+  const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")
   const { id: nextLevel, worldDone } = nextLevelId(save);
   return (
     <>

@@ -303,6 +303,13 @@ console.log('Save migration');
     && m.career.damageDealt === 5001 && m.career.kos === 0 && Object.keys(m.career.partners).join() === 'kingdra' && JSON.stringify(m.career.partners.kingdra) === '{"dealt":3000,"taken":1200,"kos":25,"dives":3}' && JSON.stringify(m.career.moves) === '{"hydroPump":120}'
     && m.profile.frame === 'driftwood' && m.profile.avatar?.kind === 'pokemon' && m.profile.avatar.emotion === 'Normal'
     && migrateSave({ ...blank, profile: { avatar: { kind: 'trainer', id: 'brock' }, frame: 'kelp' } }).profile.avatar === null;
+  // the species tally counts a shiny form with its species, never twice (the landing card once showed "110 / 103")
+  {
+    const s = migrateSave({ ...blank, collection: { gyarados: { caught: 2 }, gyarados__shiny: { caught: 1 }, lapras__shiny: { caught: 1 }, kingdra: { caught: 0 } } });
+    const { deriveCounts } = await import('@/net/sync');
+    const d = deriveCounts(s);
+    if (d.distinctSpecies === 2 && d.shinyCaught === 2 && d.caught.join() === 'gyarados,gyarados__shiny,lapras__shiny') ok('distinct species: shiny forms fold into their species'); else fail(`deriveCounts: ${JSON.stringify(d)}`);
+  }
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
 }
 
