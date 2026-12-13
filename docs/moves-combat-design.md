@@ -1207,6 +1207,19 @@ Now every ranged projectile is a **bolt** (`BOLT` in combatConfig; `MoveSystem.l
   line, holds it there through the wind-up and the flight (`arenaHoldT`), and casts at the trainer — whose HP never drops in
   the dojo — so a bolt's speed, line and dodge window can be felt on every ranged move before a live playtest.
 
+## Bolts, long and lean (2026-12-13)
+
+USER FEEDBACK: the jet and beam bolts (Water Gun, Aurora Beam, Dragon Pulse…) read thick and short. `BOLT.LEN` is doubled
+(beam 10 m, jet 7, bubbles 6, darts 5, default 6) and the shaft and head glow draw at `BOLT.WIDTH` = 0.7 of the style's
+width — a 6:1 capsule where it was 2:1. Flight speed, aim and the hit test are untouched; the longer shaft trails the
+same head. Every SPAN-drawn style is covered, Dragon Pulse (aurora visual on a 'ring' projectile) included.
+
+## Defeat screen: the party's battle report (2026-12-13)
+
+A lost L3/L4 dive (team wiped or lifelines gone) shows the same battle report as a clear — damage dealt and taken, KOs,
+assists, the MVP starred — so the loss can be read and the lineup fixed. `session.defeatRoster` is captured in
+`triggerDefeat`; `RosterReport` is shared with the complete screen.
+
 ## Mission brief: lineup bars, team strength, drag to reorder (2026-12-13)
 
 The L3/L4 brief's lineup shows **HP · Atk · Def** mini bars on every row, each as a share of the strongest Pokémon the

@@ -216,6 +216,9 @@ export class GameSession {
   lives: number = COMBAT.PLAYER_LIVES;
   /** Why the last defeat screen came up: the party fell, or the lifelines ran out. */
   defeatCause: 'party' | 'lives' = 'party';
+  /** The party's battle report at the moment of defeat (companion levels), for the defeat screen — a lost L3/L4 fight is
+   *  the one worth analysing (USER FEEDBACK 2026-12-13). */
+  defeatRoster: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[] | null = null;
   /** Post-respawn calm: incoming damage ignored. */
   private calmT = 0;
   private regenGrace = 0;
@@ -1358,6 +1361,7 @@ export class GameSession {
   private triggerDefeat(cause: 'party' | 'lives' = 'party') {
     if (this.phase === 'defeated') return;
     this.defeatCause = cause;
+    this.defeatRoster = this.companionsEnabled ? this.battleRoster() : null;
     if (this.recordsStats) useStore.getState().recordRunResult(this.runResult(false)); // a wipe still counts its haul and ball catches
     this.dismount(true);
     this.phase = 'defeated';
@@ -2610,14 +2614,17 @@ export class GameSession {
     releasePointer();
     Audio.stopBossMusic(2);
     Audio.levelComplete();
-    const roster = this.companionsEnabled
-      ? this.party.map((t) => ({ speciesId: t, ...( this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }))
-      : undefined;
+    const roster = this.companionsEnabled ? this.battleRoster() : undefined;
     store.setCompleteStats({ levelId: this.level.id, total: this.mission!.total, caught: this.mission!.caught, timeSec: Math.round(this.elapsed), sittings: this.sittings, ballsUsed: this.ballsUsed, worldComplete: isFinalLevel(this.level.id), roster });
     if (this.recordsStats) store.recordRunResult(this.runResult(true)); // the leaderboard records, before completeLevel clears the run
     store.completeLevel(this.level.id, Math.round(this.elapsed));
     store.setScreen('complete');
     this.emit();
+  }
+
+  /** Every party member with its damage dealt/taken, KOs and assists this dive (the complete and defeat screens). */
+  private battleRoster() {
+    return this.party.map((t) => ({ speciesId: t, ...(this.battleStats.get(t) ?? { dealt: 0, taken: 0, kills: 0, assists: 0 }) }));
   }
 
   /** Persist the current run immediately (used on page hide / visibility loss). */

@@ -725,8 +725,9 @@ export function MoveProjectiles() {
           // the bolt grows out of the mouth to its full length, then flies as that length (BOLT.LEN by style)
           const full = BOLT.LEN[pr.style] ?? BOLT.LEN.default;
           const len = Math.max(0.6, Math.min(full, pr.t * vl + 0.6));
+          const w = vis.w * BOLT.WIDTH; // long and lean: 2× the old length at 70 % of the width
           put(vis.blend, pr.x - dx * len / 2, pr.y - dy * len / 2, pr.z - dz * len / 2, dx, dy, dz,
-            vis.s, vis.w, len, Math.min(1, pr.t * 10), seed, 0);
+            vis.s, w, len, Math.min(1, pr.t * 10), seed, 0);
           // the bolt's HEAD: a camera-facing glow in the move's colour riding the tip, brightest when the shot flies at the
           // viewer — a ribbon seen end-on is a point, and a trainer must SEE what is coming to dodge it (BOLT)
           const cp = state.camera.position;
@@ -734,7 +735,7 @@ export function MoveProjectiles() {
           const tcl = Math.hypot(tcx, tcy, tcz) || 1;
           const align = Math.abs((dx * tcx + dy * tcy + dz * tcz) / tcl);
           const headA = Math.min(1, pr.t * 10) * (0.35 + 0.65 * align * align);
-          put(0, pr.x, pr.y, pr.z, 0, 1, 0, ST.flash, vis.w * (0.9 + 0.9 * align), 1.2, headA, seed + 0.31, 0.15 + pr.t * 2);
+          put(0, pr.x, pr.y, pr.z, 0, 1, 0, ST.flash, w * (0.9 + 0.9 * align), 1.2, headA, seed + 0.31, 0.15 + pr.t * 2);
           // the muzzle burst (Aurora Beam reference): a hot flash blooming at the mouth on dispatch
           if (pr.t < 0.22 && caster) put(0, caster.x, caster.y, caster.z, 0, 1, 0, ST.flash, 0.9 + vis.w * 0.9, 1.4, 1 - pr.t / 0.22, seed, pr.t * 3);
         } else if (vis.volley) {

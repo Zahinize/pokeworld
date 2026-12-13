@@ -11,7 +11,10 @@
  */
 export const BOLT = {
   OVERSHOOT: 5,
-  LEN: { beam: 5, jet: 3.5, bubbles: 3, darts: 2.5, default: 3 } as Record<string, number>,
+  /** Shaft length by style, metres. Doubled 2026-12-13 (USER FEEDBACK: "thick and short" → long, lean beams). */
+  LEN: { beam: 10, jet: 7, bubbles: 6, darts: 5, default: 6 } as Record<string, number>,
+  /** Shaft and head width as a share of the style's base width (0.7 = 30 % leaner, same ruling). */
+  WIDTH: 0.7,
 };
 
 export const COMBAT = {
