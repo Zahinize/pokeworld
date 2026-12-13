@@ -1,4 +1,5 @@
-import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, type LevelStats, type RunCounters } from './schema';
+import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer } from './schema';
+import { MOVE_ID_RE, TOKEN_RE, parseProfile } from '@/data/frames';
 import { STARTING_INVENTORY } from '@/data/balls';
 import { BERRY_IDS, type BerryId } from '@/data/berries';
 import { LOOT_ORDER, type LootId } from '@/data/chest';
@@ -36,6 +37,8 @@ export function migrateSave(raw: unknown): SaveData {
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
     bossParties: sanitizeBossParties(r.bossParties),
+    career: sanitizeCareer(r.career),
+    profile: parseProfile(r.profile),
     loot: sanitizeLoot(r.loot),
     settings: { ...DEFAULT_SETTINGS, ...(isObj(r.settings) ? r.settings : {}) },
     stats: {
@@ -110,6 +113,27 @@ function sanitizeBossParties(b: any): SaveData['bossParties'] {
   if (!isObj(b)) return out;
   for (const k of ['kyogre', 'wailord'] as const) {
     if (Array.isArray(b[k])) { const list = b[k].filter((x: unknown) => typeof x === 'string').slice(0, 6); if (list.length) out[k] = list; }
+  }
+  return out;
+}
+/** Lifetime tallies: known tokens / move ids only, ints clamped, bounded in size. */
+function sanitizeCareer(c: unknown): Career {
+  const out = emptyCareer();
+  if (!isObj(c)) return out;
+  out.damageDealt = clampInt(c.damageDealt, 0, 1e9, 0); out.kos = clampInt(c.kos, 0, 1e9, 0);
+  if (isObj(c.partners)) {
+    for (const [k, v] of Object.entries(c.partners).slice(0, 400)) {
+      if (!TOKEN_RE.test(k) || !isObj(v)) continue;
+      const p = { dealt: 0, taken: 0, kos: 0, dives: 0 } as PartnerCareer;
+      for (const f of PARTNER_CAREER_KEYS) p[f] = clampInt(v[f], 0, 1e9, 0);
+      out.partners[k] = p;
+    }
+  }
+  if (isObj(c.moves)) {
+    for (const [k, v] of Object.entries(c.moves).slice(0, 300)) {
+      const n = clampInt(v, 0, 1e9, 0);
+      if (MOVE_ID_RE.test(k) && n > 0) out.moves[k] = n;
+    }
   }
   return out;
 }

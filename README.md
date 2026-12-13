@@ -40,7 +40,8 @@ browser's localStorage; Pokémon base stats come from the public PokeAPI (fetche
 with embedded fallback stats if it is unreachable). All sprites and trainer portraits are vendored under
 `public/sprites/`, so the game does not depend on any third-party image host. The leaderboard's Pokémon faces are
 PMD Sprite Collab portraits (CC BY-NC 4.0) vendored under `public/portraits/` by `npm run portraits`, with the
-artists listed in `public/portraits/CREDITS.md`.
+artists listed in `public/portraits/CREDITS.md`. Trainer cards (`/api/profile`) and the frame rules in `src/data/frames.ts` are shared by the
+client and the API, so that file must stay free of `@/` imports.
 
 1. Push the repository to GitHub and import it at [vercel.com/new](https://vercel.com/new).
 2. Vercel auto-detects Vite; the included [`vercel.json`](vercel.json) pins the settings and adds cache headers:

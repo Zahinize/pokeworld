@@ -1248,3 +1248,24 @@ a species without that emotion shows Normal, a shiny without a shiny set shows t
 the walking sprite. Rows recorded before this feature have no party and draw as before until the trainer catches that
 boss again.
 
+## Trainer profile, framed avatars and the full-board page (2026-12-13)
+
+**Trainer card** (`src/ui/screens/ProfileScreen.tsx`, screen `profile`): a framed avatar, the display name, the title, when the
+trainer joined, lifetime tiles, L1–L4 records, the boss-catching teams and the partner career. Your own card reads the local
+save; another trainer's comes from `GET /api/profile?u=` (opened from any leaderboard row, the header chip on the menu /
+worlds screens, or a `#trainer/<username>` link — the card's "Copy card link"). USER FEEDBACK 2026-12-13; references:
+PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), without their shops, seasons or clans.
+- **Avatar**: any Pokémon the trainer has caught (the shiny face needs the shiny caught) in one of the four vendored PMD
+  Collab moods, or the Ash / Misty picture. **Frames** (`src/data/frames.ts`, shared by client and API — keep it free of
+  `@/` imports) are CSS rings unlocked by milestones: Driftwood (start), Coral / Kelp / Moonlit / Abyss (clear L1–L4),
+  Flawless (5 flawless clears), Gilded (10 shinies), Tide (Kyogre), Leviathan (Wailord), Dex Master (every species), Primal
+  (shiny Kyogre). The **title** is the highest tier reached, derived, never stored. The server re-checks the frame's unlock
+  and the avatar's catch against the MERGED stats on every `/api/stats` post; a post without a profile keeps the stored one.
+- **Partner career** (`save.career`, `src/persistence/career.ts`): at dive end (clear or wipe, `recordsStats` only) the battle
+  report folds into lifetime dealt / taken / KOs / dives per fielded token, totals, and casts per move id (counted in
+  `handleEcoEvents` `case 'cast'` for partners and the surface strike). Synced as totals + top 12 partners + top 6 moves;
+  the server max-merges per field. `caught` (every token) is synced too — the avatar pool and the Primal proof.
+- **Leaderboard**: every row is `RankBadge` (a solid `TrophyCup` in gold / silver / bronze plus the number for 1–3, a dim
+  number after) · framed `Avatar` · name (opens the card) · party portraits · value. The bundle carries 15 rows per board;
+  "Show more…" opens `BoardScreen` (`?board=<key>[&level=N]`, top 100, the viewer's own rank pinned when off the page).
+

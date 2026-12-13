@@ -6,12 +6,15 @@ import { create } from 'zustand';
 import type { BallId } from '@/data/types';
 import { BALLS, BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import { loadGame, saveGame, resetGame, emptyLevelStats, type SaveData, type CollectionEntry, type Settings, type CurrentRun, type LevelStats } from '@/persistence';
+import { foldCareer, type BattleReportRow } from '@/persistence/career';
+import type { Profile } from '@/data/frames';
+import type { BoardKey } from '@/net/api';
 import type { MissionState } from '@/engine/sim/mission';
 import type { BerryHudSnapshot } from '@/engine/sim/berries';
 import type { ChestHudSnapshot } from '@/engine/sim/chest';
 import { SPECIES } from '@/data/species';
 
-export type Screen = 'loading' | 'start' | 'login' | 'worlds' | 'leaderboard' | 'trainer' | 'defeat' | 'menu' | 'levels' | 'brief' | 'play' | 'complete' | 'collection' | 'settings' | 'arena';
+export type Screen = 'loading' | 'start' | 'login' | 'worlds' | 'leaderboard' | 'board' | 'profile' | 'trainer' | 'defeat' | 'menu' | 'levels' | 'brief' | 'play' | 'complete' | 'collection' | 'settings' | 'arena';
 
 export interface Toast {
   id: number;
@@ -120,6 +123,16 @@ interface AppState {
   setSavedParty(party: string[]): void;
   /** Remember the party that just caught a leaderboard boss (its Catchers board shows it as portraits). */
   setBossParty(boss: 'kyogre' | 'wailord', party: string[]): void;
+  /** The trainer's card: avatar + frame (synced; the server re-checks the unlocks). */
+  setProfile(profile: Profile): void;
+  /** The profile screen's subject: an account username, or null for the local trainer. */
+  profileUser: string | null;
+  /** Where the profile's Back returns. */
+  profileFrom: Screen;
+  openProfile(username: string | null): void;
+  /** The full-board screen's subject. */
+  boardView: { key: BoardKey; levelId?: number } | null;
+  openBoard(key: BoardKey, levelId?: number): void;
   completeLevel(levelId: number, timeSec: number): void;
   /** A dive ends, cleared or wiped: fold its tallies into the level records and the global counters. */
   recordRunResult(r: RunResult): void;
@@ -147,6 +160,9 @@ export interface RunResult {
   ballCatches: number;
   livesLost: number;
   treasures: number;
+  /** The fielded party's battle report (empty when companions were off) and casts per move id — the career fold. */
+  roster: BattleReportRow[];
+  casts: Record<string, number>;
 }
 
 const levelStatsOf = (s: SaveData, levelId: number): LevelStats => s.progression.levels[String(levelId)] ?? emptyLevelStats();
@@ -160,6 +176,9 @@ let toastId = 1;
 export const useStore = create<AppState>((set, get) => ({
   screen: 'loading',
   settingsReturn: 'menu',
+  profileUser: null,
+  profileFrom: 'menu',
+  boardView: null,
   save: loadGame().save,
   loadStatus: 'new',
   isTouch: false,
@@ -221,6 +240,12 @@ export const useStore = create<AppState>((set, get) => ({
     const save = { ...get().save, party: party.slice(0, 6) };
     saveGame(save); set({ save });
   },
+  setProfile(profile) {
+    const save = { ...get().save, profile };
+    saveGame(save); set({ save });
+  },
+  openProfile(username) { set((s) => ({ profileUser: username, profileFrom: s.screen === 'profile' ? s.profileFrom : s.screen, screen: 'profile' })); },
+  openBoard(key, levelId) { set({ boardView: levelId === undefined ? { key } : { key, levelId }, screen: 'board' }); },
   setBossParty(boss, party) {
     const save = { ...get().save, bossParties: { ...get().save.bossParties, [boss]: party.slice(0, 6) } };
     saveGame(save); set({ save });
@@ -251,6 +276,7 @@ export const useStore = create<AppState>((set, get) => ({
       treasures: s.stats.treasures + r.treasures,
       runsEnded: s.stats.runsEnded + 1,
     };
+    save.career = foldCareer(s.career, r.roster, r.casts); // the partner career: lifetime tallies per fielded token
     saveGame(save); set({ save });
   },
   resetAll() {

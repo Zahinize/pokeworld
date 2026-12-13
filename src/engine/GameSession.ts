@@ -180,6 +180,9 @@ export class GameSession {
   }
   /** Per-companion battle report for this level (keyed by species id). */
   battleStats = new Map<string, { dealt: number; taken: number; kills: number; assists: number }>();
+  /** Partner casts per move id this dive — the career's favourite-move tally. */
+  private castCounts = new Map<string, number>();
+  private countCast(moveId: string) { this.castCounts.set(moveId, (this.castCounts.get(moveId) ?? 0) + 1); }
   /** Damage attribution: recent partner damagers per victim, and the last hitter overall. */
   private recentDmg = new Map<number, Map<string, number>>();
   private lastHitter = new Map<number, { speciesId: string; isPartner: boolean }>();
@@ -328,7 +331,7 @@ export class GameSession {
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
     this.bossWave = this.level.bossPhases?.length ? 0 : -1; this.bossPhaseActive = false; this.bossIds = []; this.shakeT = 0; this.autoSend = [];
     this.bossEncounter = 'none'; this.pendingWaveConfig = null; this.eco.bossesActive = true;
-    this.battleStats.clear(); this.recentDmg.clear(); this.lastHitter.clear();
+    this.battleStats.clear(); this.castCounts.clear(); this.recentDmg.clear(); this.lastHitter.clear();
     this.eco.onPlayerDamage = (amount, casterId) => {
       const attacker = this.eco?.byId.get(casterId) ?? this.skyCombat?.shimById.get(casterId);
       // elite = a shiny (reef or sky) or a legendary: it keeps a harder hit under the level's cap
@@ -449,7 +452,7 @@ export class GameSession {
   private get recordsStats() { return !this.demo && !this.arena && this.level.id <= 4; }
   /** The dive as the leaderboard sees it. */
   private runResult(cleared: boolean): RunResult {
-    return { levelId: this.level.id, cleared, ...this.run, balls: this.ballsUsed };
+    return { levelId: this.level.id, cleared, ...this.run, balls: this.ballsUsed, roster: this.companionsEnabled ? this.battleRoster() : [], casts: Object.fromEntries(this.castCounts) };
   }
   pause() { if (this.phase === 'playing') { this.phase = 'paused'; this.clearSlingAim(); Audio.setMusicPaused(true); useStore.getState().setPaused(true); this.emit(); } }
   resume() { if (this.phase === 'paused') { this.phase = 'playing'; Audio.setMusicPaused(false); useStore.getState().setPaused(false); this.emit(); } }
@@ -628,7 +631,7 @@ export class GameSession {
     this.playerHp = COMBAT.PLAYER_MAX_HP; this.recoveringT = 0; this.calmT = 0; this.regenGrace = 0; this.ride = null;
     this.bossWave = -1; this.bossPhaseActive = false; this.bossIds = []; this.shakeT = 0; this.autoSend = [];
     this.bossEncounter = 'none'; this.pendingWaveConfig = null; this.eco.bossesActive = true;
-    this.battleStats.clear(); this.recentDmg.clear(); this.lastHitter.clear();
+    this.battleStats.clear(); this.castCounts.clear(); this.recentDmg.clear(); this.lastHitter.clear();
     this.party = []; this.activePartners = [-1, -1]; this.downedSpecies = [];
     const [fx, , fz] = this.player.forward();
     this.arenaAnchor = { x: ps.x + fx * 14, y: ps.y, z: ps.z + fz * 14 };
@@ -1907,6 +1910,7 @@ export class GameSession {
         case 'cast': {
           const e = eco.byId.get(ev.casterId) ?? this.skyCombat?.shimById.get(ev.casterId);
           if (near(e, 45)) Audio.moveCast(ev.style, ev.moveId, e?.species.id);
+          if (e?.role === 'partner') this.countCast(ev.moveId);
           break;
         }
         case 'moveHit': {
@@ -2397,6 +2401,7 @@ export class GameSession {
       sky.applyDamage(best.id, dmg);
       this.pushNumber(`-${dmg}`, '#ff8091', best.x, cy + 0.6, best.z, dmg >= best.maxHp * 0.3);
       this.statsOf(this.tok(e)).dealt += dmg;
+      this.countCast(move.id); // a surface strike is a cast too
       this.surfaceAtkReady.set(id, eco.time + move.cooldown);
     }
   }

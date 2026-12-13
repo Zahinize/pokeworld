@@ -6,7 +6,8 @@ import { LoadingScreen } from './ui/screens/LoadingScreen';
 import { TrainerSelect } from './ui/screens/TrainerSelect';
 import { AuthScreen } from './ui/screens/AuthScreen';
 import { WorldsScreen } from './ui/screens/WorldsScreen';
-import { LeaderboardScreen } from './ui/screens/LeaderboardScreen';
+import { LeaderboardScreen, BoardScreen } from './ui/screens/LeaderboardScreen';
+import { ProfileScreen } from './ui/screens/ProfileScreen';
 import { useAuth } from './state/auth';
 import { nextLevelId } from './state/nextLevel';
 import { startSync } from './net/sync';
@@ -76,6 +77,21 @@ export default function App() {
   }, [screen]);
 
   useEffect(() => { installFullscreenHotkey(); armMenuMusic(); }, []); // F toggles fullscreen on every screen; the first gesture may start the menu tune
+  // A trainer card link: #trainer/<username> opens that trainer's profile from any menu screen (the card's "Copy link").
+  useEffect(() => {
+    const tryOpen = () => {
+      const m = /^#trainer\/([A-Za-z0-9_]{3,20})$/.exec(window.location.hash);
+      if (!m) return;
+      const st = useStore.getState();
+      if (st.screen === 'loading' || st.screen === 'play' || st.screen === 'brief' || st.screen === 'arena') return;
+      st.openProfile(m[1].toLowerCase());
+      history.replaceState(null, '', window.location.pathname + window.location.search); // consumed: leaving the card must not reopen it
+    };
+    tryOpen();
+    window.addEventListener('hashchange', tryOpen);
+    return () => window.removeEventListener('hashchange', tryOpen);
+  }, [screen]);
+
   // The move dojo (DEV): #arena jumps straight into the testing stage from any menu screen.
   useEffect(() => {
     if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
@@ -160,6 +176,8 @@ export default function App() {
       case 'login': return <AuthScreen onDone={() => setScreen(save.trainer ? 'worlds' : 'trainer')} />;
       case 'worlds': return <WorldsScreen />;
       case 'leaderboard': return <LeaderboardScreen />;
+      case 'board': return <BoardScreen />;
+      case 'profile': return <ProfileScreen />;
       case 'trainer': return <TrainerSelect onDone={() => goBrief(nextLevelId(save).id)} />; // a first-timer's pick leads straight into the dive
       case 'menu': return <MainMenu onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
       case 'levels': return <LevelSelect onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
@@ -195,7 +213,7 @@ export default function App() {
 
   // The living menu: the real reef idles behind the home screens (PokeSurvivor-style).
   // Only mounted on screens that show it — on brief/play the real Scene takes over.
-  const demoScreens = screen === 'start' || screen === 'login' || screen === 'worlds' || screen === 'menu' || screen === 'levels' || screen === 'trainer' || screen === 'leaderboard';
+  const demoScreens = screen === 'start' || screen === 'login' || screen === 'worlds' || screen === 'menu' || screen === 'levels' || screen === 'trainer' || screen === 'leaderboard' || screen === 'board' || screen === 'profile';
   const playish = screen === 'play' || screen === 'complete' || screen === 'defeat' || screen === 'arena';
   return (
     <>

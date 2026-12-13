@@ -18,10 +18,11 @@ const logout = (await import('../api/auth/logout')).default;
 const me = (await import('../api/auth/me')).default;
 const stats = (await import('../api/stats')).default;
 const leaderboard = (await import('../api/leaderboard')).default;
+const profile = (await import('../api/profile')).default;
 
 const routes: Record<string, (req: any, res: any) => Promise<void> | void> = {
   '/api/auth/signup': signup, '/api/auth/login': login, '/api/auth/logout': logout,
-  '/api/auth/me': me, '/api/stats': stats, '/api/leaderboard': leaderboard,
+  '/api/auth/me': me, '/api/stats': stats, '/api/leaderboard': leaderboard, '/api/profile': profile,
 };
 
 const server = http.createServer(async (req, res) => {
@@ -85,11 +86,21 @@ const snap1 = {
   levels: { '1': L1, '2': { ...L1, bestBalls: 0 }, 'x': L1, '7': 'junk' },
   // the catching parties: a seventh token is cut, a junk token dropped, an unknown boss ignored
   bossParties: { kyogre: ['gyarados__shiny', 'kingdra', 'lapras', 'feraligatr', 'drednaw__shiny', 'barraskewda', 'seventh'], wailord: ['bad token!', 'lapras', 7], dondozo: ['x'] },
+  // the profile page: every caught token, the partner career, the card (a frame the stats don't unlock yet)
+  caught: ['gyarados__shiny', 'kingdra', 'lapras', 'feraligatr', 'drednaw__shiny', 'barraskewda', 'kyogre', 'wailord', 'bad token!', 7, 'kingdra'],
+  career: { damageDealt: 5000, kos: 40, dives: 3, partners: [{ t: 'kingdra', dealt: 3000, kos: 25, dives: 3 }, { t: 'gyarados__shiny', dealt: 2000, kos: 15, dives: 2 }, { t: 'bad token!', dealt: 1 }], moves: [{ m: 'hydroPump', n: 120 }, { m: 'bad move!', n: 3 }, { m: 'surf', n: 'x' }] },
+  profile: { avatar: { kind: 'pokemon', token: 'gyarados__shiny', emotion: 'Joyous' }, frame: 'dexmaster' },
 };
 const p1 = await call('/api/stats', { body: snap1, cookie: li.cookie });
 expect(p1.status === 200 && p1.json.stats.totalCaught === 30, 'stats snapshot stored');
 expect(p1.json.stats.ballsThrown === undefined && p1.json.stats.treasures === undefined && p1.json.stats.levels['1'].bestHaul === 9, 'retired scalars (Sharpshooters & co.) dropped, per-level records stored');
 expect(JSON.stringify(Object.keys(p1.json.stats.levels).sort()) === '["1","2"]', 'sanitize drops non-level keys and non-object levels');
+{
+  const c = p1.json.stats.career, pr = p1.json.stats.profile;
+  expect(JSON.stringify(p1.json.stats.caught) === '["barraskewda","drednaw__shiny","feraligatr","gyarados__shiny","kingdra","kyogre","lapras","wailord"]', 'caught list: sorted, deduped, junk dropped');
+  expect(c.damageDealt === 5000 && c.kos === 40 && c.dives === 3 && c.partners.length === 2 && c.partners[0].t === 'kingdra' && c.moves.length === 1 && c.moves[0].n === 120, 'career stored; junk partners / moves dropped');
+  expect(pr.frame === 'driftwood' && pr.avatar.kind === 'pokemon' && pr.avatar.token === 'gyarados__shiny' && pr.avatar.emotion === 'Joyous', 'profile: a frame the stats do not unlock falls back to driftwood; a caught avatar is kept');
+}
 expect(p1.json.stats.bossParties.kyogre.length === 6 && p1.json.stats.bossParties.kyogre[5] === 'barraskewda' && JSON.stringify(p1.json.stats.bossParties.wailord) === '["lapras"]' && !('dondozo' in p1.json.stats.bossParties), 'boss parties: six tokens max, junk tokens and unknown bosses dropped');
 
 // a LOWER re-post (cleared localStorage) must not regress anything; better bestTime must win
@@ -98,6 +109,9 @@ const p2 = await call('/api/stats', { body: {
   ballsThrown: 10, ballCatches: 1, flawlessClears: 0, treasures: 'nope', bossesDefeated: -4,
   levels: { '1': { flawless: 0, bestBalls: 7, bestHaul: 2 }, '2': { bestBalls: 9 }, '3': { bestHaul: 1 } },
   bossParties: { kyogre: [], wailord: ['kingdra'] },
+  caught: ['kingdra'],
+  career: { damageDealt: 100, kos: 50, dives: 1, partners: [{ t: 'kingdra', dealt: 3500, kos: 1, dives: 1 }, { t: 'lapras', dealt: 10, kos: 0, dives: 1 }], moves: [{ m: 'hydroPump', n: 5 }, { m: 'iceBeam', n: 9 }] },
+  profile: { avatar: { kind: 'trainer', id: 'misty' }, frame: 'kelp' },
 }, cookie: li.cookie });
 const st = p2.json.stats;
 expect(st.totalCaught === 30 && st.shinyCaught === 2 && st.kyogreCaught === 1, 'max-merge: counters never regress');
@@ -107,6 +121,14 @@ expect(st.levels['1'].flawless === 1 && st.levels['1'].bestHaul === 9, 'per-leve
 expect(st.levels['1'].bestBalls === 7 && st.levels['2'].bestHaul === 9, 'fewest balls: a better value wins; a 0 never overrides a record');
 expect(st.levels['2'].bestBalls === 9, 'fewest balls: a real value replaces an unset 0');
 expect(st.bossParties.kyogre.length === 6 && JSON.stringify(st.bossParties.wailord) === '["kingdra"]', 'boss parties: the latest non-empty party wins, an empty one never erases');
+{
+  const c = st.career, p = c.partners;
+  expect(c.damageDealt === 5000 && c.kos === 50 && c.dives === 3, 'career totals max-merge');
+  expect(p.length === 3 && p[0].t === 'kingdra' && p[0].dealt === 3500 && p[0].kos === 25 && p[0].dives === 3 && p[2].t === 'lapras', 'career partners: max per field per token, union, ranked by damage');
+  expect(c.moves.length === 2 && c.moves[0].m === 'hydroPump' && c.moves[0].n === 120 && c.moves[1].n === 9, 'career moves: max per move, ranked');
+  expect(st.profile.frame === 'kelp' && st.profile.avatar.kind === 'trainer' && st.profile.avatar.id === 'misty', 'profile: an unlocked frame (L2 cleared) is kept; the latest valid card replaces the old');
+  expect(st.caught.length === 8, 'caught list: union, never shrinks');
+}
 expect(JSON.stringify(Object.keys(st.levels).sort()) === '["1","2","3"]' && st.levels['3'].bestHaul === 1 && st.levels['3'].flawless === 0, 'level keys union, missing fields default to 0');
 const noAuth = await call('/api/stats', { body: snap1 });
 expect(noAuth.status === 401, 'stats without session → 401');
@@ -117,7 +139,13 @@ await call('/api/stats', { body: {
   totalCaught: 99, distinctSpecies: 40, shinyCaught: 5, completedLevels: [1, 2, 3, 4], bestTimes: { '1': 60, '2': 60, '3': 60, '4': 60 }, kyogreCaught: 3, wailordCaught: 0,
   ballsThrown: 40, ballCatches: 40, flawlessClears: 3, treasures: 0, bossesDefeated: 6,
   levels: { '1': { flawless: 2, bestBalls: 5, bestHaul: 12 } },
+  caught: ['lapras'],
+  profile: { avatar: { kind: 'pokemon', token: 'kyogre', emotion: 'Normal' }, frame: 'tide' },
 }, cookie: s2.cookie });
+{
+  const mp = await call('/api/auth/me', { cookie: s2.cookie });
+  expect(mp.json.user.stats.profile.frame === 'tide' && mp.json.user.stats.profile.avatar === null, 'profile: Tide unlocked by a Kyogre catch; an avatar not among the caught tokens is dropped');
+}
 
 const lb = await call('/api/leaderboard');
 expect(lb.status === 200 && Array.isArray(lb.json.boards.topCatchers), 'leaderboard responds');
@@ -138,10 +166,39 @@ expect(l1.fewestBalls[0]?.value === 5 && l1.fewestBalls[1]?.value === 7 && l2.fe
 expect(l1.biggestHaul[0]?.value === 12 && l1.biggestHaul[1]?.value === 9 && l1.flawless[0]?.value === 2 && l1.flawless[1]?.value === 1 && l2.flawless.length === 1, 'biggest haul and flawless clears rank by their field, zeros left off');
 expect(JSON.stringify(Object.keys(l2).sort()) === '["biggestHaul","fastestDive","fewestBalls","flawless"]' && lb.json.levels['4'].biggestHaul.length === 0, 'exactly four boards per level, empty where nobody dived');
 expect(!JSON.stringify(lb.json).includes('passwordHash') && !JSON.stringify(lb.json).includes('salt'), 'leaderboard leaks no secrets');
+{
+  const tc = lb.json.boards.topCatchers;
+  expect(tc[1]?.username === 'ash_k' && tc[1].avatar?.kind === 'trainer' && tc[1].avatar.frame === 'kelp' && !('avatar' in tc[0]) && l1.fastestDive[1]?.avatar?.frame === 'kelp', 'rows on every board carry the framed avatar; a trainer without one has no avatar field');
+}
+
+// ---- public profile ----
+const pr = await call('/api/profile?u=ASH_K');
+expect(pr.status === 200 && pr.json.user.username === 'ash_k' && pr.json.user.displayName === 'Ash Ketchum' && typeof pr.json.user.createdAt === 'number' && typeof pr.json.user.title === 'string', 'profile 200: name, joined date, title');
+expect(pr.json.user.stats.career.partners[0].t === 'kingdra' && pr.json.user.stats.profile.frame === 'kelp' && pr.json.user.stats.bossParties.kyogre.length === 6 && pr.json.user.stats.caught.length === 8, 'profile carries career, card, boss parties and caught list');
+expect(!JSON.stringify(pr.json).includes('passwordHash') && !JSON.stringify(pr.json).includes('"salt"'), 'profile leaks no secrets');
+expect((await call('/api/profile?u=nobody')).status === 404 && (await call('/api/profile?u=bad%20name!')).status === 400 && (await call('/api/profile')).status === 400, 'profile: 404 unknown, 400 malformed or missing');
 
 // ---- storage layout: user files must be HMAC-keyed, not username-named ----
 const files = await fs.readdir(path.join(process.env.DATA_DIR!, 'users'));
 expect(files.length === 2 && files.every((f) => /^[0-9a-f]{64}\.json$/.test(f)), 'user docs stored under HMAC keys (no guessable names)');
+
+// ---- one board in full (?board=), with the caller's own rank ----
+{
+  // 15 filler trainers written straight to the store (HTTP signups would trip the shared sign-in rate limit)
+  const { putJSON } = await import('../api/_lib/store');
+  const { userKey, emptyStats } = await import('../api/_lib/auth');
+  const { TOP, QUERY_TOP } = await import('../api/leaderboard');
+  for (let i = 1; i <= 15; i++) await putJSON(userKey(`filler${i}`), { v: 1, username: `filler${i}`, displayName: `Filler ${i}`, passwordHash: 'x', salt: 'x', createdAt: i, updatedAt: i, stats: { ...emptyStats(), totalCaught: 100 + i } });
+  expect(TOP === 15 && QUERY_TOP === 100, 'bundle rows capped at 15, a board query at 100');
+  const bq = await call('/api/leaderboard?board=topCatchers', { cookie: li.cookie });
+  expect(bq.status === 200 && bq.json.board === 'topCatchers' && bq.json.rows.length === 17 && bq.json.total === 17 && bq.json.rows[0].username === 'filler15', 'board query: every trainer on the board, best first');
+  expect(bq.json.me?.rank === 17 && bq.json.me.value === 30, 'board query: the signed-in caller gets their own rank');
+  const bq2 = await call('/api/leaderboard?board=topCatchers');
+  expect(bq2.status === 200 && !('me' in bq2.json), 'board query without a session has no me');
+  const bl = await call('/api/leaderboard?board=fastestDive&level=1', { cookie: li.cookie });
+  expect(bl.json.level === 1 && bl.json.rows.length === 2 && bl.json.rows[0].username === 'misty' && bl.json.me?.rank === 2 && bl.json.me.value === 90, 'level board query ranks ascending with the caller\'s rank');
+  expect((await call('/api/leaderboard?board=nope')).status === 400 && (await call('/api/leaderboard?board=fastestDive')).status === 400 && (await call('/api/leaderboard?board=topCatchers&level=9')).status === 400, 'board query: unknown board, missing or bad level → 400');
+}
 
 // ---- logout ----
 const lo = await call('/api/auth/logout', { method: 'POST', cookie: li.cookie });

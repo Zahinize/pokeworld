@@ -8,7 +8,7 @@ import { Audio } from './AudioManager';
 import { useStore, type Screen } from '@/state/store';
 import { seasonActive } from '@/data/season';
 
-const MENU_SCREENS = new Set<Screen>(['start', 'login', 'worlds', 'menu', 'levels', 'trainer', 'leaderboard', 'settings', 'collection']);
+const MENU_SCREENS = new Set<Screen>(['start', 'login', 'worlds', 'menu', 'levels', 'trainer', 'leaderboard', 'board', 'profile', 'settings', 'collection']);
 let armed = false;
 let unlocked = false; // a user gesture has happened on this page, so the AudioContext may run
 

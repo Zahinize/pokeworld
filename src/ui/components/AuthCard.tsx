@@ -12,8 +12,8 @@ import { getTrainer } from '@/data/trainers';
 import { SITE } from '@/data/site';
 import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
-import { TrainerAvatar, MEDAL_COLORS } from './common';
-import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, Medal, ChevronRight } from './icons';
+import { TrainerAvatar, RankBadge, Avatar } from './common';
+import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, ChevronRight } from './icons';
 import { DEX_SIZE } from '@/data/species';
 import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
@@ -147,7 +147,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
         <div className="lb-teaser">
           <div className="lb-head"><Ic icon={Trophy} size={14} /> <span className="dim">Top catchers</span></div>
           <ol className="lb-top">
-            {top.map((r, i) => <li key={r.username}><Ic icon={Medal} size={14} color={MEDAL_COLORS[i]} /><b>{r.displayName}</b><span className="muted">{r.value.toLocaleString()} caught</span></li>)}
+            {top.map((r, i) => <li key={r.username}><RankBadge rank={i + 1} size={13} /><Avatar avatar={r.avatar ?? null} frame={r.avatar?.frame} size={22} /><b>{r.displayName}</b><span className="muted">{r.value.toLocaleString()} caught</span></li>)}
           </ol>
           <button className="btn ghost block" style={{ minHeight: 32, fontSize: 13 }} onClick={toLeaderboard}>View full leaderboard <Ic icon={ChevronRight} size={14} /></button>
         </div>

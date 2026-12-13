@@ -2,7 +2,8 @@
  * The dashboard: pick a world. Sea World is live; Forest World and Volcanic Island
  * are on the horizon. Header carries the account chip and the leaderboard door.
  */
-import { OceanBackdrop, Panel, TrainerAvatar } from '../components/common';
+import { OceanBackdrop, Panel, Avatar } from '../components/common';
+import { ownAvatar } from '@/net/sync';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { getTrainer } from '@/data/trainers';
@@ -18,6 +19,7 @@ const WORLDS = [
 
 export function WorldsScreen() {
   const setScreen = useStore((s) => s.setScreen);
+  const openProfile = useStore((s) => s.openProfile);
   const save = useStore((s) => s.save);
   const { status, user, offline, logout } = useAuth();
   const trainer = save.trainer ? getTrainer(save.trainer.id) : undefined;
@@ -28,8 +30,8 @@ export function WorldsScreen() {
       <div className="screen">
         <div className="screen-inner" style={{ maxWidth: 860 }}>
           <div className="row between wrap" style={{ marginBottom: 14 }}>
-            <div className="row">
-              <TrainerAvatar trainer={trainer} size={48} />
+            <button type="button" className="row trainer-chip" onClick={() => { Audio.uiClick(); openProfile(null); }} title="Your trainer card">
+              <Avatar avatar={ownAvatar(save)} frame={save.profile.frame} size={48} />
               <div>
                 <div style={{ fontWeight: 800, fontFamily: 'var(--font-display)' }}>
                   {status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer'}
@@ -40,7 +42,7 @@ export function WorldsScreen() {
                   {status === 'authed' && user ? `@${user.username} · on the leaderboard` : 'Local progress only'}
                 </div>
               </div>
-            </div>
+            </button>
             <div className="row">
               <FullscreenButton style={{ minHeight: 38 }} />
               <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('leaderboard'); }}><Ic icon={Trophy} size={15} /> Leaderboard</button>

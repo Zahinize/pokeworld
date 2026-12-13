@@ -2,6 +2,7 @@ import type { BallId } from '@/data/types';
 import type { BerrySnapshot } from '@/engine/sim/berries';
 import type { ReefDropSnapshot } from '@/engine/sim/chest';
 import { STARTING_INVENTORY } from '@/data/balls';
+import { defaultProfile, type Profile } from '@/data/frames';
 
 export const SAVE_VERSION = 1;
 
@@ -95,6 +96,13 @@ export interface Settings {
   tutorialDone: boolean;
 }
 
+/** One partner's lifetime tallies (profile page). */
+export interface PartnerCareer { dealt: number; taken: number; kos: number; dives: number }
+export const PARTNER_CAREER_KEYS = ['dealt', 'taken', 'kos', 'dives'] as const satisfies readonly (keyof PartnerCareer)[];
+/** Lifetime battle record across every dive: totals, per fielded token, and casts per move id (2026-12-13). */
+export interface Career { damageDealt: number; kos: number; partners: Record<string, PartnerCareer>; moves: Record<string, number> }
+export const emptyCareer = (): Career => ({ damageDealt: 0, kos: 0, partners: {}, moves: {} });
+
 export interface SaveData {
   version: number;
   createdAt: number;
@@ -118,6 +126,9 @@ export interface SaveData {
   /** The party fielded the last time each leaderboard boss was caught (≤6 tokens) — synced, shown as portraits on
    *  that boss's Catchers board (2026-12-13). */
   bossParties: Partial<Record<BossPartyKey, string[]>>;
+  /** The partner career (folded in at dive end) and the trainer's profile card (avatar + frame), both synced. */
+  career: Career;
+  profile: Profile;
   /** Treasure-chest loot (L1/L2): the launcher's magazine, laser rounds, timer charges, blue hearts. Survives
    *  heart losses, resumes and later dives. */
   loot: { ballGun: Record<BallId, number> | null; laserGun: number | null; timer: number | null; blueHeart: number | null };
@@ -155,6 +166,8 @@ export function createNewSave(): SaveData {
     currentRun: null,
     party: [],
     bossParties: {},
+    career: emptyCareer(),
+    profile: defaultProfile(),
     loot: { ballGun: null, laserGun: null, timer: null, blueHeart: null },
     settings: { ...DEFAULT_SETTINGS },
     stats: { totalCaught: 0, levelsCompleted: 0, ballsThrown: 0, ballCatches: 0, flawlessClears: 0, treasures: 0, runsEnded: 0 },
