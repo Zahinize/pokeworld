@@ -189,15 +189,29 @@ a { color: var(--aqua); }
 .level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .level-cell { display: flex; flex-direction: column; gap: 6px; }
 .level-cell .level-card { flex: 1; }
-/* World picker: minimal cards — an icon medallion, the name, one status pill. The blurb lives in the tooltip. */
-.world-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 16px 20px; text-align: center; }
-.world-card .wicon { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: rgba(53,208,255,.1); border: 1px solid rgba(53,208,255,.28); color: var(--aqua); transition: box-shadow .2s, transform .15s ease; }
-.world-card b { font-family: var(--font-display); font-size: 16.5px; color: var(--text); letter-spacing: .01em; }
-.world-card.open { border-color: rgba(53,208,255,.4); box-shadow: 0 0 22px rgba(53,208,255,.1); }
-.world-card.open:hover { border-color: rgba(53,208,255,.6); box-shadow: 0 0 30px rgba(53,208,255,.22); }
-.world-card.open:hover .wicon { box-shadow: 0 0 18px rgba(53,208,255,.4); transform: scale(1.06); }
-.world-card.locked .wicon { background: rgba(255,255,255,.05); border-color: var(--line); color: var(--dim); }
-.world-card.locked b { color: var(--muted); }
+/* World picker: full-bleed poster cards (USER FEEDBACK 2026-12-13) — a layered SVG painting (src/ui/art/WorldArt.tsx) with
+   the name and status pill on a bottom gradient. The painting is still; hovering an open card parallaxes its layers by
+   depth from --px / --py (set from the pointer) and brightens the world-tinted glow. The blurb lives in the tooltip. */
+.world-card { position: relative; display: block; aspect-ratio: 4 / 3; max-height: 240px; width: 100%; padding: 0; overflow: hidden; border-radius: 16px; text-align: left; isolation: isolate; background: var(--bg2); --px: 0; --py: 0; --wglow: rgba(53,208,255,.38); }
+.wpaint { position: absolute; inset: 0; }
+.wpaint .wl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wpaint .wmon { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); transform: var(--mt); transform-origin: center; }
+.wpaint [data-depth] { transition: translate .45s ease; will-change: translate; }
+.wpaint [data-depth="1"] { translate: calc(var(--px) * 3px) calc(var(--py) * 2px); }
+.wpaint [data-depth="2"] { translate: calc(var(--px) * 6px) calc(var(--py) * 4px); }
+.wpaint [data-depth="3"] { translate: calc(var(--px) * 10px) calc(var(--py) * 6px); }
+.wcap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 40px 14px 12px; background: linear-gradient(180deg, rgba(3,19,42,0) 0%, rgba(3,19,42,.55) 45%, rgba(3,19,42,.94) 100%); }
+.wcap b { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 18px; color: var(--text); letter-spacing: .01em; text-shadow: 0 2px 6px rgba(0,0,0,.65); }
+.wcap b svg { color: var(--aqua); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.world-card.open { border-color: var(--wglow); box-shadow: 0 0 22px var(--wglow); }
+.world-card.open:hover { border-color: var(--wglow); box-shadow: 0 0 38px var(--wglow), 0 14px 34px rgba(0,0,0,.35); background: var(--bg2); transform: translateY(-2px); }
+.world-card.locked { opacity: 1; cursor: default; }
+.world-card.locked .wpaint { filter: saturate(.5) brightness(.78); }
+.world-card.locked::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.12), rgba(255,255,255,0) 70%); transition: opacity .3s; }
+.world-card.locked:hover::after { opacity: .4; }
+.world-card.locked .wcap b { color: var(--muted); } .world-card.locked .wcap b svg { color: var(--dim); }
+.world-card.locked .badge { background: rgba(255,255,255,.12); color: var(--text); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+@media (prefers-reduced-motion: reduce) { .wpaint [data-depth] { translate: 0 0 !important; } }
 .level-num { font-family: var(--font-display); font-weight: 900; font-size: 42px; line-height: 1; color: var(--aqua); }
 .level-card h3 { font-family: var(--font-display); font-size: 17px; margin: 6px 0 2px; }
 

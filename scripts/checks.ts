@@ -304,6 +304,19 @@ console.log('Save migration');
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
 }
 
+console.log('World paintings');
+{
+  const { existsSync, readFileSync } = await import('node:fs');
+  const ids = ['kyogre', 'lapras', 'gyarados', 'celebi', 'sceptile', 'leafeon', 'groudon', 'charizard', 'typhlosion'];
+  let bad = 0;
+  for (const id of ids) {
+    const p = `public/sprites/dream/${id}.svg`;
+    if (!existsSync(p)) { bad++; fail(`missing ${p} (npm run art:worlds)`); continue; }
+    if (!/<svg[\s>]/.test(readFileSync(p, 'utf8').slice(0, 400))) { bad++; fail(`${p} is not an SVG`); }
+  }
+  if (!bad) ok('the nine Dream World SVGs behind the world cards are vendored');
+}
+
 console.log('Frames & career');
 {
   const { FRAMES_DEX_SIZE, TRAINER_IDS, PORTRAIT_EMOTIONS, FRAME_ORDER, unlockedFrames, titleFor, emptyFrameInputs } = await import('@/data/frames');

@@ -1271,3 +1271,17 @@ PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), 
   number after) · framed `Avatar` · name (opens the card) · party portraits · value. The bundle carries 15 rows per board;
   "Show more…" opens `BoardScreen` (`?board=<key>[&level=N]`, top 100, the viewer's own rank pinned when off the page).
 
+## World cards as paintings (2026-12-13)
+
+The world picker's three buttons are full-bleed posters (`src/ui/art/WorldArt.tsx`, `.world-card` / `.wpaint` / `.wcap`):
+hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as PokeAPI's Dream World vector art
+(`public/sprites/dream`, `npm run art:worlds`, guarded by `npm run check`). USER FEEDBACK 2026-12-13.
+- **Sea World** at noon — blue-white sky, clouds, the far island, the wave line; Kyogre breaching, Gyarados rearing on the
+  left edge, Lapras in the foreground. **Forest World** at golden hour — sunbeams, a river, Celebi glowing mid-air,
+  Sceptile on the bank, Leafeon in the ferns. **Volcanic Island** at dusk — ember sky, the plume, Groudon rising from the
+  caldera, Charizard overhead, Typhlosion on the basalt.
+- Layers carry `data-depth` 0–3; the painting is still until hovered, when the card sets `--px` / `--py` from the pointer
+  and CSS translates each layer by its depth (3 / 6 / 10 px), the glow brightens in the world's tint, and the card lifts.
+  `prefers-reduced-motion` pins the layers. Locked worlds keep the full painting, desaturated under a light mist with the
+  "Coming soon" pill. Each Pokémon faces into its scene (`mirror` flips the few that don't).
+

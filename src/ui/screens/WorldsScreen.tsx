@@ -10,12 +10,22 @@ import { getTrainer } from '@/data/trainers';
 import { Audio } from '@/audio/AudioManager';
 import { FullscreenButton } from '../components/FullscreenButton';
 import { Ic, Trophy, LogIn, LogOut, Waves, Trees, Flame } from '../components/icons';
+import { WorldPainting, WORLD_ART, type WorldId } from '../art/WorldArt';
+import type { CSSProperties, PointerEvent } from 'react';
 
-const WORLDS = [
-  { id: 'sea', icon: Waves, name: 'Sea World', blurb: 'Four levels of living reef — schools, predators, bosses and the open sky above the waves.', status: 'playable' as const },
-  { id: 'forest', icon: Trees, name: 'Forest World', blurb: 'Tangled canopies, river Pokémon and creatures of the undergrowth.', status: 'comingSoon' as const },
-  { id: 'volcano', icon: Flame, name: 'Volcanic Island', blurb: 'Ash skies, lava flows and fire-forged Pokémon.', status: 'comingSoon' as const },
+const WORLDS: { id: WorldId; icon: typeof Waves; name: string; blurb: string; status: 'playable' | 'comingSoon' }[] = [
+  { id: 'sea', icon: Waves, name: 'Sea World', blurb: 'Four levels of living reef — schools, predators, bosses and the open sky above the waves.', status: 'playable' },
+  { id: 'forest', icon: Trees, name: 'Forest World', blurb: 'Tangled canopies, river Pokémon and creatures of the undergrowth.', status: 'comingSoon' },
+  { id: 'volcano', icon: Flame, name: 'Volcanic Island', blurb: 'Ash skies, lava flows and fire-forged Pokémon.', status: 'comingSoon' },
 ];
+
+/** Hover parallax: --px / --py in −1…1 from the pointer's place on the card; the layers shift by depth in CSS. */
+const parallax = (e: PointerEvent<HTMLElement>) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+  e.currentTarget.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+};
+const settle = (e: PointerEvent<HTMLElement>) => { e.currentTarget.style.setProperty('--px', '0'); e.currentTarget.style.setProperty('--py', '0'); };
 
 export function WorldsScreen() {
   const setScreen = useStore((s) => s.setScreen);
@@ -59,13 +69,16 @@ export function WorldsScreen() {
                 const open = w.status === 'playable';
                 return (
                   <button key={w.id} className={`card world-card ${open ? 'clickable open' : 'locked'}`} disabled={!open}
-                    title={w.blurb} aria-label={`${w.name} — ${w.blurb}`}
+                    title={w.blurb} aria-label={`${w.name} — ${w.blurb}`} style={{ ['--wglow' as string]: WORLD_ART[w.id].glow } as CSSProperties}
+                    onPointerMove={open ? parallax : undefined} onPointerLeave={open ? settle : undefined}
                     onClick={() => { if (!open) return; Audio.uiConfirm(); setScreen('menu'); }}>
-                    <span className="wicon"><Ic icon={w.icon} size={26} /></span>
-                    <b>{w.name}</b>
-                    {open
-                      ? <span className="badge green">Level {save.progression.unlockedLevel} unlocked</span>
-                      : <span className="badge">Coming soon</span>}
+                    <WorldPainting world={w.id} />
+                    <span className="wcap">
+                      <b><Ic icon={w.icon} size={15} /> {w.name}</b>
+                      {open
+                        ? <span className="badge green">Level {save.progression.unlockedLevel} unlocked</span>
+                        : <span className="badge">Coming soon</span>}
+                    </span>
                   </button>
                 );
               })}
