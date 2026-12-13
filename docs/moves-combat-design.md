@@ -1261,6 +1261,10 @@ PokéBonk's trainer card and PokéSurvivor's profile (picture + frame + title), 
   Flawless (5 flawless clears), Gilded (10 shinies), Tide (Kyogre), Leviathan (Wailord), Dex Master (every species), Primal
   (shiny Kyogre). The **title** is the highest tier reached, derived, never stored. The server re-checks the frame's unlock
   and the avatar's catch against the MERGED stats on every `/api/stats` post; a post without a profile keeps the stored one.
+- **Boss teams** (`save.bossCatches`, USER FEEDBACK 2026-12-13 evening): every Kyogre / Wailord catch records the party and the
+  time; the save, the sync and the server keep the latest `BOSS_CATCHES_KEPT` (3) per boss, newest first (the server unions
+  by time + party across devices). The card lists them with spaced portraits and a "13 Dec 2026, 7:34 PM" date; a pre-timestamp
+  save still shows its last party as "earlier". `save.bossParties` (the latest party) stays for the Catchers boards.
 - **Partner career** (`save.career`, `src/persistence/career.ts`): at dive end (clear or wipe, `recordsStats` only) the battle
   report folds into lifetime dealt / taken / KOs / dives per fielded token, totals, and casts per move id (counted in
   `handleEcoEvents` `case 'cast'` for partners and the surface strike). Synced as totals + top 12 partners + top 6 moves;

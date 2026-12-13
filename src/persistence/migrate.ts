@@ -1,4 +1,4 @@
-import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer } from './schema';
+import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer, BOSS_CATCHES_KEPT } from './schema';
 import { MOVE_ID_RE, TOKEN_RE, parseProfile } from '@/data/frames';
 import { STARTING_INVENTORY } from '@/data/balls';
 import { BERRY_IDS, type BerryId } from '@/data/berries';
@@ -37,6 +37,7 @@ export function migrateSave(raw: unknown): SaveData {
     currentRun: sanitizeRun(r.currentRun),
     party: Array.isArray(r.party) ? r.party.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [],
     bossParties: sanitizeBossParties(r.bossParties),
+    bossCatches: sanitizeBossCatches(r.bossCatches),
     career: sanitizeCareer(r.career),
     profile: parseProfile(r.profile),
     loot: sanitizeLoot(r.loot),
@@ -113,6 +114,21 @@ function sanitizeBossParties(b: any): SaveData['bossParties'] {
   if (!isObj(b)) return out;
   for (const k of ['kyogre', 'wailord'] as const) {
     if (Array.isArray(b[k])) { const list = b[k].filter((x: unknown) => typeof x === 'string').slice(0, 6); if (list.length) out[k] = list; }
+  }
+  return out;
+}
+/** kyogre / wailord → up to BOSS_CATCHES_KEPT { party (≤6 tokens), at } entries, newest first; junk entries dropped. */
+function sanitizeBossCatches(b: any): SaveData['bossCatches'] {
+  const out: SaveData['bossCatches'] = {};
+  if (!isObj(b)) return out;
+  for (const k of ['kyogre', 'wailord'] as const) {
+    if (!Array.isArray(b[k])) continue;
+    const list = b[k].flatMap((e: any) => {
+      if (!isObj(e) || !Array.isArray(e.party) || typeof e.at !== 'number' || !isFinite(e.at) || e.at <= 0) return [];
+      const party = e.party.filter((x: unknown) => typeof x === 'string' && TOKEN_RE.test(x as string)).slice(0, 6);
+      return party.length ? [{ party, at: Math.round(e.at) }] : [];
+    }).sort((a: { at: number }, b2: { at: number }) => b2.at - a.at).slice(0, BOSS_CATCHES_KEPT);
+    if (list.length) out[k] = list;
   }
   return out;
 }

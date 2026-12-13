@@ -44,6 +44,8 @@ export interface UserStats {
   /** The party fielded at the last Kyogre / Wailord catch (≤ 6 species tokens such as `kingdra`, `gyarados__shiny`) —
    *  portraits on the Catchers boards. Older documents lack it: read with `?? {}`. */
   bossParties?: { kyogre?: string[]; wailord?: string[] };
+  /** The latest catches per boss (newest first, ≤ 3): the party fielded and when (ms epoch). Optional: older documents. */
+  bossCatches?: { kyogre?: BossCatch[]; wailord?: BossCatch[] };
   /** Every token caught at least once (sorted) — the avatar pool and the Primal frame's proof. Optional: older documents. */
   caught?: string[];
   /** The partner career as synced: totals and the top partners / moves (max-merged, counters only grow). */
@@ -51,6 +53,7 @@ export interface UserStats {
   /** The trainer's card. The server re-checks the frame's unlock and the avatar's catch on every post. */
   profile?: Profile;
 }
+export interface BossCatch { party: string[]; at: number }
 export interface CareerPartner { t: string; dealt: number; kos: number; dives: number }
 export interface Career { damageDealt: number; kos: number; dives: number; partners: CareerPartner[]; moves: { m: string; n: number }[] }
 export const emptyCareer = (): Career => ({ damageDealt: 0, kos: 0, dives: 0, partners: [], moves: [] });
@@ -68,7 +71,7 @@ export interface UserDoc {
 export const emptyStats = (): UserStats => ({
   totalCaught: 0, distinctSpecies: 0, shinyCaught: 0,
   completedLevels: [], bestTimes: {}, kyogreCaught: 0, wailordCaught: 0,
-  levels: {}, bossParties: {}, caught: [], career: emptyCareer(), profile: { avatar: null, frame: 'driftwood' },
+  levels: {}, bossParties: {}, bossCatches: {}, caught: [], career: emptyCareer(), profile: { avatar: null, frame: 'driftwood' },
 });
 
 /** What the frame unlock rules read, from a synced document. */

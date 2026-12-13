@@ -86,6 +86,8 @@ const snap1 = {
   levels: { '1': L1, '2': { ...L1, bestBalls: 0 }, 'x': L1, '7': 'junk' },
   // the catching parties: a seventh token is cut, a junk token dropped, an unknown boss ignored
   bossParties: { kyogre: ['gyarados__shiny', 'kingdra', 'lapras', 'feraligatr', 'drednaw__shiny', 'barraskewda', 'seventh'], wailord: ['bad token!', 'lapras', 7], dondozo: ['x'] },
+  // the latest catches: four posted → three kept newest first; junk entries, future times and junk tokens dropped
+  bossCatches: { kyogre: [{ party: ['kingdra'], at: 1_700_000_000_000 }, { party: ['lapras', 'bad token!'], at: 1_700_000_300_000 }, { party: ['gyarados__shiny'], at: 1_700_000_200_000 }, { party: ['wingull'], at: 1_700_000_100_000 }, { party: ['kyogre'], at: 9_999_999_999_999 }, 'junk'], wailord: [{ party: [], at: 5 }], dondozo: [{ party: ['x'], at: 1 }] },
   // the profile page: every caught token, the partner career, the card (a frame the stats don't unlock yet)
   caught: ['gyarados__shiny', 'kingdra', 'lapras', 'feraligatr', 'drednaw__shiny', 'barraskewda', 'kyogre', 'wailord', 'bad token!', 7, 'kingdra'],
   career: { damageDealt: 5000, kos: 40, dives: 3, partners: [{ t: 'kingdra', dealt: 3000, kos: 25, dives: 3 }, { t: 'gyarados__shiny', dealt: 2000, kos: 15, dives: 2 }, { t: 'bad token!', dealt: 1 }], moves: [{ m: 'hydroPump', n: 120 }, { m: 'bad move!', n: 3 }, { m: 'surf', n: 'x' }] },
@@ -102,6 +104,7 @@ expect(JSON.stringify(Object.keys(p1.json.stats.levels).sort()) === '["1","2"]',
   expect(pr.frame === 'driftwood' && pr.avatar.kind === 'pokemon' && pr.avatar.token === 'gyarados__shiny' && pr.avatar.emotion === 'Joyous', 'profile: a frame the stats do not unlock falls back to driftwood; a caught avatar is kept');
 }
 expect(p1.json.stats.bossParties.kyogre.length === 6 && p1.json.stats.bossParties.kyogre[5] === 'barraskewda' && JSON.stringify(p1.json.stats.bossParties.wailord) === '["lapras"]' && !('dondozo' in p1.json.stats.bossParties), 'boss parties: six tokens max, junk tokens and unknown bosses dropped');
+expect(JSON.stringify(p1.json.stats.bossCatches) === JSON.stringify({ kyogre: [{ party: ['lapras'], at: 1_700_000_300_000 }, { party: ['gyarados__shiny'], at: 1_700_000_200_000 }, { party: ['wingull'], at: 1_700_000_100_000 }] }), 'boss catches: three kept newest first; junk, empty, future and unknown-boss entries dropped');
 
 // a LOWER re-post (cleared localStorage) must not regress anything; better bestTime must win
 const p2 = await call('/api/stats', { body: {
@@ -109,6 +112,7 @@ const p2 = await call('/api/stats', { body: {
   ballsThrown: 10, ballCatches: 1, flawlessClears: 0, treasures: 'nope', bossesDefeated: -4,
   levels: { '1': { flawless: 0, bestBalls: 7, bestHaul: 2 }, '2': { bestBalls: 9 }, '3': { bestHaul: 1 } },
   bossParties: { kyogre: [], wailord: ['kingdra'] },
+  bossCatches: { kyogre: [{ party: ['kingdra'], at: 1_700_000_400_000 }, { party: ['lapras'], at: 1_700_000_300_000 }], wailord: [{ party: ['kingdra'], at: 1_700_000_500_000 }] },
   caught: ['kingdra'],
   career: { damageDealt: 100, kos: 50, dives: 1, partners: [{ t: 'kingdra', dealt: 3500, kos: 1, dives: 1 }, { t: 'lapras', dealt: 10, kos: 0, dives: 1 }], moves: [{ m: 'hydroPump', n: 5 }, { m: 'iceBeam', n: 9 }] },
   profile: { avatar: { kind: 'trainer', id: 'misty' }, frame: 'kelp' },
@@ -121,6 +125,7 @@ expect(st.levels['1'].flawless === 1 && st.levels['1'].bestHaul === 9, 'per-leve
 expect(st.levels['1'].bestBalls === 7 && st.levels['2'].bestHaul === 9, 'fewest balls: a better value wins; a 0 never overrides a record');
 expect(st.levels['2'].bestBalls === 9, 'fewest balls: a real value replaces an unset 0');
 expect(st.bossParties.kyogre.length === 6 && JSON.stringify(st.bossParties.wailord) === '["kingdra"]', 'boss parties: the latest non-empty party wins, an empty one never erases');
+expect(st.bossCatches.kyogre.map((c: { at: number }) => c.at).join() === '1700000400000,1700000300000,1700000200000' && st.bossCatches.wailord.length === 1, 'boss catches: union by time + party, newest three kept across posts');
 {
   const c = st.career, p = c.partners;
   expect(c.damageDealt === 5000 && c.kos === 50 && c.dives === 3, 'career totals max-merge');
@@ -174,7 +179,7 @@ expect(!JSON.stringify(lb.json).includes('passwordHash') && !JSON.stringify(lb.j
 // ---- public profile ----
 const pr = await call('/api/profile?u=ASH_K');
 expect(pr.status === 200 && pr.json.user.username === 'ash_k' && pr.json.user.displayName === 'Ash Ketchum' && typeof pr.json.user.createdAt === 'number' && typeof pr.json.user.title === 'string', 'profile 200: name, joined date, title');
-expect(pr.json.user.stats.career.partners[0].t === 'kingdra' && pr.json.user.stats.profile.frame === 'kelp' && pr.json.user.stats.bossParties.kyogre.length === 6 && pr.json.user.stats.caught.length === 8, 'profile carries career, card, boss parties and caught list');
+expect(pr.json.user.stats.career.partners[0].t === 'kingdra' && pr.json.user.stats.profile.frame === 'kelp' && pr.json.user.stats.bossParties.kyogre.length === 6 && pr.json.user.stats.bossCatches.kyogre.length === 3 && pr.json.user.stats.caught.length === 8, 'profile carries career, card, boss parties, boss catches and caught list');
 expect(!JSON.stringify(pr.json).includes('passwordHash') && !JSON.stringify(pr.json).includes('"salt"'), 'profile leaks no secrets');
 expect((await call('/api/profile?u=nobody')).status === 404 && (await call('/api/profile?u=bad%20name!')).status === 400 && (await call('/api/profile')).status === 400, 'profile: 404 unknown, 400 malformed or missing');
 

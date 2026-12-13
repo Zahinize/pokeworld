@@ -60,6 +60,8 @@ export function buildSnapshot(save: SaveData) {
     levels: save.progression.levels,
     // the party fielded at the last Kyogre / Wailord catch (portraits on the Catchers boards)
     bossParties: save.bossParties ?? {},
+    // the latest catches per boss with their times (the trainer card's Boss teams)
+    bossCatches: save.bossCatches ?? {},
     // the profile page: every caught token (the avatar pool and the Primal frame), the partner career, the card
     caught,
     career: careerSnapshot(save),

@@ -114,6 +114,39 @@ function mergeBossParties(oldP: BossParties, inc: BossParties): BossParties {
   return out;
 }
 
+const BOSS_CATCHES_KEPT = 3;
+type BossCatches = NonNullable<UserStats['bossCatches']>;
+/** kyogre / wailord → ≤ 3 { party (≤ 6 tokens), at (a past ms epoch) }, newest first; junk entries dropped. */
+function sanitizeBossCatches(v: unknown): BossCatches {
+  const out: BossCatches = {};
+  if (!v || typeof v !== 'object') return out;
+  const latest = Date.now() + 86_400_000;
+  for (const k of BOSS_PARTY_KEYS) {
+    const list = (v as Record<string, unknown>)[k];
+    if (!Array.isArray(list)) continue;
+    const kept = list.flatMap((e) => {
+      if (!e || typeof e !== 'object') return [];
+      const { party, at } = e as { party?: unknown; at?: unknown };
+      if (!Array.isArray(party) || typeof at !== 'number' || !Number.isFinite(at) || at <= 0 || at > latest) return [];
+      const tokens = party.filter((t): t is string => typeof t === 'string' && TOKEN.test(t)).slice(0, 6);
+      return tokens.length ? [{ party: tokens, at: Math.round(at) }] : [];
+    }).sort((a, b) => b.at - a.at).slice(0, BOSS_CATCHES_KEPT);
+    if (kept.length) out[k] = kept;
+  }
+  return out;
+}
+/** Union by (time, party), newest first, the latest three kept — so two devices never lose each other's catches. */
+function mergeBossCatches(oldC: BossCatches, inc: BossCatches): BossCatches {
+  const out: BossCatches = {};
+  for (const k of BOSS_PARTY_KEYS) {
+    const seen = new Set<string>();
+    const all = [...(inc[k] ?? []), ...(oldC[k] ?? [])].filter((c) => { const id = `${c.at}|${c.party.join()}`; if (seen.has(id)) return false; seen.add(id); return true; })
+      .sort((a, b) => b.at - a.at).slice(0, BOSS_CATCHES_KEPT);
+    if (all.length) out[k] = all;
+  }
+  return out;
+}
+
 function sanitize(body: Record<string, unknown>): UserStats {
   const levels = Array.isArray(body.completedLevels)
     ? [...new Set(body.completedLevels.filter((x): x is number => Number.isInteger(x) && x >= 1 && x <= 100))].slice(0, 100)
@@ -130,6 +163,7 @@ function sanitize(body: Record<string, unknown>): UserStats {
     kyogreCaught: num(body.kyogreCaught, 10_000), wailordCaught: num(body.wailordCaught, 10_000),
     levels: sanitizeLevels(body.levels),
     bossParties: sanitizeBossParties(body.bossParties),
+    bossCatches: sanitizeBossCatches(body.bossCatches),
     caught: sanitizeCaught(body.caught),
     career: sanitizeCareer(body.career),
   };
@@ -163,6 +197,7 @@ function merge(oldS: UserStats, inc: UserStats): UserStats {
     // documents written before this field existed read as {} (retired scalars on old documents are dropped here)
     levels: mergeLevels(oldS.levels ?? {}, inc.levels),
     bossParties: mergeBossParties(oldS.bossParties ?? {}, inc.bossParties ?? {}),
+    bossCatches: mergeBossCatches(oldS.bossCatches ?? {}, inc.bossCatches ?? {}),
     caught: mergeCaught(oldS.caught ?? [], inc.caught ?? []),
     career: mergeCareer(oldS.career ?? emptyCareer(), inc.career ?? emptyCareer()),
     profile: oldS.profile,

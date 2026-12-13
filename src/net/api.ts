@@ -33,6 +33,7 @@ export interface PublicStats {
   totalCaught: number; distinctSpecies: number; shinyCaught: number; completedLevels: number[]; bestTimes: Record<string, number>;
   kyogreCaught: number; wailordCaught: number; levels: Record<string, { flawless: number; bestBalls: number; bestHaul: number }>;
   bossParties?: { kyogre?: string[]; wailord?: string[] };
+  bossCatches?: { kyogre?: { party: string[]; at: number }[]; wailord?: { party: string[]; at: number }[] };
   caught?: string[];
   career?: { damageDealt: number; kos: number; dives: number; partners: CareerPartner[]; moves: { m: string; n: number }[] };
   profile?: Profile;

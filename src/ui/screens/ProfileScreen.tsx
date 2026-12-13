@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/state/store';
+import { BOSS_CATCHES_KEPT } from '@/persistence/schema';
 import { useAuth } from '@/state/auth';
 import { apiProfile, type PublicProfile } from '@/net/api';
 import { frameInputsFromSave, ownAvatar } from '@/net/sync';
@@ -27,13 +28,26 @@ interface Card {
   avatar: ProfileAvatar | null; frame: FrameId; inputs: FrameInputs;
   tiles: Tile[];
   levels: { id: number; name: string; bestTime?: number; bestBalls: number; bestHaul: number; flawless: number }[];
-  bossParties: { kyogre?: string[]; wailord?: string[] };
+  /** The latest catches per boss, newest first; `at` is null for a party recorded before catches were timestamped. */
+  bossTeams: Record<'kyogre' | 'wailord', { party: string[]; at: number | null }[]>;
   career: { damageDealt: number; kos: number; dives: number; partners: Partner[]; moves: { m: string; n: number }[] };
 }
 
 const n = (v: number) => v.toLocaleString();
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—');
 const monthYear = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+/** "13 Dec 2026, 7:34 PM" in the viewer's locale. */
+const whenCaught = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** The latest few catches per boss; a save or document from before catches were timestamped still shows its last party, undated. */
+function bossTeams(catches: { kyogre?: { party: string[]; at: number }[]; wailord?: { party: string[]; at: number }[] } | undefined, parties: { kyogre?: string[]; wailord?: string[] } | undefined): Card['bossTeams'] {
+  const one = (b: 'kyogre' | 'wailord') => {
+    const list = catches?.[b] ?? [];
+    if (list.length) return list.map((c) => ({ party: c.party, at: c.at }));
+    const p = parties?.[b];
+    return p?.length ? [{ party: p, at: null }] : [];
+  };
+  return { kyogre: one('kyogre'), wailord: one('wailord') };
+}
 
 /** Your own card, from the local save (and the account for the name). */
 function ownCard(save: ReturnType<typeof useStore.getState>['save'], user: { username: string; displayName: string } | null, since: number | null): Card {
@@ -58,7 +72,7 @@ function ownCard(save: ReturnType<typeof useStore.getState>['save'], user: { use
     since, sinceNote: user ? '' : 'on this device',
     avatar: ownAvatar(save), frame: save.profile.frame, inputs, tiles,
     levels: LEVELS.map((l) => ({ id: l.id, name: l.subtitle, bestTime: pr.bestTimes[String(l.id)], ...(pr.levels[String(l.id)] ?? { bestBalls: 0, bestHaul: 0, flawless: 0 }) })),
-    bossParties: save.bossParties,
+    bossTeams: bossTeams(save.bossCatches, save.bossParties),
     career: {
       damageDealt: save.career.damageDealt, kos: save.career.kos, dives: st.runsEnded,
       partners: Object.entries(save.career.partners).map(([t, p]) => ({ t, ...p })).sort((a, b) => b.dealt - a.dealt),
@@ -86,7 +100,7 @@ function publicCard(u: PublicProfile): Card {
     username: u.username, displayName: u.displayName, title: u.title, since: u.createdAt, sinceNote: '',
     avatar: s.profile?.avatar ?? null, frame: s.profile?.frame ?? 'driftwood', inputs, tiles,
     levels: LEVELS.map((l) => { const r = s.levels?.[String(l.id)]; return { id: l.id, name: l.subtitle, bestTime: s.bestTimes?.[String(l.id)], bestBalls: r?.bestBalls ?? 0, bestHaul: r?.bestHaul ?? 0, flawless: r?.flawless ?? 0 }; }),
-    bossParties: s.bossParties ?? {},
+    bossTeams: bossTeams(s.bossCatches, s.bossParties),
     career: { damageDealt: c?.damageDealt ?? 0, kos: c?.kos ?? 0, dives: c?.dives ?? 0, partners: c?.partners ?? [], moves: c?.moves ?? [] },
   };
 }
@@ -204,16 +218,24 @@ export function ProfileScreen() {
                 })}
               </Panel>
 
-              {(card.bossParties.kyogre?.length || card.bossParties.wailord?.length) ? (
+              {(card.bossTeams.kyogre.length || card.bossTeams.wailord.length) ? (
                 <>
                   <div className="eyebrow" style={{ margin: '18px 0 8px' }}>Boss teams</div>
                   <Panel style={{ padding: '12px 14px' }}>
-                    {(['kyogre', 'wailord'] as const).map((b) => card.bossParties[b]?.length ? (
-                      <div key={b} className="row wrap" style={{ gap: 10, padding: '4px 0' }}>
-                        <span style={{ minWidth: 150 }}><Ic icon={b === 'kyogre' ? Waves : Anchor} size={14} color="var(--aqua)" /> <b>{b === 'kyogre' ? 'Kyogre' : 'Wailord'}</b> <span className="muted small">caught with</span></span>
-                        <span className="lb-party" role="img" aria-label={card.bossParties[b]!.map(tokenLabel).join(', ')}>
-                          {card.bossParties[b]!.map((t, k) => <Portrait key={k} token={t} emotion="Happy" size={34} />)}
-                        </span>
+                    <div className="muted small" style={{ marginBottom: 8 }}>The latest {BOSS_CATCHES_KEPT} teams that caught each boss, newest first.</div>
+                    {(['kyogre', 'wailord'] as const).map((b) => card.bossTeams[b].length ? (
+                      <div key={b} className="bteams">
+                        <span className="bteams-boss"><Ic icon={b === 'kyogre' ? Waves : Anchor} size={14} color="var(--aqua)" /> <b>{b === 'kyogre' ? 'Kyogre' : 'Wailord'}</b> <span className="muted small">caught with</span></span>
+                        <ol className="bteams-list">
+                          {card.bossTeams[b].map((c, i) => (
+                            <li key={i} className="bteam">
+                              <span className="lb-party spaced" role="img" aria-label={c.party.map(tokenLabel).join(', ')}>
+                                {c.party.map((t, k) => <Portrait key={k} token={t} emotion={i === 0 ? 'Joyous' : 'Happy'} size={34} />)}
+                              </span>
+                              <span className="bteam-when muted small">{c.at === null ? 'earlier' : <time dateTime={new Date(c.at).toISOString()}>{whenCaught(c.at)}</time>}{i === 0 && c.at !== null ? <span className="badge" style={{ marginLeft: 8 }}>Latest</span> : null}</span>
+                            </li>
+                          ))}
+                        </ol>
                       </div>
                     ) : null)}
                   </Panel>

@@ -19,6 +19,10 @@ export interface RunObjectiveProgress { id: string; caught: number; guardianCaug
 /** The leaderboard bosses whose catching party is remembered (portraits on their Catchers boards). */
 export type BossPartyKey = 'kyogre' | 'wailord';
 export const BOSS_PARTY_KEYS: readonly BossPartyKey[] = ['kyogre', 'wailord'];
+/** One boss catch: the party fielded (≤6 tokens) and when (ms epoch). The profile shows the latest few per boss. */
+export interface BossCatch { party: string[]; at: number }
+/** How many catches the trainer card keeps per boss (USER FEEDBACK 2026-12-13). */
+export const BOSS_CATCHES_KEPT = 3;
 
 export interface CurrentRun {
   levelId: number;
@@ -126,6 +130,8 @@ export interface SaveData {
   /** The party fielded the last time each leaderboard boss was caught (≤6 tokens) — synced, shown as portraits on
    *  that boss's Catchers board (2026-12-13). */
   bossParties: Partial<Record<BossPartyKey, string[]>>;
+  /** The latest `BOSS_CATCHES_KEPT` catches per boss, newest first, with their timestamps — the profile's Boss teams. */
+  bossCatches: Partial<Record<BossPartyKey, BossCatch[]>>;
   /** The partner career (folded in at dive end) and the trainer's profile card (avatar + frame), both synced. */
   career: Career;
   profile: Profile;
@@ -166,6 +172,7 @@ export function createNewSave(): SaveData {
     currentRun: null,
     party: [],
     bossParties: {},
+    bossCatches: {},
     career: emptyCareer(),
     profile: defaultProfile(),
     loot: { ballGun: null, laserGun: null, timer: null, blueHeart: null },

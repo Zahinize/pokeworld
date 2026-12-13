@@ -7,6 +7,7 @@ import type { BallId } from '@/data/types';
 import { BALLS, BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import { loadGame, saveGame, resetGame, emptyLevelStats, type SaveData, type CollectionEntry, type Settings, type CurrentRun, type LevelStats } from '@/persistence';
 import { foldCareer, type BattleReportRow } from '@/persistence/career';
+import { BOSS_CATCHES_KEPT } from '@/persistence/schema';
 import type { Profile } from '@/data/frames';
 import type { BoardKey } from '@/net/api';
 import type { MissionState } from '@/engine/sim/mission';
@@ -247,7 +248,9 @@ export const useStore = create<AppState>((set, get) => ({
   openProfile(username) { set((s) => ({ profileUser: username, profileFrom: s.screen === 'profile' ? s.profileFrom : s.screen, screen: 'profile' })); },
   openBoard(key, levelId) { set({ boardView: levelId === undefined ? { key } : { key, levelId }, screen: 'board' }); },
   setBossParty(boss, party) {
-    const save = { ...get().save, bossParties: { ...get().save.bossParties, [boss]: party.slice(0, 6) } };
+    const s = get().save, p = party.slice(0, 6);
+    const catches = [{ party: p, at: Date.now() }, ...(s.bossCatches[boss] ?? [])].slice(0, BOSS_CATCHES_KEPT);
+    const save = { ...s, bossParties: { ...s.bossParties, [boss]: p }, bossCatches: { ...s.bossCatches, [boss]: catches } };
     saveGame(save); set({ save });
   },
   completeLevel(levelId, timeSec) {
