@@ -3,8 +3,8 @@ import type { LevelConfig } from './types';
 /** Level 3 — The Night Reef: catch stage-1/2 Pokémon with your party, then face Dondozo + Tatsugiri. */
 export const LEVEL_3: LevelConfig = {
   id: 3,
-  name: 'Sea Reef',
-  title: 'SEA REEF — LEVEL 3',
+  name: 'Sea World',
+  title: 'SEA WORLD — LEVEL 3',
   subtitle: 'The Night Reef',
   world: 'sea',
   timeOfDay: 0.9,

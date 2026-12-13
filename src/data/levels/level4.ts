@@ -3,8 +3,8 @@ import type { LevelConfig } from './types';
 /** Level 4 — The Deep Trench: catch stage-2 Pokémon, then the boss ladder — SHINY Basculegion, Wailord, and finally Kyogre. */
 export const LEVEL_4: LevelConfig = {
   id: 4,
-  name: 'Sea Reef',
-  title: 'SEA REEF — LEVEL 4',
+  name: 'Sea World',
+  title: 'SEA WORLD — LEVEL 4',
   subtitle: 'The Deep Trench',
   world: 'sea',
   timeOfDay: 0.45,

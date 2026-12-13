@@ -1206,3 +1206,18 @@ Now every ranged projectile is a **bolt** (`BOLT` in combatConfig; `MoveSystem.l
 - **Dojo.** `Target: me` (`session.arenaTarget`) parks the companion 10 m up the stage, a step to the side of the dummy's
   line, holds it there through the wind-up and the flight (`arenaHoldT`), and casts at the trainer — whose HP never drops in
   the dojo — so a bolt's speed, line and dodge window can be felt on every ranged move before a live playtest.
+
+## Mission brief: lineup bars, team strength, drag to reorder (2026-12-13)
+
+The L3/L4 brief's lineup shows **HP · Atk · Def** mini bars on every row, each as a share of the strongest Pokémon the
+trainer owns, and the rows **drag to reorder** (pointer events — mouse, pen, touch): slots 1–2 are the actives, so the
+order is the opening pair. Under the lineup a **Team strength** bar (red weak / yellow average / green strong) rates the
+party against the level's bosses (`src/ui/screens/teamStrength.ts`): offence = Σ best of Atk/boss Def and Sp. Atk/boss
+Sp. Def over the lineup ÷ boss HP; bulk = Σ HP × mean defence ÷ boss attack (tuned, raged, shiny-wave ×1.5). Actives
+count in full, the bench at 0.35; each axis is held to the hardest boss and expressed against the Kingdra + Gyarados pair
+the sim clears L3/L4 with (1.0 = average; weak < 0.85, strong ≥ 1.5, full at 2). The note under the bar names what each
+boss demands (Dondozo a physical wall, Tatsugiri a special one, Kyogre armoured both sides, a shiny wave hitting ×3),
+flags when two bench members would score clearly better as the actives (`REORDER_GAIN` 1.15), and names up to two
+caught Pokémon that would lift the weaker axis (respecting the shiny cap and the one-boss rule). The level eyebrow reads
+"SEA WORLD — LEVEL N" (USER RULING 2026-12-13).
+

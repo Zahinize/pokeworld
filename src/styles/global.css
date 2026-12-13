@@ -259,6 +259,34 @@ a { color: var(--aqua); }
 .lineup-row .nm-short { display: none; }   /* the two-column phone lineups swap in the short placeholder */
 .lineup-row.empty .ln { color: var(--dim); }
 .lineup-row.empty .nm { color: var(--dim); font-weight: 600; }
+/* lineup stat bars (HP · Atk · Def as a share of the trainer's strongest), drag-to-reorder, team strength */
+.lineup-hint { font-size: 10.5px; }
+.lineup-row:not(.empty) { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lineup.dragging .lineup-row:not(.empty) { cursor: grabbing; }
+.lineup-row.drag-src { opacity: .45; }
+.lineup-row.drag-over { border-color: var(--aqua); box-shadow: inset 0 0 0 1px var(--aqua), 0 0 10px rgba(53,208,255,.35); background: rgba(53,208,255,.12); }
+.lineup-row .grip { color: var(--dim); font-size: 11px; letter-spacing: -2px; flex: none; line-height: 1; }
+.lineup-row:not(.empty) .nm { flex: 1; }   /* the name takes the slack so the bars sit flush right on every row */
+.lineup-row .bars { display: flex; gap: 6px; flex: none; }
+.lineup-row .bar { display: flex; align-items: center; gap: 3px; }
+.lineup-row .bar small { font-size: 8px; font-weight: 800; letter-spacing: .04em; color: var(--muted); width: 17px; text-align: right; }
+.lineup-row .bar i { display: block; width: 30px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.lineup-row .bar em { display: block; height: 100%; border-radius: 3px; transition: width .3s; }
+.lineup-row .bar.hp em { background: var(--green); }
+.lineup-row .bar.atk em { background: var(--red); }
+.lineup-row .bar.def em { background: var(--aqua); }
+.team-strength { margin-top: 10px; padding: 8px 10px 9px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.team-strength .ts-band { font-family: var(--font-display); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.team-strength .ts-track { position: relative; height: 8px; margin-top: 6px; border-radius: 999px; overflow: hidden; border: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(244,63,94,.3) 0 var(--weak), rgba(255,209,102,.3) var(--weak) var(--strong), rgba(74,222,128,.3) var(--strong) 100%); }
+.team-strength .ts-track > i { display: block; height: 100%; border-radius: 999px; transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.team-strength.weak .ts-track > i, .team-strength.weak .ts-band { background: var(--red); color: var(--red); }
+.team-strength.average .ts-track > i, .team-strength.average .ts-band { background: var(--gold); color: var(--gold); }
+.team-strength.strong .ts-track > i, .team-strength.strong .ts-band { background: var(--green); color: var(--green); }
+.team-strength .ts-band { background: none !important; }
+.team-strength .ts-note { margin: 7px 0 0; color: var(--muted); line-height: 1.4; font-size: 11.5px; }
+.team-strength .ts-note b { color: var(--text); font-weight: 700; }
+.team-strength .ts-note .ts-reorder { color: var(--aqua); font-weight: 700; }
 /* roster sort dropdown + the sorted stat on every cell */
 .stat-filter { min-height: 32px; padding: 0 10px; border-radius: 10px; background: rgba(53,208,255,.12); border: 1px solid rgba(53,208,255,.35); color: var(--aqua); font: 800 12.5px var(--font-body); cursor: pointer; color-scheme: dark; }
 .stat-filter:hover { background: rgba(53,208,255,.2); }
@@ -289,6 +317,8 @@ a { color: var(--aqua); }
   .brief.cols .lineup { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .brief.cols .lineup-row { min-width: 0; }
   .brief.cols .lineup-row .lr-active { display: none; }   /* slots 1-2 are the actives; the number says it */
+  .brief.cols .lineup-row .bars, .brief.cols .lineup-row .grip { display: none; }
+  .brief.cols .lineup-hint { display: none; }
   .brief.cols .lineup-row .nm-long { display: none; } .brief.cols .lineup-row .nm-short { display: inline; }
 }
 /* phones & short landscape: smaller sprites and type so the frame fits without scrolling */
@@ -341,6 +371,13 @@ a { color: var(--aqua); }
   .brief-left .lineup-row .nm { font-size: 10.5px; }
   .brief-left .lineup-row img { width: 18px; height: 18px; }
   .brief-left .lineup-row .lr-active { display: none; }   /* slots 1-2 are the actives; the number says it */
+  .brief-left .lineup-row .bars, .brief-left .lineup-row .grip { display: none; }
+  .brief-left .lineup-hint { display: none; }
+  /* landscape phones: the strength block is one row — band + track, no note (the roster needs the height) */
+  .brief-left .team-strength { margin-top: 5px; padding: 4px 8px 6px; }
+  .brief-left .team-strength .ts-note { display: none; }
+  .brief-left .team-strength .ts-track { margin-top: 3px; height: 6px; }
+  .brief-left .team-strength .ts-band { font-size: 10.5px; }
   .brief-left .lineup-row .nm-long { display: none; } .brief-left .lineup-row .nm-short { display: inline; }
 }
 
