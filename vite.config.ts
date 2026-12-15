@@ -49,6 +49,15 @@ const siteUrl = (): Plugin => ({
   },
 });
 
+/** Dev only: drop the Google tag block from index.html so local playtests never reach the analytics property. */
+const googleTag = (): Plugin => ({
+  name: 'pokeworld-google-tag-dev',
+  apply: 'serve',
+  transformIndexHtml(html) {
+    return html.replace(/[ \t]*<!-- Google tag[\s\S]*?<!-- \/Google tag -->\n?/, '');
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // let .env.local supply SESSION_SECRET / BLOB_READ_WRITE_TOKEN to the dev API
   const env = loadEnv(mode, process.cwd(), '');
@@ -59,7 +68,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [react(), apiDev(), siteUrl()],
+    plugins: [react(), apiDev(), siteUrl(), googleTag()],
     resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
     server: { port: 5173, host: true },
     build: {

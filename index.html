@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- Google tag (gtm.js, container GTM-M5GFDZJR) — one per page, first in <head> as Google asks; the dev server strips
+         this block (vite.config.ts googleTag) so localhost playtests never count as visits -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M5GFDZJR"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <!-- /Google tag -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#04162b" />

@@ -313,6 +313,16 @@ console.log('Save migration');
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
 }
 
+console.log('Google tag');
+{
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync('index.html', 'utf8');
+  const tags = html.match(/googletagmanager\.com\/gtm\.js\?id=GTM-[A-Z0-9]+/g) ?? [];
+  const afterHead = /<head>\s*<!-- Google tag/.test(html);
+  if (tags.length === 1 && afterHead && html.includes('<!-- /Google tag -->')) ok('index.html carries exactly one Google tag, first in <head>, with the dev-strip markers');
+  else fail(`google tag: ${tags.length} tag(s), afterHead=${afterHead}`);
+}
+
 console.log('World paintings');
 {
   const { existsSync, readFileSync } = await import('node:fs');
