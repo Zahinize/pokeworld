@@ -56,6 +56,8 @@ with PokeAPI's Dream World vector art for the Pokémon, vendored under `public/s
    | Node.js version | 18 or newer |
 
 3. Deploy. No rewrites are needed (all screens are in-app state, not URL routes).
+4. Analytics: `index.html` carries the Google tag (container `GTM-M5GFDZJR`) first in `<head>`; the dev server strips it
+   (`googleTag` in `vite.config.ts`), so only the built site reports visits. Change the id in `index.html` only.
 
 ### Accounts & leaderboard (serverless API)
 
