@@ -1295,4 +1295,7 @@ hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as Poke
   and CSS translates each layer by its depth (3 / 6 / 10 px), the glow brightens in the world's tint, and the card lifts.
   `prefers-reduced-motion` pins the layers. Locked worlds keep the full painting, desaturated under a light mist with the
   "Coming soon" pill. Each Pokémon faces into its scene (`mirror` flips the few that don't).
+- The header row is the trainer chip, **Home** (back to the landing page), **Leaderboard** and the account button. Home
+  replaced the Fullscreen button there (USER FEEDBACK 2026-12-16); fullscreen stays on the landing's icon row, the level
+  picker and the F hotkey.
 

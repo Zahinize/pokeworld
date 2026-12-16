@@ -1,6 +1,8 @@
 /**
  * The dashboard: pick a world. Sea World is live; Forest World and Volcanic Island
- * are on the horizon. Header carries the account chip and the leaderboard door.
+ * are on the horizon. Header carries the account chip, a Home door back to the landing page, the
+ * leaderboard door and the account button (Home replaced Fullscreen here, USER FEEDBACK 2026-12-16;
+ * fullscreen stays on the landing's icon row, the level picker and the F hotkey).
  */
 import { OceanBackdrop, Panel, Avatar } from '../components/common';
 import { ownAvatar } from '@/net/sync';
@@ -8,8 +10,7 @@ import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { getTrainer } from '@/data/trainers';
 import { Audio } from '@/audio/AudioManager';
-import { FullscreenButton } from '../components/FullscreenButton';
-import { Ic, Trophy, LogIn, LogOut, Waves, Trees, Flame } from '../components/icons';
+import { Ic, Home, Trophy, LogIn, LogOut, Waves, Trees, Flame } from '../components/icons';
 import { WorldPainting, WORLD_ART, type WorldId } from '../art/WorldArt';
 import type { CSSProperties, PointerEvent } from 'react';
 
@@ -54,7 +55,7 @@ export function WorldsScreen() {
               </div>
             </button>
             <div className="row">
-              <FullscreenButton style={{ minHeight: 38 }} />
+              <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('start'); }}><Ic icon={Home} size={15} /> Home</button>
               <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); setScreen('leaderboard'); }}><Ic icon={Trophy} size={15} /> Leaderboard</button>
               {status === 'authed'
                 ? <button className="btn ghost" style={{ minHeight: 38 }} onClick={() => { Audio.uiClick(); void logout(); setScreen('login'); }}><Ic icon={LogOut} size={15} /> Log out</button>
