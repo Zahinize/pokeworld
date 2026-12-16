@@ -1337,3 +1337,14 @@ user's draft, each line kept brief; the chest dwell reads `CHEST.DWELL_SECONDS` 
 rule. The panel widened to 920 px so desktop (1440×800) and tablet (1024×768 landscape, 768×1024 portrait with two
 columns) read it without a scrollbar; landscape phones scroll the overlay as before. The full key legend
 (`ControlsLegend`, with the veteran fold) still lives in the pause menu for whoever wants the cheat sheet.
+
+### The brief shows the rolled cast (USER FEEDBACK 2026-12-16)
+
+Every mission entry in the brief (all four levels) now carries the actual Pokémon in front of its count: the group's
+species sprite × members, a dot, then the guardian's sprite with its □/✓ — "<sprite> × 3 · <guardian>" as asked — so the
+trainer sees exactly who to catch before diving. Pool objectives (Curious Explorer, Bottom Dweller, Defensive Fish, the
+Stage N+ catch on L3/L4) show every species that can satisfy them, up to five then "+n more". The sprites come from the
+mission the session prepares while the brief loads (`session.prepare` → `store.setMission`, the same objectives the HUD
+panel reads), so they are the dive's real roll, not the level's pool; for the first second before the reef is ready the
+rows show only their words. Verified in the pane at 1024×768: L1's ten rows (455 px) and L2's nine still fit the brief
+without scrolling; the L3/L4 stage row wraps its cast under the label in the two-column brief.
