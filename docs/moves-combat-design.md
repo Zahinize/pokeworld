@@ -1298,4 +1298,9 @@ hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as Poke
 - The header row is the trainer chip, **Home** (back to the landing page), **Leaderboard** and the account button. Home
   replaced the Fullscreen button there (USER FEEDBACK 2026-12-16); fullscreen stays on the landing's icon row, the level
   picker and the F hotkey.
+- The landing card's leaderboard carousel (`TopBoards` in `src/ui/components/AuthCard.tsx`) answers the finger on touch:
+  the board follows a sideways drag, a swipe of 40 px or more turns to the next / previous board (the slide-in comes from
+  the swiped side), a tap on the board advances, and a vertical drag still scrolls the page (`touch-action: pan-y`).
+  Mouse users keep the hover-hold, the dots and the six-second auto-slide; every manual change restarts that clock.
+  USER FEEDBACK 2026-12-16.
 
