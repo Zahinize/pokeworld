@@ -1348,3 +1348,10 @@ mission the session prepares while the brief loads (`session.prepare` → `store
 panel reads), so they are the dive's real roll, not the level's pool; for the first second before the reef is ready the
 rows show only their words. Verified in the pane at 1024×768: L1's ten rows (455 px) and L2's nine still fit the brief
 without scrolling; the L3/L4 stage row wraps its cast under the label in the two-column brief.
+
+Follow-up (USER FEEDBACK, same day): the brief's cast sits on the label's centre line (the row flexed on `baseline`,
+which floated the sprites above the words). The How to Play card shows the real art beside its words — the four Poké
+Ball icons before their names in Throw, the whole berry set under Berries, the chest art beside the Treasure chest
+title, each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
+and "PokeWorld" in the welcome line is the landing wordmark at text size (`Wordmark` with `logo-inline`: no tilt, no
+letter hop, the ball and the seasonal hat kept). Spacing tightened so the card still clears 1024×768 (711 px).

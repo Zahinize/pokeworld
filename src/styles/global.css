@@ -256,12 +256,12 @@ a { color: var(--aqua); }
    line sits inline after the label and the rows are tight */
 .brief .mission-list { gap: 5px; }
 .brief .objective { padding: 6px 12px; gap: 8px; border-radius: 10px; background: rgba(53,208,255,.07); border-color: rgba(53,208,255,.22); border-left: 3px solid var(--aqua); }
-.brief .objective > div:nth-child(2) { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.brief .objective > div:nth-child(2) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } /* centre, so the cast sprites sit on the label's line (USER FEEDBACK 2026-12-16) */
 .brief .objective .label { font-family: var(--font-display); font-weight: 800; font-size: 14.5px; }
 .brief .objective .guardian { margin-top: 0; font-size: 11px; }
 /* the rolled cast in front of every entry: species × members · guardian (2026-12-16) */
 .brief .objective .cast { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); line-height: 1; }
-.brief .objective .cast .cast-sprite { width: 28px; height: 28px; margin: -6px 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.brief .objective .cast .cast-sprite { width: 28px; height: 28px; margin: -4px 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .brief .objective .cast .cast-n { font-family: var(--font-display); font-weight: 800; color: var(--text); }
 .brief .objective .cast .cast-g { white-space: nowrap; }
 .brief .objective .cast .cast-g.done { color: var(--green); }
@@ -744,17 +744,31 @@ a { color: var(--aqua); }
 
 /* "How to Play" prompt (first dive; the pause menu keeps the full key legend). Wide enough that
    desktop and tablet read it without a scrollbar (2026-12-16) */
-.controls-prompt .panel { width: min(100%, 920px); padding: 24px 28px; }
-.htp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
-.htp-intro { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(53,208,255,.08); border: 1px solid rgba(53,208,255,.28); font-size: 14.5px; line-height: 1.45; color: var(--text); }
-.htp-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.controls-prompt .panel { width: min(100%, 920px); padding: 18px 26px 20px; }
+.htp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.htp-intro { grid-column: 1 / -1; margin: 0; padding: 8px 14px; border-radius: 12px; background: rgba(53,208,255,.08); border: 1px solid rgba(53,208,255,.28); font-size: 14.5px; line-height: 1.45; color: var(--text); }
+.htp-step { display: flex; gap: 12px; align-items: flex-start; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
 .htp-step.wide { grid-column: 1 / -1; }
 .htp-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(53,208,255,.12); color: var(--aqua); }
-.htp-body { min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.htp-body { min-width: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .htp-body h4 { margin: 0 0 2px; font-family: var(--font-display); font-weight: 800; font-size: 14px; color: var(--text); }
 .htp-body b { color: var(--text); }
 .htp-keys { white-space: nowrap; }
 .htp .kbd { margin: 0 1px; vertical-align: 1px; }
+.htp-img { width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin: 0 2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.htp-img.lg { width: 30px; height: 30px; vertical-align: -9px; margin: -6px 0 -4px 8px; }
+.htp-strip { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; margin-left: 6px; }
+.htp-item { white-space: nowrap; }
+.htp-item .htp-img { vertical-align: -5px; margin: 0 2px 0 0; }
+.htp-ball { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 700; white-space: nowrap; }
+.htp-ball .pokeball-icon { box-shadow: inset -2px -2px 4px rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.4); }
+.htp-ball .pokeball-icon::after { width: 30%; height: 30%; border-width: 1px; }
+/* the landing wordmark at text size inside the welcome line */
+.logo.logo-inline { display: inline-block; font-size: 1.5em; line-height: 1; vertical-align: -.22em; margin: 0 .12em 0 .06em; filter: drop-shadow(0 .05em 0 #1d3f8c); }
+.logo.logo-inline .logo-word { transform: none; }
+.logo.logo-inline .logo-text, .logo.logo-inline .logo-glint { padding: .04em .22em .02em .06em; }
+.logo.logo-inline .logo-text i { animation: none; }
+.logo.logo-inline .logo-ball { top: -.12em; right: -.08em; }
 @media (max-width: 640px) { .htp { grid-template-columns: 1fr; } .controls-prompt .panel { padding: 18px; } .htp-body { font-size: 13px; } }
 .controls-prompt .controls-grid { grid-template-columns: 1fr 1fr; gap: 10px 14px; font-size: 13.5px; }
 .controls-prompt .kbd { font-size: 12px; padding: 3px 7px; color: var(--text); }
