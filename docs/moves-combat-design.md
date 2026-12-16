@@ -1304,3 +1304,17 @@ hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as Poke
   Mouse users keep the hover-hold, the dots and the six-second auto-slide; every manual change restarts that clock.
   USER FEEDBACK 2026-12-16.
 
+### Cloud save (2026-12-16)
+
+USER FEEDBACK: logging in as `dev_testing_1` from an incognito window asked for a trainer again and started at Level 1 —
+the server only ever held derived leaderboard stats, the save itself lived in that browser's localStorage. Now every
+`POST /api/stats` also carries the whole save (`save` + `saveAt`, the device's last local write), stored per account
+under its own HMAC key (`api/_lib/cloudSave.ts`, `saves/…`, ≤ 200 KB, never inside the user doc the leaderboard
+aggregates, never on a public profile). Login and `/api/auth/me` return it; `adoptCloudSave` (`src/net/sync.ts`) takes
+it over when this device has never played as that trainer, or when it supersedes the local copy. Superseding is a
+progress rank first (`saveProgress`: levels cleared × 100 000 + catches — neither ever drops in play), the later write
+only between level copies, on the server and the client alike: a fresh device's empty save written today can never
+displace a four-level journey, in either direction. Never adopted under a dive (brief / play / complete / defeat /
+arena); a device that already had a save keeps its own settings. The post-login hand-offs (landing dive, auth screen
+→ worlds, resume) read the store as it is after adoption, not the render's closure.
+

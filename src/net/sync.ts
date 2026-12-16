@@ -1,11 +1,16 @@
 /**
  * Leaderboard sync: derive a full stats snapshot from the local save and push it,
  * fire-and-forget. Full snapshots + server-side max-merge make every push idempotent.
+ * The same post carries the WHOLE save as the account's cloud save; login and the background /me hand it back,
+ * and `adoptCloudSave` takes it over when this device has never played as that trainer or the cloud copy is
+ * newer (USER FEEDBACK 2026-12-16: a login on a fresh device must restore the journey, never restart it).
  */
 import type { SaveData } from '@/persistence/schema';
+import { lastSavedAt, migrateSave, saveGame } from '@/persistence';
+import { saveSupersedes } from '@/persistence/progress';
 import { baseSpeciesId, isShinyToken } from '@/data/species';
 import { useStore } from '@/state/store';
-import { apiPushStats } from './api';
+import { apiPushStats, type CloudSave } from './api';
 import { useAuth } from '@/state/auth';
 import type { FrameInputs } from '@/data/frames';
 
@@ -66,7 +71,31 @@ export function buildSnapshot(save: SaveData) {
     caught,
     career: careerSnapshot(save),
     profile: { avatar: ownAvatar(save), frame: save.profile.frame },
+    // the cloud save: the whole save, stamped with this device's last local write (last writer wins on the server)
+    save,
+    saveAt: lastSavedAt(),
   };
+}
+
+/** Whether a device should take the cloud save over its own: always when it has never played as this trainer
+ *  (`status` 'new'), otherwise only when the cloud copy supersedes the local one — further along, or level with it
+ *  and written later (`saveSupersedes`; a fresh device's empty save can never displace a journey). */
+export const shouldAdoptCloudSave = (status: 'new' | 'loaded' | 'recovered', local: { at: number; data: unknown }, remote: CloudSave | null): boolean =>
+  !!remote && (status === 'new' || saveSupersedes(remote, local));
+
+/** The screens where the save is live in a dive: never swap it underneath one. */
+const IN_DIVE = new Set(['brief', 'play', 'complete', 'defeat', 'arena']);
+
+/** Take the account's cloud save over the local one when it is the one to keep; returns whether it did. The adopted
+ *  save is repaired by `migrateSave`, written under this trainer's local key and booted. A device that already had
+ *  a save keeps its own settings (quality, audio, battery saver are per device). */
+export function adoptCloudSave(remote: CloudSave | null): boolean {
+  const st = useStore.getState();
+  if (!shouldAdoptCloudSave(st.loadStatus, { at: lastSavedAt(), data: st.save }, remote) || IN_DIVE.has(st.screen)) return false;
+  const incoming = migrateSave(remote!.data);
+  saveGame(st.loadStatus === 'new' ? incoming : { ...incoming, settings: st.save.settings });
+  st.boot();
+  return true;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

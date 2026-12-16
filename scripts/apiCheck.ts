@@ -138,6 +138,37 @@ expect(JSON.stringify(Object.keys(st.levels).sort()) === '["1","2","3"]' && st.l
 const noAuth = await call('/api/stats', { body: snap1 });
 expect(noAuth.status === 401, 'stats without session → 401');
 
+// ---- cloud save: the whole save rides with the stats post, last writer wins, handed back on login / me ----
+{
+  const saveA = { version: 1, trainer: { id: 'ash' }, progression: { unlockedLevel: 4, completedLevels: [1, 2, 3] }, collection: { kingdra: { speciesId: 'kingdra', seen: true, caught: 3 } } };
+  const c1 = await call('/api/stats', { body: { save: saveA, saveAt: 1_700_000_000_000 }, cookie: li.cookie });
+  expect(c1.status === 200 && c1.json.saveAt === 1_700_000_000_000 && c1.json.stats.totalCaught === 30, 'a save-only post: stored, saveAt echoed, the merged stats untouched');
+  const li2 = await call('/api/auth/login', { body: { username: 'ash_k', password: 'pikachu123' } });
+  expect(li2.json.save?.at === 1_700_000_000_000 && li2.json.save.data.trainer.id === 'ash' && li2.json.save.data.progression.unlockedLevel === 4, 'login returns the cloud save (a fresh device restores the journey)');
+  const me3 = await call('/api/auth/me', { cookie: li.cookie });
+  expect(me3.json.save?.at === 1_700_000_000_000 && me3.json.save.data.collection.kingdra.caught === 3, 'me returns the cloud save');
+  const stale = await call('/api/stats', { body: { save: { ...saveA, trainer: { id: 'misty' } }, saveAt: 1_699_999_999_000 }, cookie: li.cookie });
+  const after = await call('/api/auth/me', { cookie: li.cookie });
+  expect(stale.json.saveAt === 1_700_000_000_000 && after.json.save.data.trainer.id === 'ash', 'an older save never overwrites a newer one (saveAt on record echoed)');
+  const newer = await call('/api/stats', { body: { save: { ...saveA, progression: { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] } }, saveAt: 1_700_000_001_000 }, cookie: li.cookie });
+  expect(newer.json.saveAt === 1_700_000_001_000 && (await call('/api/auth/me', { cookie: li.cookie })).json.save.data.progression.completedLevels.length === 4, 'a newer save replaces the stored one');
+  const freshDevice = await call('/api/stats', { body: { save: { version: 1, trainer: { id: 'misty' }, progression: { unlockedLevel: 1, completedLevels: [] }, stats: { totalCaught: 0 } }, saveAt: 1_800_000_000_000 }, cookie: li.cookie });
+  expect(freshDevice.json.saveAt === 1_700_000_001_000 && (await call('/api/auth/me', { cookie: li.cookie })).json.save.data.progression.completedLevels.length === 4, "a fresh device's empty save, though written later, never displaces the journey (progress rank wins)");
+  const ahead = await call('/api/stats', { body: { save: { ...saveA, progression: { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] }, stats: { totalCaught: 1 } }, saveAt: 1_600_000_000_000 }, cookie: li.cookie });
+  expect(ahead.json.saveAt === 1_600_000_000_000, 'a copy with one more catch replaces the stored one even with an older write time');
+  const back = await call('/api/stats', { body: { save: { ...saveA, progression: { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] }, stats: { totalCaught: 1 } }, saveAt: 1_700_000_001_000 }, cookie: li.cookie });
+  expect(back.json.saveAt === 1_700_000_001_000, 'a level copy written later takes over');
+  const junk = await call('/api/stats', { body: { save: 'not a save', saveAt: 1_700_000_002_000 }, cookie: li.cookie });
+  const noStamp = await call('/api/stats', { body: { save: saveA }, cookie: li.cookie });
+  const huge = await call('/api/stats', { body: { save: { ...saveA, pad: 'x'.repeat(210_000) }, saveAt: 1_700_000_003_000 }, cookie: li.cookie });
+  expect(junk.status === 200 && junk.json.saveAt === null && noStamp.json.saveAt === null && huge.status === 200 && huge.json.saveAt === null, 'junk, unstamped or oversized saves are ignored; the stats post still succeeds');
+  expect((await call('/api/auth/me', { cookie: li.cookie })).json.save.at === 1_700_000_001_000 && (await call('/api/auth/me', { cookie: li.cookie })).json.save.data.stats.totalCaught === 1, 'the stored save survives the ignored posts');
+  const pr0 = await call('/api/profile?u=ash_k');
+  expect(!JSON.stringify(pr0.json).includes('"save"') && !JSON.stringify(pr0.json).includes('kingdra":{'), 'the public profile never carries the cloud save');
+  const saves = await fs.readdir(path.join(process.env.DATA_DIR!, 'saves'));
+  expect(saves.length === 1 && /^[0-9a-f]{64}\.json$/.test(saves[0]), 'cloud saves stored under their own HMAC keys, apart from the user docs');
+}
+
 // ---- second user + leaderboard ----
 const s2 = await call('/api/auth/signup', { body: { username: 'misty', password: 'starmie12345' } });
 await call('/api/stats', { body: {

@@ -2,6 +2,7 @@ import type { ApiRequest, ApiResponse } from '../_lib/http.js';
 import { methodGuard, readJson, sendJson, setSessionCookie } from '../_lib/http.js';
 import { dummyVerify, makeSession, publicUser, rateLimit, USERNAME_RE, userKey, verifyPassword, type UserDoc } from '../_lib/auth.js';
 import { getJSON } from '../_lib/store.js';
+import { readCloudSave } from '../_lib/cloudSave.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!methodGuard(req, res, 'POST')) return;
@@ -16,5 +17,5 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!doc) { await dummyVerify(); return fail(); }
   if (!(await verifyPassword(password, doc.salt, doc.passwordHash))) return fail();
   setSessionCookie(req, res, makeSession(lower));
-  sendJson(res, 200, { user: publicUser(doc) });
+  sendJson(res, 200, { user: publicUser(doc), save: await readCloudSave(lower) }); // the cloud save: this device adopts it when it is newer than its own
 }

@@ -24,13 +24,19 @@ const saveKey = () => (owner ? `${GAME.SAVE_KEY}:${owner}` : GAME.SAVE_KEY);
 
 export interface LoadResult { save: SaveData; status: 'new' | 'loaded' | 'recovered' }
 
+/** When the save under the current key was last written (ms epoch; 0 = never): the cloud save's last-writer-wins clock. */
+let savedAt = 0;
+export const lastSavedAt = () => savedAt;
+
 export function loadGame(): LoadResult {
   const raw = adapter.read(saveKey());
+  savedAt = 0;
   if (!raw) return { save: createNewSave(), status: 'new' };
   try {
     const parsed = JSON.parse(raw);
     const save = migrateSave(parsed);
     const status = parsed?.version === save.version ? 'loaded' : 'recovered';
+    savedAt = typeof parsed?.updatedAt === 'number' && parsed.updatedAt > 0 ? parsed.updatedAt : 1;
     return { save, status };
   } catch {
     // Corrupt JSON: try a partial recovery of the trainer at least, then start clean.
@@ -39,12 +45,14 @@ export function loadGame(): LoadResult {
 }
 
 export function saveGame(save: SaveData): void {
-  const data = { ...save, updatedAt: Date.now() };
+  savedAt = Date.now();
+  const data = { ...save, updatedAt: savedAt };
   adapter.write(saveKey(), JSON.stringify(data));
 }
 
 export function resetGame(): SaveData {
   adapter.remove(saveKey());
+  savedAt = 0;
   return createNewSave();
 }
 

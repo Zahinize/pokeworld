@@ -2,11 +2,12 @@
  * Account state, beside the game save. The auth choice persists in localStorage: 'guest' or { username } — a
  * stored account re-validates in the background via /me and silently degrades to guest-with-a-badge when the
  * network is down. Never blocks play. Every auth change also picks the save the game plays from: each account
- * has its own on a device and the guest another (bindSave; USER RULING 2026-12-08).
+ * has its own on a device and the guest another (bindSave; USER RULING 2026-12-08) — and a login or re-validation
+ * brings the account's cloud save down when this device has none or an older one (adoptCloudSave, 2026-12-16).
  */
 import { create } from 'zustand';
-import { apiLogin, apiLogout, apiMe, apiSignup, type ApiUser } from '@/net/api';
-import { pushStats } from '@/net/sync';
+import { apiLogin, apiLogout, apiMe, apiSignup, type SessionData } from '@/net/api';
+import { adoptCloudSave, pushStats } from '@/net/sync';
 import { setSaveOwner } from '@/persistence';
 import { useStore } from './store';
 
@@ -65,9 +66,12 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!stored) { set({ status: 'anon' }); return; }
     // optimistic: show the remembered account, re-validate in the background
     set({ status: 'authed', user: stored });
-    apiMe().then((u: ApiUser | null) => {
-      if (u) { set({ user: { username: u.username, displayName: u.displayName }, offline: false }); pushStats(true); }
-      else if (u === null) set({ offline: true }); // network down or session expired — keep playing
+    apiMe().then((r: SessionData | null) => {
+      if (r) {
+        set({ user: { username: r.user.username, displayName: r.user.displayName }, offline: false });
+        adoptCloudSave(r.save); // played elsewhere since this device last saved? take that save
+        pushStats(true);
+      } else set({ offline: true }); // network down or session expired — keep playing
     });
   },
 
@@ -89,7 +93,8 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!r.ok) { set({ busy: false, error: r.message }); return false; }
     const user = { username: r.user.username, displayName: r.user.displayName };
     remember(user);
-    bindSave(user.username); // this trainer's save on this device (empty if they have never played here)
+    bindSave(user.username); // this trainer's save on this device (empty if they have never played here)…
+    adoptCloudSave(r.save);  // …so the cloud save takes over on a fresh device, or when it is the newer one
     set({ busy: false, status: 'authed', user, offline: false, error: null });
     pushStats(true);
     return true;

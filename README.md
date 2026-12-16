@@ -70,6 +70,13 @@ it after every catch (throttled), level clear and dive result; the server merges
 replaces, so stats never regress (`api/stats.ts`: counters take max, completed levels union,
 best times and the per-level "fewest balls" record take min with 0 meaning unset). `api/leaderboard.ts` ranks the top 20 per board:
 
+The same post carries the **cloud save**: the client's whole save, stored per account in its own
+HMAC-keyed document (`api/_lib/cloudSave.ts`, `data/saves/` in dev) and handed back by login and
+`/api/auth/me`. A device that has never played as that trainer adopts it; otherwise the copy further
+along wins (levels cleared, then catches — `src/persistence/progress.ts`), and only between level copies
+does the later local write win. So a login on any device resumes the journey, and a fresh device's empty
+save can never roll it back. Settings stay per device.
+
 - **Global** — Top Catchers, Level Completion, Kyogre and Wailord Catchers, Shiny Hunters,
   Species Collectors.
 - **Per level (L1–L4)** — one board per skill: Fastest Dive (speed), Fewest Balls

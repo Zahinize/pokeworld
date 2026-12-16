@@ -3,12 +3,15 @@
  * rather than replaces — counters take max, completedLevels unions, bestTimes take min, and
  * the per-level records take max per field except fewest balls (min, with 0 meaning
  * "unset") — so stale blob reads, multi-device play and cleared localStorage can never
- * regress stats.
+ * regress stats. The post may also carry the client's whole save (`save` + `saveAt`): that is the cloud save
+ * (`_lib/cloudSave.ts`), kept last-writer-wins and handed back on login so any device resumes the journey.
+ * A junk or oversized save is ignored; the stats still merge.
  */
 import type { ApiRequest, ApiResponse } from './_lib/http.js';
 import { methodGuard, readJson, sendJson } from './_lib/http.js';
 import { requireUser, userKey, emptyLevelStats, LEVEL_STAT_KEYS, LEVEL_MIN_FIELDS, emptyCareer, frameInputsFromStats, type UserStats, type LevelStats, type Career } from './_lib/auth.js';
 import { putJSON } from './_lib/store.js';
+import { parseCloudSave, SAVE_MAX_BYTES, storeCloudSave } from './_lib/cloudSave.js';
 import { MOVE_ID_RE, TOKEN_RE, TRAINER_IDS, frameUnlocked, parseProfile, type Profile } from '../src/data/frames.js';
 
 const num = (v: unknown, cap = 1_000_000) =>
@@ -208,12 +211,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!methodGuard(req, res, 'POST')) return;
   const doc = await requireUser(req);
   if (!doc) return sendJson(res, 401, { error: 'not_signed_in' });
-  const body = (await readJson(req)) as Record<string, unknown> | null;
+  const body = (await readJson(req, SAVE_MAX_BYTES + 64 * 1024)) as Record<string, unknown> | null;
   if (!body) return sendJson(res, 400, { error: 'bad_body' });
   const merged = merge(doc.stats, sanitize(body));
   merged.profile = verifyProfile(body.profile, merged, doc.stats.profile);
   doc.stats = merged;
   doc.updatedAt = Date.now();
   await putJSON(userKey(doc.username), doc);
-  sendJson(res, 200, { stats: doc.stats });
+  const cloud = body.save === undefined ? null : parseCloudSave(body.save, body.saveAt);
+  const saveAt = cloud ? await storeCloudSave(doc.username, cloud) : null;
+  sendJson(res, 200, { stats: doc.stats, saveAt });
 }

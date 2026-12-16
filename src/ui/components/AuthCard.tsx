@@ -59,9 +59,10 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
   const dive = () => {
     Audio.init(); Audio.uiConfirm();
     if (useAuth.getState().status === 'anon') playAsGuest();
-    const s = useStore.getState();
+    const s = useStore.getState(); // the store as it is NOW, not this render's: a login just above may have adopted the cloud save
     if (!s.save.trainer) { s.setScreen('trainer'); return; }
-    if (run) onResume?.(); else onPlay?.(nextId);
+    const liveRun = s.save.currentRun && s.save.currentRun.total > 0 ? s.save.currentRun : null;
+    if (liveRun) onResume?.(); else onPlay?.(nextLevelId(s.save).id);
   };
   const hero = status === 'anon' ? { label: 'Dive in as a guest', icon: Waves, badge: '' }
     : run ? { label: `Resume Level ${run.levelId}`, icon: Play, badge: `${run.caught} / ${run.total}` }

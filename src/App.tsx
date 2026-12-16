@@ -172,8 +172,8 @@ export default function App() {
   const view = (() => {
     switch (screen) {
       case 'loading': return <LoadingScreen progress={loadProgress} label={loadLabel} />;
-      case 'start': return <StartScreen onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
-      case 'login': return <AuthScreen onDone={() => setScreen(save.trainer ? 'worlds' : 'trainer')} />;
+      case 'start': return <StartScreen onPlay={(id) => goBrief(id)} onResume={() => { const r = useStore.getState().save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />; // the store's run, not this render's: a login may have just adopted the cloud save
+      case 'login': return <AuthScreen onDone={() => setScreen(useStore.getState().save.trainer ? 'worlds' : 'trainer')} />; // read the store, not this render: a login may have just adopted the cloud save
       case 'worlds': return <WorldsScreen />;
       case 'leaderboard': return <LeaderboardScreen />;
       case 'board': return <BoardScreen />;

@@ -24,5 +24,5 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const doc: UserDoc = { v: 1, username: lower, displayName, passwordHash: hash, salt, createdAt: now, updatedAt: now, stats: emptyStats() };
   await putJSON(key, doc);
   setSessionCookie(req, res, makeSession(lower));
-  sendJson(res, 201, { user: publicUser(doc) });
+  sendJson(res, 201, { user: publicUser(doc), save: null });
 }
