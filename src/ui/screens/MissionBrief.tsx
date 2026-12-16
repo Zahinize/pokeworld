@@ -7,6 +7,7 @@ import { useStore } from '@/state/store';
 import { OceanBackdrop, Panel, fmtTime } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import type { CurrentRun } from '@/persistence';
+import type { MissionObjective } from '@/engine/ecosystem/generator';
 import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { SpriteImg } from '../components/common';
 import { COMBAT } from '@/data/combatConfig';
@@ -146,12 +147,12 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
             <p className="subtitle">Mission · {total} Pokémon required</p>
             <div className="hr" style={{ margin: '10px 0' }} />
             <div className="mission-list">
-              {m.schoolGroups.map((g, i) => <BriefRow key={`s${i}`} icon={Fish} label={`Schooling Fish${m.schoolGroups.length > 1 ? ` ${String.fromCharCode(65 + i)}` : ''}`} count={g.members} guardian={g.guardian} done={objectives?.find((o) => o.id === `school-${i}`)} />)}
-              {m.passiveGroups.map((g, i) => <BriefRow key={`p${i}`} icon={Waves} label={`Passive Drifters${m.passiveGroups.length > 1 ? ` ${String.fromCharCode(65 + i)}` : ''}`} count={g.members} guardian={g.guardian} done={objectives?.find((o) => o.id === `passive-${i}`)} />)}
-              {m.curious > 0 && <BriefRow icon={Search} label="Curious Explorer" count={m.curious} done={objectives?.find((o) => o.id === 'curious')} />}
-              {m.bottom > 0 && <BriefRow icon={Gem} label="Bottom Dweller" count={m.bottom} done={objectives?.find((o) => o.id === 'bottom')} />}
-              {m.defensive > 0 && <BriefRow icon={Shield} label="Defensive Fish" count={m.defensive} done={objectives?.find((o) => o.id === 'defensive')} />}
-              {m.stageCatch && <BriefRow icon={Star} label={`Stage ${m.stageCatch.minStage}+ Pokémon`} count={objectives?.find((o) => o.id === 'stageCatch')?.required ?? m.stageCatch.max} done={objectives?.find((o) => o.id === 'stageCatch')} />}
+              {m.schoolGroups.map((g, i) => <BriefRow key={`s${i}`} icon={Fish} label={`Schooling Fish${m.schoolGroups.length > 1 ? ` ${String.fromCharCode(65 + i)}` : ''}`} count={g.members} guardian={g.guardian} o={objectives?.find((o) => o.id === `school-${i}`)} />)}
+              {m.passiveGroups.map((g, i) => <BriefRow key={`p${i}`} icon={Waves} label={`Passive Drifters${m.passiveGroups.length > 1 ? ` ${String.fromCharCode(65 + i)}` : ''}`} count={g.members} guardian={g.guardian} o={objectives?.find((o) => o.id === `passive-${i}`)} />)}
+              {m.curious > 0 && <BriefRow icon={Search} label="Curious Explorer" count={m.curious} o={objectives?.find((o) => o.id === 'curious')} />}
+              {m.bottom > 0 && <BriefRow icon={Gem} label="Bottom Dweller" count={m.bottom} o={objectives?.find((o) => o.id === 'bottom')} />}
+              {m.defensive > 0 && <BriefRow icon={Shield} label="Defensive Fish" count={m.defensive} o={objectives?.find((o) => o.id === 'defensive')} />}
+              {m.stageCatch && <BriefRow icon={Star} label={`Stage ${m.stageCatch.minStage}+ Pokémon`} count={objectives?.find((o) => o.id === 'stageCatch')?.required ?? m.stageCatch.max} o={objectives?.find((o) => o.id === 'stageCatch')} />}
               {(level.bossPhases ?? []).flatMap((ph) => ph.bosses).map((b) => (
                 <div key={b} className="objective boss">
                   <div><Ic icon={Swords} size={18} color="var(--red)" /></div>
@@ -322,14 +323,30 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   );
 }
 
-function BriefRow({ icon, label, count, guardian, done }: { icon: LucideIcon; label: string; count: number; guardian?: boolean; done?: { caught: number; guardianCaught: boolean } }) {
-  const c = done?.caught ?? 0;
+/** How many candidate sprites a pool objective (curious / bottom / defensive / stage) shows before "+n". */
+const CAST_MAX = 5;
+
+/** One mission entry. Once the reef is prepared the rolled Pokémon stand in front of the count — the group's species
+ *  × members, then its guardian — so the trainer sees exactly who to catch (USER FEEDBACK 2026-12-16); pool objectives
+ *  show every species that can satisfy them. Until then (the first second of the brief) only the words show. */
+function BriefRow({ icon, label, count, guardian, o }: { icon: LucideIcon; label: string; count: number; guardian?: boolean; o?: MissionObjective }) {
+  const c = o?.caught ?? 0;
+  const cast = o ? (o.speciesId ? [o.speciesId] : o.candidateSpecies.slice(0, CAST_MAX)) : [];
+  const more = o && !o.speciesId ? o.candidateSpecies.length - cast.length : 0;
+  const g = o?.guardianRequired ? o.guardianSpeciesId : undefined;
   return (
     <div className="objective">
       <div><Ic icon={icon} size={18} color="var(--aqua)" /></div>
       <div>
         <div className="label">{label}</div>
-        {guardian && <div className={`guardian ${done?.guardianCaught ? 'done' : ''}`}>{done?.guardianCaught ? '✓' : '□'} Their guardian</div>}
+        {o ? (
+          <div className="cast" aria-label={`${cast.map((id) => SPECIES[id].name).join(', ')} × ${count}${g ? `, guardian ${SPECIES[g].name}` : ''}`}>
+            {cast.map((id) => <SpriteImg key={id} id={id} size={28} className="cast-sprite" />)}
+            {more > 0 && <span className="dim">+{more} more</span>}
+            <span className="cast-n">× {count}</span>
+            {g && <><span className="dim">·</span><SpriteImg id={g} size={28} className="cast-sprite" /><span className={`cast-g ${o.guardianCaught ? 'done' : ''}`}>{o.guardianCaught ? '✓' : '□'} guardian</span></>}
+          </div>
+        ) : guardian && <div className="guardian">□ Their guardian</div>}
       </div>
       <div className="count">{c} / {count}</div>
     </div>

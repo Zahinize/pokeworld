@@ -1,6 +1,6 @@
 /** In-game heads-up display: mission panel, status chips, crosshair + target pointer, ball tray, lure, toasts, catch card, overlays. */
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass } from '../components/icons';
 import { COMBAT } from '@/data/combatConfig';
 import { useStore } from '@/state/store';
 import { session } from '@/engine/GameSession';
@@ -12,6 +12,7 @@ import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species
 import { BEHAVIOR_GROUPS } from '@/data/behaviorGroups';
 import { objectiveDone } from '@/engine/sim/mission';
 import { PokeballIcon, SpriteImg, TypeIcon, Panel } from '../components/common';
+import { Wordmark } from '../components/Wordmark';
 import { TYPE_COLORS, type MoveType } from '@/data/moves';
 import { Audio } from '@/audio/AudioManager';
 import { FullscreenButton } from '../components/FullscreenButton';
@@ -589,6 +590,77 @@ export function ControlsLegend({ isTouch }: { isTouch: boolean }) {
   );
 }
 
+/**
+ * "How to Play" — the pre-dive guide (2026-12-16, USER FEEDBACK: the old Controls card read like a
+ * cheat sheet; first-timers should learn the game in plain words). Seven short cards, every hotkey
+ * shown as the same key chip the HUD uses; touch devices get the same cards with their own gestures.
+ * The full key legend still lives in the pause menu (ControlsLegend) for whoever wants it.
+ */
+export function HowToPlay({ isTouch }: { isTouch: boolean }) {
+  const K = ({ k }: { k: string }) => <span className="kbd">{k}</span>;
+  const Keys = ({ ks, sep = '' }: { ks: readonly string[]; sep?: string }) => (
+    <span className="htp-keys">{ks.map((k, i) => <span key={k}>{i > 0 && sep && <span className="dim"> {sep} </span>}<K k={k} /></span>)}</span>
+  );
+  const Step = ({ icon, title, badge, wide, children }: { icon: React.ComponentProps<typeof Ic>['icon']; title: string; badge?: React.ReactNode; wide?: boolean; children: React.ReactNode }) => (
+    <div className={`htp-step${wide ? ' wide' : ''}`}>
+      <div className="htp-ic"><Ic icon={icon} size={18} /></div>
+      <div className="htp-body"><h4>{title}{badge}</h4>{children}</div>
+    </div>
+  );
+  // the real in-game art beside the words (USER FEEDBACK 2026-12-16): balls, berries, the chest and its loot
+  const Img = ({ src, name, lg }: { src: string; name: string; lg?: boolean }) => <img className={`htp-img${lg ? ' lg' : ''}`} src={src} alt={name} title={name} draggable={false} />;
+  const Ball = ({ id }: { id: (typeof BALL_ORDER)[number] }) => <span className="htp-ball"><PokeballIcon ball={id} size={15} />{BALLS[id].short}</span>;
+  // the guide's names for the loot (the user's wording; the HUD calls the laser "Catch Laser")
+  const LOOT_WORDS: Record<(typeof LOOT_ORDER)[number], string> = { ballGun: 'Ball Launcher', laserGun: 'Laser Gun', timer: 'Restock Timer', blueHeart: 'Blue Heart' };
+  const Loot = ({ id }: { id: (typeof LOOT_ORDER)[number] }) => <b className="htp-item"><Img src={LOOT[id].icon} name={LOOT_WORDS[id]} />{LOOT_WORDS[id]}</b>;
+  const balls = BALL_ORDER.map((b, i) => <span key={b}>{i > 0 && <span className="dim"> · </span>}<Ball id={b} /></span>);
+  return (
+    <div className="htp">
+      <p className="htp-intro">Welcome to <Wordmark className="logo-inline" />, where Pokémon live wild and free in their surroundings! Catch them, build your team and defeat the <b>Boss Overlords</b>.</p>
+
+      <Step icon={Waves} title="Swim">
+        {isTouch
+          ? <>Swim with the <b>left joystick</b>. Drag the screen to change direction.</>
+          : <>Swim with <Keys ks={['↑', '↓', '←', '→']} /> or <Keys ks={['W', 'A', 'S', 'D']} />. You swim where your mouse pointer points.</>}
+      </Step>
+
+      <Step icon={Crosshair} title="Throw">
+        {isTouch
+          ? <>Aim and throw from the <b>Poké Ball circle</b> on the right. Tap the <b>centre Poké Ball button</b> to switch between {balls}, otherwise they pick themselves.</>
+          : <>Throw a Poké Ball with <b>Left click</b>. Pick {balls} with <Keys ks={['1', '2', '3', '4']} />, otherwise they pick themselves.</>}
+      </Step>
+
+      <Step icon={Pause} title="Pause">
+        {isTouch
+          ? <>Tap <b>⏸</b> at the top right to pause the game and save your progress.</>
+          : <>Press <Keys ks={['Esc', 'P']} sep="/" /> to pause the game and save your progress.</>}
+      </Step>
+
+      <Step icon={Heart} title="Berries" badge={<span className="htp-strip">{Object.values(BERRIES).map((b) => <Img key={b.id} src={b.icon} name={b.name} />)}</span>}>
+        Every level washes <b>HP</b>, <b>Speed</b> and <b>Catching</b> berries onto the sea floor. Swim over them to pick them up{isTouch
+          ? <>, then tap a berry to eat it when its moment comes.</>
+          : <>, then eat one with <Keys ks={['R', 'T', 'Y', 'U', 'I']} /> when its moment comes.</>}
+      </Step>
+
+      <Step icon={Gem} title="Treasure chest" badge={<Img src={CHEST_ICONS.closed} name="Treasure Chest" lg />} wide>
+        A <b>Treasure Chest</b> sits at the centre of the reef, guarded by a <b>Shiny Feraligatr</b> and a <b>Shiny Blastoise</b>. Catch them with Poké Balls, then stand on the chest for <b>{CHEST.DWELL_SECONDS} seconds</b> to open it. The chest is dear to the nearby reef Pokémon, so they attack you until you leave the area. Be wary of them.
+      </Step>
+
+      <Step icon={Zap} title="Chest loot">
+        The open chest gives you held items: <Loot id="ballGun" />, <Loot id="laserGun" />, <Loot id="timer" /> and <Loot id="blueHeart" />. {isTouch
+          ? <>Tap one in the loot bar to use it wisely.</>
+          : <>Use them wisely with <Keys ks={['G', 'H', 'J', 'K']} />.</>}
+      </Step>
+
+      <Step icon={Compass} title="Mission & collection">
+        {isTouch
+          ? <>The <b>mission panel</b> shows what this level asks of you. Your <b>Pokémon collection</b> waits in the pause menu.</>
+          : <>Press <Keys ks={['Tab', 'M']} sep="/" /> to see the mission details for this level. Press <K k="C" /> to check your Pokémon collection.</>}
+      </Step>
+    </div>
+  );
+}
+
 function PauseOverlay({ onQuit }: { onQuit: () => void }) {
   const setOverlay = useStore((s) => s.setOverlay);
   const isTouch = useStore((s) => s.isTouch);
@@ -729,9 +801,9 @@ export function ControlsPrompt({ onDive, isTouch }: { onDive: () => void; isTouc
     <div className="overlay controls-prompt" style={{ zIndex: 30 }}>
       <Panel className="panel strong">
         <div className="eyebrow">Before you dive</div>
-        <h2 className="title" style={{ fontSize: 28, margin: '4px 0 12px' }}>Controls</h2>
-        <ControlsLegend isTouch={isTouch} />
-        <p className="muted small" style={{ margin: '14px 0 16px' }}>{isTouch ? 'Balls pick themselves for whatever you aim at. Catch the Pokémon your mission asks for — and watch out for predators.' : 'Your mouse will be captured while you play; press Esc to pause at any time.'}</p>
+        <h2 className="title" style={{ fontSize: 28, margin: '4px 0 12px' }}>How to Play</h2>
+        <HowToPlay isTouch={isTouch} />
+        <p className="muted small" style={{ margin: '10px 0 12px' }}>{isTouch ? 'Balls pick themselves for whatever you aim at. Catch the Pokémon your mission asks for — and watch out for predators.' : 'Your mouse will be captured while you play; press Esc to pause at any time.'}</p>
         <button className="btn primary big block" onClick={() => { Audio.uiConfirm(); dive(); }} autoFocus><Ic icon={Play} size={16} /> Dive in {!isTouch && <span className="kbd">Enter</span>}</button>
       </Panel>
     </div>

@@ -1295,4 +1295,63 @@ hand-drawn layered SVG scenery in the palette plus three iconic Pokémon as Poke
   and CSS translates each layer by its depth (3 / 6 / 10 px), the glow brightens in the world's tint, and the card lifts.
   `prefers-reduced-motion` pins the layers. Locked worlds keep the full painting, desaturated under a light mist with the
   "Coming soon" pill. Each Pokémon faces into its scene (`mirror` flips the few that don't).
+- The header row is the trainer chip, **Home** (back to the landing page), **Leaderboard** and the account button. Home
+  replaced the Fullscreen button there (USER FEEDBACK 2026-12-16); fullscreen stays on the landing's icon row, the level
+  picker and the F hotkey.
+- The landing card's leaderboard carousel (`TopBoards` in `src/ui/components/AuthCard.tsx`) answers the finger on touch:
+  the board follows a sideways drag, a swipe of 40 px or more turns to the next / previous board (the slide-in comes from
+  the swiped side), a tap on the board advances, and a vertical drag still scrolls the page (`touch-action: pan-y`).
+  Mouse users keep the hover-hold, the dots and the six-second auto-slide; every manual change restarts that clock.
+  USER FEEDBACK 2026-12-16.
 
+### Cloud save (2026-12-16)
+
+USER FEEDBACK: logging in as `dev_testing_1` from an incognito window asked for a trainer again and started at Level 1 —
+the server only ever held derived leaderboard stats, the save itself lived in that browser's localStorage. Now every
+`POST /api/stats` also carries the whole save (`save` + `saveAt`, the device's last local write), stored per account
+under its own HMAC key (`api/_lib/cloudSave.ts`, `saves/…`, ≤ 200 KB, never inside the user doc the leaderboard
+aggregates, never on a public profile). Login and `/api/auth/me` return it; `adoptCloudSave` (`src/net/sync.ts`) takes
+it over when this device has never played as that trainer, or when it supersedes the local copy. Superseding is a
+progress rank first (`saveProgress`: levels cleared × 100 000 + catches — neither ever drops in play), the later write
+only between level copies, on the server and the client alike: a fresh device's empty save written today can never
+displace a four-level journey, in either direction. Never adopted under a dive (brief / play / complete / defeat /
+arena); a device that already had a save keeps its own settings. The post-login hand-offs (landing dive, auth screen
+→ worlds, resume) read the store as it is after adoption, not the render's closure.
+
+USER RULING (same day): progress lives in the DB; localStorage is only a cache. So EVERY save change now reaches the
+cloud: `startSync` watches the save object itself (not a handful of counters) — a level clear, a dive result or a
+trainer pick pushes at once, everything else (catches, inventory, loot, party, run progress, settings, the card) rides
+the 15 s throttle — and the page-hide flush pushes immediately with `keepalive` so a dive abandoned by closing the tab
+is still where another device resumes it. Verified in the pane: trainer pick and page-hide pushes landed in ~1.2 s, a
+party change in ~14 s. A never-written save (saveAt 0) is not stored — there is nothing to keep yet.
+
+### How to Play replaces the Controls card (USER FEEDBACK 2026-12-16)
+
+The pre-dive card was a key legend — two rows of chips and a "Veteran shortcuts" fold — and read as nerdy and
+unintuitive to a first-timer. It is now **How to Play** (`HowToPlay` in HUD.tsx): a one-line welcome, then seven short
+cards in plain words — Swim, Throw, Pause, Berries, Treasure chest (full width), Chest loot, Mission & collection — each
+with the actual hotkeys drawn as the same `.kbd` chips the HUD uses (arrows / WASD, Left click, 1–4, Esc / P, R T Y U I,
+G H J K, Tab / M, C). Touch devices get the same cards with their gestures (left joystick, the Poké Ball circle, the
+centre Poké Ball button, tap a berry / a loot item, ⏸ at the top right, the pause menu for the collection). Copy is the
+user's draft, each line kept brief; the chest dwell reads `CHEST.DWELL_SECONDS` so the text can never drift from the
+rule. The panel widened to 920 px so desktop (1440×800) and tablet (1024×768 landscape, 768×1024 portrait with two
+columns) read it without a scrollbar; landscape phones scroll the overlay as before. The full key legend
+(`ControlsLegend`, with the veteran fold) still lives in the pause menu for whoever wants the cheat sheet.
+
+### The brief shows the rolled cast (USER FEEDBACK 2026-12-16)
+
+Every mission entry in the brief (all four levels) now carries the actual Pokémon in front of its count: the group's
+species sprite × members, a dot, then the guardian's sprite with its □/✓ — "<sprite> × 3 · <guardian>" as asked — so the
+trainer sees exactly who to catch before diving. Pool objectives (Curious Explorer, Bottom Dweller, Defensive Fish, the
+Stage N+ catch on L3/L4) show every species that can satisfy them, up to five then "+n more". The sprites come from the
+mission the session prepares while the brief loads (`session.prepare` → `store.setMission`, the same objectives the HUD
+panel reads), so they are the dive's real roll, not the level's pool; for the first second before the reef is ready the
+rows show only their words. Verified in the pane at 1024×768: L1's ten rows (455 px) and L2's nine still fit the brief
+without scrolling; the L3/L4 stage row wraps its cast under the label in the two-column brief.
+
+Follow-up (USER FEEDBACK, same day): the brief's cast sits on the label's centre line (the row flexed on `baseline`,
+which floated the sprites above the words). The How to Play card shows the real art beside its words — the four Poké
+Ball icons before their names in Throw, the whole berry set beside the Berries title, the chest art beside the Treasure chest
+title (USER RULING: art goes either beside a card's title or inline in its text, never on a line of its own), each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
+and "PokeWorld" in the welcome line is the landing wordmark at text size (`Wordmark` with `logo-inline`: no tilt, no
+letter hop, the ball and the seasonal hat kept). Spacing tightened so the card still clears 1024×768 (711 px).

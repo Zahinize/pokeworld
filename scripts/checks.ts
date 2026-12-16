@@ -309,6 +309,22 @@ console.log('Save migration');
     const { deriveCounts } = await import('@/net/sync');
     const d = deriveCounts(s);
     if (d.distinctSpecies === 2 && d.shinyCaught === 2 && d.caught.join() === 'gyarados,gyarados__shiny,lapras__shiny') ok('distinct species: shiny forms fold into their species'); else fail(`deriveCounts: ${JSON.stringify(d)}`);
+    // the cloud save: a device that never played as this trainer takes it; otherwise the copy further along wins
+    // (levels cleared, then catches), and only level copies fall back to the later write — a fresh device's empty
+    // save written today can never displace a journey (USER FEEDBACK 2026-12-16)
+    const { shouldAdoptCloudSave: adopt } = await import('@/net/sync');
+    const { saveProgress } = await import('@/persistence/progress');
+    const mk = (levels: number[], caught: number, at: number) => ({ at, data: { progression: { completedLevels: levels }, stats: { totalCaught: caught } } });
+    const journey = mk([1, 2, 3, 4], 90, 1_000), fresh = mk([], 0, 9_000), midway = mk([1, 2], 30, 500);
+    const cases = [
+      adopt('new', fresh, fresh), !adopt('new', fresh, null),
+      adopt('loaded', fresh, journey), !adopt('loaded', journey, fresh), // the newer-but-empty copy loses both ways
+      adopt('loaded', midway, journey), !adopt('loaded', journey, midway),
+      adopt('loaded', mk([1], 5, 100), mk([1], 5, 200)), !adopt('loaded', mk([1], 5, 200), mk([1], 5, 100)), // level copies: the later write
+      adopt('loaded', mk([1], 5, 900), mk([1], 6, 100)), // one more catch beats a later write
+      saveProgress(journey.data) > saveProgress(mk([1, 2, 3], 99_999, 0).data), saveProgress(null) === 0,
+    ];
+    if (cases.every(Boolean)) ok('cloud save: a fresh device adopts; otherwise the copy further along wins, the later write only between level copies'); else fail(`shouldAdoptCloudSave: ${cases.join()}`);
   }
   if (good) ok('valid records round-trip; bad level keys, negative/NaN fields and junk best times are dropped or clamped'); else fail(`migrateSave round-trip: ${JSON.stringify({ levels: m.progression.levels, bestTimes: m.progression.bestTimes, stats: m.stats, run: m.currentRun })}`);
 }

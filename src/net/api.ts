@@ -5,6 +5,10 @@
 import type { FrameId, ProfileAvatar, Profile } from '@/data/frames';
 
 export interface ApiUser { username: string; displayName: string; stats?: unknown }
+/** The account's cloud save as the server holds it: the raw save object and when that device last wrote it. */
+export interface CloudSave { at: number; data: unknown }
+/** A session response: the user and their cloud save (null until a device has synced one). */
+export interface SessionData { user: ApiUser; save: CloudSave | null }
 /** The framed avatar drawn on a leaderboard row. */
 export type RowAvatar = ProfileAvatar & { frame: FrameId };
 export interface LeaderboardRow {
@@ -40,13 +44,14 @@ export interface PublicStats {
 }
 export interface PublicProfile { username: string; displayName: string; createdAt: number; title: string; stats: PublicStats }
 
-export type AuthResult = { ok: true; user: ApiUser } | { ok: false; message: string };
+export type AuthResult = ({ ok: true } & SessionData) | { ok: false; message: string };
 
-async function req(path: string, init?: RequestInit): Promise<{ status: number; json: any } | null> {
+async function req(path: string, init?: RequestInit, keepalive = false): Promise<{ status: number; json: any } | null> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 6000);
   try {
-    const r = await fetch(path, { ...init, credentials: 'same-origin', signal: ctl.signal, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
+    // keepalive: a push fired as the page hides may outlive it (the browser caps such bodies at 64 KB; a save is far smaller)
+    const r = await fetch(path, { ...init, credentials: 'same-origin', signal: ctl.signal, keepalive, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
     return { status: r.status, json: await r.json().catch(() => null) };
   } catch {
     return null;
@@ -55,10 +60,13 @@ async function req(path: string, init?: RequestInit): Promise<{ status: number; 
   }
 }
 
+const cloudSaveOf = (v: unknown): CloudSave | null =>
+  v && typeof v === 'object' && typeof (v as CloudSave).at === 'number' && (v as CloudSave).data ? { at: (v as CloudSave).at, data: (v as CloudSave).data } : null;
+
 const authCall = async (path: string, body: unknown): Promise<AuthResult> => {
   const r = await req(path, { method: 'POST', body: JSON.stringify(body) });
   if (!r) return { ok: false, message: 'Network unavailable — try again, or play as Guest.' };
-  if (r.json?.user) return { ok: true, user: r.json.user };
+  if (r.json?.user) return { ok: true, user: r.json.user, save: cloudSaveOf(r.json.save) };
   return { ok: false, message: r.json?.message ?? 'Something went wrong — try again.' };
 };
 
@@ -67,11 +75,11 @@ export const apiSignup = (username: string, password: string, displayName: strin
 export const apiLogin = (username: string, password: string) =>
   authCall('/api/auth/login', { username, password });
 export const apiLogout = () => req('/api/auth/logout', { method: 'POST' });
-export const apiMe = async (): Promise<ApiUser | null> => {
+export const apiMe = async (): Promise<SessionData | null> => {
   const r = await req('/api/auth/me');
-  return r?.json?.user ?? null;
+  return r?.json?.user ? { user: r.json.user, save: cloudSaveOf(r.json.save) } : null;
 };
-export const apiPushStats = (snapshot: unknown) => req('/api/stats', { method: 'POST', body: JSON.stringify(snapshot) });
+export const apiPushStats = (snapshot: unknown, keepalive = false) => req('/api/stats', { method: 'POST', body: JSON.stringify(snapshot) }, keepalive);
 export const apiLeaderboard = async (): Promise<LeaderboardData | null> => {
   const r = await req('/api/leaderboard');
   return r?.status === 200 ? (r.json as LeaderboardData) : null;

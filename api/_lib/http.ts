@@ -10,8 +10,8 @@ export type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void> | voi
 
 const MAX_BODY = 16 * 1024;
 
-/** Parse the JSON body. Vercel may have consumed the stream already and set req.body. */
-export async function readJson(req: ApiRequest): Promise<unknown | null> {
+/** Parse the JSON body (null past `max` bytes). Vercel may have consumed the stream already and set req.body. */
+export async function readJson(req: ApiRequest, max = MAX_BODY): Promise<unknown | null> {
   if (req.body !== undefined) {
     if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return null; } }
     return req.body;
@@ -21,7 +21,7 @@ export async function readJson(req: ApiRequest): Promise<unknown | null> {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) { resolve(null); req.destroy(); return; }
+      if (size > max) { resolve(null); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {

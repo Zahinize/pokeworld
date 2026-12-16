@@ -1,11 +1,16 @@
 /**
  * Leaderboard sync: derive a full stats snapshot from the local save and push it,
  * fire-and-forget. Full snapshots + server-side max-merge make every push idempotent.
+ * The same post carries the WHOLE save as the account's cloud save; login and the background /me hand it back,
+ * and `adoptCloudSave` takes it over when this device has never played as that trainer or the cloud copy is
+ * newer (USER FEEDBACK 2026-12-16: a login on a fresh device must restore the journey, never restart it).
  */
 import type { SaveData } from '@/persistence/schema';
+import { lastSavedAt, migrateSave, saveGame } from '@/persistence';
+import { saveSupersedes } from '@/persistence/progress';
 import { baseSpeciesId, isShinyToken } from '@/data/species';
 import { useStore } from '@/state/store';
-import { apiPushStats } from './api';
+import { apiPushStats, type CloudSave } from './api';
 import { useAuth } from '@/state/auth';
 import type { FrameInputs } from '@/data/frames';
 
@@ -66,18 +71,43 @@ export function buildSnapshot(save: SaveData) {
     caught,
     career: careerSnapshot(save),
     profile: { avatar: ownAvatar(save), frame: save.profile.frame },
+    // the cloud save: the whole save, stamped with this device's last local write (last writer wins on the server)
+    save,
+    saveAt: lastSavedAt(),
   };
+}
+
+/** Whether a device should take the cloud save over its own: always when it has never played as this trainer
+ *  (`status` 'new'), otherwise only when the cloud copy supersedes the local one — further along, or level with it
+ *  and written later (`saveSupersedes`; a fresh device's empty save can never displace a journey). */
+export const shouldAdoptCloudSave = (status: 'new' | 'loaded' | 'recovered', local: { at: number; data: unknown }, remote: CloudSave | null): boolean =>
+  !!remote && (status === 'new' || saveSupersedes(remote, local));
+
+/** The screens where the save is live in a dive: never swap it underneath one. */
+const IN_DIVE = new Set(['brief', 'play', 'complete', 'defeat', 'arena']);
+
+/** Take the account's cloud save over the local one when it is the one to keep; returns whether it did. The adopted
+ *  save is repaired by `migrateSave`, written under this trainer's local key and booted. A device that already had
+ *  a save keeps its own settings (quality, audio, battery saver are per device). */
+export function adoptCloudSave(remote: CloudSave | null): boolean {
+  const st = useStore.getState();
+  if (!shouldAdoptCloudSave(st.loadStatus, { at: lastSavedAt(), data: st.save }, remote) || IN_DIVE.has(st.screen)) return false;
+  const incoming = migrateSave(remote!.data);
+  saveGame(st.loadStatus === 'new' ? incoming : { ...incoming, settings: st.save.settings });
+  st.boot();
+  return true;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastPush = 0;
 
-/** Push now (level completions, dive results, login) or trailing-throttled (catch spam). */
-export function pushStats(immediate = false) {
+/** Push now (level completions, dive results, login, the page hiding) or trailing-throttled (catch spam and every other
+ *  save change). `keepalive` lets a push fired as the page hides outlive it. */
+export function pushStats(immediate = false, keepalive = false) {
   if (useAuth.getState().status !== 'authed') return;
   const doPush = () => {
     lastPush = Date.now();
-    apiPushStats(buildSnapshot(useStore.getState().save));
+    apiPushStats(buildSnapshot(useStore.getState().save), keepalive);
   };
   if (immediate) { if (timer) { clearTimeout(timer); timer = null; } doPush(); return; }
   if (timer) return;
@@ -85,18 +115,17 @@ export function pushStats(immediate = false) {
   timer = setTimeout(() => { timer = null; doPush(); }, wait);
 }
 
-/** Wire save-change listeners once at app boot. */
+/** Wire the save-change listener once at app boot: EVERY change to the save reaches the cloud (USER RULING
+ *  2026-12-16 — progress lives in the DB, localStorage is a cache). Level clears, dive results and a trainer pick go
+ *  up at once; everything else (catches, inventory, loot, party, run progress, settings, the card) rides the throttle. */
 export function startSync() {
-  let prevCaught = -1, prevLevels = -1, prevRuns = -1, prevProfile = '';
+  let prev = useStore.getState().save;
   useStore.subscribe((s) => {
-    const profile = JSON.stringify(s.save.profile); // a new avatar or frame shows on the boards after the next push
-    if (prevProfile && profile !== prevProfile) pushStats();
-    prevProfile = profile;
-    const caught = s.save.stats.totalCaught;
-    const levels = s.save.progression.completedLevels.length;
-    const runs = s.save.stats.runsEnded; // a dive ended (cleared or wiped): its records are final, push them now
-    if ((prevLevels !== -1 && levels !== prevLevels) || (prevRuns !== -1 && runs !== prevRuns)) pushStats(true);
-    else if (prevCaught !== -1 && caught !== prevCaught) pushStats();
-    prevCaught = caught; prevLevels = levels; prevRuns = runs;
+    if (s.save === prev) return; // HUD ticks and screen changes leave the save object alone
+    const was = prev; prev = s.save;
+    const milestone = s.save.progression.completedLevels.length !== was.progression.completedLevels.length
+      || s.save.stats.runsEnded !== was.stats.runsEnded // a dive ended (cleared or wiped): its records are final
+      || s.save.trainer?.id !== was.trainer?.id;        // a new account's first choice must not wait on a catch
+    pushStats(milestone);
   });
 }

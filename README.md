@@ -19,6 +19,8 @@ npm run build      # production bundle in dist/
 
 ## Controls
 
+The first dive opens a plain-language **How to Play** card (seven short steps — swim, throw, pause, berries, the treasure chest, its loot, mission & collection — with the hotkeys shown as key chips; touch devices read the same steps with their gestures). The full key legend below also lives in the pause menu.
+
 | Desktop | |
 | --- | --- |
 | `W A S D` / arrows | swim (you swim where you look) |
@@ -31,7 +33,7 @@ npm run build      # production bundle in dist/
 | `5` `6` · `7` `8` | specific companion moves, slot 1 · slot 2 (levels 3–4) — same aiming as a ball |
 | `Tab` | mission details · `C` collection · `P` / `Esc` pause |
 
-Touch: left stick swims, drag the right side to look, 🔴 throws, ▲▼ swim up/down, `»` toggles sprint, tap the tray to switch balls.
+Touch: left stick swims, drag anywhere to look, the Poké Ball circle on the right aims and throws (tap = quick throw), the centre Poké Ball button switches balls; vertical swim and sprint are automatic.
 
 ## Deploy (Vercel)
 
@@ -69,6 +71,14 @@ The client derives a full stats snapshot from its local save (`src/net/sync.ts`)
 it after every catch (throttled), level clear and dive result; the server merges rather than
 replaces, so stats never regress (`api/stats.ts`: counters take max, completed levels union,
 best times and the per-level "fewest balls" record take min with 0 meaning unset). `api/leaderboard.ts` ranks the top 20 per board:
+
+The same post carries the **cloud save**: the client's whole save, stored per account in its own
+HMAC-keyed document (`api/_lib/cloudSave.ts`, `data/saves/` in dev) and handed back by login and
+`/api/auth/me`. A device that has never played as that trainer adopts it; otherwise the copy further
+along wins (levels cleared, then catches — `src/persistence/progress.ts`), and only between level copies
+does the later local write win. So a login on any device resumes the journey, and a fresh device's empty
+save can never roll it back. Settings stay per device. Every save change syncs: milestones (a clear, a dive
+result, a trainer pick) and the page-hide flush at once, the rest on a 15 s throttle.
 
 - **Global** — Top Catchers, Level Completion, Kyogre and Wailord Catchers, Shiny Hunters,
   Species Collectors.

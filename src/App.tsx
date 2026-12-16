@@ -10,7 +10,7 @@ import { LeaderboardScreen, BoardScreen } from './ui/screens/LeaderboardScreen';
 import { ProfileScreen } from './ui/screens/ProfileScreen';
 import { useAuth } from './state/auth';
 import { nextLevelId } from './state/nextLevel';
-import { startSync } from './net/sync';
+import { pushStats, startSync } from './net/sync';
 import { StartScreen } from './ui/screens/StartScreen';
 import { installFullscreenHotkey } from './ui/components/FullscreenButton';
 import { armMenuMusic } from './audio/menuMusic';
@@ -132,9 +132,10 @@ export default function App() {
     return () => clearTimeout(cap);
   }, [setIsTouch]);
 
-  // Flush run progress when the tab is hidden / closed
+  // Flush run progress when the tab is hidden / closed — locally, then to the cloud save (keepalive: the request may
+  // outlive the page), so a dive abandoned by closing the tab is still where another device picks it up
   useEffect(() => {
-    const f = () => session.flush();
+    const f = (e: Event) => { session.flush(); if (e.type === 'pagehide' || document.visibilityState === 'hidden') pushStats(true, true); };
     window.addEventListener('pagehide', f); document.addEventListener('visibilitychange', f);
     return () => { window.removeEventListener('pagehide', f); document.removeEventListener('visibilitychange', f); };
   }, []);
@@ -161,7 +162,7 @@ export default function App() {
     if (useStore.getState().save.settings.controlsSeen) requestPointerLock();
     setScreen('play');
     setOverlay('none');
-    // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read the controls.
+    // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read "How to Play".
     session.start(); session.pause(); setDived(false);
   }, [setScreen, setOverlay]);
 
@@ -172,8 +173,8 @@ export default function App() {
   const view = (() => {
     switch (screen) {
       case 'loading': return <LoadingScreen progress={loadProgress} label={loadLabel} />;
-      case 'start': return <StartScreen onPlay={(id) => goBrief(id)} onResume={() => { const r = save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />;
-      case 'login': return <AuthScreen onDone={() => setScreen(save.trainer ? 'worlds' : 'trainer')} />;
+      case 'start': return <StartScreen onPlay={(id) => goBrief(id)} onResume={() => { const r = useStore.getState().save.currentRun; if (r) goBrief(r.levelId, r.seed, r); }} />; // the store's run, not this render's: a login may have just adopted the cloud save
+      case 'login': return <AuthScreen onDone={() => setScreen(useStore.getState().save.trainer ? 'worlds' : 'trainer')} />; // read the store, not this render: a login may have just adopted the cloud save
       case 'worlds': return <WorldsScreen />;
       case 'leaderboard': return <LeaderboardScreen />;
       case 'board': return <BoardScreen />;
