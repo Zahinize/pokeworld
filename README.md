@@ -19,6 +19,8 @@ npm run build      # production bundle in dist/
 
 ## Controls
 
+The first dive opens a plain-language **How to Play** card (seven short steps — swim, throw, pause, berries, the treasure chest, its loot, mission & collection — with the hotkeys shown as key chips; touch devices read the same steps with their gestures). The full key legend below also lives in the pause menu.
+
 | Desktop | |
 | --- | --- |
 | `W A S D` / arrows | swim (you swim where you look) |
@@ -31,7 +33,7 @@ npm run build      # production bundle in dist/
 | `5` `6` · `7` `8` | specific companion moves, slot 1 · slot 2 (levels 3–4) — same aiming as a ball |
 | `Tab` | mission details · `C` collection · `P` / `Esc` pause |
 
-Touch: left stick swims, drag the right side to look, 🔴 throws, ▲▼ swim up/down, `»` toggles sprint, tap the tray to switch balls.
+Touch: left stick swims, drag anywhere to look, the Poké Ball circle on the right aims and throws (tap = quick throw), the centre Poké Ball button switches balls; vertical swim and sprint are automatic.
 
 ## Deploy (Vercel)
 

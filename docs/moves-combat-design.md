@@ -1325,3 +1325,15 @@ the 15 s throttle — and the page-hide flush pushes immediately with `keepalive
 is still where another device resumes it. Verified in the pane: trainer pick and page-hide pushes landed in ~1.2 s, a
 party change in ~14 s. A never-written save (saveAt 0) is not stored — there is nothing to keep yet.
 
+### How to Play replaces the Controls card (USER FEEDBACK 2026-12-16)
+
+The pre-dive card was a key legend — two rows of chips and a "Veteran shortcuts" fold — and read as nerdy and
+unintuitive to a first-timer. It is now **How to Play** (`HowToPlay` in HUD.tsx): a one-line welcome, then seven short
+cards in plain words — Swim, Throw, Pause, Berries, Treasure chest (full width), Chest loot, Mission & collection — each
+with the actual hotkeys drawn as the same `.kbd` chips the HUD uses (arrows / WASD, Left click, 1–4, Esc / P, R T Y U I,
+G H J K, Tab / M, C). Touch devices get the same cards with their gestures (left joystick, the Poké Ball circle, the
+centre Poké Ball button, tap a berry / a loot item, ⏸ at the top right, the pause menu for the collection). Copy is the
+user's draft, each line kept brief; the chest dwell reads `CHEST.DWELL_SECONDS` so the text can never drift from the
+rule. The panel widened to 920 px so desktop (1440×800) and tablet (1024×768 landscape, 768×1024 portrait with two
+columns) read it without a scrollbar; landscape phones scroll the overlay as before. The full key legend
+(`ControlsLegend`, with the veteran fold) still lives in the pause menu for whoever wants the cheat sheet.

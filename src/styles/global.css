@@ -736,8 +736,20 @@ a { color: var(--aqua); }
 .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 13px; color: var(--muted); }
 .controls-grid b { color: var(--text); }
 
-/* Controls prompt (shown before every dive) */
-.controls-prompt .panel { width: min(100%, 620px); padding: 26px; }
+/* "How to Play" prompt (first dive; the pause menu keeps the full key legend). Wide enough that
+   desktop and tablet read it without a scrollbar (2026-12-16) */
+.controls-prompt .panel { width: min(100%, 920px); padding: 24px 28px; }
+.htp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.htp-intro { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(53,208,255,.08); border: 1px solid rgba(53,208,255,.28); font-size: 14.5px; line-height: 1.45; color: var(--text); }
+.htp-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.htp-step.wide { grid-column: 1 / -1; }
+.htp-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(53,208,255,.12); color: var(--aqua); }
+.htp-body { min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.htp-body h4 { margin: 0 0 2px; font-family: var(--font-display); font-weight: 800; font-size: 14px; color: var(--text); }
+.htp-body b { color: var(--text); }
+.htp-keys { white-space: nowrap; }
+.htp .kbd { margin: 0 1px; vertical-align: 1px; }
+@media (max-width: 640px) { .htp { grid-template-columns: 1fr; } .controls-prompt .panel { padding: 18px; } .htp-body { font-size: 13px; } }
 .controls-prompt .controls-grid { grid-template-columns: 1fr 1fr; gap: 10px 14px; font-size: 13.5px; }
 .controls-prompt .kbd { font-size: 12px; padding: 3px 7px; color: var(--text); }
 .ctl { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }

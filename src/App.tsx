@@ -162,7 +162,7 @@ export default function App() {
     if (useStore.getState().save.settings.controlsSeen) requestPointerLock();
     setScreen('play');
     setOverlay('none');
-    // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read the controls.
+    // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read "How to Play".
     session.start(); session.pause(); setDived(false);
   }, [setScreen, setOverlay]);
 
