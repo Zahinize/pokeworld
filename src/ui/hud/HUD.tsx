@@ -636,11 +636,10 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
           : <>Press <Keys ks={['Esc', 'P']} sep="/" /> to pause the game and save your progress.</>}
       </Step>
 
-      <Step icon={Heart} title="Berries">
+      <Step icon={Heart} title="Berries" badge={<span className="htp-strip">{Object.values(BERRIES).map((b) => <Img key={b.id} src={b.icon} name={b.name} />)}</span>}>
         Every level washes <b>HP</b>, <b>Speed</b> and <b>Catching</b> berries onto the sea floor. Swim over them to pick them up{isTouch
           ? <>, then tap a berry to eat it when its moment comes.</>
           : <>, then eat one with <Keys ks={['R', 'T', 'Y', 'U', 'I']} /> when its moment comes.</>}
-        <span className="htp-strip">{Object.values(BERRIES).map((b) => <Img key={b.id} src={b.icon} name={b.name} />)}</span>
       </Step>
 
       <Step icon={Gem} title="Treasure chest" badge={<Img src={CHEST_ICONS.closed} name="Treasure Chest" lg />} wide>

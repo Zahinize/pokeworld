@@ -1351,7 +1351,7 @@ without scrolling; the L3/L4 stage row wraps its cast under the label in the two
 
 Follow-up (USER FEEDBACK, same day): the brief's cast sits on the label's centre line (the row flexed on `baseline`,
 which floated the sprites above the words). The How to Play card shows the real art beside its words — the four Poké
-Ball icons before their names in Throw, the whole berry set under Berries, the chest art beside the Treasure chest
-title, each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
+Ball icons before their names in Throw, the whole berry set beside the Berries title, the chest art beside the Treasure chest
+title (USER RULING: art goes either beside a card's title or inline in its text, never on a line of its own), each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
 and "PokeWorld" in the welcome line is the landing wordmark at text size (`Wordmark` with `logo-inline`: no tilt, no
 letter hop, the ball and the seasonal hat kept). Spacing tightened so the card still clears 1024×768 (711 px).
