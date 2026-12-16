@@ -1318,3 +1318,10 @@ displace a four-level journey, in either direction. Never adopted under a dive (
 arena); a device that already had a save keeps its own settings. The post-login hand-offs (landing dive, auth screen
 → worlds, resume) read the store as it is after adoption, not the render's closure.
 
+USER RULING (same day): progress lives in the DB; localStorage is only a cache. So EVERY save change now reaches the
+cloud: `startSync` watches the save object itself (not a handful of counters) — a level clear, a dive result or a
+trainer pick pushes at once, everything else (catches, inventory, loot, party, run progress, settings, the card) rides
+the 15 s throttle — and the page-hide flush pushes immediately with `keepalive` so a dive abandoned by closing the tab
+is still where another device resumes it. Verified in the pane: trainer pick and page-hide pushes landed in ~1.2 s, a
+party change in ~14 s. A never-written save (saveAt 0) is not stored — there is nothing to keep yet.
+

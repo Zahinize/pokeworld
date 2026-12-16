@@ -46,11 +46,12 @@ export interface PublicProfile { username: string; displayName: string; createdA
 
 export type AuthResult = ({ ok: true } & SessionData) | { ok: false; message: string };
 
-async function req(path: string, init?: RequestInit): Promise<{ status: number; json: any } | null> {
+async function req(path: string, init?: RequestInit, keepalive = false): Promise<{ status: number; json: any } | null> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 6000);
   try {
-    const r = await fetch(path, { ...init, credentials: 'same-origin', signal: ctl.signal, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
+    // keepalive: a push fired as the page hides may outlive it (the browser caps such bodies at 64 KB; a save is far smaller)
+    const r = await fetch(path, { ...init, credentials: 'same-origin', signal: ctl.signal, keepalive, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
     return { status: r.status, json: await r.json().catch(() => null) };
   } catch {
     return null;
@@ -78,7 +79,7 @@ export const apiMe = async (): Promise<SessionData | null> => {
   const r = await req('/api/auth/me');
   return r?.json?.user ? { user: r.json.user, save: cloudSaveOf(r.json.save) } : null;
 };
-export const apiPushStats = (snapshot: unknown) => req('/api/stats', { method: 'POST', body: JSON.stringify(snapshot) });
+export const apiPushStats = (snapshot: unknown, keepalive = false) => req('/api/stats', { method: 'POST', body: JSON.stringify(snapshot) }, keepalive);
 export const apiLeaderboard = async (): Promise<LeaderboardData | null> => {
   const r = await req('/api/leaderboard');
   return r?.status === 200 ? (r.json as LeaderboardData) : null;

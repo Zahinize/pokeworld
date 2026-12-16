@@ -101,12 +101,13 @@ export function adoptCloudSave(remote: CloudSave | null): boolean {
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastPush = 0;
 
-/** Push now (level completions, dive results, login) or trailing-throttled (catch spam). */
-export function pushStats(immediate = false) {
+/** Push now (level completions, dive results, login, the page hiding) or trailing-throttled (catch spam and every other
+ *  save change). `keepalive` lets a push fired as the page hides outlive it. */
+export function pushStats(immediate = false, keepalive = false) {
   if (useAuth.getState().status !== 'authed') return;
   const doPush = () => {
     lastPush = Date.now();
-    apiPushStats(buildSnapshot(useStore.getState().save));
+    apiPushStats(buildSnapshot(useStore.getState().save), keepalive);
   };
   if (immediate) { if (timer) { clearTimeout(timer); timer = null; } doPush(); return; }
   if (timer) return;
@@ -114,18 +115,17 @@ export function pushStats(immediate = false) {
   timer = setTimeout(() => { timer = null; doPush(); }, wait);
 }
 
-/** Wire save-change listeners once at app boot. */
+/** Wire the save-change listener once at app boot: EVERY change to the save reaches the cloud (USER RULING
+ *  2026-12-16 — progress lives in the DB, localStorage is a cache). Level clears, dive results and a trainer pick go
+ *  up at once; everything else (catches, inventory, loot, party, run progress, settings, the card) rides the throttle. */
 export function startSync() {
-  let prevCaught = -1, prevLevels = -1, prevRuns = -1, prevProfile = '';
+  let prev = useStore.getState().save;
   useStore.subscribe((s) => {
-    const profile = JSON.stringify(s.save.profile); // a new avatar or frame shows on the boards after the next push
-    if (prevProfile && profile !== prevProfile) pushStats();
-    prevProfile = profile;
-    const caught = s.save.stats.totalCaught;
-    const levels = s.save.progression.completedLevels.length;
-    const runs = s.save.stats.runsEnded; // a dive ended (cleared or wiped): its records are final, push them now
-    if ((prevLevels !== -1 && levels !== prevLevels) || (prevRuns !== -1 && runs !== prevRuns)) pushStats(true);
-    else if (prevCaught !== -1 && caught !== prevCaught) pushStats();
-    prevCaught = caught; prevLevels = levels; prevRuns = runs;
+    if (s.save === prev) return; // HUD ticks and screen changes leave the save object alone
+    const was = prev; prev = s.save;
+    const milestone = s.save.progression.completedLevels.length !== was.progression.completedLevels.length
+      || s.save.stats.runsEnded !== was.stats.runsEnded // a dive ended (cleared or wiped): its records are final
+      || s.save.trainer?.id !== was.trainer?.id;        // a new account's first choice must not wait on a catch
+    pushStats(milestone);
   });
 }

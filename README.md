@@ -75,7 +75,8 @@ HMAC-keyed document (`api/_lib/cloudSave.ts`, `data/saves/` in dev) and handed b
 `/api/auth/me`. A device that has never played as that trainer adopts it; otherwise the copy further
 along wins (levels cleared, then catches — `src/persistence/progress.ts`), and only between level copies
 does the later local write win. So a login on any device resumes the journey, and a fresh device's empty
-save can never roll it back. Settings stay per device.
+save can never roll it back. Settings stay per device. Every save change syncs: milestones (a clear, a dive
+result, a trainer pick) and the page-hide flush at once, the rest on a 15 s throttle.
 
 - **Global** — Top Catchers, Level Completion, Kyogre and Wailord Catchers, Shiny Hunters,
   Species Collectors.

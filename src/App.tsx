@@ -10,7 +10,7 @@ import { LeaderboardScreen, BoardScreen } from './ui/screens/LeaderboardScreen';
 import { ProfileScreen } from './ui/screens/ProfileScreen';
 import { useAuth } from './state/auth';
 import { nextLevelId } from './state/nextLevel';
-import { startSync } from './net/sync';
+import { pushStats, startSync } from './net/sync';
 import { StartScreen } from './ui/screens/StartScreen';
 import { installFullscreenHotkey } from './ui/components/FullscreenButton';
 import { armMenuMusic } from './audio/menuMusic';
@@ -132,9 +132,10 @@ export default function App() {
     return () => clearTimeout(cap);
   }, [setIsTouch]);
 
-  // Flush run progress when the tab is hidden / closed
+  // Flush run progress when the tab is hidden / closed — locally, then to the cloud save (keepalive: the request may
+  // outlive the page), so a dive abandoned by closing the tab is still where another device picks it up
   useEffect(() => {
-    const f = () => session.flush();
+    const f = (e: Event) => { session.flush(); if (e.type === 'pagehide' || document.visibilityState === 'hidden') pushStats(true, true); };
     window.addEventListener('pagehide', f); document.addEventListener('visibilitychange', f);
     return () => { window.removeEventListener('pagehide', f); document.removeEventListener('visibilitychange', f); };
   }, []);
