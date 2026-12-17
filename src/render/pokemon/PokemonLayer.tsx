@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -65,7 +65,7 @@ void main() {
   vec3 col = tex.rgb;
   // 4 = a dormant boss: a black silhouette wrapped in a slow violet-black glow — its colours are
   // revealed only when the trainer reaches the lair (no light, no depth tint, no caustics touch it)
-  if (vStatus > 3.5) {
+  if (vStatus > 3.5 && vStatus < 4.5) {
     float pulse = 0.6 + 0.4 * sin(uTime * 1.7 + vWorldY * 0.5);
     float lum = dot(tex.rgb, vec3(0.3, 0.59, 0.11));
     // the body stays black; only its brightest markings catch a faint violet sheen — the aura does the glowing
@@ -77,8 +77,10 @@ void main() {
     #include <colorspace_fragment>
     return;
   }
+  // 5..6 = knocked out: the colour drains to a cool grey as the body goes still (the fraction is how far)
+  if (vStatus > 4.5) { float lum = dot(col, vec3(0.3, 0.59, 0.11)); col = mix(col, vec3(lum) * vec3(0.62, 0.68, 0.78), clamp(vStatus - 5.0, 0.0, 1.0)); }
   // status tints: 1=slow (frost), 2=blind (ink veil), 3=stun (white pulse)
-  if (vStatus > 2.5) col = mix(col, vec3(1.0), 0.35 + 0.25 * sin(uTime * 14.0));
+  else if (vStatus > 2.5) col = mix(col, vec3(1.0), 0.35 + 0.25 * sin(uTime * 14.0));
   else if (vStatus > 1.5) col = mix(col, vec3(0.1, 0.12, 0.2), 0.45);
   else if (vStatus > 0.5) col = mix(col, vec3(0.55, 0.8, 1.0), 0.4);
   // water absorption with depth (reds go first)
@@ -152,8 +154,13 @@ interface FlourishPose {
   dx: number; dy: number; dz: number; // world-space offset from the entity's anchor
   glow: number;         // charging-power aura (floors the instance glow)
   keepCastTilt: boolean;// shiver layers OVER the rear-back; the others replace it
+  alpha: number;        // multiplied onto the instance alpha (a faint dissolving)
+  flash: number;        // floors the white flash (a fang glint, the KO hit)
+  grey: number;         // 0..1 colour drain (knock-outs)
 }
-const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, keepCastTilt: false };
+const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, keepCastTilt: false, alpha: 1, flash: 0, grey: 0 };
+const resetPose = () => { flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false; flPose.alpha = 1; flPose.flash = 0; flPose.grey = 0; };
+const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 /**
  * The species' wind-up choreography at `now` — continuous transforms only (tilt, scale,
@@ -180,7 +187,7 @@ function flourishPose(e: Entity, now: number, f: number, casting: (id: number) =
   if (fl.moves && !fl.moves.includes(casting(e.id) ?? '')) return null; // a flourish kept for one move (Poliwrath's Hydro Pump spin)
   const dur = Math.max(e.castAt - e.castFrom, 0.001);
   const p = (now - e.castFrom) / dur;
-  flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false;
+  resetPose();
   switch (fl.kind) {
     case 'dance': {
       // the dragon dance: a rising orbit that quickens toward the strike, banking into the
@@ -212,6 +219,120 @@ function flourishPose(e: Entity, now: number, f: number, casting: (id: number) =
     case 'twirl':
       flPose.tilt = p * p * Math.PI * 6;                   // accelerating 3-turn spin
       break;
+    case 'quiver':
+      // the piranha tenses: a tremble that grows with the wind-up, over a crouch, on top of the rear-back
+      flPose.tilt = Math.sin(now * 38 + e.phase * 9) * 0.13 * p * p;
+      flPose.scale = 1 - 0.1 * smooth(p);
+      flPose.keepCastTilt = true;
+      break;
+    case 'crouch':
+      // the ninja frog sets its feet: sinks and compresses, leaning back a touch, power gathering as glow
+      flPose.scale = 1 - 0.14 * smooth(p);
+      flPose.tilt = -f * 0.2 * smooth(p);
+      flPose.dy = -0.12 * Math.min(2.5, e.species.size) * smooth(p);
+      flPose.glow = 0.35 * p;
+      break;
+  }
+  return flPose;
+}
+
+/**
+ * The species' release choreography (STRIKE) from castAt for STRIKE_SECONDS — it replaces the generic forward
+ * whip. `rx/rz` is the camera-right axis so "forward" follows the sprite's facing f. Null outside the strike.
+ */
+function strikePose(e: Entity, now: number, f: number, rx: number, rz: number): FlourishPose | null {
+  const kind = STRIKE[e.species.id];
+  if (!kind || e.castAt <= 0 || now < e.castAt) return null;
+  const dur = STRIKE_SECONDS[kind];
+  const t = now - e.castAt;
+  if (t >= dur) return null;
+  const p = t / dur, size = Math.min(2.5, e.species.size);
+  resetPose();
+  switch (kind) {
+    case 'spring': {
+      // the coil lets go: whips forward past level, then a damped sway back to rest; a stretch pulse and a recoil
+      const sway = Math.exp(-3.4 * p) * Math.cos(p * Math.PI * 2 * 1.7);
+      flPose.tilt = f * 0.8 * sway;
+      flPose.scale = 1 + 0.18 * Math.exp(-5 * p) * Math.sin(p * Math.PI * 2);
+      const recoil = -0.32 * size * Math.sin(p * Math.PI) * Math.exp(-2 * p);
+      flPose.dx = f * rx * recoil; flPose.dz = f * rz * recoil;
+      flPose.glow = 0.4 * (1 - p);
+      break;
+    }
+    case 'snap': {
+      // two and a half jaw chomps: the nose dips and lifts fast, the body pops on each, a fang glint on the first
+      const chomp = Math.sin(p * Math.PI * 5);
+      flPose.tilt = f * 0.34 * chomp * (1 - p * 0.6);
+      flPose.scale = 1 + 0.12 * Math.abs(chomp) * (1 - p);
+      const lunge = 0.3 * size * Math.sin(p * Math.PI) * (1 - p);
+      flPose.dx = f * rx * lunge; flPose.dz = f * rz * lunge;
+      flPose.flash = Math.max(0, 1 - p / 0.14) * 0.45;
+      break;
+    }
+    case 'flip': {
+      // the ninja's kick: a full forward somersault on a hop, landing in a squash
+      const roll = smooth(p);
+      flPose.tilt = f * Math.PI * 2 * roll;
+      flPose.dy = 0.55 * size * Math.sin(p * Math.PI);
+      const land = p > 0.78 ? Math.sin((p - 0.78) / 0.22 * Math.PI) : 0;
+      flPose.scale = 1 + 0.1 * Math.sin(p * Math.PI) - 0.12 * land;
+      const hop = 0.25 * size * Math.sin(p * Math.PI);
+      flPose.dx = f * rx * hop; flPose.dz = f * rz * hop;
+      flPose.glow = 0.3 * (1 - p);
+      break;
+    }
+  }
+  return flPose;
+}
+
+/**
+ * The knock-out (FAINT) over the body's whole stay (e.animT from the KO): the species' way of going down, the grey
+ * drain and the final fade. Species without an entry get the generic plain fade over FAINT_GENERIC_SECONDS.
+ */
+function faintPose(e: Entity, f: number, rx: number, rz: number): FlourishPose {
+  const kind = FAINT[e.species.id];
+  const t = e.animT, size = Math.min(2.5, e.species.size);
+  resetPose();
+  if (!kind) { flPose.alpha = Math.max(0, 1 - t / (FAINT_GENERIC_SECONDS - 0.2)); return flPose; }
+  const dur = FAINT_SECONDS[kind];
+  flPose.flash = Math.max(0, 1 - t / 0.12) * 0.6;               // the hit that did it
+  switch (kind) {
+    case 'keel': {
+      // keels over sideways, a wobble that settles, colour draining, slipping a little the way it falls
+      const roll = 1 - Math.exp(-2.2 * t);
+      flPose.tilt = f * (1.3 * roll + 0.14 * Math.sin(t * 5.5) * Math.exp(-t * 1.2));
+      const slip = 0.18 * size * roll;
+      flPose.dx = f * rx * slip; flPose.dz = f * rz * slip;
+      flPose.scale = 1 - 0.05 * t / dur;
+      flPose.grey = smooth(t / 1.0);
+      flPose.alpha = t < dur - 1.0 ? 1 : Math.max(0, (dur - t) / 1.0);
+      break;
+    }
+    case 'thrash': {
+      // a violent thrash that dies out over the first second, then it turns belly-up and goes still
+      const th = Math.max(0, 1 - t / 0.9);
+      const belly = smooth((t - 0.45) / 0.9);
+      flPose.tilt = f * (0.55 * Math.sin(t * 27 + e.phase) * th * th + Math.PI * belly);
+      const jerk = 0.16 * size * Math.sin(t * 31 + e.phase * 3) * th;
+      flPose.dx = rx * jerk; flPose.dz = rz * jerk;
+      flPose.scale = 1 + 0.06 * Math.sin(t * 27) * th;
+      flPose.grey = smooth((t - 0.5) / 1.0);
+      flPose.alpha = t < dur - 0.8 ? 1 : Math.max(0, (dur - t) / 0.8);
+      break;
+    }
+    case 'crumple': {
+      // knocked back onto its back, sagging as it goes still, then it dissolves — the ninja's exit
+      const fall = smooth(t / 0.55);
+      flPose.tilt = -f * 1.9 * fall;
+      const back = -0.5 * size * (1 - Math.exp(-3 * t));
+      flPose.dx = f * rx * back; flPose.dz = f * rz * back;
+      flPose.dy = -0.12 * size * fall;
+      const gone = smooth((t - (dur - 0.9)) / 0.9);
+      flPose.scale = (1 - 0.1 * fall) * (1 - 0.15 * gone);
+      flPose.grey = smooth(t / 0.9);
+      flPose.alpha = 1 - gone;
+      break;
+    }
   }
   return flPose;
 }
@@ -264,7 +385,7 @@ export function PokemonShadows() {
         if (h > 15) continue;                       // too high up: no shadow reaches the sand
         const closeness = Math.max(0, 1 - h / 15);
         let alpha = 0.5 * Math.pow(closeness, 1.5); // DARKER the nearer the bottom
-        if (e.state === 'ko') alpha *= Math.max(0, 1 - e.animT / 1.4);
+        if (e.state === 'ko') alpha *= Math.max(0, 1 - e.animT / ((FAINT[e.species.id] ? FAINT_SECONDS[FAINT[e.species.id]] : FAINT_GENERIC_SECONDS) - 0.2));
         if (alpha < 0.02) continue;
         // constant footprint, lifted off the sand: a big height-scaled quad gets sliced
         // into polygons by sloping terrain — a fixed circle never does
@@ -397,8 +518,10 @@ export function PokemonLayer() {
       let f = facingMemo.get(e.id) ?? 1;
       if (dot > 0.25) f = -1; else if (dot < -0.25) f = 1;
       facingMemo.set(e.id, f);
-      // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
-      const fl = flourishPose(e, eco.time, f, castingOf);
+      // species choreography: the cast flourish through the wind-up, the STRIKE through the release, the FAINT
+      // through a knock-out (personality.ts) — all continuous transforms on the one sprite
+      const fl = e.state === 'ko' ? faintPose(e, f, camRight.x, camRight.z)
+        : flourishPose(e, eco.time, f, castingOf) ?? strikePose(e, eco.time, f, camRight.x, camRight.z);
       let alpha = 1, scale = drawnScale(e), y = e.y;
       // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
       // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
@@ -413,7 +536,7 @@ export function PokemonLayer() {
         primalGlow = (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9)) * (0.6 + 0.6 * prK);
       } else if (e.primal?.state === 'primal') primalGlow = 0.35 + 0.15 * Math.sin(time * 2 + e.phase * 9);
       if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
-      if (e.state === 'ko') { alpha = Math.max(0, 1 - e.animT / 1.4); }
+      if (e.state === 'ko') { alpha = fl?.alpha ?? 1; }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
       else if (e.state === 'captureAttempt') { scale *= 0.96 + Math.sin(e.stateT * 30) * 0.03; }
       // a bottom dweller in its hole or tunnelling (COMBAT.BOTTOM): sinks out of sight over the dig time, pops back out
@@ -441,7 +564,7 @@ export function PokemonLayer() {
       b.aPhase.array[i] = e.phase * 10;
       b.aFlip.array[i] = f;
       b.aAlpha.array[i] = alpha;
-      b.aFlash.array[i] = e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0;
+      b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
       const shinyGlow = e.isShiny ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;
       const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
@@ -452,7 +575,7 @@ export function PokemonLayer() {
       const shadow = e.isBoss && !eco.bossesActive;
       b.aGlow.array[i] = shadow ? 0.7 + 0.3 * Math.sin(time * 1.7 + e.phase * 5) : glow;
       b.aSize.array[i] = scale;
-      b.aStatus.array[i] = shadow ? 4 : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
+      b.aStatus.array[i] = shadow ? 4 : fl && fl.grey > 0 ? 5 + Math.min(0.999, fl.grey) : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
       // grazing posture: feeding schools pitch nose-down with a peck bob — but only once
       // they've actually REACHED the bottom (no mid-water somersaults during the descent);
       // passive drifters stay level — their happy surface swirl is the tell
@@ -483,6 +606,7 @@ export function PokemonLayer() {
         + (diveK > 0 ? -f * 0.7 * (1 - diveK) * (1 - diveK) : 0); // bursting out of the exit pool nose-up, levelling as it clears
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
+        if (eco.time >= e.castAt && e.state !== 'ko') castTilt = 0;  // the strike IS the release
         b.aSize.array[i] = scale * fl.scale;
         b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {

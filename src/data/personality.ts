@@ -12,8 +12,15 @@
  *  - pump:    two sharp bell-pulses of scale, jellyfish charging a jet.
  *  - shiver:  a tense high-frequency tremble layered over the normal rear-back (the ice crew).
  *  - twirl:   continuous accelerating in-plane rotation — Starmie literally spins to attack.
+ *  - quiver:  a tremble that grows through the wind-up over a crouch — the piranha tensing before the snap.
+ *  - crouch:  sinks and compresses while power gathers as glow — the ninja frog setting its feet.
+ *
+ * Pass 2 (2026-12-17, USER FEEDBACK: the Showdown GIFs have no individual personality): STRIKE choreographs
+ * the RELEASE after the wind-up and FAINT the knock-out, per species, with the same levers (tilt, scale,
+ * offset, alpha, flash, a grey ramp) — never a sheet swap. Species without an entry keep the generic whip
+ * and the plain sink-and-fade.
  */
-export type CastFlourishKind = 'dance' | 'coil' | 'pump' | 'shiver' | 'twirl';
+export type CastFlourishKind = 'dance' | 'coil' | 'pump' | 'shiver' | 'twirl' | 'quiver' | 'crouch';
 
 export interface CastFlourish {
   kind: CastFlourishKind;
@@ -58,4 +65,38 @@ export const CAST_FLOURISH: Record<string, CastFlourish> = {
   // the turns read before the blast (USER RULING 2026-12-02)
   staryu: { kind: 'twirl' },
   poliwrath: { kind: 'twirl', moves: ['hydroPump'], signatureWindup: 0.8 },
+
+  // pass 2: the piranha tenses, the ninja frog crouches
+  carvanha: { kind: 'quiver' },
+  greninja: { kind: 'crouch' },
 };
+
+/** The release, from castAt for STRIKE_SECONDS[kind] — replaces the generic forward whip.
+ *  - spring: the coil lets go — the body whips forward past level, stretches, recoils, and settles in a damped sway.
+ *  - snap:   two and a half quick jaw chomps (nose down / up) with a fang glint, riding the sim's melee lunge.
+ *  - flip:   a full forward somersault on a hop, landing in a squash — the ninja's kick. */
+export type StrikeKind = 'spring' | 'snap' | 'flip';
+export const STRIKE: Record<string, StrikeKind> = {
+  kingdra: 'spring', seadra: 'spring', horsea: 'spring',
+  carvanha: 'snap', sharpedo: 'snap',
+  greninja: 'flip',
+};
+export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0.42, flip: 0.5 };
+
+/** The knock-out, from the KO until the body is gone (FAINT_SECONDS[kind]; others keep the generic 1.6 s sink).
+ *  - keel:    rolls over sideways with a slowing wobble, greys out and sinks — a seahorse keeling over.
+ *  - thrash:  a violent jitter that dies out, then it turns belly-up and goes still.
+ *  - crumple: knocked back onto its back, then it dissolves away — the ninja's exit. */
+export type FaintKind = 'keel' | 'thrash' | 'crumple';
+export const FAINT: Record<string, FaintKind> = {
+  kingdra: 'keel', seadra: 'keel', horsea: 'keel',
+  carvanha: 'thrash', sharpedo: 'thrash',
+  greninja: 'crumple',
+};
+export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1 };
+export const FAINT_GENERIC_SECONDS = 1.6;
+/** How long a knocked-out body of this species stays before the sim removes it. */
+export function faintSeconds(speciesId: string): number {
+  const k = FAINT[speciesId];
+  return k ? FAINT_SECONDS[k] : FAINT_GENERIC_SECONDS;
+}

@@ -6,6 +6,7 @@
 import { floeThink, floeSitY } from '../ai/floeThink';
 import { nearestFloe, floeSolid, type Floe } from './floes';
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
+import { faintSeconds } from '@/data/personality';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
 import { memberThink, groupThink, guardianThink, predatorThink, curiousThink, bottomThink, defensiveThink, giantThink, soloDrifterThink, ferryRiderThink, seatOf, wingSlotOf } from '../ai/behaviors';
@@ -688,7 +689,7 @@ export class Ecosystem {
       }
       if (e.state === 'ko') {
         e.animT += dt; e.y -= dt * 0.35; e.vx *= 0.97; e.vz *= 0.97; e.x += e.vx * dt; e.z += e.vz * dt;
-        if (e.animT > 1.6) this.remove(e);
+        if (e.animT > faintSeconds(e.species.id)) this.remove(e); // a species with a FAINT choreography keeps its body a little longer
         continue;
       }
       if (e.state === 'caught') { e.animT += dt; if (e.animT > 0.5) this.remove(e); continue; }

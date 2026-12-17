@@ -6,6 +6,7 @@
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
+import { faintSeconds } from '@/data/personality';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
@@ -98,6 +99,8 @@ export class GameSession {
    *  trainer, whose HP never drops here, so a bolt's speed, line and dodge window can be felt first-hand (BOLT). */
   arenaTarget: 'dummy' | 'me' = 'dummy';
   private arenaHoldT = 0;
+  /** Dojo knock-out review: the fielded species comes back on its own once the fallen body is gone. */
+  private arenaRefield: { speciesId: string; t: number } | null = null;
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
@@ -652,6 +655,7 @@ export class GameSession {
   /** Swap the fielded test companion. */
   arenaSelect(speciesId: string) {
     if (!this.arena || !this.eco) return;
+    this.arenaRefield = null;
     this.downedSpecies = [];
     this.setParty([speciesId]);
     // the dojo reviews the species' TRUE kit — strip the companion all-damage override
@@ -698,6 +702,18 @@ export class GameSession {
     partner.vx = partner.vy = partner.vz = 0;
   }
 
+  /** Knock the fielded companion out on the spot, to review its FAINT choreography; it is re-fielded once the body is gone. */
+  arenaKnockOut(): boolean {
+    if (!this.arena || !this.eco) return false;
+    Audio.init();
+    const partner = this.eco.byId.get(this.activePartners[0]);
+    if (!partner || partner.state === 'ko') return false;
+    partner.hp = 0;
+    this.eco.knockOut(partner, this.arenaBossId);
+    this.arenaRefield = { speciesId: partner.species.id, t: faintSeconds(partner.species.id) + 0.6 };
+    return true;
+  }
+
   /** Fresh dummy on demand. */
   arenaResetBoss() {
     const boss = this.arena ? this.eco?.byId.get(this.arenaBossId) : undefined;
@@ -728,6 +744,8 @@ export class GameSession {
     if (partner && partner.hp < partner.maxHp * 0.2) partner.hp = partner.maxHp;
     // Target: me — hold the shooter on its spot until the bolt has flown, then let it swim back to your side
     if (partner && this.arenaHoldT > 0) { this.arenaHoldT -= 1 / 60; this.arenaHoldPartner(partner); }
+    // a knocked-out review subject swims back in once its body is gone
+    if (this.arenaRefield) { this.arenaRefield.t -= 1 / 60; if (this.arenaRefield.t <= 0) { const id = this.arenaRefield.speciesId; this.arenaRefield = null; this.arenaSelect(id); } }
   }
 
   endArena() {
@@ -1722,7 +1740,7 @@ export class GameSession {
     if (this.swapCooldownT > 0) this.swapCooldownT -= dt;
     if (this.bossWave >= 0 || this.bossPhaseActive) this.updateBossPhase(dt);
     // Team wipe halts the run immediately in companion levels — boss battle or not
-    if (this.companionsEnabled && this.party.length > 0 && this.downedSpecies.length >= this.party.length && this.phase === 'playing') this.triggerDefeat();
+    if (this.companionsEnabled && !this.arena && this.party.length > 0 && this.downedSpecies.length >= this.party.length && this.phase === 'playing') this.triggerDefeat(); // the dojo's knock-out review is no wipe
     for (let i = this.autoSend.length - 1; i >= 0; i--) {
       const [slot, at] = this.autoSend[i];
       if (eco.time < at) continue;

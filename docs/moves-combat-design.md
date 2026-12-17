@@ -1355,3 +1355,37 @@ Ball icons before their names in Throw, the whole berry set beside the Berries t
 title (USER RULING: art goes either beside a card's title or inline in its text, never on a line of its own), each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
 and "PokeWorld" in the welcome line is the landing wordmark at text size (`Wordmark` with `logo-inline`: no tilt, no
 letter hop, the ball and the seasonal hat kept). Spacing tightened so the card still clears 1024×768 (711 px).
+
+### Strike and faint choreography — Kingdra, Carvanha, Greninja (USER FEEDBACK 2026-12-17)
+
+The Showdown GIFs give every Pokémon the same single idle loop and no individual personality (the user liked the PMD
+Sprite Collab's behaviour sets but ruled on 2026-12-09 that the Showdown art looks better in our game). Nobody has made
+walk/sleep/KO/hop/attack GIFs in the Showdown format for our roster, so personality is built as a procedural layer on the
+existing GIFs, in the same levers the cast flourishes already use (continuous roll, scale, offset, alpha, flash, glow;
+no sheet swaps — the twirl remains the quality bar). Two new tables in `src/data/personality.ts`:
+
+- `STRIKE` (the attack): plays from `castAt` for `STRIKE_SECONDS` and replaces the generic "whip forward" release.
+  `spring` (Kingdra, Seadra, Horsea, 0.6 s) — a damped sway (`exp(-3.4p)·cos(2π·1.7p)`) with a stretch pulse, a 0.32·size
+  recoil against the facing and a glow. `snap` (Carvanha, Sharpedo, 0.42 s) — 2.5 chomps of head roll, a scale pop, a
+  0.3·size lunge and a white flash that fades by p = 0.14. `flip` (Greninja, 0.5 s) — a full in-plane somersault with a
+  0.55·size hop, a 0.25·size forward hop and a landing squash after p = 0.78. Wind-ups: Carvanha got the `quiver` flourish
+  (tremble that tightens into the bite), Greninja the `crouch` (shrinks 14 %, leans back, sinks, glows).
+- `FAINT` (the KO): replaces the flat 1.4 s fade for the three families, and lengthens the body's stay (`faintSeconds`,
+  which `Ecosystem` now uses for removal; the generic 1.6 s is unchanged for everyone else). `keel` (Kingdra line, 2.6 s)
+  — rolls onto its side with a wobble, slips, greys over the first second, fades in the last. `thrash` (Carvanha line,
+  2.2 s) — a decaying jitter for 0.9 s, then belly-up, grey from 0.5 s, fades in the last 0.8 s. `crumple` (Greninja,
+  2.1 s) — knocked back half a body, folds over, greys over 0.9 s and dissolves (scale ×0.85) in the last 0.9 s. The grey
+  is a shader ramp: `aStatus` 5..6 carries the fraction (4 stays the dormant-boss shadow).
+
+Move dojo: a **Knock out** button (`session.arenaKnockOut()`) KOs the fielded companion on the spot so the faint can be
+reviewed; it swims back in once the body is gone (`arenaRefield`), and the dojo is excluded from the party-wipe defeat
+(all three were tested with one companion fielded, which previously ended the dojo in a defeat screen). Reviewed frame
+by frame in the pane for all three species: strike and faint, and the re-field.
+
+BR0DE0's "Pokemon Black and White Style Animation Tutorial" (DeviantArt, 2014) was read in full: sprite one base frame,
+cut it into body parts on layers (drawing the hidden pixels under each joint), rotate/offset the parts a little per
+frame for 10–15 frames back to the start pose, add a "special" loop (jump, flex, blink) with extra parts, assemble at
+100 ms a frame. The method can be followed in code on our Showdown GIFs (decode a frame, per-species part masks,
+per-frame affine transforms, re-encode) but not in Aseprite; the parts cut and the joint fills are the hand-work, so one
+species at a time, simplest first (Carvanha). Its parts and templates may not be reused (the artist's terms); only the
+method is. Not started — the procedural layer above is the shipped answer for now.
