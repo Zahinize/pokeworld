@@ -1389,3 +1389,24 @@ frame for 10–15 frames back to the start pose, add a "special" loop (jump, fle
 per-frame affine transforms, re-encode) but not in Aseprite; the parts cut and the joint fills are the hand-work, so one
 species at a time, simplest first (Carvanha). Its parts and templates may not be reused (the artist's terms); only the
 method is. Not started — the procedural layer above is the shipped answer for now.
+
+### Trial: a drawn bite for Carvanha, the BR0DE0 parts-rig way (2026-12-17)
+
+The user asked for a trial of the tutorial's method on Carvanha's bite. `scripts/partsRig.mjs` is that method in code:
+it takes ONE frame of the species' Showdown idle GIF (frame 0, tail edge-on), cuts it into parts by rectangles or
+polygons from a rig JSON (`art/rigs/carvanha-bite.json`: tail · lower jaw · head, each with a pivot; the rest stays
+static), poses the parts per frame (a rotation about the pivot, a nudge, a whole-body shift) with inverse nearest
+mapping (no holes), paints the mouth — the transparent run between the lifted head and the dropped jaw, column by
+column, in the sprite's own dark maroon with a lip line and a fang every third column — and writes the frames as a
+one-shot GIF (11 frames × 40 ms, 15 colours, 7 KB) to `public/sprites/pokemon/strike/318.gif`. Reading tools for
+cutting a rig: `scripts/gifAscii.mjs` (a frame as a colour-class map with coordinates), `scripts/gifFrames.mjs`
+(magnified frames and a contact sheet). The artist's own parts and templates are not used, only the method.
+
+In the game the clip is a sprite VARIANT (`strike`, `/sprites/pokemon/strike/`), loaded by `ensureSheets` for every
+alive species in `STRIKE_CLIP` (personality.ts; shinies keep the procedural strike). `PokemonLayer.keyOf` draws the
+clip sheet from `castAt` until its last frame has shown, with the instance phase set so the shader's frame clock reads
+the time since the cast (held on the last frame), then the idle loop again; the procedural `snap` keeps only its
+lunge and glint while the clip plays. Reviewed in the dojo: the mouth gapes dark at 0.13 s, snaps, chomps again, and
+the idle sheet is back by 0.47 s. At Carvanha's 1 m the gape is a small dark notch from the trainer's usual distance;
+it reads up close. Verdict for the roster: feasible, roughly an hour of rig work per simple body; bodies with limbs
+(Greninja) need polygon cuts and redrawn joints, and a clip per behaviour per species adds a sheet each.

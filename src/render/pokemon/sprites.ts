@@ -36,7 +36,7 @@ export interface SpriteSheet {
   fallback: boolean;
 }
 
-export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny';
+export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike';
 
 const cache = new Map<string, Promise<SpriteSheet>>();
 
@@ -110,6 +110,8 @@ const VARIANT_PATH: Record<SpriteVariant, string> = {
   gulping: '/sprites/pokemon/gulping/',
   // Kyogre's Primal Reversion (PRIMAL): the primal form's sheets (PokeAPI showdown 10077), loaded only on a fated dive
   primal: '/sprites/pokemon/primal/', primalshiny: '/sprites/pokemon/primal/shiny/',
+  // a species' STRIKE clip (personality.ts STRIKE_CLIP): a short one-shot GIF cut from its own idle frame by scripts/partsRig.mjs
+  strike: '/sprites/pokemon/strike/',
 };
 
 const EMPTY = new Uint8Array(0);

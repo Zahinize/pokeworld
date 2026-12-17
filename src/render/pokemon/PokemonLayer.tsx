@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, STRIKE_CLIP, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -240,7 +240,7 @@ function flourishPose(e: Entity, now: number, f: number, casting: (id: number) =
  * The species' release choreography (STRIKE) from castAt for STRIKE_SECONDS — it replaces the generic forward
  * whip. `rx/rz` is the camera-right axis so "forward" follows the sprite's facing f. Null outside the strike.
  */
-function strikePose(e: Entity, now: number, f: number, rx: number, rz: number): FlourishPose | null {
+function strikePose(e: Entity, now: number, f: number, rx: number, rz: number, onClip = false): FlourishPose | null {
   const kind = STRIKE[e.species.id];
   if (!kind || e.castAt <= 0 || now < e.castAt) return null;
   const dur = STRIKE_SECONDS[kind];
@@ -261,7 +261,8 @@ function strikePose(e: Entity, now: number, f: number, rx: number, rz: number): 
     }
     case 'snap': {
       // two and a half jaw chomps: the nose dips and lifts fast, the body pops on each, a fang glint on the first
-      const chomp = Math.sin(p * Math.PI * 5);
+      // (on a drawn clip the pixels chomp — only the lunge and the glint ride along)
+      const chomp = onClip ? 0 : Math.sin(p * Math.PI * 5);
       flPose.tilt = f * 0.34 * chomp * (1 - p * 0.6);
       flPose.scale = 1 + 0.12 * Math.abs(chomp) * (1 - p);
       const lunge = 0.3 * size * Math.sin(p * Math.PI) * (1 - p);
@@ -484,6 +485,11 @@ export function PokemonLayer() {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
       // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
       if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
+      // a drawn STRIKE clip (STRIKE_CLIP): the clip sheet from castAt until its last frame has shown, then the idle again
+      if (STRIKE_CLIP[e.species.id] && !e.isShiny && e.castAt > 0 && eco.time >= e.castAt) {
+        const k = sheetKey(e.species.id, 'strike'), sh = session.sheets.get(k);
+        if (sh && eco.time - e.castAt < sh.frames * sh.frameTime) return k;
+      }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -510,8 +516,10 @@ export function PokemonLayer() {
 
     let haloN = 0;
     for (const e of eco.alive) {
-      const b = batches.current.get(keyOf(e)) ?? batches.current.get(e.species.id);
+      const bk = keyOf(e);
+      const b = batches.current.get(bk) ?? batches.current.get(e.species.id);
       if (!b || b.mesh.count >= b.capacity) continue;
+      const onClip = bk.endsWith(':strike') && b.sheet.speciesId === e.species.id;
       const i = b.mesh.count++;
       // facing: flip based on velocity projected on camera right; hysteresis to avoid flicker
       const dot = e.vx * camRight.x + e.vz * camRight.z;
@@ -521,7 +529,7 @@ export function PokemonLayer() {
       // species choreography: the cast flourish through the wind-up, the STRIKE through the release, the FAINT
       // through a knock-out (personality.ts) — all continuous transforms on the one sprite
       const fl = e.state === 'ko' ? faintPose(e, f, camRight.x, camRight.z)
-        : flourishPose(e, eco.time, f, castingOf) ?? strikePose(e, eco.time, f, camRight.x, camRight.z);
+        : flourishPose(e, eco.time, f, castingOf) ?? strikePose(e, eco.time, f, camRight.x, camRight.z, onClip);
       let alpha = 1, scale = drawnScale(e), y = e.y;
       // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
       // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
@@ -561,7 +569,9 @@ export function PokemonLayer() {
       y += Math.sin(time * 1.3 + e.phase * 7) * 0.06 * Math.min(1.5, e.species.size);
       tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
       b.mesh.setMatrixAt(i, tmpM);
-      b.aPhase.array[i] = e.phase * 10;
+      // the clip plays ONCE from castAt: the phase is set so the shader's frame clock reads the time since the cast, held on
+      // the last frame (the sheet's frame = floor((uTime + aPhase) / frameTime)); the idle loop keeps its per-fish phase
+      b.aPhase.array[i] = onClip ? Math.min(eco.time - e.castAt, b.sheet.frames * b.sheet.frameTime - 0.001) - time : e.phase * 10;
       b.aFlip.array[i] = f;
       b.aAlpha.array[i] = alpha;
       b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);

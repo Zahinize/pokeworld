@@ -82,6 +82,12 @@ export const STRIKE: Record<string, StrikeKind> = {
   greninja: 'flip',
 };
 export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0.42, flip: 0.5 };
+/** Species whose strike is a drawn CLIP (2026-12-17 trial, after BR0DE0's parts-rig method): a short one-shot GIF under
+ *  /sprites/pokemon/strike/<dex>.gif, cut from one frame of the species' own idle GIF by scripts/partsRig.mjs (rig in
+ *  art/rigs/). While it plays the renderer draws the clip sheet, frame by frame from castAt, instead of the idle loop,
+ *  and the procedural STRIKE keeps only its lunge and glint (the pixels do the chomping). Shinies keep the procedural
+ *  strike (no shiny clip). */
+export const STRIKE_CLIP: Record<string, true> = { carvanha: true };
 
 /** The knock-out, from the KO until the body is gone (FAINT_SECONDS[kind]; others keep the generic 1.6 s sink).
  *  - keel:    rolls over sideways with a slowing wobble, greys out and sinks — a seahorse keeling over.

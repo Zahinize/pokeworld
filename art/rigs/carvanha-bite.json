@@ -1,0 +1,22 @@
+{
+  "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
+  "parts": [
+    { "name": "tail", "rect": [32, 38, 51, 45], "pivot": [32, 41] },
+    { "name": "jaw", "rect": [0, 39, 31, 47], "pivot": [29, 39] },
+    { "name": "head", "rect": [0, 0, 31, 38], "pivot": [29, 39] }
+  ],
+  "fills": [ { "between": ["head", "jaw"], "cols": [5, 29], "color": "#5d3233", "edge": "#282727", "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 } } ],
+  "frames": [
+    { },
+    { "head": { "rot": 5 },  "jaw": { "rot": -3 }, "tail": { "rot": -4 } },
+    { "head": { "rot": 11 }, "jaw": { "rot": -6 }, "tail": { "rot": -7 } },
+    { "head": { "rot": 16 }, "jaw": { "rot": -9 }, "tail": { "rot": -8 } },
+    { "head": { "rot": 16 }, "jaw": { "rot": -9 }, "tail": { "rot": 6 },  "shift": [-1, 0] },
+    { "head": { "rot": 6 },  "jaw": { "rot": -3 }, "tail": { "rot": 9 },  "shift": [-2, 0] },
+    { "head": { "rot": -2 }, "jaw": { "rot": 1 },  "tail": { "rot": 4 },  "shift": [-2, 0] },
+    { "head": { "rot": 0 },  "jaw": { "rot": 0 },  "tail": { "rot": -3 }, "shift": [-1, 0] },
+    { "head": { "rot": 9 },  "jaw": { "rot": -5 }, "tail": { "rot": -6 }, "shift": [-1, 0] },
+    { "head": { "rot": -1 }, "jaw": { "rot": 0 },  "tail": { "rot": 2 } },
+    { }
+  ]
+}
