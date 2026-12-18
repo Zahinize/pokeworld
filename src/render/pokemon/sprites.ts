@@ -251,7 +251,12 @@ async function decode(speciesId: string, variant: SpriteVariant = 'front'): Prom
     if (!res.ok) throw new Error(`sprite ${speciesId} HTTP ${res.status}`);
     return res.arrayBuffer();
   };
-  let buf: ArrayBuffer = await fetchGif('force-cache').catch(() => new ArrayBuffer(0));
+  // The drawn clips (idle / strike, and their shiny cuts) are re-cut often while the rigs are tuned, and the Showdown
+  // sheets never change: a clip revalidates against the server (a conditional GET, a 304 when unchanged) instead of
+  // trusting a stale copy — a browser that held the old cut kept playing it through every reload (USER REPORT
+  // 2026-12-18: Sharpedo still showed the dropped bite)
+  const isClip = variant === 'idle' || variant === 'strike' || variant === 'shinyidle' || variant === 'shinystrike';
+  let buf: ArrayBuffer = await fetchGif(isClip ? 'no-cache' : 'force-cache').catch(() => new ArrayBuffer(0));
   let b: BakedSheet | null = null;
   if (buf.byteLength) { try { b = await bakeAsync(buf); } catch { b = null; } }
   if (!b) { buf = await fetchGif('reload'); b = await bakeAsync(buf); }

@@ -1495,3 +1495,7 @@ USER REQUEST: see the bite and curious clips in shiny form, and the no-pulse loo
 ## Sharpedo back on the Carvanha-style bite (2026-12-18, later)
 
 USER FEEDBACK: the single huge bite did not read smoothly. Sharpedo's rig frames are the earlier Carvanha-style two-snap again (head lift 3→10°, jaw −4→−11° then the +10/+15° clench, a second smaller snap, 11 frames × 40 ms), on top of the fixed fill (lip-above-jaw bounds, neighbour-borrowed columns, `plug`), with 2-px fangs every 4 columns. Normal and shiny clips re-cut.
+
+## Clip sheets revalidate (2026-12-18, later)
+
+USER REPORT: Sharpedo kept showing the dropped huge bite after the revert. Cause: `decode()` in sprites.ts fetched every sheet with `cache: 'force-cache'`, which trusts a stale HTTP copy even when the server says revalidate (the dev server sends `no-cache`; production caches /sprites/ for a week), so a re-cut clip never reached a browser that already held the old file. The drawn clips (idle / strike and their shiny cuts) now fetch with `no-cache`: a conditional GET, a 304 and ~300 bytes when unchanged. The Showdown sheets never change and keep `force-cache`.
