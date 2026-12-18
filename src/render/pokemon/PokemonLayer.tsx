@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, STRIKE_CLIP, HUNT_BITE_PERIOD, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, STRIKE_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -251,9 +251,10 @@ function strikePose(e: Entity, now: number, f: number, rx: number, rz: number, o
   switch (kind) {
     case 'spring': {
       // the coil lets go: whips forward past level, then a damped sway back to rest; a stretch pulse and a recoil
-      const sway = Math.exp(-3.4 * p) * Math.cos(p * Math.PI * 2 * 1.7);
+      // (on a drawn clip the pixels rear and whip — only the recoil, a softer pulse and the glow ride along)
+      const sway = onClip ? 0 : Math.exp(-3.4 * p) * Math.cos(p * Math.PI * 2 * 1.7);
       flPose.tilt = f * 0.8 * sway;
-      flPose.scale = 1 + 0.18 * Math.exp(-5 * p) * Math.sin(p * Math.PI * 2);
+      flPose.scale = 1 + (onClip ? 0.08 : 0.18) * Math.exp(-5 * p) * Math.sin(p * Math.PI * 2);
       const recoil = -0.32 * size * Math.sin(p * Math.PI) * Math.exp(-2 * p);
       flPose.dx = f * rx * recoil; flPose.dz = f * rz * recoil;
       flPose.glow = 0.4 * (1 - p);
@@ -482,20 +483,24 @@ export function PokemonLayer() {
       return (e.vx * (e.x - p.x) + e.vz * (e.z - p.z)) > 0;   // heading away from the camera
     };
     // seconds into the species' drawn clip (duration dur), or -1 when the idle loop shows: the STRIKE from castAt, else
-    // the HUNT BITE — a snap every HUNT_BITE_PERIOD[state] seconds of a chase, clocked by the entity's time in the state
+    // the HUNT BITE — a snap every HUNT_BITE_PERIOD[state] seconds of a chase, clocked by the entity's time in the state —
+    // else the IDLE BITE, once every 5–6 s on the entity's own beat (its phase sets the period and the offset)
     const clipTime = (e: (typeof eco.alive)[number], now: number, dur: number) => {
       if (e.castAt > 0 && now >= e.castAt && now - e.castAt < dur) return now - e.castAt;
       const period = HUNT_BITE_PERIOD[e.state];
-      if (period === undefined) return -1;
-      const t = e.stateT % period;
+      if (period !== undefined) { const t = e.stateT % period; return t < dur ? t : -1; }
+      if (NO_IDLE_BITE.has(e.state)) return -1;
+      const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
+      const t = (now + e.phase * 10) % idle;
       return t < dur ? t : -1;
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
       // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
       if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
-      // a drawn STRIKE clip (STRIKE_CLIP): the clip sheet while clipTime says it plays, then the idle again
-      if (STRIKE_CLIP[e.species.id] && !e.isShiny) {
+      // a drawn STRIKE clip (STRIKE_CLIP): the clip sheet while clipTime says it plays, then the idle again — never
+      // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back)
+      if (STRIKE_CLIP[e.species.id] && !e.isShiny && !back) {
         const k = sheetKey(e.species.id, 'strike'), sh = session.sheets.get(k);
         if (sh && clipTime(e, eco.time, sh.frames * sh.frameTime) >= 0) return k;
       }

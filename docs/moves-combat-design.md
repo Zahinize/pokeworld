@@ -1434,3 +1434,26 @@ fin. Two script changes carried it: a part may be marked `"under"` (drawn BENEAT
 closes behind the upper lip), and fills now paint when both their parts are rendered, in draw order, so an under-drawn
 jaw works with a body part. Carvanha's clip re-renders byte-identical. 11 frames × 40 ms, 15 colours, 9.7 KB, at
 `public/sprites/pokemon/strike/319.gif`; `STRIKE_CLIP` gains sharpedo (its shiny keeps the procedural snap).
+
+### The idle bite, and Kingdra's drawn spring (USER FEEDBACK 2026-12-18)
+
+The user asked for the bite to be part of the idle loop — "they bite after 5–6 s so the trainer can see their
+behaviour right away" — kept it on the cast, and picked Kingdra next.
+
+**The idle bite.** `IDLE_BITE_PERIOD` ([5, 6] s, personality.ts): a species with a STRIKE_CLIP plays its clip once
+every period whatever it is doing, the period and the offset taken from the entity's own phase so no two fish keep the
+same beat. `PokemonLayer.clipTime` orders the clocks: the cast from `castAt` wins, then the hunt clock during a chase,
+then the idle clock; `NO_IDLE_BITE` holds it while down, in a ball or being caught. Never while a companion's BACK
+shows (`keyOf` checks `back` before the clip): the first cut turned a companion to face the trainer for its bite and
+back again (USER FEEDBACK 2026-12-18); from behind the procedural strike still plays on the cast.
+
+**Kingdra's rig** (`art/rigs/kingdra-spring.json`, 46×97, frame 0): HEAD (the rect above the neck's narrowest row,
+crown and both fins included) about the neck's centre, TAIL (the curl) about its root, the BODY between; the head
+rears back 14° while the tail curls tighter and the body eases back a pixel, then whips forward past level (7° down;
+no forward shift — the snout already touches the canvas edge, the lunge is the procedural recoil) as the tail uncurls,
+and settles through a small overshoot. The neck and tail seams are painted with `"color": "below"` / `"above"` — a
+fill colour sampled per column from the adjoining part, so the outline columns and shading continue — under a
+`maxGap` of 4 px, after a first cut whose seam fills bridged the chin-to-body and fin-to-tail concavities as long dark
+streaks. On the clip the procedural `spring` keeps its recoil, a softer pulse and the glow; the sway is the pixels'.
+11 frames × 40 ms, 15 colours, 9.6 KB at `public/sprites/pokemon/strike/230.gif`. Reviewed in the pane with all three
+on the idle clock: Kingdra reared at 0.13 s and forward at 0.25 s, Carvanha and Sharpedo gaping then shut.

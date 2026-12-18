@@ -9,8 +9,8 @@
  * Rig JSON:
  *   { "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
  *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "under": true }, ... ],
- *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233", "edge": "#282727",
- *                  "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 } } ],
+ *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233" | "below" | "above", "edge": "#282727",
+ *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 } } ],
  *     "frames": [ { "head": { "rot": deg, "dx": 0, "dy": 0 }, "jaw": {...}, "shift": [dx, dy] }, ... ] }
  * Pixels claimed by no part stay static. Parts are listed in draw order (first = bottom); later parts claim
  * pixels first when regions overlap. A part marked "under" is drawn BENEATH the static pixels — a lower jaw that
@@ -88,15 +88,20 @@ function renderFrame(fr) {
   return img;
 }
 /** The mouth: for each column in range, the transparent run between the upper part's lowest pixel and the lower
- *  part's highest pixel is painted `color`, its top and bottom rows `edge` (the lip line). */
+ *  part's highest pixel is painted `color`, its top and bottom rows `edge` (the lip line). A color of "below" /
+ *  "above" takes, per column, the colour of the lower part's top pixel / the upper part's bottom pixel — a neck
+ *  seam that keeps its own shading and outline columns (edge defaults to the same). `maxGap` skips runs longer than
+ *  that many pixels — a seam fill must not bridge a concavity of the body (the chin over the neck, a fin over the tail). */
 function paintFill(img, fl, partImgs, shift) {
   const [ua, lb] = fl.between.map((n) => partImgs.get(partIndex[n]));
-  const [cr, cg, cb] = hex(fl.color), [er, eg, eb] = hex(fl.edge ?? fl.color);
+  const sampled = fl.color === 'below' || fl.color === 'above';
+  let [cr, cg, cb] = sampled ? [0, 0, 0] : hex(fl.color), [er, eg, eb] = sampled || !fl.edge ? [cr, cg, cb] : hex(fl.edge);
   for (let x = fl.cols[0] + shift[0]; x <= fl.cols[1] + shift[0]; x++) {
     let lo = -1, hi = -1;
     for (let y = H - 1; y >= 0; y--) if (ua[(y * W + x) * 4 + 3]) { lo = y; break; }
     for (let y = 0; y < H; y++) if (lb[(y * W + x) * 4 + 3]) { hi = y; break; }
-    if (lo < 0 || hi < 0 || hi <= lo + 1) continue;
+    if (lo < 0 || hi < 0 || hi <= lo + 1 || (fl.maxGap !== undefined && hi - lo - 1 > fl.maxGap)) continue;
+    if (sampled) { const src = fl.color === 'below' ? lb : ua, i = ((fl.color === 'below' ? hi : lo) * W + x) * 4; cr = er = src[i]; cg = eg = src[i + 1]; cb = eb = src[i + 2]; }
     for (let y = lo + 1; y < hi; y++) { if (img[(y * W + x) * 4 + 3]) continue; const edge = y === lo + 1 || y === hi - 1; put(img, x, y, edge ? er : cr, edge ? eg : cg, edge ? eb : cb); }
     // teeth: once the mouth is wide enough, a fang hangs from the top lip and stands on the bottom one every few columns
     const t = fl.teeth;

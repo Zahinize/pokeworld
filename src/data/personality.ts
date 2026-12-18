@@ -87,7 +87,14 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *  art/rigs/). While it plays the renderer draws the clip sheet, frame by frame from castAt, instead of the idle loop,
  *  and the procedural STRIKE keeps only its lunge and glint (the pixels do the chomping). Shinies keep the procedural
  *  strike (no shiny clip). */
-export const STRIKE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true };
+export const STRIKE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true };
+/** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
+ *  the behaviour right away): a species with a STRIKE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
+ *  doing — the period and the offset come from the entity's own phase, so no two fish keep the same beat. The hunt
+ *  clock (HUNT_BITE_PERIOD) is faster and takes over during a chase; the cast (castAt) always wins. */
+export const IDLE_BITE_PERIOD: [number, number] = [5, 6];
+/** States in which no idle bite plays: down, in a ball, or being caught. */
+export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught', 'captureAttempt', 'removed']);
 /** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with a
  *  STRIKE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with
