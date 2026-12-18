@@ -79,7 +79,7 @@ export type StrikeKind = 'spring' | 'snap' | 'flip';
 export const STRIKE: Record<string, StrikeKind> = {
   kingdra: 'spring', seadra: 'spring', horsea: 'spring',
   carvanha: 'snap', sharpedo: 'snap',
-  greninja: 'flip',
+  // greninja: its cast is the drawn Shoot clip (CAST_CLIP 'strike', 2026-12-18) — the flip is retired
 };
 export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0.42, flip: 0.5 };
 /** Drawn CLIPS (2026-12-17 trial after BR0DE0's parts-rig method; split in two 2026-12-18):
@@ -88,11 +88,13 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *    on the idle beat (IDLE_BITE_PERIOD) and on the hunt clock (HUNT_BITE_PERIOD).
  *  - CAST_CLIP: what plays from castAt. 'idle' reuses the behaviour clip (the bite IS the strike; the procedural STRIKE
  *    keeps its lunge and glint). 'strike' is a drawn cast of its own under /sprites/pokemon/strike/<dex>.gif that
- *    replaces the procedural strike and the release tilt entirely — no species uses one today: Kingdra's rigged Shoot
- *    was tried and dropped (USER FEEDBACK 2026-12-18: it read like the procedural spring, which stays).
+ *    replaces the procedural strike and the release tilt entirely — Greninja's Shoot (art/rigs/greninja-shoot.json:
+ *    a drawn-back ready crouch, then the lean-and-throw with the arm swung over and thrust forward, after the PMD
+ *    Sprite Collab Shoot choreography; USER REQUEST 2026-12-18). Kingdra's rigged Shoot was tried and dropped
+ *    (USER FEEDBACK 2026-12-18: it read like the procedural spring, which stays).
  *  Shinies play the same clips cut from their shiny sheet ('shinyidle' / 'shinystrike', USER REQUEST 2026-12-18). */
 export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true };
-export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle' };
+export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle', greninja: 'strike' };
 /** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
  *  the behaviour right away): a species with an IDLE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
  *  doing — the period and the offset come from the entity's own phase, so no two fish keep the same beat. The hunt
