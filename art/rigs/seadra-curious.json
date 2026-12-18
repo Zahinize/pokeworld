@@ -177,38 +177,26 @@
     },
     {
       "head": {
-        "rot": -1
+        "rot": -2
       },
       "tail": {
         "rot": 0
       },
       "fin": {
-        "rot": -15
-      }
-    },
-    {
-      "head": {
-        "rot": -3
-      },
-      "tail": {
-        "rot": 1
-      },
-      "fin": {
-        "rot": 9,
+        "rot": -16,
         "dx": 0,
         "dy": -1
-      },
-      "paint": "angry"
+      }
     },
     {
       "head": {
         "rot": -5
       },
       "tail": {
-        "rot": 2
+        "rot": 1
       },
       "fin": {
-        "rot": -21,
+        "rot": 7,
         "dx": 0,
         "dy": -1
       },
@@ -216,27 +204,13 @@
     },
     {
       "head": {
-        "rot": -7
+        "rot": -8
       },
       "tail": {
         "rot": 2
       },
       "fin": {
-        "rot": 7,
-        "dx": 0,
-        "dy": -2
-      },
-      "paint": "angry"
-    },
-    {
-      "head": {
-        "rot": -9
-      },
-      "tail": {
-        "rot": 3
-      },
-      "fin": {
-        "rot": -25,
+        "rot": -24,
         "dx": 0,
         "dy": -2
       },
@@ -254,23 +228,33 @@
         "dx": 0,
         "dy": -3
       },
-      "shift": [
-        0,
-        1
-      ],
       "paint": "angry"
     },
     {
       "head": {
-        "rot": -12
+        "rot": -14
       },
       "tail": {
         "rot": 3
       },
       "fin": {
-        "rot": -28,
+        "rot": -30,
         "dx": -1,
-        "dy": -3
+        "dy": -4
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -17
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -3,
+        "dx": -1,
+        "dy": -4
       },
       "shift": [
         0,
@@ -280,15 +264,69 @@
     },
     {
       "head": {
-        "rot": -12
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -34,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -4,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -34,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
       },
       "tail": {
         "rot": 3
       },
       "fin": {
-        "rot": 2,
+        "rot": -6,
         "dx": -1,
-        "dy": -3
+        "dy": -5
       },
       "shift": [
         0,
@@ -298,38 +336,16 @@
     },
     {
       "head": {
-        "rot": -12
+        "rot": -15
       },
       "tail": {
         "rot": 3
       },
       "fin": {
-        "rot": -28,
+        "rot": -27,
         "dx": -1,
-        "dy": -3
+        "dy": -4
       },
-      "shift": [
-        0,
-        1
-      ],
-      "paint": "angry"
-    },
-    {
-      "head": {
-        "rot": -12
-      },
-      "tail": {
-        "rot": 2
-      },
-      "fin": {
-        "rot": 0,
-        "dx": -1,
-        "dy": -3
-      },
-      "shift": [
-        0,
-        1
-      ],
       "paint": "angry"
     },
     {
@@ -340,7 +356,7 @@
         "rot": 2
       },
       "fin": {
-        "rot": -22,
+        "rot": -2,
         "dx": 0,
         "dy": -3
       },
@@ -348,27 +364,13 @@
     },
     {
       "head": {
-        "rot": -7
+        "rot": -5
       },
       "tail": {
         "rot": 1
       },
       "fin": {
-        "rot": 1,
-        "dx": 0,
-        "dy": -2
-      },
-      "paint": "angry"
-    },
-    {
-      "head": {
-        "rot": -3
-      },
-      "tail": {
-        "rot": 0
-      },
-      "fin": {
-        "rot": -7,
+        "rot": -9,
         "dx": 0,
         "dy": -1
       },

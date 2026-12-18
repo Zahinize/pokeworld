@@ -1513,3 +1513,5 @@ USER REQUEST: Kingdra's curious idle on Seadra, angry instead of smiling, plus K
 **Blood-red brow (2026-12-18, later).** USER FEEDBACK: the solid black brow read flat — the wedge is now blood red (#b3101c) with a deeper lower row (#7a0a12) over the dark eye slit, so the glare reads as rage at game scale.
 
 **The watching glare (2026-12-19).** USER FEEDBACK: no rapid head shake, no red brow — blood-red eyes and the head lowering slowly, as if watching you. The head now sinks to −12° over seven frames, holds the stare for four with a 1 px settle, and comes back up; the tail eases up to +3° against it; the fin keeps beating every frame. The brow paint is gone: the eye is painted blood red (#b3101c / #7a0a12 with a near-black pupil) frames 2–13, and the snarl at the snout stays.
+
+**Deeper (2026-12-19).** USER FEEDBACK: lower the head a bit more. The stare now sinks to −18° (was −12°) with the tail easing to +4°; eyes, snarl and fin unchanged.
