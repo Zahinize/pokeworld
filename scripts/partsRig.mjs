@@ -14,7 +14,7 @@
  *                                             // (every coordinate below stays in the SOURCE frame's pixels)
  *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "under": true }, ... ],
  *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233" | "below" | "above", "edge": "#282727",
- *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 } } ],
+ *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 }, "plug": 6 } ],   // plug: fill bounded holes ±n rows
  *     "paints": { "smile": [[x, y, "#hex"], ...] },
  *     "frames": [ { "head": { "rot": deg, "dx": 0, "dy": 0 }, "jaw": {...}, "shift": [dx, dy], "paint": "smile" }, ... ] }
  * A paint recolours base pixels for that frame before the parts are cut out of it, so it rides on whichever part owns
@@ -131,10 +131,22 @@ function paintFill(img, fl, partImgs, shift) {
   const [ua, lb] = fl.between.map((n) => partImgs.get(partIndex[n]));
   const sampled = fl.color === 'below' || fl.color === 'above';
   let [cr, cg, cb] = sampled ? [0, 0, 0] : hex(fl.color), [er, eg, eb] = sampled || !fl.edge ? [cr, cg, cb] : hex(fl.edge);
-  for (let x = fl.cols[0] + shift[0]; x <= fl.cols[1] + shift[0]; x++) {
-    let lo = -1, hi = -1;
-    for (let y = H - 1; y >= 0; y--) if (ua[(y * W + x) * 4 + 3]) { lo = y; break; }
+  const x0 = fl.cols[0] + shift[0], x1 = fl.cols[1] + shift[0];
+  // the lower part's top and bottom per column; a column the rotated part skips (a thin sliver turned past a
+  // column) borrows its nearest neighbour's, so the mouth never shows a transparent stripe
+  const his = [], bottoms = [];
+  for (let x = x0; x <= x1; x++) {
+    let hi = -1, bottom = -1;
     for (let y = 0; y < H; y++) if (lb[(y * W + x) * 4 + 3]) { hi = y; break; }
+    for (let y = H - 1; y >= 0; y--) if (lb[(y * W + x) * 4 + 3]) { bottom = y; break; }
+    his.push(hi); bottoms.push(bottom);
+  }
+  for (let i = 0; i < his.length; i++) if (his[i] < 0) for (const j of [i - 1, i + 1, i - 2, i + 2]) if (his[j] >= 0) { his[i] = his[j]; bottoms[i] = bottoms[j]; break; }
+  for (let x = x0; x <= x1; x++) {
+    const hi = his[x - x0], lbBottom = bottoms[x - x0];
+    let lo = -1;
+    // the upper part's lowest pixel ABOVE the lower part's top — a lip pixel swung below it must not void the column
+    for (let y = (hi < 0 ? H : hi) - 1; y >= 0; y--) if (ua[(y * W + x) * 4 + 3]) { lo = y; break; }
     if (lo < 0 || hi < 0 || hi <= lo + 1 || (fl.maxGap !== undefined && hi - lo - 1 > fl.maxGap)) continue;
     if (sampled) { const src = fl.color === 'below' ? lb : ua, i = ((fl.color === 'below' ? hi : lo) * W + x) * 4; cr = er = src[i]; cg = eg = src[i + 1]; cb = eb = src[i + 2]; }
     for (let y = lo + 1; y < hi; y++) { if (img[(y * W + x) * 4 + 3]) continue; const edge = y === lo + 1 || y === hi - 1; put(img, x, y, edge ? er : cr, edge ? eg : cg, edge ? eb : cb); }
@@ -143,6 +155,18 @@ function paintFill(img, fl, partImgs, shift) {
     if (t && hi - lo - 2 >= 2 * t.len + 2 && (x - fl.cols[0] - shift[0]) % t.every === 0) {
       const [tr, tg, tb] = hex(t.color);
       for (let k = 0; k < t.len; k++) { put(img, x, lo + 2 + k, tr, tg, tb); put(img, x + 1, hi - 2 - k, tr, tg, tb); }
+    }
+    // plug: the sprite's own see-through specks between the teeth (Sharpedo's mouth is drawn agape) read as holes
+    // once the jaw moves — any transparent pixel inside the mouth zone that has paint above AND below it is filled
+    if (fl.plug) {
+      const top = Math.max(0, lo - fl.plug), bottom = Math.min(H - 1, Math.max(lbBottom, hi) + fl.plug);
+      for (let y = top; y <= bottom; y++) {
+        if (img[(y * W + x) * 4 + 3]) continue;
+        let above = false, below = false;
+        for (let yy = y - 1; yy >= top && !above; yy--) above = !!img[(yy * W + x) * 4 + 3];
+        for (let yy = y + 1; yy <= bottom && !below; yy++) below = !!img[(yy * W + x) * 4 + 3];
+        if (above && below) put(img, x, y, cr, cg, cb);
+      }
     }
   }
 }

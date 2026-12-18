@@ -42,6 +42,55 @@
         31,
         76
       ]
+    },
+    {
+      "name": "fin",
+      "poly": [
+        [
+          30,
+          34
+        ],
+        [
+          37,
+          34
+        ],
+        [
+          38,
+          35
+        ],
+        [
+          38,
+          37
+        ],
+        [
+          37,
+          39
+        ],
+        [
+          32,
+          39
+        ],
+        [
+          32,
+          38
+        ],
+        [
+          28,
+          38
+        ],
+        [
+          28,
+          36
+        ],
+        [
+          29,
+          35
+        ]
+      ],
+      "pivot": [
+        29,
+        36
+      ]
     }
   ],
   "fills": [
@@ -170,10 +219,19 @@
     ]
   },
   "frames": [
-    {},
+    {
+      "fin": {
+        "rot": 0
+      }
+    },
     {
       "head": {
         "rot": 4
+      },
+      "fin": {
+        "rot": 4,
+        "dx": 1,
+        "dy": 0
       }
     },
     {
@@ -182,6 +240,11 @@
       },
       "tail": {
         "rot": -2
+      },
+      "fin": {
+        "rot": -9,
+        "dx": 1,
+        "dy": 1
       }
     },
     {
@@ -192,7 +255,12 @@
       "tail": {
         "rot": -3
       },
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": 27,
+        "dx": 2,
+        "dy": 2
+      }
     },
     {
       "head": {
@@ -207,7 +275,12 @@
         0,
         -1
       ],
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": -8,
+        "dx": 2,
+        "dy": 2
+      }
     },
     {
       "head": {
@@ -222,7 +295,12 @@
         0,
         -1
       ],
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": 30,
+        "dx": 2,
+        "dy": 2
+      }
     },
     {
       "head": {
@@ -232,7 +310,12 @@
       "tail": {
         "rot": -2
       },
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": -11,
+        "dx": 2,
+        "dy": 2
+      }
     },
     {
       "head": {
@@ -242,13 +325,23 @@
       "tail": {
         "rot": -1
       },
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": 26,
+        "dx": 1,
+        "dy": 1
+      }
     },
     {
       "head": {
         "rot": 4
       },
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": -18,
+        "dx": 1,
+        "dy": 0
+      }
     },
     {
       "head": {
@@ -258,7 +351,10 @@
       "tail": {
         "rot": 2
       },
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": 11
+      }
     },
     {
       "head": {
@@ -273,7 +369,12 @@
         0,
         1
       ],
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": -24,
+        "dx": -1,
+        "dy": -1
+      }
     },
     {
       "head": {
@@ -288,7 +389,12 @@
         0,
         1
       ],
-      "paint": "smile"
+      "paint": "smile",
+      "fin": {
+        "rot": 6,
+        "dx": -1,
+        "dy": -1
+      }
     },
     {
       "head": {
@@ -296,14 +402,26 @@
       },
       "tail": {
         "rot": 2
+      },
+      "fin": {
+        "rot": -16,
+        "dx": -1,
+        "dy": 0
       }
     },
     {
       "head": {
         "rot": -1
+      },
+      "fin": {
+        "rot": -5
       }
     },
-    {}
+    {
+      "fin": {
+        "rot": 0
+      }
+    }
   ],
   "variants": {
     "shiny": {

@@ -118,7 +118,8 @@
         "color": "#f3f3f8",
         "every": 3,
         "len": 3
-      }
+      },
+      "plug": 6
     },
     {
       "between": [
@@ -336,7 +337,8 @@
             "color": "#f1dcf7",
             "every": 3,
             "len": 3
-          }
+          },
+          "plug": 6
         },
         {
           "between": [
