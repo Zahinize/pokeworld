@@ -85,7 +85,9 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
 /** Drawn CLIPS (2026-12-17 trial after BR0DE0's parts-rig method; split in two 2026-12-18):
  *  - IDLE_CLIP: the species' BEHAVIOUR clip under /sprites/pokemon/idle/<dex>.gif, cut from one frame of its own idle
  *    GIF by scripts/partsRig.mjs (rig in art/rigs/) — Carvanha's and Sharpedo's bite, Kingdra's curious peek, Seadra's
- *    glare (the same lift, angry; USER REQUEST 2026-12-18). It plays
+ *    glare (a slow head-lower with blood-red eyes; USER REQUEST 2026-12-18/19), Seaking's horn toss (the nose dips
+ *    then throws up with the dorsal fin flared, the pectoral beating and the tail fan sweeping against it, eyes
+ *    closed proudly at the top; USER REQUEST 2026-12-19). It plays
  *    on the idle beat (IDLE_BITE_PERIOD) and on the hunt clock (HUNT_BITE_PERIOD).
  *  - CAST_CLIP: what plays from castAt. 'idle' reuses the behaviour clip (the bite IS the strike; the procedural STRIKE
  *    keeps its lunge and glint). 'strike' is a drawn cast of its own under /sprites/pokemon/strike/<dex>.gif that
@@ -94,7 +96,7 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *    Sprite Collab Shoot choreography; USER REQUEST 2026-12-18). Kingdra's rigged Shoot was tried and dropped
  *    (USER FEEDBACK 2026-12-18: it read like the procedural spring, which stays).
  *  Shinies play the same clips cut from their shiny sheet ('shinyidle' / 'shinystrike', USER REQUEST 2026-12-18). */
-export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true, seadra: true };
+export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true, seadra: true, seaking: true };
 export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle', greninja: 'strike' };
 /** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
  *  the behaviour right away): a species with an IDLE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
