@@ -87,7 +87,12 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *  art/rigs/). While it plays the renderer draws the clip sheet, frame by frame from castAt, instead of the idle loop,
  *  and the procedural STRIKE keeps only its lunge and glint (the pixels do the chomping). Shinies keep the procedural
  *  strike (no shiny clip). */
-export const STRIKE_CLIP: Record<string, true> = { carvanha: true };
+export const STRIKE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true };
+/** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with a
+ *  STRIKE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
+ *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with
+ *  a snap (the rush begins with a bite) and a shoal never snaps in unison. Rendering only; the sim is untouched. */
+export const HUNT_BITE_PERIOD: Partial<Record<string, number>> = { approach: 1.6, circle: 1.4, rush: 0.8, retaliate: 1.1 };
 
 /** The knock-out, from the KO until the body is gone (FAINT_SECONDS[kind]; others keep the generic 1.6 s sink).
  *  - keel:    rolls over sideways with a slowing wobble, greys out and sinks — a seahorse keeling over.

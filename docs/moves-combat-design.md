@@ -1410,3 +1410,27 @@ lunge and glint while the clip plays. Reviewed in the dojo: the mouth gapes dark
 the idle sheet is back by 0.47 s. At Carvanha's 1 m the gape is a small dark notch from the trainer's usual distance;
 it reads up close. Verdict for the roster: feasible, roughly an hour of rig work per simple body; bodies with limbs
 (Greninja) need polygon cuts and redrawn joints, and a clip per behaviour per species adds a sheet each.
+
+### The hunt bite, and Sharpedo's drawn bite (USER FEEDBACK 2026-12-18)
+
+The user kept the drawn Carvanha bite ("exactly what I wanted") and asked for two things: the bite while it chases
+its prey or the trainer, for personality, and the same clip for Sharpedo — then, on seeing the first Sharpedo cut (a
+jaw that merely closed, since the Showdown pose is drawn agape), "a huge bite like Carvanha's".
+
+**The hunt bite** is rendering only. `HUNT_BITE_PERIOD` (personality.ts) gives a snap period per chase state —
+approach 1.6 s, circle 1.4 s, rush 0.8 s, retaliate 1.1 s — and `PokemonLayer.clipTime` plays the species' clip once
+every period of the entity's time in that state (`stateT`), the idle loop between; the cast from `castAt` still wins.
+Clocking by `stateT` means every chase phase OPENS with a snap (the rush begins with a bite) and a shoal never snaps in
+unison. Wild and partner alike; the sim is untouched. Reviewed in the pane with a Carvanha and a Sharpedo set
+circling the trainer: both gape at 0.13 s into the phase, are shut at 0.25 s, and idle at 0.9 s.
+
+**Sharpedo's rig** (`art/rigs/sharpedo-bite.json`, 78×102, frame 0) is the whole body rearing rather than a head
+lifting: the BODY (everything but the tail, the lower jaw and the near pectoral fin) rotates up to 10° about the tail
+root while the JAW drops 11° about the mouth corner and is nudged to follow the hinge the body carries (dx/dy per
+frame, worked from the rotation), the fin turns with the body, the tail swings against it; then the body dips 3° as
+the jaw clenches 15° (a 2 px lunge, 1 px down), reopens, and chomps once more. The opened mouth is painted dark grey
+with an outline edge and a white fang every fourth column; a light-grey fill closes the seam between the chin and the
+fin. Two script changes carried it: a part may be marked `"under"` (drawn BENEATH the static pixels — a jaw that
+closes behind the upper lip), and fills now paint when both their parts are rendered, in draw order, so an under-drawn
+jaw works with a body part. Carvanha's clip re-renders byte-identical. 11 frames × 40 ms, 15 colours, 9.7 KB, at
+`public/sprites/pokemon/strike/319.gif`; `STRIKE_CLIP` gains sharpedo (its shiny keeps the procedural snap).

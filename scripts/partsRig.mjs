@@ -8,12 +8,13 @@
  *
  * Rig JSON:
  *   { "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
- *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "z": 3 }, ... ],
+ *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "under": true }, ... ],
  *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233", "edge": "#282727",
  *                  "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 } } ],
  *     "frames": [ { "head": { "rot": deg, "dx": 0, "dy": 0 }, "jaw": {...}, "shift": [dx, dy] }, ... ] }
  * Pixels claimed by no part stay static. Parts are listed in draw order (first = bottom); later parts claim
- * pixels first when regions overlap. A fill paints the transparent gap between two parts, column by column.
+ * pixels first when regions overlap. A part marked "under" is drawn BENEATH the static pixels — a lower jaw that
+ * closes behind the upper lip (Sharpedo). A fill paints the transparent gap between two parts, column by column.
  */
 import { parseGIF, decompressFrames } from 'gifuct-js';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -71,19 +72,19 @@ function renderPart(img, p, pose, shift) {
 const partIndex = Object.fromEntries(rig.parts.map((p, i) => [p.name, i]));
 function renderFrame(fr) {
   const img = new Uint8ClampedArray(W * H * 4), shift = fr.shift ?? [0, 0];
-  // static pixels first, shifted with the body
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (base[i + 3] && owner[y * W + x] < 0) put(img, x + shift[0], y + shift[1], base[i], base[i + 1], base[i + 2]); }
-  const layers = rig.parts.map((_, i) => i);
-  const fillAfter = new Map();   // fills paint once the two parts they sit between are down — but UNDER the later one
-  for (const fl of rig.fills ?? []) { const [a, b] = fl.between.map((n) => partIndex[n]); fillAfter.set(Math.max(a, b), [...(fillAfter.get(Math.max(a, b)) ?? []), fl]); }
-  const partImgs = new Map();
-  for (const p of layers) {
+  const partImgs = new Map(), painted = new Set();
+  const drawPart = (p) => {
     const pi = new Uint8ClampedArray(W * H * 4);
     renderPart(pi, p, fr[rig.parts[p].name], shift);
     partImgs.set(p, pi);
-    for (const fl of fillAfter.get(p) ?? []) paintFill(img, fl, partImgs, shift);
+    // fills paint once the two parts they sit between are rendered — but UNDER the later-drawn one
+    for (const fl of rig.fills ?? []) if (!painted.has(fl) && fl.between.every((n) => partImgs.has(partIndex[n]))) { painted.add(fl); paintFill(img, fl, partImgs, shift); }
     for (let i = 0; i < pi.length; i += 4) if (pi[i + 3]) { img[i] = pi[i]; img[i + 1] = pi[i + 1]; img[i + 2] = pi[i + 2]; img[i + 3] = 255; }
-  }
+  };
+  // "under" parts first, then the static pixels (shifted with the body) OVER them, then the rest on top
+  rig.parts.forEach((part, p) => { if (part.under) drawPart(p); });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (base[i + 3] && owner[y * W + x] < 0) put(img, x + shift[0], y + shift[1], base[i], base[i + 1], base[i + 2]); }
+  rig.parts.forEach((part, p) => { if (!part.under) drawPart(p); });
   return img;
 }
 /** The mouth: for each column in range, the transparent run between the upper part's lowest pixel and the lower
