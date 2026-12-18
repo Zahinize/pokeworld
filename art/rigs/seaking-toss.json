@@ -2,7 +2,7 @@
   "src": "public/sprites/pokemon/119.gif",
   "frame": 0,
   "out": "public/sprites/pokemon/idle/119.gif",
-  "delay": 5,
+  "delay": 4,
   "pad": [
     0,
     8,
@@ -915,110 +915,162 @@
     },
     {
       "body": {
-        "rot": -4
+        "rot": -1.0
       },
       "tail": {
         "rot": 0
       },
       "dorsal": {
-        "rot": -4,
+        "rot": -1.9
+      },
+      "pectoral": {
+        "rot": -2.9,
+        "dx": 0,
+        "dy": 1
+      }
+    },
+    {
+      "body": {
+        "rot": -3.5
+      },
+      "tail": {
+        "rot": 0.8
+      },
+      "dorsal": {
+        "rot": -6.3,
         "dx": -1,
         "dy": 1
       },
       "pectoral": {
-        "rot": -16,
+        "rot": -9.9,
         "dx": 0,
         "dy": 2
       }
     },
     {
       "body": {
-        "rot": -8
+        "rot": -6.5
       },
       "tail": {
-        "rot": 2
+        "rot": 2.5
       },
       "dorsal": {
-        "rot": -13,
-        "dx": -3,
+        "rot": -11.7,
+        "dx": -2,
         "dy": 2
       },
       "pectoral": {
-        "rot": -26,
-        "dx": 1,
+        "rot": -18.1,
+        "dx": 0,
         "dy": 4
       }
     },
     {
       "body": {
-        "rot": -10
+        "rot": -9.0
       },
       "tail": {
-        "rot": 4
+        "rot": 4.2
       },
       "dorsal": {
-        "rot": -18,
+        "rot": -16.1,
+        "dx": -3,
+        "dy": 2
+      },
+      "pectoral": {
+        "rot": -25.1,
+        "dx": 1,
+        "dy": 5
+      }
+    },
+    {
+      "body": {
+        "rot": -10.0
+      },
+      "tail": {
+        "rot": 5.0
+      },
+      "dorsal": {
+        "rot": -18.0,
         "dx": -3,
         "dy": 3
       },
       "pectoral": {
-        "rot": -22,
+        "rot": -28.0,
         "dx": 1,
         "dy": 6
       }
     },
     {
       "body": {
-        "rot": -5
+        "rot": -7.6
       },
       "tail": {
         "rot": 5
       },
       "dorsal": {
-        "rot": -13,
-        "dx": -2,
-        "dy": 1
+        "rot": -13.6,
+        "dx": -3,
+        "dy": 2
       },
       "pectoral": {
-        "rot": -5,
-        "dx": 0,
-        "dy": 3
+        "rot": -22.5,
+        "dx": 1,
+        "dy": 4
       }
     },
     {
       "body": {
-        "rot": 4
+        "rot": -1.7
       },
       "tail": {
-        "rot": 3
+        "rot": 4
       },
       "dorsal": {
-        "rot": 9,
-        "dx": 1,
+        "rot": -2.4,
+        "dx": -1,
+        "dy": 0
+      },
+      "pectoral": {
+        "rot": -8.8,
+        "dx": 0,
+        "dy": 1
+      }
+    },
+    {
+      "body": {
+        "rot": 6.0
+      },
+      "tail": {
+        "rot": 1.8
+      },
+      "dorsal": {
+        "rot": 12.0,
+        "dx": 2,
         "dy": -1
       },
       "pectoral": {
-        "rot": 18,
+        "rot": 9.0,
         "dx": 0,
-        "dy": -2
+        "dy": -3
       }
     },
     {
       "body": {
-        "rot": 12
+        "rot": 13.7
       },
       "tail": {
-        "rot": -2
+        "rot": -3.0
       },
       "dorsal": {
-        "rot": 26,
+        "rot": 26.4,
         "dx": 5,
         "dy": -2
       },
       "pectoral": {
-        "rot": 36,
+        "rot": 26.8,
         "dx": 0,
-        "dy": -7
+        "dy": -8
       },
       "shift": [
         0,
@@ -1027,20 +1079,20 @@
     },
     {
       "body": {
-        "rot": 18
+        "rot": 19.6
       },
       "tail": {
-        "rot": -6
+        "rot": -7.8
       },
       "dorsal": {
-        "rot": 38,
-        "dx": 7,
+        "rot": 37.6,
+        "dx": 8,
         "dy": -3
       },
       "pectoral": {
-        "rot": 36,
+        "rot": 40.5,
         "dx": 1,
-        "dy": -10
+        "dy": -11
       },
       "shift": [
         0,
@@ -1050,18 +1102,18 @@
     },
     {
       "body": {
-        "rot": 22
+        "rot": 22.0
       },
       "tail": {
-        "rot": -9
+        "rot": -10.0
       },
       "dorsal": {
-        "rot": 42,
+        "rot": 42.0,
         "dx": 9,
         "dy": -3
       },
       "pectoral": {
-        "rot": 30,
+        "rot": 46.0,
         "dx": 2,
         "dy": -12
       },
@@ -1077,6 +1129,75 @@
       },
       "tail": {
         "rot": -10
+      },
+      "dorsal": {
+        "rot": 42,
+        "dx": 9,
+        "dy": -3
+      },
+      "pectoral": {
+        "rot": 42,
+        "dx": 2,
+        "dy": -12
+      },
+      "shift": [
+        0,
+        -2
+      ],
+      "paint": "shout"
+    },
+    {
+      "body": {
+        "rot": 22
+      },
+      "tail": {
+        "rot": -10
+      },
+      "dorsal": {
+        "rot": 42,
+        "dx": 9,
+        "dy": -3
+      },
+      "pectoral": {
+        "rot": 36,
+        "dx": 2,
+        "dy": -12
+      },
+      "shift": [
+        0,
+        -2
+      ],
+      "paint": "shout"
+    },
+    {
+      "body": {
+        "rot": 22
+      },
+      "tail": {
+        "rot": -10
+      },
+      "dorsal": {
+        "rot": 41,
+        "dx": 9,
+        "dy": -3
+      },
+      "pectoral": {
+        "rot": 28,
+        "dx": 2,
+        "dy": -12
+      },
+      "shift": [
+        0,
+        -2
+      ],
+      "paint": "shout"
+    },
+    {
+      "body": {
+        "rot": 22
+      },
+      "tail": {
+        "rot": -9
       },
       "dorsal": {
         "rot": 40,
@@ -1099,15 +1220,15 @@
         "rot": 21
       },
       "tail": {
-        "rot": -10
+        "rot": -8
       },
       "dorsal": {
-        "rot": 35,
+        "rot": 37,
         "dx": 8,
         "dy": -3
       },
       "pectoral": {
-        "rot": 11,
+        "rot": 15,
         "dx": 1,
         "dy": -12
       },
@@ -1119,75 +1240,139 @@
     },
     {
       "body": {
-        "rot": 16
+        "rot": 19.8
       },
       "tail": {
-        "rot": -8
+        "rot": -7.6
       },
       "dorsal": {
-        "rot": 26,
-        "dx": 6,
+        "rot": 35.0,
+        "dx": 8,
         "dy": -3
       },
       "pectoral": {
-        "rot": 2,
+        "rot": 14.2,
+        "dx": 1,
+        "dy": -11
+      },
+      "shift": [
+        0,
+        -2
+      ],
+      "paint": "shout"
+    },
+    {
+      "body": {
+        "rot": 16.8
+      },
+      "tail": {
+        "rot": -6.4
+      },
+      "dorsal": {
+        "rot": 29.7,
+        "dx": 7,
+        "dy": -3
+      },
+      "pectoral": {
+        "rot": 12.0,
         "dx": 1,
         "dy": -9
       },
       "shift": [
         0,
         -1
-      ],
-      "paint": "shout"
+      ]
     },
     {
       "body": {
-        "rot": 10
+        "rot": 12.7
       },
       "tail": {
-        "rot": -6
+        "rot": -4.9
       },
       "dorsal": {
-        "rot": 15,
-        "dx": 4,
+        "rot": 22.4,
+        "dx": 5,
         "dy": -2
       },
       "pectoral": {
-        "rot": 3,
+        "rot": 9.1,
         "dx": 0,
-        "dy": -6
-      }
+        "dy": -7
+      },
+      "shift": [
+        0,
+        -1
+      ]
     },
     {
       "body": {
-        "rot": 4
+        "rot": 8.3
       },
       "tail": {
-        "rot": -3
+        "rot": -3.1
       },
       "dorsal": {
-        "rot": 4,
-        "dx": 1,
+        "rot": 14.6,
+        "dx": 3,
+        "dy": -2
+      },
+      "pectoral": {
+        "rot": 5.9,
+        "dx": 0,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        -1
+      ]
+    },
+    {
+      "body": {
+        "rot": 4.2
+      },
+      "tail": {
+        "rot": -1.6
+      },
+      "dorsal": {
+        "rot": 7.3,
+        "dx": 2,
         "dy": -1
       },
       "pectoral": {
-        "rot": 4,
+        "rot": 3.0,
         "dx": 0,
         "dy": -2
       }
     },
     {
       "body": {
-        "rot": 0
+        "rot": 1.2
       },
       "tail": {
-        "rot": -1
+        "rot": -0.4
       },
       "dorsal": {
-        "rot": 0
+        "rot": 2.0
       },
       "pectoral": {
-        "rot": 0
+        "rot": 0.8,
+        "dx": 0,
+        "dy": -1
+      }
+    },
+    {
+      "body": {
+        "rot": 0.0
+      },
+      "tail": {
+        "rot": 0.0
+      },
+      "dorsal": {
+        "rot": 0.0
+      },
+      "pectoral": {
+        "rot": 0.0
       }
     }
   ]
