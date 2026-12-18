@@ -1,0 +1,377 @@
+{
+  "src": "public/sprites/pokemon/117.gif",
+  "frame": 0,
+  "out": "public/sprites/pokemon/idle/117.gif",
+  "delay": 5,
+  "parts": [
+    {
+      "name": "body",
+      "rect": [
+        0,
+        32,
+        42,
+        50
+      ],
+      "pivot": [
+        23,
+        32
+      ]
+    },
+    {
+      "name": "head",
+      "rect": [
+        0,
+        0,
+        68,
+        31
+      ],
+      "pivot": [
+        23,
+        31
+      ]
+    },
+    {
+      "name": "tail",
+      "rect": [
+        13,
+        51,
+        36,
+        69
+      ],
+      "pivot": [
+        25,
+        51
+      ]
+    },
+    {
+      "name": "fin",
+      "poly": [
+        [
+          36,
+          20
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          40
+        ],
+        [
+          42,
+          40
+        ],
+        [
+          36,
+          34
+        ]
+      ],
+      "pivot": [
+        38,
+        30
+      ]
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "head",
+        "body"
+      ],
+      "cols": [
+        14,
+        33
+      ],
+      "color": "below",
+      "maxGap": 4
+    },
+    {
+      "between": [
+        "body",
+        "tail"
+      ],
+      "cols": [
+        16,
+        34
+      ],
+      "color": "above",
+      "maxGap": 4
+    }
+  ],
+  "paints": {
+    "angry": [
+      [
+        22,
+        20,
+        "#2a2c2e"
+      ],
+      [
+        23,
+        20,
+        "#2a2c2e"
+      ],
+      [
+        24,
+        20,
+        "#2a2c2e"
+      ],
+      [
+        25,
+        20,
+        "#2a2c2e"
+      ],
+      [
+        19,
+        21,
+        "#2a2c2e"
+      ],
+      [
+        24,
+        21,
+        "#2a2c2e"
+      ],
+      [
+        25,
+        21,
+        "#2a2c2e"
+      ],
+      [
+        21,
+        22,
+        "#2a2c2e"
+      ],
+      [
+        24,
+        22,
+        "#2a2c2e"
+      ],
+      [
+        21,
+        23,
+        "#2a2c2e"
+      ],
+      [
+        23,
+        23,
+        "#2a2c2e"
+      ]
+    ]
+  },
+  "frames": [
+    {
+      "head": {
+        "rot": 0
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 0
+      }
+    },
+    {
+      "head": {
+        "rot": 4
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 4,
+        "dx": 0,
+        "dy": 1
+      }
+    },
+    {
+      "head": {
+        "rot": 9
+      },
+      "tail": {
+        "rot": -2
+      },
+      "fin": {
+        "rot": 1,
+        "dx": 0,
+        "dy": 2
+      }
+    },
+    {
+      "head": {
+        "rot": 13
+      },
+      "tail": {
+        "rot": -3
+      },
+      "fin": {
+        "rot": 19,
+        "dx": 0,
+        "dy": 3
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 14
+      },
+      "tail": {
+        "rot": -3
+      },
+      "fin": {
+        "rot": 5,
+        "dx": 0,
+        "dy": 4
+      },
+      "shift": [
+        0,
+        -1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 14
+      },
+      "tail": {
+        "rot": -3
+      },
+      "fin": {
+        "rot": 21,
+        "dx": 0,
+        "dy": 4
+      },
+      "shift": [
+        0,
+        -1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 13
+      },
+      "tail": {
+        "rot": -2
+      },
+      "fin": {
+        "rot": 3,
+        "dx": 0,
+        "dy": 3
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 10
+      },
+      "tail": {
+        "rot": -1
+      },
+      "fin": {
+        "rot": 17,
+        "dx": 0,
+        "dy": 3
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 4
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": -5,
+        "dx": 0,
+        "dy": 1
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "tail": {
+        "rot": 2
+      },
+      "fin": {
+        "rot": 3,
+        "dx": 0,
+        "dy": -1
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -6
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": -14,
+        "dx": 0,
+        "dy": -2
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -6
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": -1,
+        "dx": 0,
+        "dy": -2
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -4
+      },
+      "tail": {
+        "rot": 2
+      },
+      "fin": {
+        "rot": -9,
+        "dx": 0,
+        "dy": -1
+      }
+    },
+    {
+      "head": {
+        "rot": -1
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": -3
+      }
+    },
+    {
+      "head": {
+        "rot": 0
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 0
+      }
+    }
+  ]
+}
