@@ -101,8 +101,8 @@ export const IDLE_BITE_PERIOD: [number, number] = [5, 6];
 /** States in which no idle bite plays: down, in a ball, or being caught. */
 export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught', 'captureAttempt', 'removed']);
 
-/** The shiny golden halo pulse — OFF for every shiny, wild, sky and boss alike: a look trial (USER REQUEST 2026-12-18:
- *  "see how the shiny forms look without the halo pulse"). Flip to true to bring the halo back. */
+/** The shiny golden halo pulse — OFF for every shiny, wild, sky and boss alike (USER RULING 2026-12-18, after a look
+ *  trial: the shiny colours carry the form on their own; "Keep, no halo"). Flip to true to bring the halo back. */
 export const SHINY_HALO_PULSE = false;
 /** Species the Move dojo fields AS shinies, so their shiny look and shiny clips can be reviewed (2026-12-18). */
 export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo']);

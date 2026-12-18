@@ -600,7 +600,7 @@ export function PokemonLayer() {
       b.aAlpha.array[i] = alpha;
       b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
-      const shinyGlow = e.isShiny && SHINY_HALO_PULSE ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // the halo is off for the look trial (SHINY_HALO_PULSE)
+      const shinyGlow = e.isShiny && SHINY_HALO_PULSE ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // the halo is off (SHINY_HALO_PULSE, USER RULING 2026-12-18)
       const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
         : e.species.bioluminescent ? night * (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9))
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
