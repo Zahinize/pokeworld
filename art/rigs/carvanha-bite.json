@@ -1,5 +1,5 @@
 {
-  "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
+  "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/idle/318.gif", "delay": 4,
   "parts": [
     { "name": "tail", "rect": [32, 38, 51, 45], "pivot": [32, 41] },
     { "name": "jaw", "rect": [0, 39, 31, 47], "pivot": [29, 39] },

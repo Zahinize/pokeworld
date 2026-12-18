@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, STRIKE_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -482,28 +482,35 @@ export function PokemonLayer() {
       const p = eco.player;
       return (e.vx * (e.x - p.x) + e.vz * (e.z - p.z)) > 0;   // heading away from the camera
     };
-    // seconds into the species' drawn clip (duration dur), or -1 when the idle loop shows: the STRIKE from castAt, else
-    // the HUNT BITE — a snap every HUNT_BITE_PERIOD[state] seconds of a chase, clocked by the entity's time in the state —
-    // else the IDLE BITE, once every 5–6 s on the entity's own beat (its phase sets the period and the offset)
-    const clipTime = (e: (typeof eco.alive)[number], now: number, dur: number) => {
-      if (e.castAt > 0 && now >= e.castAt && now - e.castAt < dur) return now - e.castAt;
+    // the species' drawn clip for this moment (its sheet key), or null when the idle loop shows — and clipT / clipDur,
+    // seconds into it and its length. The CAST_CLIP from castAt wins; then the IDLE_CLIP on the hunt clock (a snap every
+    // HUNT_BITE_PERIOD[state] seconds of a chase, by the entity's time in the state), else on the idle beat (once every
+    // 5–6 s, the entity's phase setting the period and the offset)
+    let clipT = 0, clipDur = 0;
+    const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
+      const id = e.species.id, cv = CAST_CLIP[id];
+      if (cv && e.castAt > 0 && now >= e.castAt) {
+        const k = sheetKey(id, cv), sh = session.sheets.get(k);
+        if (sh) { clipDur = sh.frames * sh.frameTime; clipT = now - e.castAt; if (clipT < clipDur) return k; }
+      }
+      if (!IDLE_CLIP[id]) return null;
+      const k = sheetKey(id, 'idle'), sh = session.sheets.get(k);
+      if (!sh) return null;
+      clipDur = sh.frames * sh.frameTime;
       const period = HUNT_BITE_PERIOD[e.state];
-      if (period !== undefined) { const t = e.stateT % period; return t < dur ? t : -1; }
-      if (NO_IDLE_BITE.has(e.state)) return -1;
+      if (period !== undefined) { clipT = e.stateT % period; return clipT < clipDur ? k : null; }
+      if (NO_IDLE_BITE.has(e.state)) return null;
       const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
-      const t = (now + e.phase * 10) % idle;
-      return t < dur ? t : -1;
+      clipT = (now + e.phase * 10) % idle;
+      return clipT < clipDur ? k : null;
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
       // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
       if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
-      // a drawn STRIKE clip (STRIKE_CLIP): the clip sheet while clipTime says it plays, then the idle again — never
+      // a drawn clip (IDLE_CLIP / CAST_CLIP): its sheet while clipKey says it plays, then the idle loop again — never
       // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back)
-      if (STRIKE_CLIP[e.species.id] && !e.isShiny && !back) {
-        const k = sheetKey(e.species.id, 'strike'), sh = session.sheets.get(k);
-        if (sh && clipTime(e, eco.time, sh.frames * sh.frameTime) >= 0) return k;
-      }
+      if (!e.isShiny && !back) { const k = clipKey(e, eco.time); if (k) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -530,10 +537,12 @@ export function PokemonLayer() {
 
     let haloN = 0;
     for (const e of eco.alive) {
-      const bk = keyOf(e);
-      const b = batches.current.get(bk) ?? batches.current.get(e.species.id);
+      const bk = keyOf(e), bb = batches.current.get(bk);
+      const b = bb ?? batches.current.get(e.species.id);
       if (!b || b.mesh.count >= b.capacity) continue;
-      const onClip = bk.endsWith(':strike') && b.sheet.speciesId === e.species.id;
+      // on a drawn clip (its batch is up): the clip's own frame clock below; a drawn CAST replaces the release tilt too
+      const onClip = !!bb && (bk.endsWith(':idle') || bk.endsWith(':strike'));
+      const drawnCast = onClip && bk.endsWith(':strike');
       const i = b.mesh.count++;
       // facing: flip based on velocity projected on camera right; hysteresis to avoid flicker
       const dot = e.vx * camRight.x + e.vz * camRight.z;
@@ -585,7 +594,7 @@ export function PokemonLayer() {
       b.mesh.setMatrixAt(i, tmpM);
       // the clip plays ONCE per cast or hunt snap: the phase is set so the shader's frame clock reads the time into the clip,
       // held on the last frame (the sheet's frame = floor((uTime + aPhase) / frameTime)); the idle loop keeps its per-fish phase
-      b.aPhase.array[i] = onClip ? Math.min(clipTime(e, eco.time, b.sheet.frames * b.sheet.frameTime), b.sheet.frames * b.sheet.frameTime - 0.001) - time : e.phase * 10;
+      b.aPhase.array[i] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10;
       b.aFlip.array[i] = f;
       b.aAlpha.array[i] = alpha;
       b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
@@ -634,7 +643,7 @@ export function PokemonLayer() {
         b.aSize.array[i] = scale * fl.scale;
         b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.aTilt.array[i] = tNow + castTilt + whirl + shTilt;
+        b.aTilt.array[i] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt;   // the drawn cast IS the release
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
         tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);

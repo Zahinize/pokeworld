@@ -77,26 +77,32 @@ export const CAST_FLOURISH: Record<string, CastFlourish> = {
  *  - flip:   a full forward somersault on a hop, landing in a squash — the ninja's kick. */
 export type StrikeKind = 'spring' | 'snap' | 'flip';
 export const STRIKE: Record<string, StrikeKind> = {
-  kingdra: 'spring', seadra: 'spring', horsea: 'spring',
+  seadra: 'spring', horsea: 'spring',   // Kingdra casts with its drawn Shoot clip (CAST_CLIP, 2026-12-18)
   carvanha: 'snap', sharpedo: 'snap',
   greninja: 'flip',
 };
 export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0.42, flip: 0.5 };
-/** Species whose strike is a drawn CLIP (2026-12-17 trial, after BR0DE0's parts-rig method): a short one-shot GIF under
- *  /sprites/pokemon/strike/<dex>.gif, cut from one frame of the species' own idle GIF by scripts/partsRig.mjs (rig in
- *  art/rigs/). While it plays the renderer draws the clip sheet, frame by frame from castAt, instead of the idle loop,
- *  and the procedural STRIKE keeps only its lunge and glint (the pixels do the chomping). Shinies keep the procedural
- *  strike (no shiny clip). */
-export const STRIKE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true };
+/** Drawn CLIPS (2026-12-17 trial after BR0DE0's parts-rig method; split in two 2026-12-18):
+ *  - IDLE_CLIP: the species' BEHAVIOUR clip under /sprites/pokemon/idle/<dex>.gif, cut from one frame of its own idle
+ *    GIF by scripts/partsRig.mjs (rig in art/rigs/) — Carvanha's and Sharpedo's bite, Kingdra's curious peek. It plays
+ *    on the idle beat (IDLE_BITE_PERIOD) and on the hunt clock (HUNT_BITE_PERIOD).
+ *  - CAST_CLIP: what plays from castAt. 'idle' reuses the behaviour clip (the bite IS the strike; the procedural STRIKE
+ *    keeps its lunge and glint). 'strike' is a drawn cast of its own under /sprites/pokemon/strike/<dex>.gif — Kingdra's
+ *    Shoot (art/rigs/kingdra-shoot.json: rear back, then lunge low, after the PMD Sprite Collab "Shoot" choreography,
+ *    USER REQUEST 2026-12-18) — and replaces the procedural strike and the release tilt entirely (Kingdra has no
+ *    STRIKE entry any more).
+ *  Shinies keep the procedural layer (no shiny clips). */
+export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true };
+export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle', kingdra: 'strike' };
 /** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
- *  the behaviour right away): a species with a STRIKE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
+ *  the behaviour right away): a species with an IDLE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
  *  doing — the period and the offset come from the entity's own phase, so no two fish keep the same beat. The hunt
  *  clock (HUNT_BITE_PERIOD) is faster and takes over during a chase; the cast (castAt) always wins. */
 export const IDLE_BITE_PERIOD: [number, number] = [5, 6];
 /** States in which no idle bite plays: down, in a ball, or being caught. */
 export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught', 'captureAttempt', 'removed']);
-/** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with a
- *  STRIKE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
+/** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with an
+ *  IDLE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with
  *  a snap (the rush begins with a bite) and a shoal never snaps in unison. Rendering only; the sim is untouched. */
 export const HUNT_BITE_PERIOD: Partial<Record<string, number>> = { approach: 1.6, circle: 1.4, rush: 0.8, retaliate: 1.1 };

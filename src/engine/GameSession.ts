@@ -6,7 +6,7 @@
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
-import { faintSeconds, STRIKE_CLIP } from '@/data/personality';
+import { faintSeconds, IDLE_CLIP, CAST_CLIP } from '@/data/personality';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
@@ -825,14 +825,17 @@ export class GameSession {
     this.sheetTick -= dt;
     if (this.sheetTick > 0) return;
     this.sheetTick = 1;
-    const want = (id: string, variant: 'front' | 'shiny' | 'strike') => {
+    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike') => {
       const key = sheetKey(id, variant);
       if (this.sheets.has(key) || !SPECIES[id]) return;
       loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
     };
     if (this.eco) for (const e of this.eco.alive) {
       want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny');
-      if (STRIKE_CLIP[e.species.id] && !e.isShiny) want(e.species.id, 'strike');   // the drawn bite, a few KB
+      if (!e.isShiny) {   // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one
+        if (IDLE_CLIP[e.species.id]) want(e.species.id, 'idle');
+        if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, 'strike');
+      }
     }
     if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
   }

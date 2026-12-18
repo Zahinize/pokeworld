@@ -36,7 +36,7 @@ export interface SpriteSheet {
   fallback: boolean;
 }
 
-export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike';
+export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike' | 'idle';
 
 const cache = new Map<string, Promise<SpriteSheet>>();
 
@@ -112,6 +112,7 @@ const VARIANT_PATH: Record<SpriteVariant, string> = {
   primal: '/sprites/pokemon/primal/', primalshiny: '/sprites/pokemon/primal/shiny/',
   // a species' STRIKE clip (personality.ts STRIKE_CLIP): a short one-shot GIF cut from its own idle frame by scripts/partsRig.mjs
   strike: '/sprites/pokemon/strike/',
+  idle: '/sprites/pokemon/idle/',   // the behaviour clip (IDLE_CLIP): a bite, a peek — partsRig.mjs
 };
 
 const EMPTY = new Uint8Array(0);
