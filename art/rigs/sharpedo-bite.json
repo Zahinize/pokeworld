@@ -314,5 +314,43 @@
       ]
     },
     {}
-  ]
+  ],
+  "variants": {
+    "shiny": {
+      "src": "public/sprites/pokemon/shiny/319.gif",
+      "frame": 38,
+      "out": "public/sprites/pokemon/idle/shiny/319.gif",
+      "fills": [
+        {
+          "between": [
+            "body",
+            "jaw"
+          ],
+          "cols": [
+            7,
+            33
+          ],
+          "color": "#5c565f",
+          "edge": "#272526",
+          "teeth": {
+            "color": "#f1dcf7",
+            "every": 3,
+            "len": 3
+          }
+        },
+        {
+          "between": [
+            "jaw",
+            "fin"
+          ],
+          "cols": [
+            26,
+            35
+          ],
+          "color": "#d3c0db",
+          "edge": "#d3c0db"
+        }
+      ]
+    }
+  }
 }

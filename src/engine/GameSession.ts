@@ -6,7 +6,7 @@
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
-import { faintSeconds, IDLE_CLIP, CAST_CLIP, SHINY_NO_PULSE } from '@/data/personality';
+import { faintSeconds, IDLE_CLIP, CAST_CLIP, DOJO_SHINY } from '@/data/personality';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
@@ -657,8 +657,8 @@ export class GameSession {
     if (!this.arena || !this.eco) return;
     this.arenaRefield = null;
     this.downedSpecies = [];
-    // the SHINY_NO_PULSE trial species are fielded as shinies here, so the look can be reviewed (USER REQUEST 2026-12-18)
-    this.setParty([makeToken(speciesId, SHINY_NO_PULSE.has(speciesId))]);
+    // DOJO_SHINY species are fielded as shinies here, so the shiny look and clips can be reviewed (USER REQUEST 2026-12-18)
+    this.setParty([makeToken(speciesId, DOJO_SHINY.has(speciesId))]);
     // the dojo reviews the species' TRUE kit — strip the companion all-damage override
     const partner = this.eco.byId.get(this.activePartners[0]);
     if (partner) partner.kitOverride = undefined;
@@ -826,17 +826,17 @@ export class GameSession {
     this.sheetTick -= dt;
     if (this.sheetTick > 0) return;
     this.sheetTick = 1;
-    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike') => {
+    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike') => {
       const key = sheetKey(id, variant);
       if (this.sheets.has(key) || !SPECIES[id]) return;
       loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
     };
     if (this.eco) for (const e of this.eco.alive) {
       want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny');
-      if (!e.isShiny) {   // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one
-        if (IDLE_CLIP[e.species.id]) want(e.species.id, 'idle');
-        if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, 'strike');
-      }
+      // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one — a shiny's
+      // are cut from its shiny sheet
+      if (IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'shinyidle' : 'idle');
+      if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, e.isShiny ? 'shinystrike' : 'strike');
     }
     if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
   }

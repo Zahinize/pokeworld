@@ -36,7 +36,7 @@ export interface SpriteSheet {
   fallback: boolean;
 }
 
-export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike' | 'idle';
+export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike' | 'idle' | 'shinystrike' | 'shinyidle';
 
 const cache = new Map<string, Promise<SpriteSheet>>();
 
@@ -113,6 +113,7 @@ const VARIANT_PATH: Record<SpriteVariant, string> = {
   // a species' STRIKE clip (personality.ts STRIKE_CLIP): a short one-shot GIF cut from its own idle frame by scripts/partsRig.mjs
   strike: '/sprites/pokemon/strike/',
   idle: '/sprites/pokemon/idle/',   // the behaviour clip (IDLE_CLIP): a bite, a peek — partsRig.mjs
+  shinyidle: '/sprites/pokemon/idle/shiny/', shinystrike: '/sprites/pokemon/strike/shiny/',   // the same clips cut from the shiny sheet (partsRig.mjs <rig> shiny)
 };
 
 const EMPTY = new Uint8Array(0);
@@ -279,7 +280,7 @@ export function loadSpriteSheet(speciesId: string, variant: SpriteVariant = 'fro
       // missing variant → fall back toward the plain front sheet — but never pin the failure: the next
       // dive asks again (a sheet that lands on disk later, or a flaky fetch, must not stay plain for the session)
       cache.delete(key);
-      return variant !== 'front' ? loadSpriteSheet(speciesId, variant === 'shinyback' ? 'shiny' : 'front') : makeFallback(speciesId);
+      return variant !== 'front' ? loadSpriteSheet(speciesId, variant === 'shinyback' || variant === 'shinyidle' || variant === 'shinystrike' ? 'shiny' : 'front') : makeFallback(speciesId);
     });
     cache.set(key, p);
   }

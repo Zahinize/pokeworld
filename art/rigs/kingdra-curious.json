@@ -1,38 +1,414 @@
 {
-  "src": "public/sprites/pokemon/230.gif", "frame": 0, "out": "public/sprites/pokemon/idle/230.gif", "delay": 5,
+  "src": "public/sprites/pokemon/230.gif",
+  "frame": 0,
+  "out": "public/sprites/pokemon/idle/230.gif",
+  "delay": 5,
   "parts": [
-    { "name": "body", "rect": [0, 45, 45, 75], "pivot": [23, 45] },
-    { "name": "head", "rect": [0, 0, 45, 44], "pivot": [23, 44] },
-    { "name": "tail", "rect": [19, 76, 41, 93], "pivot": [31, 76] }
+    {
+      "name": "body",
+      "rect": [
+        0,
+        45,
+        45,
+        75
+      ],
+      "pivot": [
+        23,
+        45
+      ]
+    },
+    {
+      "name": "head",
+      "rect": [
+        0,
+        0,
+        45,
+        44
+      ],
+      "pivot": [
+        23,
+        44
+      ]
+    },
+    {
+      "name": "tail",
+      "rect": [
+        19,
+        76,
+        41,
+        93
+      ],
+      "pivot": [
+        31,
+        76
+      ]
+    }
   ],
   "fills": [
-    { "between": ["head", "body"], "cols": [14, 33], "color": "below", "maxGap": 4 },
-    { "between": ["body", "tail"], "cols": [24, 36], "color": "above", "maxGap": 4 }
+    {
+      "between": [
+        "head",
+        "body"
+      ],
+      "cols": [
+        14,
+        33
+      ],
+      "color": "below",
+      "maxGap": 4
+    },
+    {
+      "between": [
+        "body",
+        "tail"
+      ],
+      "cols": [
+        24,
+        36
+      ],
+      "color": "above",
+      "maxGap": 4
+    }
   ],
   "paints": {
     "smile": [
-      [22, 25, "#78c3e7"], [23, 25, "#78c3e7"], [24, 25, "#78c3e7"],
-      [20, 26, "#78c3e7"], [21, 26, "#78c3e7"], [22, 26, "#78c3e7"], [25, 26, "#78c3e7"],
-      [20, 27, "#78c3e7"], [21, 27, "#78c3e7"], [23, 27, "#78c3e7"], [24, 27, "#78c3e7"],
-      [23, 26, "#272828"], [24, 26, "#272828"], [22, 27, "#272828"], [25, 27, "#272828"],
-      [7, 32, "#272828"], [8, 31, "#272828"], [9, 30, "#272828"], [10, 29, "#272828"]
+      [
+        22,
+        25,
+        "#78c3e7"
+      ],
+      [
+        23,
+        25,
+        "#78c3e7"
+      ],
+      [
+        24,
+        25,
+        "#78c3e7"
+      ],
+      [
+        20,
+        26,
+        "#78c3e7"
+      ],
+      [
+        21,
+        26,
+        "#78c3e7"
+      ],
+      [
+        22,
+        26,
+        "#78c3e7"
+      ],
+      [
+        25,
+        26,
+        "#78c3e7"
+      ],
+      [
+        20,
+        27,
+        "#78c3e7"
+      ],
+      [
+        21,
+        27,
+        "#78c3e7"
+      ],
+      [
+        23,
+        27,
+        "#78c3e7"
+      ],
+      [
+        24,
+        27,
+        "#78c3e7"
+      ],
+      [
+        23,
+        26,
+        "#272828"
+      ],
+      [
+        24,
+        26,
+        "#272828"
+      ],
+      [
+        22,
+        27,
+        "#272828"
+      ],
+      [
+        25,
+        27,
+        "#272828"
+      ],
+      [
+        7,
+        32,
+        "#272828"
+      ],
+      [
+        8,
+        31,
+        "#272828"
+      ],
+      [
+        9,
+        30,
+        "#272828"
+      ],
+      [
+        10,
+        29,
+        "#272828"
+      ]
     ]
   },
   "frames": [
-    { },
-    { "head": { "rot": 4 } },
-    { "head": { "rot": 9 },  "tail": { "rot": -2 } },
-    { "head": { "rot": 13, "paint": "smile" }, "tail": { "rot": -3 }, "paint": "smile" },
-    { "head": { "rot": 14, "paint": "smile" }, "tail": { "rot": -3, "paint": "smile" }, "shift": [0, -1], "paint": "smile" },
-    { "head": { "rot": 14, "paint": "smile" }, "tail": { "rot": -3, "paint": "smile" }, "shift": [0, -1], "paint": "smile" },
-    { "head": { "rot": 13, "paint": "smile" }, "tail": { "rot": -2 }, "paint": "smile" },
-    { "head": { "rot": 10, "paint": "smile" }, "tail": { "rot": -1 }, "paint": "smile" },
-    { "head": { "rot": 4 }, "paint": "smile" },
-    { "head": { "rot": -3, "paint": "smile" }, "tail": { "rot": 2 }, "paint": "smile" },
-    { "head": { "rot": -6, "paint": "smile" }, "tail": { "rot": 3, "paint": "smile" },  "shift": [0, 1], "paint": "smile" },
-    { "head": { "rot": -6, "paint": "smile" }, "tail": { "rot": 3, "paint": "smile" },  "shift": [0, 1], "paint": "smile" },
-    { "head": { "rot": -4 }, "tail": { "rot": 2 } },
-    { "head": { "rot": -1 } },
-    { }
-  ]
+    {},
+    {
+      "head": {
+        "rot": 4
+      }
+    },
+    {
+      "head": {
+        "rot": 9
+      },
+      "tail": {
+        "rot": -2
+      }
+    },
+    {
+      "head": {
+        "rot": 13,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": -3
+      },
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": 14,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": -3,
+        "paint": "smile"
+      },
+      "shift": [
+        0,
+        -1
+      ],
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": 14,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": -3,
+        "paint": "smile"
+      },
+      "shift": [
+        0,
+        -1
+      ],
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": 13,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": -2
+      },
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": 10,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": -1
+      },
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": 4
+      },
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": -3,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": 2
+      },
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": -6,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": 3,
+        "paint": "smile"
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": -6,
+        "paint": "smile"
+      },
+      "tail": {
+        "rot": 3,
+        "paint": "smile"
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "smile"
+    },
+    {
+      "head": {
+        "rot": -4
+      },
+      "tail": {
+        "rot": 2
+      }
+    },
+    {
+      "head": {
+        "rot": -1
+      }
+    },
+    {}
+  ],
+  "variants": {
+    "shiny": {
+      "src": "public/sprites/pokemon/shiny/230.gif",
+      "frame": 14,
+      "out": "public/sprites/pokemon/idle/shiny/230.gif",
+      "paints": {
+        "smile": [
+          [
+            22,
+            25,
+            "@18,25"
+          ],
+          [
+            23,
+            25,
+            "@18,25"
+          ],
+          [
+            24,
+            25,
+            "@18,25"
+          ],
+          [
+            20,
+            26,
+            "@18,25"
+          ],
+          [
+            21,
+            26,
+            "@18,25"
+          ],
+          [
+            22,
+            26,
+            "@18,25"
+          ],
+          [
+            25,
+            26,
+            "@18,25"
+          ],
+          [
+            20,
+            27,
+            "@18,25"
+          ],
+          [
+            21,
+            27,
+            "@18,25"
+          ],
+          [
+            23,
+            27,
+            "@18,25"
+          ],
+          [
+            24,
+            27,
+            "@18,25"
+          ],
+          [
+            23,
+            26,
+            "#282728"
+          ],
+          [
+            24,
+            26,
+            "#282728"
+          ],
+          [
+            22,
+            27,
+            "#282728"
+          ],
+          [
+            25,
+            27,
+            "#282728"
+          ],
+          [
+            7,
+            32,
+            "#282728"
+          ],
+          [
+            8,
+            31,
+            "#282728"
+          ],
+          [
+            9,
+            30,
+            "#282728"
+          ],
+          [
+            10,
+            29,
+            "#282728"
+          ]
+        ]
+      }
+    }
+  }
 }

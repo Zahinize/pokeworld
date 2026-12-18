@@ -8,6 +8,8 @@
  *
  * Rig JSON:
  *   { "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
+ *     "variants": { "shiny": { "src": "public/sprites/pokemon/shiny/318.gif", "frame": 0, "out": ".../idle/shiny/318.gif",
+ *                              "fills": [...], "paints": {...} } },   // optional: `node partsRig.mjs rig.json shiny`
  *     "pad": [left, top, right, bottom],      // optional: a wider canvas, for a lunge past the sprite's own edge
  *                                             // (every coordinate below stays in the SOURCE frame's pixels)
  *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "under": true }, ... ],
@@ -29,6 +31,14 @@ import { encodeGif } from './lib/gif.mjs';
 const rigPath = process.argv[2];
 if (!rigPath) { console.error('usage: node scripts/partsRig.mjs <rig.json>'); process.exit(2); }
 const rig = JSON.parse(readFileSync(rigPath, 'utf8'));
+// `node partsRig.mjs rig.json shiny` renders rig.variants.shiny: its src / frame / out, and its own fills / paints where
+// given (the shiny sheet is another rip, so the pose may sit at another frame, and the lip, mouth and eye colours differ)
+const variantName = process.argv[3];
+if (variantName) {
+  const v = rig.variants?.[variantName];
+  if (!v) { console.error(`no variant "${variantName}" in ${rigPath}`); process.exit(1); }
+  Object.assign(rig, v);
+}
 
 // ---------- the base frame ----------
 const buf = readFileSync(rig.src);
@@ -91,7 +101,11 @@ function renderFrame(fr) {
   base = base0;
   if (fr.paint) {
     base = new Uint8ClampedArray(base0);
-    for (const [x, y, color] of rig.paints[fr.paint]) { const [r, g, b] = hex(color); put(base, x, y, r, g, b); }
+    for (const [x, y, color] of rig.paints[fr.paint]) {
+      // "@x,y" copies the base pixel there (a skin colour that differs per variant); "#hex" is literal
+      const [r, g, b] = color[0] === '@' ? (() => { const [sx, sy] = color.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })() : hex(color);
+      put(base, x, y, r, g, b);
+    }
   }
   const partImgs = new Map(), painted = new Set();
   const drawPart = (p) => {

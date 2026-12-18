@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_NO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -489,12 +489,13 @@ export function PokemonLayer() {
     let clipT = 0, clipDur = 0;
     const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
       const id = e.species.id, cv = CAST_CLIP[id];
+      const idleV = e.isShiny ? 'shinyidle' : 'idle';   // a shiny's clips are cut from its shiny sheet
       if (cv && e.castAt > 0 && now >= e.castAt) {
-        const k = sheetKey(id, cv), sh = session.sheets.get(k);
+        const k = sheetKey(id, cv === 'idle' ? idleV : e.isShiny ? 'shinystrike' : 'strike'), sh = session.sheets.get(k);
         if (sh) { clipDur = sh.frames * sh.frameTime; clipT = now - e.castAt; if (clipT < clipDur) return k; }
       }
       if (!IDLE_CLIP[id]) return null;
-      const k = sheetKey(id, 'idle'), sh = session.sheets.get(k);
+      const k = sheetKey(id, idleV), sh = session.sheets.get(k);
       if (!sh) return null;
       clipDur = sh.frames * sh.frameTime;
       const period = HUNT_BITE_PERIOD[e.state];
@@ -510,7 +511,7 @@ export function PokemonLayer() {
       if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
       // a drawn clip (IDLE_CLIP / CAST_CLIP): its sheet while clipKey says it plays, then the idle loop again — never
       // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back)
-      if (!e.isShiny && !back) { const k = clipKey(e, eco.time); if (k) return k; }
+      if (!back) { const k = clipKey(e, eco.time); if (k) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -541,8 +542,8 @@ export function PokemonLayer() {
       const b = bb ?? batches.current.get(e.species.id);
       if (!b || b.mesh.count >= b.capacity) continue;
       // on a drawn clip (its batch is up): the clip's own frame clock below; a drawn CAST replaces the release tilt too
-      const onClip = !!bb && (bk.endsWith(':idle') || bk.endsWith(':strike'));
-      const drawnCast = onClip && bk.endsWith(':strike');
+      const onClip = !!bb && (bk.endsWith('idle') || bk.endsWith('strike'));   // ':idle' / ':shinyidle' / ':strike' / ':shinystrike'
+      const drawnCast = onClip && bk.endsWith('strike');
       const i = b.mesh.count++;
       // facing: flip based on velocity projected on camera right; hysteresis to avoid flicker
       const dot = e.vx * camRight.x + e.vz * camRight.z;
@@ -599,7 +600,7 @@ export function PokemonLayer() {
       b.aAlpha.array[i] = alpha;
       b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
-      const shinyGlow = e.isShiny && !SHINY_NO_PULSE.has(e.species.id) ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // SHINY_NO_PULSE: the look trial
+      const shinyGlow = e.isShiny && SHINY_HALO_PULSE ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // the halo is off for the look trial (SHINY_HALO_PULSE)
       const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
         : e.species.bioluminescent ? night * (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9))
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
