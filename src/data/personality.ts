@@ -100,6 +100,10 @@ export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', 
 export const IDLE_BITE_PERIOD: [number, number] = [5, 6];
 /** States in which no idle bite plays: down, in a ball, or being caught. */
 export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught', 'captureAttempt', 'removed']);
+
+/** Shinies whose golden halo pulse is OFF — a look trial (USER REQUEST 2026-12-18: "see how the shiny Pokémon look
+ *  without the pulse"); the Move dojo fields these three AS shinies (GameSession.DOJO_SHINY) for the review. */
+export const SHINY_NO_PULSE = new Set(['kingdra', 'carvanha', 'sharpedo']);
 /** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with an
  *  IDLE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with

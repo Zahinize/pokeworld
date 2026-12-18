@@ -1471,3 +1471,9 @@ on the idle clock: Kingdra reared at 0.13 s and forward at 0.25 s, Carvanha and 
 ## Kingdra's drawn Shoot dropped; the procedural spring stays (2026-12-18, later)
 
 USER FEEDBACK: the rigged Shoot read almost the same as the procedural spring cast Kingdra already had, so it is removed (rig, GIF and the CAST_CLIP entry; Kingdra is back in STRIKE as 'spring') and the curious smile idle stays. The CAST_CLIP 'strike' path remains in the renderer and the sheet loader for a future species, with no entries; partsRig keeps `pad`.
+
+## Sharpedo's one huge bite; the shiny no-pulse trial (2026-12-18, later)
+
+**Sharpedo (art/rigs/sharpedo-bite.json).** USER FEEDBACK: the bite was identical to Carvanha's (two snaps) and the jaw too small. Now ONE bite: the head lifts to 18° about the tail root while the jaw drops 32° (hinge drift compensated: dx −3, dy −7 at full gape), held three frames with a tail swing, then the snap in one frame to a +14/+16° clench with the body dipping, and a three-frame settle. 12 frames × 40 ms. Fangs are 3 px every 3 columns across the dark mouth fill. Carvanha's bite is unchanged.
+
+**Shiny no-pulse trial.** USER REQUEST: see the shinies without the golden halo pulse. `SHINY_NO_PULSE` (personality.ts) lists kingdra, carvanha, sharpedo: their shinies render with no halo glow, and the Move dojo fields those three AS shinies (GameSession.arenaSelect makes the shiny token). Kingdra's shiny front and back Showdown sheets were vendored from the PokeAPI mirror for it (the game had only the two sharks' shiny sheets). Note the drawn clips still skip shinies (no shiny bite / curious clip), so the dojo's shiny Sharpedo and Carvanha show the plain idle loop.

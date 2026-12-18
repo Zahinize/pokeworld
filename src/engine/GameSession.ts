@@ -6,7 +6,7 @@
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
-import { faintSeconds, IDLE_CLIP, CAST_CLIP } from '@/data/personality';
+import { faintSeconds, IDLE_CLIP, CAST_CLIP, SHINY_NO_PULSE } from '@/data/personality';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
@@ -657,7 +657,8 @@ export class GameSession {
     if (!this.arena || !this.eco) return;
     this.arenaRefield = null;
     this.downedSpecies = [];
-    this.setParty([speciesId]);
+    // the SHINY_NO_PULSE trial species are fielded as shinies here, so the look can be reviewed (USER REQUEST 2026-12-18)
+    this.setParty([makeToken(speciesId, SHINY_NO_PULSE.has(speciesId))]);
     // the dojo reviews the species' TRUE kit — strip the companion all-damage override
     const partner = this.eco.byId.get(this.activePartners[0]);
     if (partner) partner.kitOverride = undefined;
