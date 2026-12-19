@@ -1,264 +1,320 @@
 {
-  "src": "public/sprites/pokemon/847.gif",
-  "frame": 0,
-  "out": "public/sprites/pokemon/idle/847.gif",
-  "delay": 4,
-  "pad": [
+ "src": "public/sprites/pokemon/847.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/847.gif",
+ "delay": 4,
+ "pad": [
+  0,
+  0
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "rect": [
     0,
     0,
-    0,
-    6
-  ],
-  "parts": [
-    {
-      "name": "body",
-      "rect": [
-        0,
-        0,
-        79,
-        61
-      ],
-      "pivot": [
-        40,
-        30
-      ]
-    },
-    {
-      "name": "pelvic",
-      "rect": [
-        2,
-        41,
-        18,
-        56
-      ],
-      "pivot": [
-        12,
-        41
-      ]
-    },
-    {
-      "name": "tail",
-      "poly": [
-        [
-          44,
-          0
-        ],
-        [
-          79,
-          0
-        ],
-        [
-          79,
-          61
-        ],
-        [
-          46,
-          61
-        ],
-        [
-          46,
-          36
-        ],
-        [
-          44,
-          24
-        ]
-      ],
-      "pivot": [
-        46,
-        24
-      ]
-    },
-    {
-      "name": "jaw",
-      "poly": [
-        [
-          4,
-          34
-        ],
-        [
-          36,
-          34
-        ],
-        [
-          38,
-          36
-        ],
-        [
-          36,
-          41
-        ],
-        [
-          4,
-          41
-        ]
-      ],
-      "pivot": [
-        36,
-        35
-      ]
-    }
-  ],
-  "fills": [
-    {
-      "between": [
-        "body",
-        "jaw"
-      ],
-      "cols": [
-        5,
-        34
-      ],
-      "color": "#2b1b14",
-      "edge": "#231f19",
-      "maxGap": 11,
-      "teeth": {
-        "color": "#fdfffc",
-        "every": 3,
-        "len": 2
-      },
-      "plug": 3
-    }
-  ],
-  "variants": {
-    "shiny": {
-      "src": "public/sprites/pokemon/shiny/847.gif",
-      "frame": 0,
-      "out": "public/sprites/pokemon/idle/shiny/847.gif"
-    }
+    79,
+    61
+   ],
+   "pivot": [
+    40,
+    30
+   ]
   },
-  "frames": [
-    {
-      "jaw": {
-        "rot": 0
-      }
-    },
-    {
-      "jaw": {
-        "rot": -1.0
-      }
-    },
-    {
-      "jaw": {
-        "rot": -3.6
-      }
-    },
-    {
-      "jaw": {
-        "rot": -7.1
-      }
-    },
-    {
-      "jaw": {
-        "rot": -10.9
-      }
-    },
-    {
-      "jaw": {
-        "rot": -14.4
-      }
-    },
-    {
-      "jaw": {
-        "rot": -17.0
-      }
-    },
-    {
-      "jaw": {
-        "rot": -18.0
-      }
-    },
-    {
-      "jaw": {
-        "rot": -18
-      }
-    },
-    {
-      "jaw": {
-        "rot": -18
-      }
-    },
-    {
-      "jaw": {
-        "rot": -17
-      }
-    },
-    {
-      "jaw": {
-        "rot": -18
-      },
-      "tail": {
-        "rot": 4
-      }
-    },
-    {
-      "jaw": {
-        "rot": -5
-      },
-      "tail": {
-        "rot": -6
-      },
-      "pelvic": {
-        "rot": -10
-      },
-      "shift": [
-        -1,
-        0
-      ]
-    },
-    {
-      "jaw": {
-        "rot": 2
-      },
-      "tail": {
-        "rot": -8
-      },
-      "pelvic": {
-        "rot": -10
-      },
-      "shift": [
-        -1,
-        0
-      ]
-    },
-    {
-      "jaw": {
-        "rot": 0
-      },
-      "tail": {
-        "rot": -4
-      },
-      "pelvic": {
-        "rot": -5
-      }
-    },
-    {
-      "jaw": {
-        "rot": 0
-      }
-    },
-    {
-      "jaw": {
-        "rot": 0
-      },
-      "tail": {
-        "rot": 2
-      }
-    },
-    {
-      "jaw": {
-        "rot": 0
-      }
-    },
-    {
-      "jaw": {
-        "rot": 0
-      }
-    },
-    {
-      "jaw": {
-        "rot": 0
-      }
-    }
-  ]
+  {
+   "name": "pelvic",
+   "rect": [
+    2,
+    41,
+    18,
+    56
+   ],
+   "pivot": [
+    12,
+    41
+   ]
+  },
+  {
+   "name": "tail",
+   "poly": [
+    [
+     44,
+     0
+    ],
+    [
+     79,
+     0
+    ],
+    [
+     79,
+     61
+    ],
+    [
+     46,
+     61
+    ],
+    [
+     46,
+     36
+    ],
+    [
+     44,
+     24
+    ]
+   ],
+   "pivot": [
+    46,
+    24
+   ]
+  },
+  {
+   "name": "jaw",
+   "poly": [
+    [
+     4,
+     34
+    ],
+    [
+     36,
+     34
+    ],
+    [
+     38,
+     36
+    ],
+    [
+     36,
+     41
+    ],
+    [
+     4,
+     41
+    ]
+   ],
+   "pivot": [
+    36,
+    35
+   ]
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "body",
+    "jaw"
+   ],
+   "cols": [
+    5,
+    34
+   ],
+   "color": "#2b1b14",
+   "edge": "#231f19",
+   "maxGap": 11,
+   "teeth": {
+    "color": "#fdfffc",
+    "every": 3,
+    "len": 2
+   },
+   "plug": 3
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/847.gif",
+   "frame": 0,
+   "out": "public/sprites/pokemon/idle/shiny/847.gif"
+  }
+ },
+ "frames": [
+  {},
+  {
+   "jaw": {
+    "rot": -0.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -0.9
+   }
+  },
+  {
+   "jaw": {
+    "rot": -1.9
+   }
+  },
+  {
+   "jaw": {
+    "rot": -3.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -4.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -6.3
+   }
+  },
+  {
+   "jaw": {
+    "rot": -8.1
+   }
+  },
+  {
+   "jaw": {
+    "rot": -9.9
+   }
+  },
+  {
+   "jaw": {
+    "rot": -11.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -13.3
+   }
+  },
+  {
+   "jaw": {
+    "rot": -14.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -16.1
+   }
+  },
+  {
+   "jaw": {
+    "rot": -17.1
+   }
+  },
+  {
+   "jaw": {
+    "rot": -17.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -17.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -17.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18
+   }
+  },
+  {
+   "jaw": {
+    "rot": -6
+   },
+   "tail": {
+    "rot": -4
+   },
+   "pelvic": {
+    "rot": -6
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2
+   },
+   "tail": {
+    "rot": -8
+   },
+   "pelvic": {
+    "rot": -10
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 0
+   },
+   "tail": {
+    "rot": -6
+   },
+   "pelvic": {
+    "rot": -6
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "tail": {
+    "rot": -3
+   },
+   "pelvic": {
+    "rot": -2
+   }
+  },
+  {},
+  {
+   "tail": {
+    "rot": 2
+   }
+  },
+  {
+   "tail": {
+    "rot": 1
+   }
+  },
+  {},
+  {},
+  {}
+ ],
+ "note": "Barraskewda's gape (re-timed 2026-12-19): dead still, the jaw opens slowly on its teeth over 0.6 s, holds a trembling 0.4 s, snaps shut with a two-degree overshoot, a tail flick, a pelvic twitch and a one-pixel lunge, then settles. 36 frames at 40 ms; no pad, so the figure keeps its size and place; the renderer starts it on the loop's rest frame and resumes the loop there."
 }

@@ -6,7 +6,7 @@
 import { floeThink, floeSitY } from '../ai/floeThink';
 import { nearestFloe, floeSolid, type Floe } from './floes';
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
-import { faintSeconds } from '@/data/personality';
+import { faintSeconds, IDLE_SURGE } from '@/data/personality';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
 import { memberThink, groupThink, guardianThink, predatorThink, curiousThink, bottomThink, defensiveThink, giantThink, soloDrifterThink, ferryRiderThink, seatOf, wingSlotOf } from '../ai/behaviors';
@@ -628,6 +628,11 @@ export class Ecosystem {
         e.wasChasing = chasing;
         if (e.boostT > 0) { e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7); } // bubbles boil off it while it surges
         e.spdMul = e.spdBase * (e.boostT > 0 ? COMBAT.HUNTERS.CHASE_SPEED : 1);
+      } else if (e.boostT > 0) {
+        // the surge of a drawn behaviour clip (IDLE_SURGE, 2026-12-19): the renderer sets boostT to the clip's length as
+        // Gyarados's serpent surge / Basculegion's charge starts; the fish really moves at that pace, bubbles boil off it
+        e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7);
+        e.spdMul = e.spdBase * (e.boostT > 0 ? (IDLE_SURGE[e.species.id] ?? 1) : 1);
       }
       if (e.behavior === 'bottom') {
         // the ambush boost (COMBAT.BOTTOM.AMBUSH.STAT_MULT× speed; Attack rides atkStage), the lunge clock, the hole's fade

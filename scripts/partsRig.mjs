@@ -10,9 +10,16 @@
  *   { "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
  *     "variants": { "shiny": { "src": "public/sprites/pokemon/shiny/318.gif", "frame": 0, "out": ".../idle/shiny/318.gif",
  *                              "fills": [...], "paints": {...} } },   // optional: `node partsRig.mjs rig.json shiny`
- *     "pad": [left, top, right, bottom],      // optional: a wider canvas, for a lunge past the sprite's own edge
+ *     "pad": [sides, top],                    // optional: a taller / wider canvas for a lunge past the sprite's own edge —
+ *                                              //   `sides` columns at BOTH left and right, `top` rows above, never below:
+ *                                              //   the game anchors the quad at the feet and centres it, and scales a clip
+ *                                              //   quad by its frame height, so only this shape keeps the figure in place
  *                                             // (every coordinate below stays in the SOURCE frame's pixels)
- *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...], "pivot": [px, py], "under": true }, ... ],
+ *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...] | "spans": [[y, x0, x1]...],
+ *                  "pivot": [px, py], "under": true, "backfill": { "color": "#hex", "rect": [x0, y0, x1, y1] } }, ... ],
+ *       // spans: the part's exact pixels row by row (traced from a hex dump) · backfill (2026-12-19): paints the static
+ *       // layer with `color` wherever this part was cut from it (within rect, if given) — the body that was hidden behind
+ *       // the part, so moving the part shows a flank, not a hole (Poliwrath's far glove over its shoulder)
  *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233" | "below" | "above", "edge": "#282727",
  *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 }, "plug": 6 } ],   // plug: fill bounded holes ±n rows
  *     "paints": { "smile": [[x, y, "#hex"], ...] },
@@ -44,7 +51,8 @@ if (variantName) {
 const buf = readFileSync(rig.src);
 const gif = parseGIF(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 const frames = decompressFrames(gif, true);
-const [PL, PT, PR, PB] = rig.pad ?? [0, 0, 0, 0];
+if (rig.pad && rig.pad.length !== 2) throw new Error('pad must be [sides, top] (2026-12-19): equal columns both sides, rows above only — a bottom or one-sided pad shifts the figure in the game');
+const [PL, PT, PR, PB] = rig.pad ? [rig.pad[0], rig.pad[1], rig.pad[0], 0] : [0, 0, 0, 0];
 const W = gif.lsd.width + PL + PR, H = gif.lsd.height + PT + PB;
 const base0 = new Uint8ClampedArray(W * H * 4);
 let base = base0;   // the frame's source pixels: base0, or a painted copy
@@ -60,6 +68,8 @@ for (let i = 0; i <= (rig.frame ?? 0); i++) {
 for (const part of rig.parts) {
   if (part.rect) part.rect = [part.rect[0] + PL, part.rect[1] + PT, part.rect[2] + PL, part.rect[3] + PT];
   if (part.poly) part.poly = part.poly.map(([x, y]) => [x + PL, y + PT]);
+  if (part.spans) part.spans = part.spans.map(([y, x0, x1]) => [y + PT, x0 + PL, x1 + PL]);
+  if (part.backfill?.rect) part.backfill.rect = [part.backfill.rect[0] + PL, part.backfill.rect[1] + PT, part.backfill.rect[2] + PL, part.backfill.rect[3] + PT];
   part.pivot = [part.pivot[0] + PL, part.pivot[1] + PT];
 }
 for (const fl of rig.fills ?? []) fl.cols = [fl.cols[0] + PL, fl.cols[1] + PL];
@@ -68,15 +78,39 @@ for (const k of Object.keys(rig.paints ?? {})) rig.paints[k] = rig.paints[k].map
 // ---------- the cut ----------
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 const owner = new Int8Array(W * H).fill(-1);   // part index per pixel, -1 = static
+// backfill parts (2026-12-19): the part is cut from a SNAPSHOT of the sprite and its own mask, and the sprite itself keeps
+// those pixels recoloured as the body behind it (within rect; outside it they are simply removed) — so the torso or the
+// static layer owns a flank there and moving the part uncovers a flank, not a hole
+const partSrc = new Map(), partMask = new Map();
+rig.parts.forEach((part, p) => {
+  if (!part.backfill) return;
+  const h = part.backfill.color, rc = part.backfill.rect;
+  // "#hex", or "@x,y" to take the sprite's own colour there (a flank colour that differs per variant)
+  const fill = h[0] === '@' ? (() => { const [sx, sy] = h.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base[i], base[i + 1], base[i + 2]]; })()
+    : [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (!base[i + 3]) continue;
+    const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
+      : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
+    if (!inside) continue;
+    mask[y * W + x] = 1;
+  }
+  partSrc.set(p, base.slice()); partMask.set(p, mask);
+  for (let k = 0; k < W * H; k++) if (mask[k]) { const x = k % W, y = (k - x) / W, i = k * 4; if (rc && (x < rc[0] || y < rc[1] || x > rc[2] || y > rc[3])) base[i + 3] = 0; else { base[i] = fill[0]; base[i + 1] = fill[1]; base[i + 2] = fill[2]; } }
+});
 for (let p = rig.parts.length - 1; p >= 0; p--) {
   const part = rig.parts[p];
+  if (part.backfill) continue;   // cut above, from its snapshot
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!base[(y * W + x) * 4 + 3] || owner[y * W + x] >= 0) continue;
-    const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3] : inPoly(part.poly, x + 0.5, y + 0.5);
+    const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
+      : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
     if (inside) owner[y * W + x] = p;
   }
 }
-const counts = rig.parts.map((p, i) => `${p.name}:${owner.filter((o) => o === i).length}`);
+const counts = rig.parts.map((p, i) => `${p.name}:${partMask.has(i) ? partMask.get(i).reduce((a, b) => a + b, 0) : owner.filter((o) => o === i).length}`);
 console.log(`cut ${W}×${H}: ${counts.join(' ')} static:${owner.filter((o, i) => o < 0 && base[i * 4 + 3]).length}`);
 
 // ---------- posing ----------
@@ -90,9 +124,11 @@ function renderPart(img, p, pose, shift) {
   for (let y = -pad; y < H + pad; y++) for (let x = -pad; x < W + pad; x++) {
     const dx = x - ox - px + 0.5, dy = y - oy - py + 0.5;
     const sx = Math.floor(px + dx * c + dy * s), sy = Math.floor(py - dx * s + dy * c);
-    if (sx < 0 || sy < 0 || sx >= W || sy >= H || owner[sy * W + sx] !== p) continue;
-    const i = (sy * W + sx) * 4;
-    put(img, x, y, base[i], base[i + 1], base[i + 2]);
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+    const mine = partMask.get(p);
+    if (mine ? !mine[sy * W + sx] : owner[sy * W + sx] !== p) continue;
+    const src = partSrc.get(p) ?? base, i = (sy * W + sx) * 4;
+    put(img, x, y, src[i], src[i + 1], src[i + 2]);
   }
 }
 const partIndex = Object.fromEntries(rig.parts.map((p, i) => [p.name, i]));

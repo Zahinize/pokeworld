@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, IDLE_SURGE, SHINY_REST_FRAME, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -144,6 +144,13 @@ const facingMemo = new Map<number, number>();
 /** Which way an entity's sprite last faced (+1/−1 along the camera's right), for layers that ride on it (HatLayer). */
 export const facingOf = (id: number): number => facingMemo.get(id) ?? 1;
 const tiltMemo = new Map<number, number>();
+/** Per-entity clip bookkeeping (2026-12-19, seamless clips): `shift` is added to the idle loop's phase so the loop sits on
+ *  its rest frame the moment a drawn clip ends; `due` is when the next idle-beat clip is wanted; `start` the render time
+ *  it is booked for (the loop's next pass through the rest frame); `playing` the render time the showing clip began
+ *  (−1 when none) and `dur` its length. */
+type ClipMemo = { shift: number; due: number; start: number; playing: number; dur: number };
+const clipMemo = new Map<number, ClipMemo>();
+if (import.meta.env.DEV) (window as unknown as { __clipMemo: Map<number, ClipMemo> }).__clipMemo = clipMemo;   // dojo checks of the clip timing
 /** Partner pose: true while the partner is clearly swimming TOWARD the trainer (show its face). */
 const partnerFrontMemo = new Map<number, boolean>();
 
@@ -458,6 +465,7 @@ export function PokemonLayer() {
     const night = light.nightness;
     const festive = session.festive;
     const time = state.clock.elapsedTime;
+    if (import.meta.env.DEV) (window as unknown as { __rtime: number }).__rtime = time;
     const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
     camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
 
@@ -485,9 +493,21 @@ export function PokemonLayer() {
     // the species' drawn clip for this moment (its sheet key), or null when the idle loop shows — and clipT / clipDur,
     // seconds into it and its length. The CAST_CLIP from castAt wins; then the IDLE_CLIP on the hunt clock (a snap every
     // HUNT_BITE_PERIOD[state] seconds of a chase, by the entity's time in the state), else on the idle beat (once every
-    // 5–6 s, the entity's phase setting the period and the offset)
+    // 5–6 s by the entity's phase).
+    // SEAMLESS CLIPS (2026-12-19): every drawn clip starts and ends on the Showdown loop's rest pose (frame 0 of the normal
+    // sheet; SHINY_REST_FRAME of a shiny's). The idle-beat clip is therefore booked for the loop's NEXT pass through that
+    // frame rather than cut in at once, and when any clip ends the loop's phase is shifted (ClipMemo.shift) so it resumes
+    // from that same frame — no pop either way. Hunt-clock bites and casts still cut in at once (violent actions).
     let clipT = 0, clipDur = 0;
-    const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
+    const loopSheet = (e: (typeof eco.alive)[number]) =>
+      session.sheets.get(e.isShiny && session.sheets.has(sheetKey(e.species.id, 'shiny')) ? sheetKey(e.species.id, 'shiny') : e.species.id);
+    /** The loop's length and the time into it of the rest pose. */
+    const loopRest = (e: (typeof eco.alive)[number]): [number, number] => {
+      const sh = loopSheet(e);
+      if (!sh) return [0, 0];
+      return [sh.frames * sh.frameTime, (e.isShiny ? SHINY_REST_FRAME[e.species.id] ?? 0 : 0) * sh.frameTime];
+    };
+    const pickClip = (e: (typeof eco.alive)[number], now: number, m: ClipMemo): string | null => {
       const id = e.species.id, cv = CAST_CLIP[id];
       const idleV = e.isShiny ? 'shinyidle' : 'idle';   // a shiny's clips are cut from its shiny sheet
       if (cv && e.castAt > 0 && now >= e.castAt) {
@@ -499,11 +519,34 @@ export function PokemonLayer() {
       if (!sh) return null;
       clipDur = sh.frames * sh.frameTime;
       const period = HUNT_BITE_PERIOD[e.state];
-      if (period !== undefined) { clipT = e.stateT % period; return clipT < clipDur ? k : null; }
-      if (NO_IDLE_BITE.has(e.state)) return null;
-      const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
-      clipT = (now + e.phase * 10) % idle;
+      if (period !== undefined) { m.start = -1; clipT = e.stateT % period; return clipT < clipDur ? k : null; }
+      if (NO_IDLE_BITE.has(e.state)) { m.start = -1; return null; }
+      if (m.start < 0) {
+        if (time < m.due) return null;
+        const [L, rest] = loopRest(e);
+        const lt = time + e.phase * 10 + m.shift;   // the loop's clock (the shader's uTime + aPhase)
+        m.start = L > 0 ? time + (((rest - lt % L) % L) + L) % L : time;   // its next pass through the rest frame
+      }
+      if (time < m.start) return null;
+      clipT = time - m.start;
       return clipT < clipDur ? k : null;
+    };
+    const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
+      const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
+      let m = clipMemo.get(e.id);
+      if (!m) { m = { shift: 0, due: time + idle * ((e.phase * 2.718) % 1), start: -1, playing: -1, dur: 0 }; clipMemo.set(e.id, m); }
+      const k = pickClip(e, now, m);
+      if (k) {
+        // a surge clip (IDLE_SURGE) moves the fish too: the sim's boost runs for the clip's length (Ecosystem)
+        if (m.playing < 0 && IDLE_SURGE[e.species.id]) e.boostT = Math.max(e.boostT, clipDur - clipT);
+        m.playing = time - clipT; m.dur = clipDur;
+      } else if (m.playing >= 0) {
+        // the clip just ended on the rest pose: shift the loop onto its rest frame from that moment, re-arm the beat
+        const end = m.playing + m.dur, [L, rest] = loopRest(e);
+        if (L > 0) m.shift = rest - ((end + e.phase * 10) % L);
+        m.playing = -1; m.start = -1; m.due = Math.max(m.due, end + idle);
+      }
+      return k;
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
@@ -555,6 +598,9 @@ export function PokemonLayer() {
       const fl = e.state === 'ko' ? faintPose(e, f, camRight.x, camRight.z)
         : flourishPose(e, eco.time, f, castingOf) ?? strikePose(e, eco.time, f, camRight.x, camRight.z, onClip);
       let alpha = 1, scale = drawnScale(e), y = e.y;
+      // a clip cut on a taller canvas (a rig's pad: rows above, equal columns both sides) draws its quad taller by the
+      // same ratio, so every pixel keeps its size and the feet their place — the figure never shrinks or shifts (2026-12-19)
+      if (onClip) { const cs = session.sheets.get(bk), ls = loopSheet(e); if (cs && ls) scale *= (cs.height / cs.rows) / (ls.height / ls.rows); }
       // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
       // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
       // the end — and glows with Chinchou's bioluminescent pulse, climbing as it gathers; the true form keeps a steadier
@@ -595,7 +641,7 @@ export function PokemonLayer() {
       b.mesh.setMatrixAt(i, tmpM);
       // the clip plays ONCE per cast or hunt snap: the phase is set so the shader's frame clock reads the time into the clip,
       // held on the last frame (the sheet's frame = floor((uTime + aPhase) / frameTime)); the idle loop keeps its per-fish phase
-      b.aPhase.array[i] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10;
+      b.aPhase.array[i] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10 + (clipMemo.get(e.id)?.shift ?? 0);
       b.aFlip.array[i] = f;
       b.aAlpha.array[i] = alpha;
       b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
@@ -616,7 +662,7 @@ export function PokemonLayer() {
       const atBottom = e.state === 'feed' && e.y - floorY(e.x, e.z) < GAME.FEED_TILT_FLOOR_DIST + e.species.size * 0.5;
       // chase burst (L3/L4 hunters): nose tipped forward into the surge, eased in over the first half second
       // and eased out as the burst fades, so it reads as lunging at the trainer rather than snapping
-      const surgeTilt = e.boostT > 0 ? f * 0.3 * Math.min(1, e.boostT / 0.5) : 0;
+      const surgeTilt = e.hunter && e.boostT > 0 ? f * 0.3 * Math.min(1, e.boostT / 0.5) : 0;   // hunters only: a surge clip (IDLE_SURGE) keeps the drawn posture
       const tiltTarget = (atBottom && e.species.primary !== 'passive'
         ? f * (0.5 + Math.sin(time * 2 + e.phase * 11) * 0.14)
         : 0) + surgeTilt;

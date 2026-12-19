@@ -1,0 +1,615 @@
+{
+ "note": "Poliwrath's glove touch (2026-12-19, USER DECISION): a boxer's taunt \u2014 the near glove slides in and the far glove crosses to meet it, twice, the whole body dipping a pixel on each thump; then the chest swells for a beat (the torso rises two pixels on the legs while the far glove, in front, holds) and settles. The gloves are traced pixel by pixel (spans) so no glove is ever cut; the far glove is backfilled with the flank behind it, so crossing it uncovers shoulder, not a hole.",
+ "src": "public/sprites/pokemon/62.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/62.gif",
+ "delay": 4,
+ "pad": [
+  0,
+  2
+ ],
+ "parts": [
+  {
+   "name": "legs",
+   "rect": [
+    0,
+    45,
+    72,
+    62
+   ],
+   "pivot": [
+    36,
+    50
+   ]
+  },
+  {
+   "name": "torso",
+   "rect": [
+    0,
+    0,
+    72,
+    44
+   ],
+   "pivot": [
+    36,
+    30
+   ]
+  },
+  {
+   "name": "near",
+   "spans": [
+    [
+     18,
+     11,
+     24
+    ],
+    [
+     19,
+     10,
+     27
+    ],
+    [
+     20,
+     9,
+     28
+    ],
+    [
+     21,
+     8,
+     29
+    ],
+    [
+     22,
+     7,
+     30
+    ],
+    [
+     23,
+     6,
+     29
+    ],
+    [
+     24,
+     6,
+     30
+    ],
+    [
+     25,
+     5,
+     30
+    ],
+    [
+     26,
+     4,
+     30
+    ],
+    [
+     27,
+     4,
+     30
+    ],
+    [
+     28,
+     4,
+     29
+    ],
+    [
+     29,
+     4,
+     29
+    ],
+    [
+     30,
+     4,
+     27
+    ],
+    [
+     31,
+     4,
+     21
+    ],
+    [
+     32,
+     4,
+     19
+    ],
+    [
+     33,
+     4,
+     18
+    ],
+    [
+     34,
+     4,
+     18
+    ],
+    [
+     35,
+     5,
+     18
+    ],
+    [
+     36,
+     7,
+     18
+    ],
+    [
+     37,
+     11,
+     17
+    ],
+    [
+     38,
+     13,
+     16
+    ]
+   ],
+   "pivot": [
+    12,
+    28
+   ]
+  },
+  {
+   "name": "far",
+   "spans": [
+    [
+     15,
+     45,
+     56
+    ],
+    [
+     16,
+     45,
+     59
+    ],
+    [
+     17,
+     44,
+     62
+    ],
+    [
+     18,
+     43,
+     64
+    ],
+    [
+     19,
+     42,
+     65
+    ],
+    [
+     20,
+     42,
+     66
+    ],
+    [
+     21,
+     43,
+     67
+    ],
+    [
+     22,
+     42,
+     67
+    ],
+    [
+     23,
+     41,
+     67
+    ],
+    [
+     24,
+     41,
+     67
+    ],
+    [
+     25,
+     41,
+     68
+    ],
+    [
+     26,
+     43,
+     68
+    ],
+    [
+     27,
+     43,
+     68
+    ],
+    [
+     28,
+     44,
+     67
+    ],
+    [
+     29,
+     47,
+     67
+    ],
+    [
+     30,
+     47,
+     66
+    ],
+    [
+     31,
+     45,
+     66
+    ],
+    [
+     32,
+     48,
+     64
+    ],
+    [
+     33,
+     48,
+     62
+    ],
+    [
+     34,
+     49,
+     61
+    ],
+    [
+     35,
+     48,
+     60
+    ],
+    [
+     36,
+     48,
+     60
+    ],
+    [
+     37,
+     49,
+     59
+    ]
+   ],
+   "pivot": [
+    55,
+    25
+   ],
+   "backfill": {
+    "color": "@69,24"
+   }
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "torso",
+    "legs"
+   ],
+   "cols": [
+    28,
+    66
+   ],
+   "color": "below",
+   "maxGap": 3
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/62.gif",
+   "frame": 18,
+   "out": "public/sprites/pokemon/idle/shiny/62.gif"
+  }
+ },
+ "frames": [
+  {},
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -2,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": 0
+   },
+   "far": {
+    "dx": -4,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": -1
+   },
+   "far": {
+    "dx": -6,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "shift": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": -1
+   },
+   "far": {
+    "dx": -5,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": 0
+   },
+   "far": {
+    "dx": -3,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -1,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 0,
+    "dy": 0
+   },
+   "far": {
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -2,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": 0
+   },
+   "far": {
+    "dx": -4,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": -1
+   },
+   "far": {
+    "dx": -6,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "shift": [
+    0,
+    1
+   ]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": -1
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": -1
+   },
+   "far": {
+    "dx": -5,
+    "dy": 1
+   }
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": 0
+   },
+   "far": {
+    "dx": -3,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -1,
+    "dy": 0
+   }
+  },
+  {
+   "near": {
+    "dx": 0,
+    "dy": 0
+   },
+   "far": {
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   }
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   }
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   }
+  },
+  {},
+  {},
+  {}
+ ]
+}

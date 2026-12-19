@@ -1,0 +1,736 @@
+{
+ "note": "Basculegion's charge (2026-12-19, replacing the moan): a breath in \u2014 the whole fish eases back while the plume billows forward over its head, the tail cocks and the gape narrows \u2014 then it tears forward nine pixels in four frames, the plume whipping back to stream with the soul orbs, the jaw dropping wide and the tail kicking; it holds there shuddering, the plume fluttering and the tail beating, then drifts back and settles on the rest pose. The sim moves it at IDLE_SURGE pace meanwhile.",
+ "src": "public/sprites/pokemon/902.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/902.gif",
+ "delay": 4,
+ "pad": [
+  0,
+  4
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "rect": [
+    0,
+    0,
+    126,
+    89
+   ],
+   "pivot": [
+    48,
+    58
+   ]
+  },
+  {
+   "name": "tail",
+   "poly": [
+    [
+     54,
+     66
+    ],
+    [
+     72,
+     66
+    ],
+    [
+     72,
+     83
+    ],
+    [
+     53,
+     83
+    ]
+   ],
+   "pivot": [
+    54,
+    74
+   ]
+  },
+  {
+   "name": "plume",
+   "poly": [
+    [
+     44,
+     0
+    ],
+    [
+     127,
+     0
+    ],
+    [
+     127,
+     60
+    ],
+    [
+     82,
+     60
+    ],
+    [
+     82,
+     40
+    ],
+    [
+     72,
+     36
+    ],
+    [
+     62,
+     36
+    ],
+    [
+     52,
+     34
+    ],
+    [
+     44,
+     30
+    ]
+   ],
+   "pivot": [
+    50,
+    34
+   ]
+  },
+  {
+   "name": "jaw",
+   "spans": [
+    [
+     73,
+     32,
+     39
+    ],
+    [
+     74,
+     31,
+     37
+    ],
+    [
+     75,
+     30,
+     37
+    ],
+    [
+     76,
+     29,
+     35
+    ],
+    [
+     77,
+     26,
+     36
+    ],
+    [
+     78,
+     27,
+     43
+    ],
+    [
+     79,
+     27,
+     43
+    ],
+    [
+     80,
+     26,
+     41
+    ],
+    [
+     81,
+     25,
+     41
+    ],
+    [
+     82,
+     26,
+     44
+    ],
+    [
+     83,
+     27,
+     40
+    ],
+    [
+     84,
+     27,
+     28
+    ],
+    [
+     85,
+     28,
+     28
+    ],
+    [
+     86,
+     28,
+     28
+    ]
+   ],
+   "pivot": [
+    43,
+    78
+   ]
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "body",
+    "jaw"
+   ],
+   "cols": [
+    26,
+    42
+   ],
+   "color": "above",
+   "maxGap": 9
+  },
+  {
+   "between": [
+    "plume",
+    "body"
+   ],
+   "cols": [
+    44,
+    62
+   ],
+   "color": "below",
+   "maxGap": 6
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/902.gif",
+   "frame": 0,
+   "out": "public/sprites/pokemon/idle/shiny/902.gif"
+  }
+ },
+ "frames": [
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": 0
+   },
+   "jaw": {
+    "rot": 0
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": -0.4
+   },
+   "jaw": {
+    "rot": 0.2
+   },
+   "tail": {
+    "rot": 0.2
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": -1.5
+   },
+   "jaw": {
+    "rot": 0.6
+   },
+   "tail": {
+    "rot": 0.8
+   }
+  },
+  {
+   "shift": [
+    1,
+    0
+   ],
+   "plume": {
+    "rot": -3
+   },
+   "jaw": {
+    "rot": 1.3
+   },
+   "tail": {
+    "rot": 1.7
+   }
+  },
+  {
+   "shift": [
+    1,
+    0
+   ],
+   "plume": {
+    "rot": -4.9
+   },
+   "jaw": {
+    "rot": 2.1
+   },
+   "tail": {
+    "rot": 2.8
+   }
+  },
+  {
+   "shift": [
+    2,
+    0
+   ],
+   "plume": {
+    "rot": -7
+   },
+   "jaw": {
+    "rot": 3
+   },
+   "tail": {
+    "rot": 4
+   }
+  },
+  {
+   "shift": [
+    2,
+    0
+   ],
+   "plume": {
+    "rot": -9.1
+   },
+   "jaw": {
+    "rot": 3.9
+   },
+   "tail": {
+    "rot": 5.2
+   }
+  },
+  {
+   "shift": [
+    2,
+    0
+   ],
+   "plume": {
+    "rot": -11
+   },
+   "jaw": {
+    "rot": 4.7
+   },
+   "tail": {
+    "rot": 6.3
+   }
+  },
+  {
+   "shift": [
+    3,
+    0
+   ],
+   "plume": {
+    "rot": -12.5
+   },
+   "jaw": {
+    "rot": 5.4
+   },
+   "tail": {
+    "rot": 7.2
+   }
+  },
+  {
+   "shift": [
+    3,
+    0
+   ],
+   "plume": {
+    "rot": -13.6
+   },
+   "jaw": {
+    "rot": 5.8
+   },
+   "tail": {
+    "rot": 7.8
+   }
+  },
+  {
+   "shift": [
+    3,
+    0
+   ],
+   "plume": {
+    "rot": -14
+   },
+   "jaw": {
+    "rot": 6
+   },
+   "tail": {
+    "rot": 8
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": -4
+   },
+   "jaw": {
+    "rot": 0
+   },
+   "tail": {
+    "rot": 2
+   }
+  },
+  {
+   "shift": [
+    -4,
+    0
+   ],
+   "plume": {
+    "rot": 7.1
+   },
+   "jaw": {
+    "rot": -8
+   },
+   "tail": {
+    "rot": -6
+   }
+  },
+  {
+   "shift": [
+    -7,
+    0
+   ],
+   "plume": {
+    "rot": 15.7
+   },
+   "jaw": {
+    "rot": -14
+   },
+   "tail": {
+    "rot": -10
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 20.0
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": -10
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 20.0
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": -10
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "plume": {
+    "rot": 18.6
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": -4
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 20.7
+   },
+   "jaw": {
+    "rot": -15
+   },
+   "tail": {
+    "rot": 6
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "plume": {
+    "rot": 17.9
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": 8
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 20.0
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "plume": {
+    "rot": 18.6
+   },
+   "jaw": {
+    "rot": -15
+   },
+   "tail": {
+    "rot": -8
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 19.3
+   },
+   "jaw": {
+    "rot": -16
+   },
+   "tail": {
+    "rot": -10
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 18.6
+   },
+   "jaw": {
+    "rot": -15
+   },
+   "tail": {
+    "rot": -6
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "plume": {
+    "rot": 18.3
+   },
+   "jaw": {
+    "rot": -14.7
+   },
+   "tail": {
+    "rot": -4
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "plume": {
+    "rot": 17.4
+   },
+   "jaw": {
+    "rot": -14
+   },
+   "tail": {
+    "rot": -2
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "plume": {
+    "rot": 16.1
+   },
+   "jaw": {
+    "rot": -13
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    -7,
+    0
+   ],
+   "plume": {
+    "rot": 14.4
+   },
+   "jaw": {
+    "rot": -11.6
+   },
+   "tail": {
+    "rot": 2
+   }
+  },
+  {
+   "shift": [
+    -6,
+    0
+   ],
+   "plume": {
+    "rot": 12.4
+   },
+   "jaw": {
+    "rot": -10.1
+   },
+   "tail": {
+    "rot": 2
+   }
+  },
+  {
+   "shift": [
+    -5,
+    0
+   ],
+   "plume": {
+    "rot": 10.4
+   },
+   "jaw": {
+    "rot": -8.4
+   },
+   "tail": {
+    "rot": 1
+   }
+  },
+  {
+   "shift": [
+    -4,
+    0
+   ],
+   "plume": {
+    "rot": 8.2
+   },
+   "jaw": {
+    "rot": -6.6
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    -3,
+    0
+   ],
+   "plume": {
+    "rot": 6.1
+   },
+   "jaw": {
+    "rot": -4.9
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    -2,
+    0
+   ],
+   "plume": {
+    "rot": 4.2
+   },
+   "jaw": {
+    "rot": -3.4
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": 2.5
+   },
+   "jaw": {
+    "rot": -2
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": 1.2
+   },
+   "jaw": {
+    "rot": -1
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "plume": {
+    "rot": 0.3
+   },
+   "jaw": {
+    "rot": -0.3
+   },
+   "tail": {
+    "rot": 0
+   }
+  },
+  {}
+ ]
+}
