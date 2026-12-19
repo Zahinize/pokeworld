@@ -23,7 +23,7 @@
  *       // layer with `color` wherever this part was cut from it (within rect, if given) — the body that was hidden behind
  *       // the part, so moving the part shows a flank, not a hole (Poliwrath's far glove over its shoulder)
  *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233" | "below" | "above", "edge": "#282727",
- *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 }, "plug": 6 } ],   // plug: fill bounded holes ±n rows
+ *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2, "width": 1, "fit": true }, "plug": 6 } ],   // plug: fill bounded holes ±n rows; teeth: fangs `len` long, `width` wide at the base, `fit` shortens them to a narrow gap
  *     "paints": { "smile": [[x, y, "#hex"], ...], "glare": { "part": "head", "pixels": [[x, y, "@sx,sy"], ...] } },
  *                                              //   a { part, pixels } paint rides on that part in loop mode; a pose's
  *                                              //   "paint" may be one name or a list
@@ -286,10 +286,19 @@ function paintFill(img, fl, partImgs, shift) {
     if (sampled) { const src = fl.color === 'below' ? lb : ua, i = ((fl.color === 'below' ? hi : lo) * W + x) * 4; cr = er = src[i]; cg = eg = src[i + 1]; cb = eb = src[i + 2]; }
     for (let y = lo + 1; y < hi; y++) { if (img[(y * W + x) * 4 + 3]) continue; const edge = y === lo + 1 || y === hi - 1; put(img, x, y, edge ? er : cr, edge ? eg : cg, edge ? eb : cb); }
     // teeth: once the mouth is wide enough, a fang hangs from the top lip and stands on the bottom one every few columns
+    // (2026-12-19, USER FEEDBACK: the jaw must be FULL of teeth) a fang is `width` columns wide at its base and one at
+    // its tip, up to `len` long, and shortened to fit a narrow part of the mouth (both rows of fangs with a row
+    // between) instead of skipped when `fit` is set — so teeth run the whole gape, long at the tip and short at the hinge (the older rigs keep the skip)
     const t = fl.teeth;
-    if (t && hi - lo - 2 >= 2 * t.len + 2 && (x - fl.cols[0] - shift[0]) % t.every === 0) {
-      const [tr, tg, tb] = hex(t.color);
-      for (let k = 0; k < t.len; k++) { put(img, x, lo + 2 + k, tr, tg, tb); put(img, x + 1, hi - 2 - k, tr, tg, tb); }
+    if (t && (x - fl.cols[0] - shift[0]) % t.every === 0 && (t.fit || hi - lo - 2 >= 2 * t.len + 2)) {
+      const L = Math.min(t.len, Math.floor((hi - lo - 4) / 2)), w = t.width ?? 1;
+      if (L >= 1) {
+        const [tr, tg, tb] = hex(t.color);
+        for (let k = 0; k < L; k++) {
+          const ww = k === L - 1 ? 1 : w;
+          for (let j = 0; j < ww; j++) { put(img, x + j, lo + 2 + k, tr, tg, tb); put(img, x + 1 + j, hi - 2 - k, tr, tg, tb); }
+        }
+      }
     }
     // plug: the sprite's own see-through specks between the teeth (Sharpedo's mouth is drawn agape) read as holes
     // once the jaw moves — any transparent pixel inside the mouth zone that has paint above AND below it is filled
@@ -343,6 +352,25 @@ if (loopMode) {
 }
 
 // ---------- GIF ----------
+// A loop-mode clip carries every colour of the whole Showdown loop (Drednaw's uses 255), and a rotated part or a fill
+// can push it past the GIF's 255 + transparent: the rarest colours are merged into their nearest until it fits, so the
+// sheet also stays a one-byte palette texture in the game (2026-12-19)
+function squeezePalette(frames, max = 255) {
+  const count = new Map();
+  for (const img of frames) for (let i = 0; i < W * H; i++) if (img[i * 4 + 3]) { const k = (img[i * 4] << 16) | (img[i * 4 + 1] << 8) | img[i * 4 + 2]; count.set(k, (count.get(k) ?? 0) + 1); }
+  if (count.size <= max) return;
+  const merged = new Map();
+  while (count.size > max) {
+    let rare = null; for (const [k, n] of count) if (rare === null || n < count.get(rare)) rare = k;
+    let best = null, bd = Infinity;
+    for (const k of count.keys()) { if (k === rare) continue; const dr = (k >> 16) - (rare >> 16), dg = ((k >> 8) & 255) - ((rare >> 8) & 255), db = (k & 255) - (rare & 255), d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = k; } }
+    count.set(best, count.get(best) + count.get(rare)); count.delete(rare); merged.set(rare, best);
+  }
+  const resolve = (k) => { while (merged.has(k)) k = merged.get(k); return k; };
+  for (const img of frames) for (let i = 0; i < W * H; i++) if (img[i * 4 + 3]) { const k = (img[i * 4] << 16) | (img[i * 4 + 1] << 8) | img[i * 4 + 2], m = resolve(k); if (m !== k) { img[i * 4] = m >> 16; img[i * 4 + 1] = (m >> 8) & 255; img[i * 4 + 2] = m & 255; } }
+  console.log(`palette squeezed: ${merged.size} rare colour(s) merged into their nearest`);
+}
+squeezePalette(outFrames);
 const { buf: gifBuf, colours } = encodeGif(W, H, outFrames, rig.delay ?? 4);
 mkdirSync(dirname(rig.out), { recursive: true });
 writeFileSync(rig.out, gifBuf);

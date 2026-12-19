@@ -1,5 +1,5 @@
 {
- "note": "Feraligatr's bite (2026-12-19, USER SPEC: the head shakes up and it takes a big bite): the head jerks up twice (dy −4 with the snout tilting up 4°, the neck and chin seams filled per column from the chest below), then the lower jaw swings down 24° about the hinge behind the mouth corner while the snout lifts — the mouth a dark maroon with a zipper of three-pixel fangs every other column, hanging from the upper lip and standing on the lower (USER FEEDBACK 2026-12-19: scarier) — holds agape, SNAPS shut past rest (+3°) with a three-pixel lunge, clenches and settles. 30 frames at 40 ms; pad [4, 6] for the crest's lift.",
+ "note": "Feraligatr's bite (2026-12-19, USER SPEC: the head shakes up and it takes a big bite): the head jerks up twice (dy −4 with the snout tilting up 4°, the neck and chin seams filled per column from the chest below), then the lower jaw swings down 28° about the hinge behind the mouth corner while the snout lifts 5° — the mouth a dark maroon FULL of fangs: two pixels wide at the base, up to four long, every third column from both lips, shortened to fit toward the hinge so the teeth run the whole gape (USER FEEDBACK 2026-12-19 ×2: scarier, then 'the jaw isn't filled with teeth') — holds agape four frames, SNAPS shut past rest (+3°) with a three-pixel lunge, clenches and settles. 31 frames at 40 ms; pad [4, 6] for the crest's lift.",
  "src": "public/sprites/pokemon/160.gif",
  "frame": 0,
  "out": "public/sprites/pokemon/idle/160.gif",
@@ -196,8 +196,10 @@
    "maxGap": 16,
    "teeth": {
     "color": "#fbfbf4",
-    "every": 2,
-    "len": 3
+    "every": 3,
+    "len": 4,
+    "width": 2,
+    "fit": true
    },
    "plug": 2
   },
@@ -329,91 +331,101 @@
   {
    "head": {
     "dy": -1,
-    "rot": 4
+    "rot": 5
    },
    "jaw": {
     "dy": -1,
-    "rot": -4
+    "rot": -5
    }
   },
   {
    "head": {
     "dy": -1,
-    "rot": 4
+    "rot": 5
    },
    "jaw": {
     "dy": -1,
+    "rot": -12
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -19
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -25
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -27
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 3
+   },
+   "jaw": {
+    "dy": 0,
     "rot": -10
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -16
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -21
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -24
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -24
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -24
-   }
-  },
-  {
-   "head": {
-    "dy": -1,
-    "rot": 4
-   },
-   "jaw": {
-    "dy": -1,
-    "rot": -23
-   }
-  },
-  {
-   "head": {
-    "dy": 0,
-    "rot": 2
-   },
-   "jaw": {
-    "dy": 0,
-    "rot": -8
    },
    "shift": [
     -1,
