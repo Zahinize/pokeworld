@@ -630,8 +630,8 @@ export class Ecosystem {
         e.spdMul = e.spdBase * (e.boostT > 0 ? COMBAT.HUNTERS.CHASE_SPEED : 1);
       } else if (e.boostT > 0) {
         // the surge of a drawn behaviour clip (IDLE_SURGE, 2026-12-19): the renderer sets boostT to the clip's length as
-        // Gyarados's serpent surge / Basculegion's charge starts; the fish really moves at that pace, bubbles boil off it
-        e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7);
+        // Gyarados's / Basculegion's serpent surge starts; the fish really moves at that pace — no bubble wake (USER FEEDBACK)
+        e.boostT -= dt;
         e.spdMul = e.spdBase * (e.boostT > 0 ? (IDLE_SURGE[e.species.id] ?? 1) : 1);
       }
       if (e.behavior === 'bottom') {

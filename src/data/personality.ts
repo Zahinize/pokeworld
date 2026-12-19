@@ -91,26 +91,29 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *    REQUEST 2026-12-19; the first cuts — a roar, an uppercut, a moan — were rejected and redesigned the same day):
  *    Gyarados's serpent surge (not a rig: its own Showdown body wave re-timed by scripts/loopRemap.mjs from
  *    art/clips/gyarados-surge.json — a slow coil, then 2.6× through the water, easing out on the rest frame; the sim
- *    moves it at IDLE_SURGE pace), Barraskewda's gape (hangs dead still like a barracuda, the jaw opens slowly on a
- *    row of teeth, holds trembling, snaps shut with a tail flick), Poliwrath's glove touch (the near glove slides in
- *    and the far one crosses to meet it, twice, the body dipping on each thump, then the chest swells on the legs;
- *    the gloves traced pixel by pixel, the far one backfilled with the flank behind it), Basculegion's charge (a
- *    breath in — the fish eases back as the plume billows forward, the gape narrows — then it tears forward with the
- *    plume whipping back to stream, the jaw dropping wide and the tail kicking, holds shuddering, drifts back; the
- *    sim surges it too). Every clip starts and ends on the loop's rest pose, and the renderer books it for the loop's
- *    next pass through that pose and resumes the loop from it (no pop; SHINY_REST_FRAME for shinies). It plays on
- *    the idle beat (IDLE_BITE_PERIOD) and on the hunt clock (HUNT_BITE_PERIOD).
+ *    moves it at IDLE_SURGE pace), Barraskewda's bite (posed over the LIVE Showdown loop — the propeller tail keeps
+ *    spinning, the body rocking — the jaw opens wide to -24°, SNAPS shut past rest with a two-pixel lunge, opens again
+ *    and snaps a second time, then eases back; one whole loop long), Poliwrath's glove slam (the lids lower over both
+ *    eyes for the whole taunt; the gloves draw apart and up, slam together in two frames with the body jolting, part,
+ *    and again; then the chest swells on the legs; the gloves traced pixel by pixel, both backfilled with the belly and
+ *    flank behind their inner edges), Basculegion's serpent surge (its Showdown loop re-timed like Gyarados's — a slow
+ *    gather, then 2.5× through the water for three whole loops, the sim moving it at IDLE_SURGE pace; USER FEEDBACK
+ *    2026-12-19: the body must keep swimming, so the still-bodied charge rig was dropped). Every clip starts and ends
+ *    on the loop's rest pose, and the renderer books it for the loop's next pass through that pose and resumes the
+ *    loop from it (no pop; SHINY_REST_FRAME for shinies). It plays on the idle beat (IDLE_BITE_PERIOD) and on the hunt
+ *    clock (HUNT_BITE_PERIOD).
  *  - CAST_CLIP: what plays from castAt. 'idle' reuses the behaviour clip (the bite IS the strike; the procedural STRIKE
  *    keeps its lunge and glint). 'strike' is a drawn cast of its own under /sprites/pokemon/strike/<dex>.gif that
  *    replaces the procedural strike and the release tilt entirely — Greninja's Shoot (art/rigs/greninja-shoot.json:
  *    a drawn-back ready crouch, then the lean-and-throw with the arm swung over and thrust forward, after the PMD
  *    Sprite Collab Shoot choreography; USER REQUEST 2026-12-18). Kingdra's rigged Shoot was tried and dropped
  *    (USER FEEDBACK 2026-12-18: it read like the procedural spring, which stays).
- *  Shinies play the same clips cut from their shiny sheet ('shinyidle' / 'shinystrike', USER REQUEST 2026-12-18). */
+ *  Shinies play the same clips cut from their shiny sheet ('shinyidle' / 'shinystrike', USER REQUEST 2026-12-18).
+ */
 /** IDLE_SURGE (2026-12-19): species whose behaviour clip is a SURGE — the sim moves them too. While the idle-beat clip
- *  plays, the renderer gives the entity a boost (e.boostT = the clip's length; Ecosystem runs it like the hunter chase
- *  burst: spdMul × this, bubbles boiling off it, the nose tipped forward). Gyarados's serpent surge (the Showdown body
- *  wave re-timed: a slow coil, then 2.6× through the water) and Basculegion's charge (USER DECISION 2026-12-19). */
+ *  plays, the renderer gives the entity a boost (e.boostT = the clip's length; Ecosystem runs spdMul × this — no bubble
+ *  wake and no nose tilt, USER FEEDBACK 2026-12-19). Gyarados's and Basculegion's serpent surges (the Showdown body wave
+ *  re-timed: a slow coil, then 2.6× / 2.5× through the water) (USER DECISION 2026-12-19). */
 export const IDLE_SURGE: Record<string, number> = { gyarados: 2.0, basculegion: 2.2 };
 /** SHINY_REST_FRAME (2026-12-19): the frame of a shiny's Showdown loop that matches the NORMAL loop's frame 0 — the rest
  *  pose every drawn clip starts and ends on (the shiny GIFs are separate rips, offset in their cycle; found by alpha-mask

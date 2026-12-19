@@ -10,6 +10,8 @@
  *   { "src": "public/sprites/pokemon/318.gif", "frame": 0, "out": "public/sprites/pokemon/strike/318.gif", "delay": 4,
  *     "variants": { "shiny": { "src": "public/sprites/pokemon/shiny/318.gif", "frame": 0, "out": ".../idle/shiny/318.gif",
  *                              "fills": [...], "paints": {...} } },   // optional: `node partsRig.mjs rig.json shiny`
+ *     "loop": { "track": [x0, y0, x1, y1], "range": 5, "rot": 5, "parts": ["jaw"] },   // optional: pose over the LIVE loop
+ *                                              //   frames (the body keeps swimming) — see "loop mode" below
  *     "pad": [sides, top],                    // optional: a taller / wider canvas for a lunge past the sprite's own edge —
  *                                              //   `sides` columns at BOTH left and right, `top` rows above, never below:
  *                                              //   the game anchors the quad at the feet and centres it, and scales a clip
@@ -54,22 +56,30 @@ const frames = decompressFrames(gif, true);
 if (rig.pad && rig.pad.length !== 2) throw new Error('pad must be [sides, top] (2026-12-19): equal columns both sides, rows above only — a bottom or one-sided pad shifts the figure in the game');
 const [PL, PT, PR, PB] = rig.pad ? [rig.pad[0], rig.pad[1], rig.pad[0], 0] : [0, 0, 0, 0];
 const W = gif.lsd.width + PL + PR, H = gif.lsd.height + PT + PB;
-const base0 = new Uint8ClampedArray(W * H * 4);
-let base = base0;   // the frame's source pixels: base0, or a painted copy
-for (let i = 0; i <= (rig.frame ?? 0); i++) {
-  const f = frames[i], { top, left, width, height } = f.dims;
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const si = (y * width + x) * 4, di = ((PT + top + y) * W + PL + left + x) * 4;
-    if (f.patch[si + 3]) { base0[di] = f.patch[si]; base0[di + 1] = f.patch[si + 1]; base0[di + 2] = f.patch[si + 2]; base0[di + 3] = 255; }
+// every source frame composited onto the padded canvas (the loop mode below poses over the LIVE loop frames)
+const allFrames = [];
+{
+  const cur = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i], { top, left, width, height } = f.dims;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const si = (y * width + x) * 4, di = ((PT + top + y) * W + PL + left + x) * 4;
+      if (f.patch[si + 3]) { cur[di] = f.patch[si]; cur[di + 1] = f.patch[si + 1]; cur[di + 2] = f.patch[si + 2]; cur[di + 3] = 255; }
+    }
+    allFrames.push(cur.slice());
+    if (f.disposalType === 2) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) cur[((PT + top + y) * W + PL + left + x) * 4 + 3] = 0;
   }
-  if (f.disposalType === 2 && i < (rig.frame ?? 0)) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) base0[((PT + top + y) * W + PL + left + x) * 4 + 3] = 0;
 }
+const base0 = allFrames[rig.frame ?? 0];
+let base = base0;   // the frame's source pixels: base0 (or the live loop frame), or a painted copy
 // the rig's coordinates are the source frame's: move them onto the padded canvas
 for (const part of rig.parts) {
   if (part.rect) part.rect = [part.rect[0] + PL, part.rect[1] + PT, part.rect[2] + PL, part.rect[3] + PT];
   if (part.poly) part.poly = part.poly.map(([x, y]) => [x + PL, y + PT]);
   if (part.spans) part.spans = part.spans.map(([y, x0, x1]) => [y + PT, x0 + PL, x1 + PL]);
-  if (part.backfill?.rect) part.backfill.rect = [part.backfill.rect[0] + PL, part.backfill.rect[1] + PT, part.backfill.rect[2] + PL, part.backfill.rect[3] + PT];
+  if (part.backfill) {   // one { color, rect? } or a list of them: the first rect holding a pixel gives its colour; a pixel in none is removed
+    part.backfill = (Array.isArray(part.backfill) ? part.backfill : [part.backfill]).map((b) => ({ ...b, rect: b.rect && [b.rect[0] + PL, b.rect[1] + PT, b.rect[2] + PL, b.rect[3] + PT] }));
+  }
   part.pivot = [part.pivot[0] + PL, part.pivot[1] + PT];
 }
 for (const fl of rig.fills ?? []) fl.cols = [fl.cols[0] + PL, fl.cols[1] + PL];
@@ -77,17 +87,17 @@ for (const k of Object.keys(rig.paints ?? {})) rig.paints[k] = rig.paints[k].map
 
 // ---------- the cut ----------
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
-const owner = new Int8Array(W * H).fill(-1);   // part index per pixel, -1 = static
+const owner = new Int8Array(W * H).fill(-1);   // part index per pixel, -1 = static (refilled per frame in loop mode)
 // backfill parts (2026-12-19): the part is cut from a SNAPSHOT of the sprite and its own mask, and the sprite itself keeps
 // those pixels recoloured as the body behind it (within rect; outside it they are simply removed) — so the torso or the
 // static layer owns a flank there and moving the part uncovers a flank, not a hole
 const partSrc = new Map(), partMask = new Map();
 rig.parts.forEach((part, p) => {
   if (!part.backfill) return;
-  const h = part.backfill.color, rc = part.backfill.rect;
   // "#hex", or "@x,y" to take the sprite's own colour there (a flank colour that differs per variant)
-  const fill = h[0] === '@' ? (() => { const [sx, sy] = h.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base[i], base[i + 1], base[i + 2]]; })()
+  const colourOf = (h) => h[0] === '@' ? (() => { const [sx, sy] = h.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base[i], base[i + 1], base[i + 2]]; })()
     : [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const fills = part.backfill.map((b) => ({ rect: b.rect, fill: colourOf(b.color) }));
   const mask = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4;
@@ -98,17 +108,69 @@ rig.parts.forEach((part, p) => {
     mask[y * W + x] = 1;
   }
   partSrc.set(p, base.slice()); partMask.set(p, mask);
-  for (let k = 0; k < W * H; k++) if (mask[k]) { const x = k % W, y = (k - x) / W, i = k * 4; if (rc && (x < rc[0] || y < rc[1] || x > rc[2] || y > rc[3])) base[i + 3] = 0; else { base[i] = fill[0]; base[i + 1] = fill[1]; base[i + 2] = fill[2]; } }
-});
-for (let p = rig.parts.length - 1; p >= 0; p--) {
-  const part = rig.parts[p];
-  if (part.backfill) continue;   // cut above, from its snapshot
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!base[(y * W + x) * 4 + 3] || owner[y * W + x] >= 0) continue;
-    const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
-      : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
-    if (inside) owner[y * W + x] = p;
+  for (let k = 0; k < W * H; k++) if (mask[k]) {
+    const x = k % W, y = (k - x) / W, i = k * 4;
+    const b = fills.find((f) => !f.rect || (x >= f.rect[0] && y >= f.rect[1] && x <= f.rect[2] && y <= f.rect[3]));
+    if (!b) base[i + 3] = 0; else { base[i] = b.fill[0]; base[i + 1] = b.fill[1]; base[i + 2] = b.fill[2]; }
   }
+});
+/** Which part owns each opaque pixel of `img` under this parts geometry (-1 = static). */
+function cutOwner(img, parts) {
+  const own = new Int8Array(W * H).fill(-1);
+  for (let p = parts.length - 1; p >= 0; p--) {
+    const part = parts[p];
+    if (part.backfill) continue;   // cut above, from its snapshot
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!img[(y * W + x) * 4 + 3] || own[y * W + x] >= 0) continue;
+      const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
+        : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
+      if (inside) own[y * W + x] = p;
+    }
+  }
+  return own;
+}
+owner.set(cutOwner(base, rig.parts));
+let curParts = rig.parts;   // the geometry in force for the frame being rendered (loop mode re-aims tracked parts per frame)
+
+// ---------- loop mode (2026-12-19) ----------
+// "loop": { "track": [x0, y0, x1, y1], "range": 5, "rot": 5, "parts": ["jaw"] } — output frame i is posed over LIVE loop
+// frame (frame + i) mod n instead of the one still frame, so the body keeps swimming (a spinning tail, sweeping fins)
+// while the listed parts act. Those parts' geometry (poly + pivot) is re-aimed per frame by registering the track
+// region (a rigid piece of the body, e.g. the head without its fins) against the rig frame — the best translation
+// within ±range px and rotation within ±rot degrees of the alpha mask. The clip should be a whole number of loops long.
+const loopMode = rig.loop ?? null;
+const registrations = new Map();
+function register(k) {
+  if (registrations.has(k)) return registrations.get(k);
+  const [x0, y0, x1, y1] = [loopMode.track[0] + PL, loopMode.track[1] + PT, loopMode.track[2] + PL, loopMode.track[3] + PT];
+  const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, R = loopMode.range ?? 5, ROT = loopMode.rot ?? 5, f = allFrames[k];
+  let best = { dx: 0, dy: 0, th: 0, miss: Infinity };
+  for (let t = -ROT; t <= ROT; t++) {
+    const th = (t * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      let miss = 0;
+      for (let y = y0; y <= y1 && miss < best.miss; y++) for (let x = x0; x <= x1; x++) {
+        const ux = x + 0.5 - cx, uy = y + 0.5 - cy;
+        const sx = Math.floor(cx + ux * cs - uy * sn + dx), sy = Math.floor(cy + ux * sn + uy * cs + dy);
+        const a = base0[(y * W + x) * 4 + 3] > 0, b = sx >= 0 && sy >= 0 && sx < W && sy < H && f[(sy * W + sx) * 4 + 3] > 0;
+        if (a !== b) miss++;
+      }
+      if (miss < best.miss) best = { dx, dy, th, miss };
+    }
+  }
+  best.cx = cx; best.cy = cy;
+  registrations.set(k, best);
+  return best;
+}
+/** The parts list with the tracked parts' poly and pivot moved onto loop frame k. */
+function trackedParts(k) {
+  const T = register(k), cs = Math.cos(T.th), sn = Math.sin(T.th);
+  const map = ([x, y]) => { const ux = x - T.cx, uy = y - T.cy; return [T.cx + ux * cs - uy * sn + T.dx, T.cy + ux * sn + uy * cs + T.dy]; };
+  return rig.parts.map((part) => {
+    if (!loopMode.parts.includes(part.name)) return part;
+    if (!part.poly) throw new Error(`loop-tracked part ${part.name} must be a poly`);
+    return { ...part, poly: part.poly.map(map), pivot: map(part.pivot) };
+  });
 }
 const counts = rig.parts.map((p, i) => `${p.name}:${partMask.has(i) ? partMask.get(i).reduce((a, b) => a + b, 0) : owner.filter((o) => o === i).length}`);
 console.log(`cut ${W}×${H}: ${counts.join(' ')} static:${owner.filter((o, i) => o < 0 && base[i * 4 + 3]).length}`);
@@ -117,7 +179,7 @@ console.log(`cut ${W}×${H}: ${counts.join(' ')} static:${owner.filter((o, i) =>
 const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 const put = (img, x, y, r, g, b) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; img[i] = r; img[i + 1] = g; img[i + 2] = b; img[i + 3] = 255; };
 function renderPart(img, p, pose, shift) {
-  const part = rig.parts[p], th = ((pose?.rot ?? 0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+  const part = curParts[p], th = ((pose?.rot ?? 0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
   const [px, py] = part.pivot, ox = (pose?.dx ?? 0) + shift[0], oy = (pose?.dy ?? 0) + shift[1];
   // inverse mapping, nearest: every destination pixel asks which source pixel lands on it — no holes
   const pad = 24;
@@ -132,11 +194,18 @@ function renderPart(img, p, pose, shift) {
   }
 }
 const partIndex = Object.fromEntries(rig.parts.map((p, i) => [p.name, i]));
-function renderFrame(fr) {
+function renderFrame(fr, fi) {
   const img = new Uint8ClampedArray(W * H * 4), shift = fr.shift ?? [0, 0];
-  base = base0;
+  let frameBase = base0;
+  if (loopMode) {
+    const k = ((rig.frame ?? 0) + fi) % allFrames.length;
+    frameBase = allFrames[k];
+    curParts = trackedParts(k);
+    owner.set(cutOwner(frameBase, curParts));
+  }
+  base = frameBase;
   if (fr.paint) {
-    base = new Uint8ClampedArray(base0);
+    base = new Uint8ClampedArray(frameBase);
     for (const [x, y, color] of rig.paints[fr.paint]) {
       // "@x,y" copies the base pixel there (a skin colour that differs per variant); "#hex" is literal
       const [r, g, b] = color[0] === '@' ? (() => { const [sx, sy] = color.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })() : hex(color);
@@ -206,7 +275,11 @@ function paintFill(img, fl, partImgs, shift) {
     }
   }
 }
-const outFrames = rig.frames.map(renderFrame);
+const outFrames = rig.frames.map((fr, i) => renderFrame(fr, i));
+if (loopMode) {
+  const regs = [...registrations.entries()].sort((a, b) => a[0] - b[0]);
+  console.log(`loop mode over ${allFrames.length} source frames, tracked ${loopMode.parts.join('+')}: ` + regs.map(([k, r]) => `${k}:${r.dx},${r.dy},${Math.round(r.th * 180 / Math.PI)}°(${r.miss})`).join(' '));
+}
 
 // ---------- GIF ----------
 const { buf: gifBuf, colours } = encodeGif(W, H, outFrames, rig.delay ?? 4);

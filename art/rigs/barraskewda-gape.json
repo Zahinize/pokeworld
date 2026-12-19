@@ -22,52 +22,6 @@
    ]
   },
   {
-   "name": "pelvic",
-   "rect": [
-    2,
-    41,
-    18,
-    56
-   ],
-   "pivot": [
-    12,
-    41
-   ]
-  },
-  {
-   "name": "tail",
-   "poly": [
-    [
-     44,
-     0
-    ],
-    [
-     79,
-     0
-    ],
-    [
-     79,
-     61
-    ],
-    [
-     46,
-     61
-    ],
-    [
-     46,
-     36
-    ],
-    [
-     44,
-     24
-    ]
-   ],
-   "pivot": [
-    46,
-    24
-   ]
-  },
-  {
    "name": "jaw",
    "poly": [
     [
@@ -109,7 +63,7 @@
    ],
    "color": "#2b1b14",
    "edge": "#231f19",
-   "maxGap": 11,
+   "maxGap": 16,
    "teeth": {
     "color": "#fdfffc",
     "every": 3,
@@ -129,67 +83,27 @@
   {},
   {
    "jaw": {
-    "rot": -0.2
+    "rot": -0.8
    }
   },
   {
    "jaw": {
-    "rot": -0.9
+    "rot": -3.0
    }
   },
   {
    "jaw": {
-    "rot": -1.9
+    "rot": -6.2
    }
   },
   {
    "jaw": {
-    "rot": -3.2
+    "rot": -10.0
    }
   },
   {
    "jaw": {
-    "rot": -4.7
-   }
-  },
-  {
-   "jaw": {
-    "rot": -6.3
-   }
-  },
-  {
-   "jaw": {
-    "rot": -8.1
-   }
-  },
-  {
-   "jaw": {
-    "rot": -9.9
-   }
-  },
-  {
-   "jaw": {
-    "rot": -11.7
-   }
-  },
-  {
-   "jaw": {
-    "rot": -13.3
-   }
-  },
-  {
-   "jaw": {
-    "rot": -14.8
-   }
-  },
-  {
-   "jaw": {
-    "rot": -16.1
-   }
-  },
-  {
-   "jaw": {
-    "rot": -17.1
+    "rot": -14.0
    }
   },
   {
@@ -199,79 +113,60 @@
   },
   {
    "jaw": {
-    "rot": -18.0
+    "rot": -21.0
    }
   },
   {
    "jaw": {
-    "rot": -18
+    "rot": -23.2
    }
   },
   {
    "jaw": {
-    "rot": -17.5
+    "rot": -24.0
    }
   },
   {
    "jaw": {
-    "rot": -18
+    "rot": -24
    }
   },
   {
    "jaw": {
-    "rot": -18.5
+    "rot": -23
    }
   },
   {
    "jaw": {
-    "rot": -18
+    "rot": -24
    }
   },
   {
    "jaw": {
-    "rot": -17.5
-   }
-  },
-  {
-   "jaw": {
-    "rot": -18
-   }
-  },
-  {
-   "jaw": {
-    "rot": -18
-   }
-  },
-  {
-   "jaw": {
-    "rot": -18.5
-   }
-  },
-  {
-   "jaw": {
-    "rot": -18
-   }
-  },
-  {
-   "jaw": {
-    "rot": -6
-   },
-   "tail": {
-    "rot": -4
-   },
-   "pelvic": {
-    "rot": -6
-   }
-  },
-  {
-   "jaw": {
-    "rot": 2
-   },
-   "tail": {
     "rot": -8
+   }
+  },
+  {
+   "jaw": {
+    "rot": 6
    },
-   "pelvic": {
-    "rot": -10
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
    },
    "shift": [
     -1,
@@ -280,13 +175,76 @@
   },
   {
    "jaw": {
-    "rot": 0
-   },
-   "tail": {
+    "rot": 5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 4
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -0.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -5.4
+   }
+  },
+  {
+   "jaw": {
+    "rot": -10.6
+   }
+  },
+  {
+   "jaw": {
+    "rot": -15.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20
+   }
+  },
+  {
+   "jaw": {
     "rot": -6
+   }
+  },
+  {
+   "jaw": {
+    "rot": 6
    },
-   "pelvic": {
-    "rot": -6
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
    },
    "shift": [
     -1,
@@ -294,27 +252,84 @@
    ]
   },
   {
-   "tail": {
-    "rot": -3
-   },
-   "pelvic": {
-    "rot": -2
-   }
-  },
-  {},
-  {
-   "tail": {
-    "rot": 2
+   "jaw": {
+    "rot": 5
    }
   },
   {
-   "tail": {
-    "rot": 1
+   "jaw": {
+    "rot": 4
    }
   },
-  {},
-  {},
+  {
+   "jaw": {
+    "rot": 3.9
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.4
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 1.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 1.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.6
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.3
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.1
+   }
+  },
   {}
  ],
- "note": "Barraskewda's gape (re-timed 2026-12-19): dead still, the jaw opens slowly on its teeth over 0.6 s, holds a trembling 0.4 s, snaps shut with a two-degree overshoot, a tail flick, a pelvic twitch and a one-pixel lunge, then settles. 36 frames at 40 ms; no pad, so the figure keeps its size and place; the renderer starts it on the loop's rest frame and resumes the loop there."
+ "note": "Barraskewda's bite (2026-12-19, USER FEEDBACK: a big bite like Carvanha's, and it must keep swimming): posed over the LIVE Showdown loop (loop mode \u2014 the tail keeps spinning, the fins sweeping, the body rocking; the jaw is re-aimed per frame by registering the head), 45 frames = one whole loop at 40 ms. The jaw opens wide to -24\u00b0 over 0.36 s, holds, SNAPS shut past rest to +6\u00b0 with a two-pixel lunge, clenches, opens again to -20\u00b0 and snaps a second time, then eases back to its resting gape.",
+ "loop": {
+  "track": [
+   0,
+   6,
+   38,
+   30
+  ],
+  "range": 5,
+  "rot": 5,
+  "parts": [
+   "jaw"
+  ]
+ }
 }
