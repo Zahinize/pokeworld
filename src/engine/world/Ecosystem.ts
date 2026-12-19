@@ -694,6 +694,9 @@ export class Ecosystem {
       }
       if (e.state === 'ko') {
         e.animT += dt; e.y -= dt * 0.35; e.vx *= 0.97; e.vz *= 0.97; e.x += e.vx * dt; e.z += e.vz * dt;
+        // the festival's slabs are solid for a sinking body too: it slips under one, never through it (2026-12-19, once the
+        // seven new FAINT choreographies kept bodies up to 3 s — long enough for a drifting corpse to cross a floe)
+        if (this.floes.length && !e.species.skyOnly) { const fix = floeSolid(this.floes, e.x, e.y, e.z, e.species.size * 0.35); if (fix) { e.x = fix.x; e.y = fix.y; e.z = fix.z; } }
         if (e.animT > faintSeconds(e.species.id)) this.remove(e); // a species with a FAINT choreography keeps its body a little longer
         continue;
       }

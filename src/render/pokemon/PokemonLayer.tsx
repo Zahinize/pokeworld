@@ -342,6 +342,96 @@ function faintPose(e: Entity, f: number, rx: number, rz: number): FlourishPose {
       flPose.alpha = 1 - gone;
       break;
     }
+    case 'float': {
+      // the goldfish: rolls belly-up with a wobble, then drifts UP against the sim's sink, bobbing, and fades at the top
+      const roll = 1 - Math.exp(-3.2 * t);
+      flPose.tilt = f * (Math.PI * roll + 0.22 * Math.sin(t * 7) * Math.exp(-t * 1.6));
+      const rise = smooth((t - 0.5) / 1.6);
+      flPose.dy = 0.35 * Math.max(0, t - 0.5) + 0.3 * size * rise + 0.03 * size * Math.sin(t * 3.1 + e.phase);
+      flPose.dx = f * rx * 0.08 * size * roll; flPose.dz = f * rz * 0.08 * size * roll;
+      flPose.grey = smooth((t - 0.4) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
+    case 'collapse': {
+      // the serpent giant: rears a beat, topples nose-down like a felled tree, THUDS with a shudder, greys and sinks
+      const rear = smooth(t / 0.3) * (1 - smooth((t - 0.3) / 0.35));
+      const fallK = smooth((t - 0.35) / 0.95), fall = fallK * fallK;                     // gravity: slow, then all at once
+      const thud = t > 1.3 ? Math.exp(-(t - 1.3) * 5) * Math.sin((t - 1.3) * 42) : 0;
+      flPose.tilt = f * (-0.3 * rear + 1.5 * fall) + 0.06 * thud;
+      flPose.scale = 1 + 0.08 * rear + 0.05 * thud - 0.06 * t / dur;
+      flPose.dy = 0.06 * size * rear - 0.32 * size * fall;
+      const fwd = -0.22 * size * fall;
+      flPose.dx = f * rx * fwd + rx * 0.04 * size * thud; flPose.dz = f * rz * fwd + rz * 0.04 * size * thud;
+      flPose.grey = smooth((t - 1.0) / 1.0);
+      flPose.alpha = t < dur - 1.0 ? 1 : Math.max(0, (dur - t) / 1.0);
+      break;
+    }
+    case 'spiral': {
+      // the torpedo loses power: the nose drops, it corkscrews a full turn more, slowing, drifting sideways as it sinks out
+      const nose = smooth(t / 0.4);
+      const spin = Math.PI * 2 * (1 - Math.exp(-1.7 * Math.max(0, t - 0.3)));
+      flPose.tilt = -f * (Math.PI / 2 * nose + spin);
+      const r = 0.14 * size * Math.min(1, t / 0.5);
+      flPose.dx = rx * r * Math.sin(spin + e.phase); flPose.dz = rz * r * Math.sin(spin + e.phase);
+      flPose.dy = -0.22 * size * smooth(t / dur);
+      flPose.scale = 1 - 0.08 * t / dur;
+      flPose.grey = smooth((t - 0.5) / 1.0);
+      flPose.alpha = t < dur - 0.7 ? 1 : Math.max(0, (dur - t) / 0.7);
+      break;
+    }
+    case 'stagger': {
+      // the boxer's count: sways on its feet, slowing, the knees buckle, and it falls flat on its back
+      const sw = Math.sin(t * 8.5 + 0.6) * Math.exp(-t * 1.1) * (1 - smooth((t - 1.1) / 0.3));
+      const buckle = smooth((t - 0.85) / 0.3);
+      const fallK = smooth((t - 1.15) / 0.5), fall = fallK * fallK;
+      const bounce = t > 1.65 ? Math.exp(-(t - 1.65) * 7) * Math.abs(Math.sin((t - 1.65) * 18)) : 0;
+      flPose.tilt = f * (0.22 * sw - 1.65 * fall);
+      flPose.dx = rx * 0.1 * size * sw - f * rx * 0.3 * size * fall; flPose.dz = rz * 0.1 * size * sw - f * rz * 0.3 * size * fall;
+      flPose.dy = -0.1 * size * buckle - 0.12 * size * fall + 0.04 * size * bounce;
+      flPose.scale = 1 - 0.06 * buckle;
+      flPose.grey = smooth((t - 1.3) / 0.9);
+      flPose.alpha = t < dur - 0.8 ? 1 : Math.max(0, (dur - t) / 0.8);
+      break;
+    }
+    case 'depart': {
+      // the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out
+      const list = 1 - Math.exp(-2.5 * t);
+      const up = smooth((t - 0.8) / 1.6), gone = smooth((t - 1.3) / 1.4);
+      flPose.tilt = f * 0.35 * list;
+      flPose.dy = 0.35 * Math.max(0, t - 0.8) + 0.55 * size * up;
+      flPose.scale = 1 + 0.14 * up;
+      flPose.glow = 0.35 * up;
+      flPose.grey = smooth(t / 0.5);
+      flPose.alpha = (1 - gone) * (t > 1.3 ? 0.7 + 0.3 * Math.sin(t * 38 + e.phase) : 1);
+      break;
+    }
+    case 'topple': {
+      // the turtle: knocked over onto its shell with a bounce, rocks on the shell's curve until it settles, greys, sinks
+      const over = smooth(t / 0.5), bounce = Math.sin(Math.min(Math.PI, Math.max(0, t - 0.5) * 7)) * 0.3;
+      const rock = 0.2 * Math.sin(t * 6.5) * Math.exp(-t * 0.9) * smooth((t - 0.6) / 0.2);
+      flPose.tilt = -f * (2.3 * over + bounce + rock);
+      const back = -0.28 * size * (1 - Math.exp(-3 * t));
+      flPose.dx = f * rx * back; flPose.dz = f * rz * back;
+      flPose.dy = -0.1 * size * over + 0.05 * size * bounce;
+      flPose.scale = 1 - 0.04 * over;
+      flPose.grey = smooth((t - 0.8) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
+    case 'deathroll': {
+      // the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash of the tail; greys and sinks
+      const roll = 1 - Math.exp(-2.4 * t);
+      const lash = t > 1.4 ? Math.exp(-(t - 1.4) * 4) * Math.sin((t - 1.4) * 24) : 0;
+      flPose.tilt = f * (Math.PI * 3 * roll) + 0.08 * lash;
+      const slosh = 0.1 * size * Math.sin(t * 8) * Math.exp(-t * 1.5);
+      flPose.dx = rx * slosh; flPose.dz = rz * slosh;
+      flPose.scale = 1 + 0.05 * Math.sin(t * 16) * Math.exp(-t * 2);
+      flPose.dy = -0.08 * size * smooth(t / dur);
+      flPose.grey = smooth((t - 0.7) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
   }
   return flPose;
 }

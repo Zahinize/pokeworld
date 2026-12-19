@@ -148,16 +148,25 @@ export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', '
 export const HUNT_BITE_PERIOD: Partial<Record<string, number>> = { approach: 1.6, circle: 1.4, rush: 0.8, retaliate: 1.1 };
 
 /** The knock-out, from the KO until the body is gone (FAINT_SECONDS[kind]; others keep the generic 1.6 s sink).
- *  - keel:    rolls over sideways with a slowing wobble, greys out and sinks — a seahorse keeling over.
- *  - thrash:  a violent jitter that dies out, then it turns belly-up and goes still.
- *  - crumple: knocked back onto its back, then it dissolves away — the ninja's exit. */
-export type FaintKind = 'keel' | 'thrash' | 'crumple';
+ *  - keel:      rolls over sideways with a slowing wobble, greys out and sinks — a seahorse keeling over.
+ *  - thrash:    a violent jitter that dies out, then it turns belly-up and goes still.
+ *  - crumple:   knocked back onto its back, then it dissolves away — the ninja's exit.
+ *  Seven more (USER REQUEST 2026-12-19: a special KO for every species with a drawn clip), the same levers:
+ *  - float:     the goldfish: rolls belly-up with a wobble, then drifts UP against the sink, bobbing, and fades at the top.
+ *  - collapse:  the serpent giant: rears a beat, topples nose-down like a felled tree, THUDS with a shudder, greys, sinks.
+ *  - spiral:    the torpedo loses power: the nose drops, it corkscrews a full turn more, slowing, and sinks out.
+ *  - stagger:   the boxer's count: sways on its feet, slowing, the knees buckle, and it falls flat on its back.
+ *  - depart:    the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out.
+ *  - topple:    the turtle: knocked over onto its shell, bounces, rocks on the shell's curve until it settles, sinks.
+ *  - deathroll: the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash; greys, sinks. */
+export type FaintKind = 'keel' | 'thrash' | 'crumple' | 'float' | 'collapse' | 'spiral' | 'stagger' | 'depart' | 'topple' | 'deathroll';
 export const FAINT: Record<string, FaintKind> = {
   kingdra: 'keel', seadra: 'keel', horsea: 'keel',
   carvanha: 'thrash', sharpedo: 'thrash',
   greninja: 'crumple',
+  seaking: 'float', gyarados: 'collapse', barraskewda: 'spiral', poliwrath: 'stagger', basculegion: 'depart', blastoise: 'topple', feraligatr: 'deathroll',
 };
-export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1 };
+export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1, float: 2.9, collapse: 3.0, spiral: 2.5, stagger: 2.7, depart: 2.8, topple: 2.8, deathroll: 2.6 };
 export const FAINT_GENERIC_SECONDS = 1.6;
 /** How long a knocked-out body of this species stays before the sim removes it. */
 export function faintSeconds(speciesId: string): number {

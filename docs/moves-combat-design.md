@@ -1571,6 +1571,22 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## A special KO for every species with a drawn clip (2026-12-19)
+
+USER REQUEST: "Add the special KO animations for all the pokemon for which we added idle/curious/attack animations." Twelve species have a drawn clip (eleven IDLE_CLIP + Greninja's drawn Shoot cast); five already had a FAINT choreography (Kingdra and Seadra keel, Carvanha and Sharpedo thrash, Greninja crumples). The other seven get one each — procedural, on the same levers as the existing three (in-plane tilt, scale, offset, alpha, flash, the grey ramp, the glow floor), never a sheet swap, so there is no new art and nothing to load. `faintPose` in PokemonLayer.tsx; FAINT / FAINT_SECONDS in personality.ts; the sim keeps the body for FAINT_SECONDS[kind] (`faintSeconds`).
+
+| species | kind | s | what you see |
+|---|---|---|---|
+| Seaking | float | 2.9 | the goldfish: rolls belly-up with a wobble, then drifts UP against the sim's sink, bobbing, greying, and fades at the top |
+| Gyarados | collapse | 3.0 | the giant: rears a beat (scale up, tilts back), topples nose-down like a felled tree on a gravity curve, THUDS with a shudder, greys, sinks |
+| Barraskewda | spiral | 2.5 | the torpedo loses power: the nose drops, it corkscrews a full turn more, slowing, drifting sideways as it sinks out |
+| Poliwrath | stagger | 2.7 | the boxer's count: sways on its feet, slowing, the knees buckle, it falls flat on its back with a bounce |
+| Basculegion | depart | 2.8 | the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out with a soft glow |
+| Blastoise | topple | 2.8 | the turtle: knocked over onto its shell past upside-down, bounces, rocks on the shell's curve until it settles, sinks |
+| Feraligatr | deathroll | 2.6 | the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash of the tail; greys, sinks |
+
+Checked in the dojo with Knock out (the pane's rAF stalls between screenshots here, so the body's `animT` was set by hand at three moments each and zoomed). The sim's solid-slab check then caught a side effect: a body that now lingers up to 3 s drifted INTO a festival floe, because the KO branch moved the body but skipped the slab solidity — it now gets `floeSolid` like every living entity and slips under a slab, never through it. Gates: typecheck, check, sim.
+
 ## Two simple behaviour idles: Blastoise, Feraligatr (2026-12-19)
 
 A day of over-built drafts for four species (a shell-withdraw volley, a barrel roll, a neck-extension lunge that USER FEEDBACK called "a broken gif … its shape is distorted", a crocodile crawl) was DROPPED on the user's call; the tool fixes from it were kept (ea1b0fb). The user then gave simple specs, a first cut shipped (ddcac81), and a second round of USER FEEDBACK followed ("all four have issues": the Dewgong face marks and boost invisible, Feraligatr's jaw not filled with teeth, Blastoise's jets to be thick AND long, Drednaw's head shake barely visible). Rules carried: check the sprite's real shape before cutting — parts hug the limbs, every displaced region has a backfill or a fill, no silhouette is cut — and make the motion big enough to read at game scale.
