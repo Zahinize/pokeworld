@@ -110,7 +110,7 @@ export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught
  *  trial: the shiny colours carry the form on their own; "Keep, no halo"). Flip to true to bring the halo back. */
 export const SHINY_HALO_PULSE = false;
 /** Species the Move dojo fields AS shinies, so their shiny look and shiny clips can be reviewed (2026-12-18). */
-export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo']);
+export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo', 'seadra', 'seaking']);
 /** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with an
  *  IDLE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with
