@@ -11,6 +11,8 @@ import type { MissionObjective } from '@/engine/ecosystem/generator';
 import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { SpriteImg } from '../components/common';
 import { COMBAT } from '@/data/combatConfig';
+import { TYPE_COLORS, getMove, type MoveConfig } from '@/data/moves';
+import { companionKitFor, describeMove } from '@/data/kits';
 import { memberStats, rateTeam, adviseTeam, BAND_LABEL, BANDS } from './teamStrength';
 
 type StatKey = 'atk' | 'hp' | 'def' | 'spDef';
@@ -26,6 +28,21 @@ function statOf(token: string, key: StatKey): number {
 }
 /** The lineup's mini bars: HP · Atk · Def, each as a share of the strongest Pokémon the trainer owns. */
 const BAR_KEYS: StatKey[] = ['hp', 'atk', 'def'];
+
+/** The two moves this Pokémon brings to THIS dive (rolled kits, kits.ts): the name in its type colour, what it does under it. */
+function KitChips({ kit }: { kit: MoveConfig[] | null }) {
+  if (!kit) return <span className="kit" aria-hidden />;
+  return (
+    <span className="kit" aria-label={kit.map((m) => `${m.name}: ${describeMove(m)}`).join('; ')}>
+      {kit.map((m) => (
+        <i key={m.id} className="mv" title={`${m.name} — ${describeMove(m)}`} style={{ borderColor: TYPE_COLORS[m.type] }}>
+          <b style={{ color: TYPE_COLORS[m.type] }}>{m.name}</b>
+          <small>{describeMove(m)}</small>
+        </i>
+      ))}
+    </span>
+  );
+}
 
 export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { levelId: number; seed?: number; resume?: CurrentRun | null; onEnter: () => void; onBack: () => void }) {
   const level = getLevel(levelId);
@@ -82,6 +99,10 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   // at most PARTY_SHINY_MAX shinies per party, a shiny boss included (six shinies steamrolled L3/L4)
   const capShinies = (list: string[]) => { let n = 0; return list.filter((t) => !isShinyToken(t) || ++n <= COMBAT.PARTY_SHINY_MAX); };
   const [party, setParty] = useState<string[]>(() => (level.companions ? capShinies(savedParty.filter((t) => (collection[t]?.caught ?? 0) > 0)).slice(0, COMBAT.PARTY_SIZE) : []));
+  // this dive's rolled companion kits (kits.ts): the seed is set synchronously at the top of prepare(), so the brief
+  // shows the very two moves each Pokémon will field — different on every dive
+  const [kitSeed, setKitSeed] = useState<number | null>(null);
+  const kitFor = (t: string): MoveConfig[] | null => (kitSeed == null ? null : companionKitFor(baseSpeciesId(t), kitSeed).map(getMove));
   const partyShinies = shinyCount(party);
   // the red "limit reached" note shows only when a FOURTH shiny is actually picked; it clears on the next party
   // change or after a few seconds
@@ -128,6 +149,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     let cancelled = false;
     const off = session.onChange(() => { if (!cancelled) setProgress(session.prepareProgress); });
     session.prepare(levelId, seed, resume).then(() => { if (!cancelled) { setReady(true); setProgress(1); } }).catch((e) => { console.error(e); if (!cancelled) setError(String(e?.message ?? e)); });
+    setKitSeed(session.seed);
     return () => { cancelled = true; off(); };
   }, [levelId, seed, resume]);
 
@@ -182,7 +204,10 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                     >
                       <b className="ln">{i + 1}</b>
                       <SpriteImg id={baseSpeciesId(t)} shiny={isShinyToken(t)} size={28} />
-                      <span className="nm">{tokenLabel(t)}</span>
+                      <span className="nm-col">
+                        <span className="nm">{tokenLabel(t)}</span>
+                        {kitFor(t) && <span className="lr-kit">{kitFor(t)!.map((m) => m.name).join(' · ')}</span>}
+                      </span>
                       {i < 2 && <span className="badge aqua lr-active">Active</span>}
                       <span className="bars" aria-label={`HP ${st.hp}, Attack ${Math.max(st.atk, st.spAtk)}, Defense ${st.def}`}>
                         {BAR_KEYS.map((k) => { const v = statOf(t, k); return (
@@ -267,6 +292,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                             <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
                             <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
                             <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
+                            <KitChips kit={kitFor(t)} />
                             {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
                           </button>
                         );
@@ -288,6 +314,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                                 <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
                                 <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
                                 <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
+                                <KitChips kit={kitFor(t)} />
                                 {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
                               </button>
                             );

@@ -697,7 +697,7 @@ for (const levelId of [1, 2]) {
 // ---- Supportive companions: Alomomola heals a hurt teammate; Cloyster shells up ----
 {
   const gen = generateEcosystem(getLevel(1), 12);
-  const eco = new Ecosystem(gen, hp);
+  const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
   const p = { x: 0, y: -14, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
   eco.update(1 / 60, p, 0);
   const healer = eco.addPartner('alomomola', 0);
@@ -1957,7 +1957,7 @@ console.log('\nWave Crash (WAVE_CRASH)');
   // c. Basculegion carries the same move: a Basculegion companion's crash lands once with its 'crash' wave keyed to it
   //    (its own look reads that key), takes the canon recoil, and the hit arrives with the wave, not at the release
   {
-    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const bg0 = eco.addPartner('basculegion', 0);
     const p = P(bg0.x + 3, bg0.y, bg0.z);
     const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
@@ -2014,7 +2014,7 @@ console.log('\nWhirlpool (WHIRLPOOL)');
   const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
   // a. a Starmie companion whirls a wild: trapped for 2–4 spins, one lap of the funnel per spin, rolled over, drained for half the hit once per spin
   {
-    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const star = eco.addPartner('starmie', 0);
     const slot = companionMovesFor('starmie').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
@@ -2048,7 +2048,7 @@ console.log('\nWhirlpool (WHIRLPOOL)');
   }
   // b. the trainer is whirled too: a wild Seadra casts it at the player and the session hook fires with the per-spin drain
   {
-    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const seadra = eco.spawn({ speciesId: 'seadra', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 5, y: p.y, z: p.z } });
     let trapDmg = -1, hit = 0;
@@ -2075,7 +2075,7 @@ console.log('\nDive (DIVE)');
   const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
   // a. a Sharpedo companion dives a wild: plunges, crosses unseen (out of the hash, unhittable), bursts out beneath it with ONE hit
   {
-    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const shark = eco.addPartner('sharpedo', 0);
     const slot = companionMovesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
@@ -2109,7 +2109,7 @@ console.log('\nDive (DIVE)');
   }
   // b. the trainer can be dived: a wild Sharpedo bursts out beneath them — one hit, and the session is told to lift them
   {
-    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const shark = eco.spawn({ speciesId: 'sharpedo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
     let lifted = 0, hit = 0;

@@ -26,7 +26,8 @@ import { computeDamage } from '../sim/combat';
 import { getMove, type MoveConfig } from '@/data/moves';
 import { type SkyBodyRef, MoveSystem, type MoveTarget } from '../sim/moveSystem';
 import { combatStatsOf } from '@/pokeapi/client';
-import { companionMovesFor, isSupportive } from '@/data/moves';
+import { isSupportive } from '@/data/moves';
+import { rollKit, companionKitFor, fixedKitIds, kitRollable, KIT_SALT } from '@/data/kits';
 import { kitOf, effectiveRange, offenseOf, stagesOf, PLAYER_STATS } from '../sim/moveSystem';
 import { floorY } from './terrain';
 import type { Obstacle } from './terrain';
@@ -69,6 +70,11 @@ export class Ecosystem {
   private rng: RNG;
   /** The shiny roll's own stream (REEF_SHINY_SALT): a reinforcement's roll never disturbs the sim's randomness. */
   private shinyRng: RNG;
+  /** the move-kit roll's own stream (kits.ts) — layouts and every other draw stay as they were */
+  private kitRng: RNG;
+  /** false: every spawn carries its species' fixed signature kit (the sim's move scenarios pin a caster's move this way) */
+  rollKits = true;
+  private readonly genSeed: number;
   private nextId = 1;
   private groupThinkAcc = 0;
   private reinforceAcc = 0;
@@ -110,6 +116,8 @@ export class Ecosystem {
     this.seed = gen.seed;
     this.rng = new RNG(gen.seed ^ 0x51ed);
     this.shinyRng = new RNG((gen.seed ^ 0x51ed) ^ REEF_SHINY_SALT);
+    this.kitRng = new RNG((gen.seed ^ 0x51ed) ^ KIT_SALT);
+    this.genSeed = gen.seed;
     this.hpOf = hpOf;
     this.obstacles = gen.obstacles;
     this.objectives = gen.objectives;
@@ -259,6 +267,9 @@ export class Ecosystem {
       e.cs = { ...e.cs, atk: e.cs.atk * E.ATK, spAtk: e.cs.spAtk * E.ATK };
       e.spdBase = E.SPEED;
     }
+    // every spawn carries its own two moves, rolled from the species' learnset pool (kits.ts, USER REQUEST 2026-12-20);
+    // companions get theirs in addPartner (bound to the dive seed, so the brief shows them), bosses keep their signatures
+    if (this.rollKits && sp.role !== 'partner' && !sp.boss && kitRollable(s)) e.kitOverride = rollKit(s.id, this.kitRng);
     const missionTarget = !!sp.objectiveId || (this.missionMinStage !== null && s.stage >= this.missionMinStage); // a mission group member, or any wild the stage-catch counts
     if (this.elitePredators && (behavior === 'predator' || missionTarget) && sp.role !== 'partner' && !sp.boss) {
       // companion levels: predators and mission Pokémon are hunters — faster, quicker on the trigger, and they
@@ -1951,8 +1962,7 @@ export class Ecosystem {
       speciesId, role: 'partner', groupIndex: -1, ambient: true, zone: zoneAtSafe(p.x, p.z),
       pos: { x: p.x + side * 2.2, y: p.y + 0.2, z: p.z - 1.2 }, // a sky Pokémon dives in beside its trainer like any other
     });
-    const kit = companionMovesFor(speciesId);
-    e.kitOverride = [kit[0].id, kit[1].id];
+    e.kitOverride = this.rollKits ? companionKitFor(speciesId, this.genSeed) : fixedKitIds(speciesId, true); // this dive's rolled companion kit, the one the brief showed
     e.partnerSlot = slot;
     e.state = 'wander';
     if (shiny) { // a conquered shiny boss fights for you at its full terrifying strength

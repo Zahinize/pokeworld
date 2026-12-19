@@ -27,6 +27,17 @@ if (errs.length) errs.forEach(fail); else ok(`all ${SPECIES_LIST.length} species
   if (valid) ok(`companion kits valid; supportive utilities kept for: ${supportive.join(', ')}`); else fail('invalid companion kit');
 }
 
+{
+  const { auditKitPools, kitPool, companionKitFor } = await import('@/data/kits');
+  const kerrs = auditKitPools();
+  if (kerrs.length) kerrs.forEach(fail);
+  else {
+    const sizes = SPECIES_LIST.filter((s) => !s.bossOnly && !s.skyOnly).map((s) => kitPool(s.id).length);
+    const [a, b] = companionKitFor('gyarados', 42);
+    ok(`rolled kits: every rollable species rolls valid wild + companion kits from pools of ${Math.min(...sizes)}–${Math.max(...sizes)} moves, deterministic per dive seed (Gyarados on seed 42: ${a} + ${b})`);
+  }
+}
+
 console.log('Stat sanity');
 {
   let bad = 0;
