@@ -133,7 +133,7 @@ export const COMBAT = {
    *  (Ecosystem). A shiny wild has HP_MULT× HP, ATK_MULT× Attack and Sp. Atk, DEF_MULT× Defense and Sp. Def, keeps
    *  CATCH_MULT of the catch odds (twice as hard to hold — catching.ts), is its own trophy and party pick
    *  (<id>__shiny) and announces itself once within SPOT_R m of the trainer. */
-  REEF_SHINY: { CHANCE: 0.25, HP_MULT: 2, ATK_MULT: 2, DEF_MULT: 1.5, CATCH_MULT: 0.5, SPOT_R: 22 },
+  REEF_SHINY: { CHANCE: 0.2, HP_MULT: 2, ATK_MULT: 1.5, DEF_MULT: 1.5, CATCH_MULT: 0.5, SPOT_R: 22 },   // USER TUNING 2026-12-20: one in five, the bite softened to 1.5× (a shiny school KO'd the trainer at 2×)
   /** At most this many SHINY Pokémon in a party, a shiny Boss Pokémon included — six shinies steamrolled L3/L4. */
   PARTY_SHINY_MAX: 3,
   /** Companion levels (L3/L4): every wild predator spawns at these multiples of HP, Attack and swim speed, so it
