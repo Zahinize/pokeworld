@@ -1,0 +1,922 @@
+{
+  "src": "public/sprites/pokemon/130.gif",
+  "frame": 0,
+  "out": "public/sprites/pokemon/idle/130.gif",
+  "delay": 4,
+  "pad": [
+    4,
+    6,
+    0,
+    0
+  ],
+  "parts": [
+    {
+      "name": "body",
+      "rect": [
+        0,
+        0,
+        115,
+        99
+      ],
+      "pivot": [
+        60,
+        60
+      ]
+    },
+    {
+      "name": "head",
+      "poly": [
+        [
+          0,
+          0
+        ],
+        [
+          50,
+          0
+        ],
+        [
+          57,
+          18
+        ],
+        [
+          56,
+          40
+        ],
+        [
+          46,
+          46
+        ],
+        [
+          28,
+          46
+        ],
+        [
+          28,
+          67
+        ],
+        [
+          0,
+          67
+        ]
+      ],
+      "pivot": [
+        50,
+        40
+      ]
+    },
+    {
+      "name": "whiskerUp",
+      "rect": [
+        19,
+        10,
+        24,
+        23
+      ],
+      "pivot": [
+        22,
+        24
+      ]
+    },
+    {
+      "name": "whiskerFront",
+      "rect": [
+        6,
+        23,
+        14,
+        31
+      ],
+      "pivot": [
+        14,
+        31
+      ]
+    },
+    {
+      "name": "crest",
+      "rect": [
+        28,
+        0,
+        39,
+        23
+      ],
+      "pivot": [
+        33,
+        24
+      ]
+    },
+    {
+      "name": "barbel",
+      "poly": [
+        [
+          0,
+          54
+        ],
+        [
+          16,
+          54
+        ],
+        [
+          16,
+          56
+        ],
+        [
+          14,
+          56
+        ],
+        [
+          14,
+          57
+        ],
+        [
+          13,
+          57
+        ],
+        [
+          13,
+          58
+        ],
+        [
+          12,
+          58
+        ],
+        [
+          12,
+          60
+        ],
+        [
+          11,
+          60
+        ],
+        [
+          11,
+          62
+        ],
+        [
+          10,
+          62
+        ],
+        [
+          10,
+          94
+        ],
+        [
+          0,
+          94
+        ]
+      ],
+      "pivot": [
+        16,
+        54
+      ]
+    },
+    {
+      "name": "jaw",
+      "poly": [
+        [
+          13,
+          62
+        ],
+        [
+          28,
+          61
+        ],
+        [
+          28,
+          67
+        ],
+        [
+          13,
+          67
+        ]
+      ],
+      "pivot": [
+        27,
+        62
+      ]
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "head",
+        "jaw"
+      ],
+      "cols": [
+        14,
+        26
+      ],
+      "color": "#523c3d",
+      "edge": "#2a2a2a",
+      "maxGap": 9,
+      "plug": 2
+    },
+    {
+      "between": [
+        "head",
+        "body"
+      ],
+      "cols": [
+        28,
+        56
+      ],
+      "color": "below",
+      "maxGap": 6
+    }
+  ],
+  "variants": {
+    "shiny": {
+      "src": "public/sprites/pokemon/shiny/130.gif",
+      "frame": 0,
+      "out": "public/sprites/pokemon/idle/shiny/130.gif"
+    }
+  },
+  "frames": [
+    {
+      "head": {
+        "rot": 0
+      },
+      "jaw": {
+        "rot": 0
+      },
+      "crest": {
+        "rot": 0
+      },
+      "whiskerUp": {
+        "rot": 0
+      },
+      "whiskerFront": {
+        "rot": 0
+      },
+      "barbel": {
+        "rot": 0
+      }
+    },
+    {
+      "head": {
+        "rot": 0.7
+      },
+      "jaw": {
+        "rot": 1.1
+      },
+      "crest": {
+        "rot": 0.2
+      },
+      "whiskerUp": {
+        "rot": 0.7
+      },
+      "whiskerFront": {
+        "rot": 0.7
+      },
+      "barbel": {
+        "rot": 0.4
+      }
+    },
+    {
+      "head": {
+        "rot": 2.3
+      },
+      "jaw": {
+        "rot": 3.9,
+        "dx": -1,
+        "dy": -1
+      },
+      "crest": {
+        "rot": 0.8,
+        "dx": 1,
+        "dy": -1
+      },
+      "whiskerUp": {
+        "rot": 2.3,
+        "dx": 1,
+        "dy": -1
+      },
+      "whiskerFront": {
+        "rot": 2.3,
+        "dx": 0,
+        "dy": -1
+      },
+      "barbel": {
+        "rot": 1.6,
+        "dx": -1,
+        "dy": -1
+      }
+    },
+    {
+      "head": {
+        "rot": 4.5
+      },
+      "jaw": {
+        "rot": 7.5,
+        "dx": -2,
+        "dy": -2
+      },
+      "crest": {
+        "rot": 1.5,
+        "dx": 1,
+        "dy": -1
+      },
+      "whiskerUp": {
+        "rot": 4.5,
+        "dx": 1,
+        "dy": -2
+      },
+      "whiskerFront": {
+        "rot": 4.5,
+        "dx": 1,
+        "dy": -3
+      },
+      "barbel": {
+        "rot": 3.0,
+        "dx": -1,
+        "dy": -3
+      }
+    },
+    {
+      "head": {
+        "rot": 6.7
+      },
+      "jaw": {
+        "rot": 11.1,
+        "dx": -2,
+        "dy": -3
+      },
+      "crest": {
+        "rot": 2.2,
+        "dx": 2,
+        "dy": -2
+      },
+      "whiskerUp": {
+        "rot": 6.7,
+        "dx": 2,
+        "dy": -3
+      },
+      "whiskerFront": {
+        "rot": 6.7,
+        "dx": 1,
+        "dy": -4
+      },
+      "barbel": {
+        "rot": 4.4,
+        "dx": -1,
+        "dy": -4
+      }
+    },
+    {
+      "head": {
+        "rot": 8.3
+      },
+      "jaw": {
+        "rot": 13.9,
+        "dx": -3,
+        "dy": -4
+      },
+      "crest": {
+        "rot": 2.8,
+        "dx": 2,
+        "dy": -2
+      },
+      "whiskerUp": {
+        "rot": 8.3,
+        "dx": 3,
+        "dy": -4
+      },
+      "whiskerFront": {
+        "rot": 8.3,
+        "dx": 2,
+        "dy": -5
+      },
+      "barbel": {
+        "rot": 5.6,
+        "dx": -2,
+        "dy": -5
+      }
+    },
+    {
+      "head": {
+        "rot": 9.0
+      },
+      "jaw": {
+        "rot": 15.0,
+        "dx": -3,
+        "dy": -4
+      },
+      "crest": {
+        "rot": 3.0,
+        "dx": 3,
+        "dy": -2
+      },
+      "whiskerUp": {
+        "rot": 9.0,
+        "dx": 3,
+        "dy": -4
+      },
+      "whiskerFront": {
+        "rot": 9.0,
+        "dx": 2,
+        "dy": -6
+      },
+      "barbel": {
+        "rot": 6.0,
+        "dx": -2,
+        "dy": -5
+      }
+    },
+    {
+      "head": {
+        "rot": 9
+      },
+      "jaw": {
+        "rot": 15,
+        "dx": -3,
+        "dy": -4
+      },
+      "crest": {
+        "rot": 3,
+        "dx": 3,
+        "dy": -2
+      },
+      "whiskerUp": {
+        "rot": 9,
+        "dx": 3,
+        "dy": -4
+      },
+      "whiskerFront": {
+        "rot": 9,
+        "dx": 2,
+        "dy": -6
+      },
+      "barbel": {
+        "rot": 6,
+        "dx": -2,
+        "dy": -5
+      }
+    },
+    {
+      "head": {
+        "rot": 9
+      },
+      "jaw": {
+        "rot": 15,
+        "dx": -3,
+        "dy": -4
+      },
+      "crest": {
+        "rot": 3,
+        "dx": 3,
+        "dy": -2
+      },
+      "whiskerUp": {
+        "rot": 9,
+        "dx": 3,
+        "dy": -4
+      },
+      "whiskerFront": {
+        "rot": 9,
+        "dx": 2,
+        "dy": -6
+      },
+      "barbel": {
+        "rot": 6,
+        "dx": -2,
+        "dy": -5
+      }
+    },
+    {
+      "head": {
+        "rot": 3.0
+      },
+      "jaw": {
+        "rot": -5.0,
+        "dx": -1,
+        "dy": -1
+      },
+      "crest": {
+        "rot": 6.0,
+        "dx": 1,
+        "dy": -1
+      },
+      "whiskerUp": {
+        "rot": 11.0,
+        "dx": 1,
+        "dy": -1
+      },
+      "whiskerFront": {
+        "rot": 10.0,
+        "dx": 1,
+        "dy": -2
+      },
+      "barbel": {
+        "rot": 7.5,
+        "dx": -1,
+        "dy": -2
+      }
+    },
+    {
+      "head": {
+        "rot": -3.0
+      },
+      "jaw": {
+        "rot": -25.0,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 9.0,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 13.0,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 11.0,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": 9.0,
+        "dx": 1,
+        "dy": 2
+      }
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -25,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 9,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 13,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 11,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": 9,
+        "dx": 1,
+        "dy": 2
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -26,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 9,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 11,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 9,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": 5,
+        "dx": 1,
+        "dy": 2
+      },
+      "shift": [
+        1,
+        0
+      ]
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -25,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 8,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 9,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 7,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -1,
+        "dx": 1,
+        "dy": 2
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -26,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 9,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 7,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 5,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -7,
+        "dx": 1,
+        "dy": 2
+      },
+      "shift": [
+        1,
+        0
+      ]
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -25,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 8,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 5,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 3,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -9,
+        "dx": 1,
+        "dy": 2
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -25,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 7,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 3,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": 1,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -6,
+        "dx": 1,
+        "dy": 2
+      }
+    },
+    {
+      "head": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": -24,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 6,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 1,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": -1,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -3,
+        "dx": 1,
+        "dy": 2
+      }
+    },
+    {
+      "head": {
+        "rot": -2.8
+      },
+      "jaw": {
+        "rot": -22.2,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 5.6,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 0.9,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": -0.9,
+        "dx": 0,
+        "dy": 2
+      },
+      "barbel": {
+        "rot": -2.8,
+        "dx": 1,
+        "dy": 2
+      }
+    },
+    {
+      "head": {
+        "rot": -2.2
+      },
+      "jaw": {
+        "rot": -17.8,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 4.4,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerUp": {
+        "rot": 0.7,
+        "dx": -1,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": -0.7,
+        "dx": 0,
+        "dy": 1
+      },
+      "barbel": {
+        "rot": -2.2,
+        "dx": 1,
+        "dy": 1
+      }
+    },
+    {
+      "head": {
+        "rot": -1.5
+      },
+      "jaw": {
+        "rot": -12.0,
+        "dx": 1,
+        "dy": 1
+      },
+      "crest": {
+        "rot": 3.0
+      },
+      "whiskerUp": {
+        "rot": 0.5,
+        "dx": 0,
+        "dy": 1
+      },
+      "whiskerFront": {
+        "rot": -0.5,
+        "dx": 0,
+        "dy": 1
+      },
+      "barbel": {
+        "rot": -1.5,
+        "dx": 0,
+        "dy": 1
+      }
+    },
+    {
+      "head": {
+        "rot": -0.8
+      },
+      "jaw": {
+        "rot": -6.2
+      },
+      "crest": {
+        "rot": 1.6
+      },
+      "whiskerUp": {
+        "rot": 0.3
+      },
+      "whiskerFront": {
+        "rot": -0.3
+      },
+      "barbel": {
+        "rot": -0.8
+      }
+    },
+    {
+      "head": {
+        "rot": -0.2
+      },
+      "jaw": {
+        "rot": -1.8
+      },
+      "crest": {
+        "rot": 0.4
+      },
+      "whiskerUp": {
+        "rot": 0.1
+      },
+      "whiskerFront": {
+        "rot": -0.1
+      },
+      "barbel": {
+        "rot": -0.2
+      }
+    },
+    {
+      "head": {
+        "rot": 0.0
+      },
+      "jaw": {
+        "rot": 0.0
+      },
+      "crest": {
+        "rot": 0.0
+      },
+      "whiskerUp": {
+        "rot": 0.0
+      },
+      "whiskerFront": {
+        "rot": 0.0
+      },
+      "barbel": {
+        "rot": 0.0
+      }
+    }
+  ]
+}
