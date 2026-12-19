@@ -1,0 +1,462 @@
+{
+ "note": "Drednaw's lunge (2026-12-19, USER SPEC: it shakes its head and lunges forward): posed over the LIVE loop (loop mode — the shell and legs keep breathing; the head is registered per frame), 65 frames = one whole loop at 40 ms. The head jabs forward two pixels twice under the shell's overhang (its neck seam filled per row from the head's own trailing pixels; a backward or upward shake would open a gap along the horn or under the chin), the body draws back two pixels, then the whole of it lunges eleven pixels forward in three frames with the neck stretching two more, holds out there with a tremble, and eases back over half a second. The head is drawn BENEATH the body so the shell's horn stays in front of it.",
+ "src": "public/sprites/pokemon/834.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/834.gif",
+ "delay": 4,
+ "pad": [
+  12,
+  0
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "rect": [
+    0,
+    0,
+    84,
+    68
+   ],
+   "pivot": [
+    42,
+    34
+   ]
+  },
+  {
+   "name": "head",
+   "poly": [
+    [
+     30,
+     21
+    ],
+    [
+     41,
+     21
+    ],
+    [
+     43,
+     24
+    ],
+    [
+     46,
+     26
+    ],
+    [
+     47,
+     38
+    ],
+    [
+     47,
+     46
+    ],
+    [
+     51,
+     48
+    ],
+    [
+     52,
+     55
+    ],
+    [
+     50,
+     57
+    ],
+    [
+     34,
+     58
+    ],
+    [
+     21,
+     58
+    ],
+    [
+     19,
+     56
+    ],
+    [
+     18,
+     47
+    ],
+    [
+     15,
+     44
+    ],
+    [
+     16,
+     38
+    ],
+    [
+     20,
+     36
+    ],
+    [
+     20,
+     28
+    ],
+    [
+     26,
+     22
+    ]
+   ],
+   "pivot": [
+    46,
+    40
+   ],
+   "under": true
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "head",
+    "body"
+   ],
+   "rows": [
+    22,
+    57
+   ],
+   "color": "left",
+   "inset": 1,
+   "maxGap": 5
+  }
+ ],
+ "loop": {
+  "track": [
+   26,
+   24,
+   45,
+   40
+  ],
+  "range": 3,
+  "rot": 2,
+  "parts": [
+   "head"
+  ]
+ },
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/834.gif",
+   "frame": 0,
+   "out": "public/sprites/pokemon/idle/shiny/834.gif"
+  }
+ },
+ "frames": [
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "shift": [
+    1,
+    0
+   ]
+  },
+  {
+   "shift": [
+    2,
+    0
+   ]
+  },
+  {
+   "shift": [
+    2,
+    0
+   ]
+  },
+  {
+   "shift": [
+    2,
+    0
+   ]
+  },
+  {
+   "shift": [
+    -3,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -10,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -11,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -10,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -10,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -9,
+    0
+   ],
+   "head": {
+    "dx": -2
+   }
+  },
+  {
+   "shift": [
+    -8,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -7,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -5,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -4,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -3,
+    0
+   ],
+   "head": {
+    "dx": -1
+   }
+  },
+  {
+   "shift": [
+    -2,
+    0
+   ],
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "shift": [
+    -1,
+    0
+   ],
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "shift": [
+    -1,
+    0
+   ],
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "head": {
+    "dx": 0
+   }
+  },
+  {
+   "shift": [
+    0,
+    0
+   ],
+   "head": {
+    "dx": 0
+   }
+  },
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {},
+  {}
+ ]
+}

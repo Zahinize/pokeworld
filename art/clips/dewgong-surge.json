@@ -1,0 +1,30 @@
+{
+ "note": "Dewgong's surge (2026-12-19, USER SPEC): the smiling loop (art/rigs/dewgong-smile.json renders idle/87.gif first; this re-times it IN PLACE) hangs for a moment, then rolls through the water at 2.2×, easing back to its own pace on the rest frame — one whole loop. IDLE_SURGE moves it in the sim meanwhile.",
+ "src": "public/sprites/pokemon/idle/87.gif",
+ "out": "public/sprites/pokemon/idle/87.gif",
+ "delay": 3,
+ "segments": [
+  {
+   "seconds": 0.36,
+   "speed": 0.55
+  },
+  {
+   "seconds": 0.66,
+   "speed": 2.2
+  },
+  {
+   "seconds": 0.33,
+   "speed": [
+    2.2,
+    1
+   ]
+  }
+ ],
+ "cycles": 1,
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/idle/shiny/87.gif",
+   "out": "public/sprites/pokemon/idle/shiny/87.gif"
+  }
+ }
+}

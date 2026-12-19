@@ -101,7 +101,16 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *    2026-12-19: the body must keep swimming, so the still-bodied charge rig was dropped). Every clip starts and ends
  *    on the loop's rest pose, and the renderer books it for the loop's next pass through that pose and resumes the
  *    loop from it (no pop; SHINY_REST_FRAME for shinies). It plays on the idle beat (IDLE_BITE_PERIOD) and on the hunt
- *    clock (HUNT_BITE_PERIOD).
+ *    clock (HUNT_BITE_PERIOD). The four SIMPLE idles (USER SPECS 2026-12-19, after a day of over-built drafts was
+ *    dropped): Dewgong's smile-and-surge (art/rigs/dewgong-smile.json paints half-lowered lids with the glint kept and
+ *    lifts the mouth corner over the LIVE loop — only on the side-on loop frames, since Showdown turns its face to the
+ *    viewer mid-roll — then art/clips/dewgong-surge.json re-times that gif in place: a hang, 2.2× through the water,
+ *    an ease-out on the rest frame; IDLE_SURGE moves it), Blastoise's pose (a settle and hop, both forearms curl up
+ *    35° with the rim and plastron backfilled behind them, then two quick pumps: a muzzle flash, jets as thick as the
+ *    bores left and up-right breaking into drops, a one-pixel recoil each), Feraligatr's bite (the head jerks up
+ *    twice, then the jaw drops 24° on a zipper of fangs, holds, snaps shut past rest with a lunge) and Drednaw's lunge
+ *    (loop mode, the shell breathing: two forward jabs of the head under the overhang, a two-pixel draw-back, an
+ *    eleven-pixel lunge of the whole body with the neck stretching two more, a tremble, and half a second back).
  *  - CAST_CLIP: what plays from castAt. 'idle' reuses the behaviour clip (the bite IS the strike; the procedural STRIKE
  *    keeps its lunge and glint). 'strike' is a drawn cast of its own under /sprites/pokemon/strike/<dex>.gif that
  *    replaces the procedural strike and the release tilt entirely — Greninja's Shoot (art/rigs/greninja-shoot.json:
@@ -114,13 +123,13 @@ export const STRIKE_SECONDS: Record<StrikeKind, number> = { spring: 0.6, snap: 0
  *  plays, the renderer gives the entity a boost (e.boostT = the clip's length; Ecosystem runs spdMul × this — no bubble
  *  wake and no nose tilt, USER FEEDBACK 2026-12-19). Gyarados's and Basculegion's serpent surges (the Showdown body wave
  *  re-timed: a slow coil, then 2.6× / 2.5× through the water) (USER DECISION 2026-12-19). */
-export const IDLE_SURGE: Record<string, number> = { gyarados: 2.0, basculegion: 2.2 };
+export const IDLE_SURGE: Record<string, number> = { gyarados: 2.0, basculegion: 2.2, dewgong: 1.8 };
 /** SHINY_REST_FRAME (2026-12-19): the frame of a shiny's Showdown loop that matches the NORMAL loop's frame 0 — the rest
  *  pose every drawn clip starts and ends on (the shiny GIFs are separate rips, offset in their cycle; found by alpha-mask
  *  match). The renderer books a shiny's idle clip for the loop's pass through this frame and resumes the loop from it. */
-export const SHINY_REST_FRAME: Record<string, number> = { sharpedo: 38, kingdra: 14, seadra: 12, seaking: 18, poliwrath: 18, greninja: 34 };
+export const SHINY_REST_FRAME: Record<string, number> = { sharpedo: 38, kingdra: 14, seadra: 12, seaking: 18, poliwrath: 18, greninja: 34, blastoise: 71, feraligatr: 34, dewgong: 10 };
 export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true, seadra: true, seaking: true,
-  gyarados: true, barraskewda: true, poliwrath: true, basculegion: true };
+  gyarados: true, barraskewda: true, poliwrath: true, basculegion: true, blastoise: true, dewgong: true, feraligatr: true, drednaw: true };
 export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle', greninja: 'strike' };
 /** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
  *  the behaviour right away): a species with an IDLE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
@@ -134,7 +143,7 @@ export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught
  *  trial: the shiny colours carry the form on their own; "Keep, no halo"). Flip to true to bring the halo back. */
 export const SHINY_HALO_PULSE = false;
 /** Species the Move dojo fields AS shinies, so their shiny look and shiny clips can be reviewed (2026-12-18). */
-export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo', 'seadra', 'seaking', 'gyarados', 'barraskewda', 'poliwrath', 'basculegion']);
+export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo', 'seadra', 'seaking', 'gyarados', 'barraskewda', 'poliwrath', 'basculegion', 'blastoise', 'dewgong', 'feraligatr', 'drednaw']);
 /** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with an
  *  IDLE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with

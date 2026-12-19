@@ -1,6 +1,6 @@
 /** clipCheck — every drawn clip's first and last frame against its loop's rest frame (normal and shiny), the
  *  seamless-clip rule (2026-12-19). Pass a JSON list of [dex, 'idle'|'strike', shinyRestFrame]:
- *   node scripts/clipCheck.mjs '[["62","idle",18],["902","idle",0],["130","idle",0],["847","idle",0],["119","idle",18],["117","idle",12],["230","idle",14],["318","idle",0],["319","idle",38],["658","strike",34]]'
+ *   node scripts/clipCheck.mjs '[["62","idle",18],["902","idle",0],["130","idle",0],["847","idle",0],["119","idle",18],["117","idle",12],["230","idle",14],["318","idle",0],["319","idle",38],["658","strike",34],["9","idle",71],["87","idle",10],["160","idle",34],["834","idle",0]]'
  *  A loopRemap clip's last frame is the loop frame before the rest frame (it hands over to the loop), not the rest frame. */
 import { parseGIF, decompressFrames } from 'gifuct-js';
 import { readFileSync } from 'node:fs';
