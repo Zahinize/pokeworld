@@ -24,7 +24,9 @@
  *       // the part, so moving the part shows a flank, not a hole (Poliwrath's far glove over its shoulder)
  *     "fills": [ { "between": ["head", "jaw"], "cols": [x0, x1], "color": "#5d3233" | "below" | "above", "edge": "#282727",
  *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2 }, "plug": 6 } ],   // plug: fill bounded holes ±n rows
- *     "paints": { "smile": [[x, y, "#hex"], ...] },
+ *     "paints": { "smile": [[x, y, "#hex"], ...], "glare": { "part": "head", "pixels": [[x, y, "@sx,sy"], ...] } },
+ *                                              //   a { part, pixels } paint rides on that part in loop mode; a pose's
+ *                                              //   "paint" may be one name or a list
  *     "frames": [ { "head": { "rot": deg, "dx": 0, "dy": 0 }, "jaw": {...}, "shift": [dx, dy], "paint": "smile" }, ... ] }
  * A paint recolours base pixels for that frame before the parts are cut out of it, so it rides on whichever part owns
  * them (a smile drawn on the head turns with the head).
@@ -82,8 +84,11 @@ for (const part of rig.parts) {
   }
   part.pivot = [part.pivot[0] + PL, part.pivot[1] + PT];
 }
-for (const fl of rig.fills ?? []) fl.cols = [fl.cols[0] + PL, fl.cols[1] + PL];
-for (const k of Object.keys(rig.paints ?? {})) rig.paints[k] = rig.paints[k].map(([x, y, c]) => [x + PL, y + PT, c]);
+for (const fl of rig.fills ?? []) { if (fl.cols) fl.cols = [fl.cols[0] + PL, fl.cols[1] + PL]; if (fl.rows) fl.rows = [fl.rows[0] + PT, fl.rows[1] + PT]; }
+for (const k of Object.keys(rig.paints ?? {})) {
+  const pt = rig.paints[k], off = ([x, y, c]) => [x + PL, y + PT, c];
+  rig.paints[k] = Array.isArray(pt) ? pt.map(off) : { ...pt, pixels: pt.pixels.map(off) };
+}
 
 // ---------- the cut ----------
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
@@ -92,28 +97,33 @@ const owner = new Int8Array(W * H).fill(-1);   // part index per pixel, -1 = sta
 // those pixels recoloured as the body behind it (within rect; outside it they are simply removed) — so the torso or the
 // static layer owns a flank there and moving the part uncovers a flank, not a hole
 const partSrc = new Map(), partMask = new Map();
-rig.parts.forEach((part, p) => {
-  if (!part.backfill) return;
-  // "#hex", or "@x,y" to take the sprite's own colour there (a flank colour that differs per variant)
-  const colourOf = (h) => h[0] === '@' ? (() => { const [sx, sy] = h.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base[i], base[i + 1], base[i + 2]]; })()
-    : [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const fills = part.backfill.map((b) => ({ rect: b.rect, fill: colourOf(b.color) }));
-  const mask = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = (y * W + x) * 4;
-    if (!base[i + 3]) continue;
-    const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
-      : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
-    if (!inside) continue;
-    mask[y * W + x] = 1;
-  }
-  partSrc.set(p, base.slice()); partMask.set(p, mask);
-  for (let k = 0; k < W * H; k++) if (mask[k]) {
-    const x = k % W, y = (k - x) / W, i = k * 4;
-    const b = fills.find((f) => !f.rect || (x >= f.rect[0] && y >= f.rect[1] && x <= f.rect[2] && y <= f.rect[3]));
-    if (!b) base[i + 3] = 0; else { base[i] = b.fill[0]; base[i + 1] = b.fill[1]; base[i + 2] = b.fill[2]; }
-  }
-});
+/** Cut every backfill part of `parts` out of `img` (a snapshot keeps its pixels; the pixels under it are recoloured within
+ *  the backfill rects and removed elsewhere, so the static/lower parts own a flank there). Loop mode calls this per frame
+ *  on a copy of the live loop frame with the tracked geometry; a still rig once, on the rig frame. */
+function applyBackfills(img, parts) {
+  const claimed = new Uint8Array(W * H);   // a pixel an earlier part cut is not a later part's — its recoloured pixel stays opaque (2026-12-19)
+  parts.forEach((part, p) => {
+    if (!part.backfill) return;
+    // "#hex", or "@x,y" to take the sprite's own colour there (a flank colour that differs per variant)
+    const fills = part.backfill.map((b) => ({ rect: b.rect, fill: hex(b.color) }));   // "@x,y" samples the RIG frame, not the live one
+    const mask = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (!img[i + 3] || claimed[y * W + x]) continue;
+      const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
+        : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
+      if (!inside) continue;
+      mask[y * W + x] = 1; claimed[y * W + x] = 1;
+    }
+    partSrc.set(p, img.slice()); partMask.set(p, mask);
+    for (let k = 0; k < W * H; k++) if (mask[k]) {
+      const x = k % W, y = (k - x) / W, i = k * 4;
+      const b = fills.find((f) => !f.rect || (x >= f.rect[0] && y >= f.rect[1] && x <= f.rect[2] && y <= f.rect[3]));
+      if (!b) img[i + 3] = 0; else { img[i] = b.fill[0]; img[i + 1] = b.fill[1]; img[i + 2] = b.fill[2]; }
+    }
+
+  });
+}
 /** Which part owns each opaque pixel of `img` under this parts geometry (-1 = static). */
 function cutOwner(img, parts) {
   const own = new Int8Array(W * H).fill(-1);
@@ -145,15 +155,19 @@ function register(k) {
   const [x0, y0, x1, y1] = [loopMode.track[0] + PL, loopMode.track[1] + PT, loopMode.track[2] + PL, loopMode.track[3] + PT];
   const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, R = loopMode.range ?? 5, ROT = loopMode.rot ?? 5, f = allFrames[k];
   let best = { dx: 0, dy: 0, th: 0, miss: Infinity };
-  for (let t = -ROT; t <= ROT; t++) {
+  // candidates from the smallest move outward: a tie (a 3° turn of a small region samples the same pixels) keeps the smaller move
+  const span = (n) => Array.from({ length: 2 * n + 1 }, (_, i) => i - n).sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+  for (const t of span(ROT)) {
     const th = (t * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th);
-    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    for (const dy of span(R)) for (const dx of span(R)) {
       let miss = 0;
       for (let y = y0; y <= y1 && miss < best.miss; y++) for (let x = x0; x <= x1; x++) {
         const ux = x + 0.5 - cx, uy = y + 0.5 - cy;
         const sx = Math.floor(cx + ux * cs - uy * sn + dx), sy = Math.floor(cy + ux * sn + uy * cs + dy);
-        const a = base0[(y * W + x) * 4 + 3] > 0, b = sx >= 0 && sy >= 0 && sx < W && sy < H && f[(sy * W + sx) * 4 + 3] > 0;
-        if (a !== b) miss++;
+        const i = (y * W + x) * 4, j = (sy * W + sx) * 4;
+        const a = base0[i + 3] > 0, b = sx >= 0 && sy >= 0 && sx < W && sy < H && f[j + 3] > 0;
+        // alpha AND colour: a region inside the body (an eye, an outline) has no silhouette of its own to match
+        if (a !== b || (a && (base0[i] !== f[j] || base0[i + 1] !== f[j + 1] || base0[i + 2] !== f[j + 2]))) miss++;
       }
       if (miss < best.miss) best = { dx, dy, th, miss };
     }
@@ -172,11 +186,11 @@ function trackedParts(k) {
     return { ...part, poly: part.poly.map(map), pivot: map(part.pivot) };
   });
 }
-const counts = rig.parts.map((p, i) => `${p.name}:${partMask.has(i) ? partMask.get(i).reduce((a, b) => a + b, 0) : owner.filter((o) => o === i).length}`);
-console.log(`cut ${W}×${H}: ${counts.join(' ')} static:${owner.filter((o, i) => o < 0 && base[i * 4 + 3]).length}`);
 
 // ---------- posing ----------
-const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+/** "#hex", or "@x,y" for the sprite's own colour at that source pixel (a shiny recolours itself; the palette stays ≤ 256). */
+const hex = (s) => s[0] === '@' ? (() => { const [sx, sy] = s.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })()
+  : [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 const put = (img, x, y, r, g, b) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; img[i] = r; img[i + 1] = g; img[i + 2] = b; img[i + 3] = 255; };
 function renderPart(img, p, pose, shift) {
   const part = curParts[p], th = ((pose?.rot ?? 0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
@@ -196,21 +210,34 @@ function renderPart(img, p, pose, shift) {
 const partIndex = Object.fromEntries(rig.parts.map((p, i) => [p.name, i]));
 function renderFrame(fr, fi) {
   const img = new Uint8ClampedArray(W * H * 4), shift = fr.shift ?? [0, 0];
-  let frameBase = base0;
-  if (loopMode) {
-    const k = ((rig.frame ?? 0) + fi) % allFrames.length;
-    frameBase = allFrames[k];
-    curParts = trackedParts(k);
-    owner.set(cutOwner(frameBase, curParts));
-  }
+  // every frame is built from a pristine copy of its source frame: paints first (a painted part keeps its paint), then
+  // the backfill parts are cut and their flanks recoloured, then the ownership cut — in loop mode the source frame is
+  // the live loop frame and the tracked parts' geometry has been re-aimed
+  const k = loopMode ? ((rig.frame ?? 0) + fi) % allFrames.length : (rig.frame ?? 0);
+  const frameBase = allFrames[k].slice();
+  curParts = loopMode ? trackedParts(k) : rig.parts;
   base = frameBase;
-  if (fr.paint) {
-    base = new Uint8ClampedArray(frameBase);
-    for (const [x, y, color] of rig.paints[fr.paint]) {
-      // "@x,y" copies the base pixel there (a skin colour that differs per variant); "#hex" is literal
-      const [r, g, b] = color[0] === '@' ? (() => { const [sx, sy] = color.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })() : hex(color);
-      put(base, x, y, r, g, b);
+  // one paint or a list of them; a paint may be { part, pixels } — its pixels ride on that tracked part (loop mode)
+  const paintNames = fr.paint ? (Array.isArray(fr.paint) ? fr.paint : [fr.paint]) : [];
+  if (paintNames.length) {
+    for (const name of paintNames) {
+      const pt = rig.paints[name], pixels = Array.isArray(pt) ? pt : pt.pixels;
+      const T = !Array.isArray(pt) && pt.part && loopMode ? register(((rig.frame ?? 0) + fi) % allFrames.length) : null;
+      const cs = T ? Math.cos(T.th) : 1, sn = T ? Math.sin(T.th) : 0;
+      for (const [x, y, color] of pixels) {
+        // "@x,y" copies the base pixel there (a skin colour that differs per variant); "#hex" is literal
+        const [r, g, b] = color[0] === '@' ? (() => { const [sx, sy] = color.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })() : hex(color);
+        if (!T) { put(base, x, y, r, g, b); continue; }
+        const ux = x + 0.5 - T.cx, uy = y + 0.5 - T.cy;
+        put(base, Math.floor(T.cx + ux * cs - uy * sn + T.dx), Math.floor(T.cy + ux * sn + uy * cs + T.dy), r, g, b);
+      }
     }
+  }
+  applyBackfills(base, curParts);
+  owner.set(cutOwner(base, curParts));
+  if (fi === 0) {
+    const counts = rig.parts.map((p, i) => `${p.name}:${partMask.has(i) ? partMask.get(i).reduce((a, b) => a + b, 0) : owner.filter((o) => o === i).length}`);
+    console.log(`cut ${W}×${H}: ${counts.join(' ')} static:${owner.filter((o, i) => o < 0 && base[i * 4 + 3]).length}`);
   }
   const partImgs = new Map(), painted = new Set();
   const drawPart = (p) => {
@@ -218,13 +245,15 @@ function renderFrame(fr, fi) {
     renderPart(pi, p, fr[rig.parts[p].name], shift);
     partImgs.set(p, pi);
     // fills paint once the two parts they sit between are rendered — but UNDER the later-drawn one
-    for (const fl of rig.fills ?? []) if (!painted.has(fl) && fl.between.every((n) => partImgs.has(partIndex[n]))) { painted.add(fl); paintFill(img, fl, partImgs, shift); }
+    for (const fl of rig.fills ?? []) if (!painted.has(fl) && fl.between.flat().every((n) => partImgs.has(partIndex[n]))) { painted.add(fl); paintFill(img, fl, partImgs, shift); }
     for (let i = 0; i < pi.length; i += 4) if (pi[i + 3]) { img[i] = pi[i]; img[i + 1] = pi[i + 1]; img[i + 2] = pi[i + 2]; img[i + 3] = 255; }
   };
-  // "under" parts first, then the static pixels (shifted with the body) OVER them, then the rest on top
-  rig.parts.forEach((part, p) => { if (part.under) drawPart(p); });
+  // "under" parts first, then the static pixels (shifted with the body) OVER them, then the rest on top. A pose may
+  // set "under" itself (a limb that is in front at rest but slides in BEHIND the shell as it withdraws: Blastoise)
+  const under = (part) => fr[part.name]?.under ?? part.under;
+  rig.parts.forEach((part, p) => { if (under(part)) drawPart(p); });
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (base[i + 3] && owner[y * W + x] < 0) put(img, x + shift[0], y + shift[1], base[i], base[i + 1], base[i + 2]); }
-  rig.parts.forEach((part, p) => { if (!part.under) drawPart(p); });
+  rig.parts.forEach((part, p) => { if (!under(part)) drawPart(p); });
   return img;
 }
 /** The mouth: for each column in range, the transparent run between the upper part's lowest pixel and the lower
@@ -233,6 +262,7 @@ function renderFrame(fr, fi) {
  *  seam that keeps its own shading and outline columns (edge defaults to the same). `maxGap` skips runs longer than
  *  that many pixels — a seam fill must not bridge a concavity of the body (the chin over the neck, a fin over the tail). */
 function paintFill(img, fl, partImgs, shift) {
+  if (fl.rows) return paintRowFill(img, fl, partImgs, shift);
   const [ua, lb] = fl.between.map((n) => partImgs.get(partIndex[n]));
   const sampled = fl.color === 'below' || fl.color === 'above';
   let [cr, cg, cb] = sampled ? [0, 0, 0] : hex(fl.color), [er, eg, eb] = sampled || !fl.edge ? [cr, cg, cb] : hex(fl.edge);
@@ -273,6 +303,37 @@ function paintFill(img, fl, partImgs, shift) {
         if (above && below) put(img, x, y, cr, cg, cb);
       }
     }
+  }
+}
+/** A neck (2026-12-19, Drednaw's lunge): for each ROW in `rows`, the transparent run between the LEFT part's rightmost
+ *  pixel and the RIGHT part's leftmost pixel is painted. Either side of `between` may be a list of parts (the head AND
+ *  the dropped jaw on the left). `color` "left" / "right" samples the pixel `inset` px inside that end per row (the skin
+ *  behind the outline), "#hex" / "@x,y" is flat. `edge` then outlines the painted band where it borders open water
+ *  above or below (the neck's top and bottom lines). `maxGap` skips runs longer than that (a gap at rest stays open). */
+function paintRowFill(img, fl, partImgs, shift) {
+  const side = (n) => { const names = Array.isArray(n) ? n : [n], imgs = names.map((m) => partImgs.get(partIndex[m])); return (i) => imgs.some((im) => im[i]); };
+  const la = side(fl.between[0]), rb = side(fl.between[1]);
+  const laImgs = (Array.isArray(fl.between[0]) ? fl.between[0] : [fl.between[0]]).map((m) => partImgs.get(partIndex[m]));
+  const rbImgs = (Array.isArray(fl.between[1]) ? fl.between[1] : [fl.between[1]]).map((m) => partImgs.get(partIndex[m]));
+  const sampled = fl.color === 'left' || fl.color === 'right', inset = fl.inset ?? 0;
+  let [cr, cg, cb] = sampled ? [0, 0, 0] : hex(fl.color);
+  const y0 = fl.rows[0] + shift[1], y1 = fl.rows[1] + shift[1], done = new Uint8Array(W * H);
+  for (let y = y0; y <= y1; y++) {
+    let right = -1, left = -1;
+    for (let x = W - 1; x >= 0; x--) if (la((y * W + x) * 4 + 3)) { right = x; break; }
+    for (let x = (right < 0 ? 0 : right + 1); x < W; x++) if (rb((y * W + x) * 4 + 3)) { left = x; break; }
+    if (right < 0 || left < 0 || left <= right + 1 || (fl.maxGap !== undefined && left - right - 1 > fl.maxGap)) continue;
+    if (sampled) {
+      const imgs = fl.color === 'left' ? laImgs : rbImgs, sx = fl.color === 'left' ? right - inset : left + inset;
+      const im = imgs.find((m) => m[(y * W + sx) * 4 + 3]) ?? imgs.find((m) => m[(y * W + (fl.color === 'left' ? right : left)) * 4 + 3]);
+      const i = (y * W + (im && im[(y * W + sx) * 4 + 3] ? sx : fl.color === 'left' ? right : left)) * 4;
+      cr = im[i]; cg = im[i + 1]; cb = im[i + 2];
+    }
+    for (let x = right + 1; x < left; x++) { if (img[(y * W + x) * 4 + 3]) continue; put(img, x, y, cr, cg, cb); done[y * W + x] = 1; }
+  }
+  if (fl.edge) {
+    const [er, eg, eb] = hex(fl.edge);
+    for (let k = 0; k < W * H; k++) if (done[k]) { const x = k % W, y = (k - x) / W; if (y === 0 || y === H - 1 || !img[((y - 1) * W + x) * 4 + 3] || !img[((y + 1) * W + x) * 4 + 3]) put(img, x, y, er, eg, eb); }
   }
 }
 const outFrames = rig.frames.map((fr, i) => renderFrame(fr, i));

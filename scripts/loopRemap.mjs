@@ -12,7 +12,7 @@
  *            "segments": [ { "seconds": 0.45, "speed": 0.5 }, { "seconds": 1.05, "speed": 2.6 },
  *                          { "seconds": 0.45, "speed": [2.6, 1] } ],     // a [from, to] speed eases linearly
  *            "cycles": 2,                                                 // whole loops the clip covers (default: nearest)
- *            "variants": { "shiny": { "src": "...", "out": "..." } } }
+ *            "variants": { "shiny": { "src": "...", "out": "...", "frame": 10 } } }   // frame: the rip's rest frame
  *
  * The profile is integrated per output frame (delay in 10 ms GIF units) into loop-time, then scaled so the total is
  * exactly `cycles` loops; each output frame samples the nearest composited source frame. No canvas padding, so the
@@ -34,9 +34,12 @@ const gif = parseGIF(readFileSync(spec.src));
 const W = gif.lsd.width, H = gif.lsd.height;
 const srcFrames = [];
 const delays = [];
-let canvas = new Uint8ClampedArray(W * H * 4);
+let canvas = new Uint8ClampedArray(W * H * 4), prev = null;
 for (const f of decompressFrames(gif, true)) {
-  if (f.disposalType === 2) canvas = new Uint8ClampedArray(W * H * 4);
+  // disposal as the game composites it (spriteBake.ts): a frame's disposal 2 clears ITS OWN rect once it has shown,
+  // i.e. before the next frame draws — not the next frame's rect (2026-12-19)
+  if (prev && prev.disposalType === 2) { const d = prev.dims; for (let y = 0; y < d.height; y++) canvas.fill(0, ((d.top + y) * W + d.left) * 4, ((d.top + y) * W + d.left + d.width) * 4); }
+  prev = f;
   const { left, top, width, height } = f.dims;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const si = (y * width + x) * 4, di = ((top + y) * W + left + x) * 4;
@@ -73,7 +76,8 @@ for (let i = 0; i < nOut; i++) {
   const t = ((loopT[i] * k) % loopSeconds + loopSeconds) % loopSeconds;
   let fi = 0;
   for (let j = 0; j < starts.length; j++) if (starts[j] <= t + 1e-9) fi = j;
-  frames.push(srcFrames[fi]);
+  // `frame`: the source frame the clip starts (and the loop resumes) on — a shiny rip's rest frame (SHINY_REST_FRAME)
+  frames.push(srcFrames[(fi + (spec.frame ?? 0)) % srcFrames.length]);
 }
 mkdirSync(dirname(spec.out), { recursive: true });
 writeFileSync(spec.out, encodeGif(W, H, frames, spec.delay ?? 4).buf);
