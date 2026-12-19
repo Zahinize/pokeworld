@@ -168,8 +168,12 @@ console.log('Shiny sprites');
   const { getLevel } = await import('@/data/levels');
   // every species that can appear shiny in play — pack-lead predators, the chest guardians, the shiny flocks and
   // the forced-shiny boss waves — needs its shiny front AND back sheets, or the game (and the Collection) fall back
+  const { reefShinyAble } = await import('@/data/species');
+  const { COMBAT: CB } = await import('@/data/combatConfig');
+  if (!(CB.REEF_SHINY.CHANCE >= 0.2 && CB.REEF_SHINY.CHANCE <= 0.3)) { fail(`REEF_SHINY.CHANCE ${CB.REEF_SHINY.CHANCE} — USER RULING 2026-12-20: 20–30 % of reef wilds spawn shiny`); } else ok(`reef wilds roll shiny at ${Math.round(CB.REEF_SHINY.CHANCE * 100)} % (20–30 %)`);
   const shinyAble = new Set<string>([
     ...SPECIES_LIST.filter((s) => s.primary === 'predator' && !s.bossOnly).map((s) => s.id),
+    ...SPECIES_LIST.filter(reefShinyAble).map((s) => s.id), // every reef wild can roll shiny now (2026-12-20)
     ...CHEST.GUARDIANS,
     ...SKY.FLOCKS.filter((f) => f.shiny).map((f) => f.speciesId),
     ...[1, 2, 3, 4].flatMap((l) => (getLevel(l).bossPhases ?? []).filter((p) => p.shiny).flatMap((p) => p.bosses)),

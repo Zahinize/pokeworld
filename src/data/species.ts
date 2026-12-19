@@ -887,6 +887,11 @@ for (const s of Object.values(SPECIES)) {
 }
 
 export const SPECIES_LIST: SpeciesConfig[] = Object.values(SPECIES);
+/** Can a wild of this species roll SHINY on the reef (COMBAT.REEF_SHINY, 2026-12-20)? Predators carry their own pack-lead
+ *  shinies; reef giants, legendaries, the Lapras ferry, trial sprites, sky and boss-only species never roll. */
+export function reefShinyAble(s: SpeciesConfig): boolean {
+  return !s.skyOnly && !s.bossOnly && !s.trial && s.primary !== 'predator' && s.primary !== 'giant' && s.primary !== 'sky' && s.rarity !== 'legendary' && s.id !== 'lapras';
+}
 /** The Pokédex: every species but the trials (SpeciesConfig.trial) — the roster the landing, the trainer chip and the leaderboard count. */
 export const DEX_SIZE = SPECIES_LIST.filter((s) => !s.trial).length;
 

@@ -127,6 +127,13 @@ export const COMBAT = {
   /** Companion party. */
   PARTY_SIZE: 6,
   ACTIVE_COMPANIONS: 2,
+  /** SHINY reef wilds (USER REQUEST 2026-12-20): every reef Pokémon that is not a predator (they carry their own
+   *  pack-lead shinies), a reef giant, a legendary, the Lapras ferry, a trial sprite, a chest guardian or a boss rolls
+   *  shiny with CHANCE when it spawns — in the dive's first population (generator.ts, seeded) and as a reinforcement
+   *  (Ecosystem). A shiny wild has HP_MULT× HP, ATK_MULT× Attack and Sp. Atk, DEF_MULT× Defense and Sp. Def, keeps
+   *  CATCH_MULT of the catch odds (twice as hard to hold — catching.ts), is its own trophy and party pick
+   *  (<id>__shiny) and announces itself once within SPOT_R m of the trainer. */
+  REEF_SHINY: { CHANCE: 0.25, HP_MULT: 2, ATK_MULT: 2, DEF_MULT: 1.5, CATCH_MULT: 0.5, SPOT_R: 22 },
   /** At most this many SHINY Pokémon in a party, a shiny Boss Pokémon included — six shinies steamrolled L3/L4. */
   PARTY_SHINY_MAX: 3,
   /** Companion levels (L3/L4): every wild predator spawns at these multiples of HP, Attack and swim speed, so it

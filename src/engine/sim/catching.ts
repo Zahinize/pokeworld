@@ -29,6 +29,7 @@ export function catchProbabilityFor(species: SpeciesConfig, hpFrac: number, ball
 export function catchProbability(e: Entity, ball: BallId, ferry = false): number {
   const hpFrac = e.maxHp > 0 ? e.hp / e.maxHp : 1;
   let p = catchProbabilityFor(e.species, hpFrac, ball, e.state === 'faint');
+  if (e.isShiny && !e.isBoss) p = Math.max(GAME.CATCH_MIN, p * COMBAT.REEF_SHINY.CATCH_MULT); // a SHINY wild is twice as hard to hold (2026-12-20)
   // a grazing Pokémon is distracted — reward the patient observer
   if (e.state === 'feed') p = Math.min(GAME.CATCH_MAX, p * GAME.FEED_CATCH_MULT);
   if (ferry) p = Math.max(GAME.CATCH_MIN, p * GAME.FERRY_CATCH_MULT);
