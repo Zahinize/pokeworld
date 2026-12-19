@@ -46,13 +46,16 @@ export function fixedKitIds(speciesId: string, companion = false): [string, stri
   return [k[0].id, k[1].id];
 }
 
-/** Roll a kit from the pool: slot one a damage move, slot two any other move of the pool. */
+/** Roll a kit from the pool: slot one a damage move drawn in proportion to its power (USER TUNING 2026-12-20: a
+ *  Gyarados reaches for Hydro Pump more often than for Brine), slot two any other move of the pool, uniformly. */
 export function rollKit(speciesId: string, rng: RNG, companion = false): [string, string] {
   const s = getSpecies(speciesId);
   if (!kitRollable(s)) return fixedKitIds(speciesId, companion);
   const pool = kitPool(speciesId, companion);
   const dmg = pool.filter((m) => m.kind === 'damage');
-  const a = dmg[Math.floor(rng.next() * dmg.length)];
+  const total = dmg.reduce((acc, m) => acc + m.power, 0);
+  let pick = rng.next() * total, a = dmg[dmg.length - 1];
+  for (const m of dmg) { pick -= m.power; if (pick < 0) { a = m; break; } }
   const rest = pool.filter((m) => m !== a);
   const b = rest[Math.floor(rng.next() * rest.length)];
   return [a.id, b.id];
@@ -94,6 +97,12 @@ export function describeMove(m: MoveConfig): string {
     return `${m.power} power · ${m.cooldown} s${extra}`;
   }
   return `${fxText || m.desc} · ${m.cooldown} s`;
+}
+
+const TAG: Record<string, string> = { slow: 'slows', blind: 'blinds', stun: 'stuns', defDrop: 'Def ↓', atkDrop: 'Atk ↓', defUp: 'Def ↑', speedUp: 'Spd ↑', heal: 'heals', conceal: 'hides', freeze: 'freezes', push: 'shoves', trap: 'traps' };
+/** The one word that fits on a chip: a damage move's power, a utility's effect (the full line is describeMove). */
+export function moveTag(m: MoveConfig): string {
+  return m.kind === 'damage' ? String(m.power) : (m.effect && TAG[m.effect.type]) || 'support';
 }
 
 /** Kit-pool audit for the checks: every rollable species rolls valid wild and companion kits, deterministically. */

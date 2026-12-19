@@ -12,7 +12,7 @@ import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLab
 import { SpriteImg } from '../components/common';
 import { COMBAT } from '@/data/combatConfig';
 import { TYPE_COLORS, getMove, type MoveConfig } from '@/data/moves';
-import { companionKitFor, describeMove } from '@/data/kits';
+import { companionKitFor, describeMove, moveTag } from '@/data/kits';
 import { memberStats, rateTeam, adviseTeam, BAND_LABEL, BANDS } from './teamStrength';
 
 type StatKey = 'atk' | 'hp' | 'def' | 'spDef';
@@ -29,15 +29,17 @@ function statOf(token: string, key: StatKey): number {
 /** The lineup's mini bars: HP · Atk · Def, each as a share of the strongest Pokémon the trainer owns. */
 const BAR_KEYS: StatKey[] = ['hp', 'atk', 'def'];
 
-/** The two moves this Pokémon brings to THIS dive (rolled kits, kits.ts): the name in its type colour, what it does under it. */
+/** The two moves this Pokémon brings to THIS dive (rolled kits, kits.ts): one slim chip each — the name on its type
+ *  colour and a single tag (a damage move's power, a utility's effect); the full line lives in the tooltip
+ *  (USER FEEDBACK 2026-12-20: only the necessary details on a card). */
 function KitChips({ kit }: { kit: MoveConfig[] | null }) {
   if (!kit) return <span className="kit" aria-hidden />;
   return (
     <span className="kit" aria-label={kit.map((m) => `${m.name}: ${describeMove(m)}`).join('; ')}>
       {kit.map((m) => (
-        <i key={m.id} className="mv" title={`${m.name} — ${describeMove(m)}`} style={{ borderColor: TYPE_COLORS[m.type] }}>
-          <b style={{ color: TYPE_COLORS[m.type] }}>{m.name}</b>
-          <small>{describeMove(m)}</small>
+        <i key={m.id} className="mv" title={`${m.name} — ${describeMove(m)}`} style={{ borderLeftColor: TYPE_COLORS[m.type], background: `${TYPE_COLORS[m.type]}22` }}>
+          <b>{m.name}</b>
+          <small>{moveTag(m)}</small>
         </i>
       ))}
     </span>
@@ -291,7 +293,6 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                             <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
                             <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
                             <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
-                            <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
                             <KitChips kit={kitFor(t)} />
                             {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
                           </button>
@@ -313,7 +314,6 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                                 <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
                                 <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
                                 <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
-                                <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
                                 <KitChips kit={kitFor(t)} />
                                 {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
                               </button>
