@@ -1571,6 +1571,14 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## Party screen polish: banded stat bars, roster search, Tip tags, bosses first (2026-12-20)
+
+USER FEEDBACK 2026-12-20 (two annotated screenshots of the L3 brief):
+- **Stat bars in the Team Strength colours** — the lineup's HP / Atk / Def bars had fixed per-stat colours (green / red / aqua); now each bar is banded like the team bar: `teamStrength.statBand` holds ONE stat to the reference pair's mean (Kingdra + Gyarados, 1.0 = a stage-2 companion) and uses the same edges (`BANDS`: < 0.85 weak = red, < 1.5 average = gold, else strong = green), the fill being the ratio over `BANDS.full` like the team bar. One colour language: a red Def bar means "weak for this reef". The tooltip names the band.
+- **A search box before the sort dropdown** — `Search…` filters the reef/sky roster AND the bosses by name (label or id substring); an empty match says so.
+- **"Tip:" with a lightbulb** before the brief's flavour line and the menu's line under the panel (`.tip-tag`, gold).
+- **Boss Pokémon first** — the boss section (with its "field one at a time" badge) now heads the roster; the regular grid follows under a "Your Collection" eyebrow.
+
 ## Gyarados's serpent surge removed (2026-12-20)
 
 USER RULING 2026-12-20: "Shiny Gyarados's idle speed-up animation doesn't look smooth, so let's remove it completely." The re-timed loop (`art/clips/gyarados-surge.json` → `scripts/loopRemap.mjs`) is the same design on both forms, so the clip is gone for both: the rig/clip JSON, `idle/130.gif` and `idle/shiny/130.gif` deleted, Gyarados dropped from `IDLE_CLIP`, `IDLE_SURGE` and `DOJO_SHINY`. Its untouched Showdown loop plays again; the 'collapse' KO (procedural, no clip) stays. Basculegion's surge, the other loopRemap clip, is unchanged. Ten species keep drawn clips (Carvanha, Sharpedo, Kingdra, Seadra, Seaking, Barraskewda, Poliwrath, Basculegion, Blastoise, Feraligatr). The design record below stays as the record of what was tried.
