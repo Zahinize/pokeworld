@@ -39,19 +39,25 @@ export function loadGoogle(): Promise<GsiId | null> {
 }
 
 let onCredential: ((credential: string) => void) | null = null;
-let initialized = false;
+/** initialize() must run once per PAGE: the flag lives on the window so a hot reload of this module does not call it again. */
+const initFlag = window as Window & { __pwGsiInit?: boolean };
 
 /** Render the Google button into `host` (a block element; the button takes its width, ≤ 400 px). Resolves false when GIS is unavailable. */
 export async function renderGoogleButton(host: HTMLElement, text: GsiButtonOptions['text'], cb: (credential: string) => void): Promise<boolean> {
   const id = await loadGoogle();
   if (!id || !host.isConnected) return false;
   onCredential = cb; // one live form at a time; the latest render wins the callback
-  if (!initialized) {
-    id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, itp_support: true, use_fedcm_for_button: true });
-    initialized = true;
+  if (!initFlag.__pwGsiInit) {
+    // the classic popup flow, not FedCM for the button: it does not depend on the browser's third-party sign-in setting
+    id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, itp_support: true, use_fedcm_for_button: false });
+    initFlag.__pwGsiInit = true;
   }
-  host.replaceChildren();
-  id.renderButton(host, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text, logo_alignment: 'left', width: Math.min(400, Math.max(200, Math.floor(host.clientWidth || 320))) });
+  // GIS attaches its iframe a tick after renderButton returns, so a render goes into its own wrapper: a later call
+  // (React's dev-mode double effect, a tab change) replaces the wrapper and a late iframe lands in a detached node
+  const wrap = document.createElement('div');
+  wrap.style.display = 'contents';
+  host.replaceChildren(wrap);
+  id.renderButton(wrap, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text, logo_alignment: 'left', width: Math.min(400, Math.max(200, Math.floor(host.clientWidth || 320))) });
   return true;
 }
 
