@@ -4,7 +4,8 @@
  * store. Nothing here runs when VITE_GOOGLE_CLIENT_ID is unset (the dev default): the forms then simply have
  * no Google button. No One Tap prompt — the button is the only entry.
  */
-export const GOOGLE_CLIENT_ID: string = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? '';
+// `import.meta.env` is Vite's; the Node bundles (npm run check / sim) that reach this module through the store have none
+export const GOOGLE_CLIENT_ID: string = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 export const googleEnabled = () => GOOGLE_CLIENT_ID.length > 0;
 
 interface GsiButtonOptions {
