@@ -1,0 +1,344 @@
+{
+  "src": "public/sprites/pokemon/319.gif",
+  "frame": 0,
+  "out": "public/sprites/pokemon/idle/319.gif",
+  "delay": 4,
+  "parts": [
+    {
+      "name": "body",
+      "rect": [
+        0,
+        0,
+        54,
+        81
+      ],
+      "pivot": [
+        55,
+        63
+      ]
+    },
+    {
+      "name": "jaw",
+      "under": true,
+      "pivot": [
+        36,
+        75
+      ],
+      "poly": [
+        [
+          6,
+          71
+        ],
+        [
+          22,
+          71
+        ],
+        [
+          22,
+          70
+        ],
+        [
+          27,
+          70
+        ],
+        [
+          27,
+          71
+        ],
+        [
+          31,
+          71
+        ],
+        [
+          31,
+          72
+        ],
+        [
+          33,
+          72
+        ],
+        [
+          33,
+          73
+        ],
+        [
+          38,
+          73
+        ],
+        [
+          38,
+          82
+        ],
+        [
+          6,
+          82
+        ]
+      ]
+    },
+    {
+      "name": "fin",
+      "rect": [
+        25,
+        82,
+        37,
+        101
+      ],
+      "pivot": [
+        55,
+        63
+      ]
+    },
+    {
+      "name": "tail",
+      "rect": [
+        55,
+        58,
+        77,
+        67
+      ],
+      "pivot": [
+        55,
+        63
+      ]
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "body",
+        "jaw"
+      ],
+      "cols": [
+        7,
+        33
+      ],
+      "color": "#59585c",
+      "edge": "#1f2e37",
+      "teeth": {
+        "color": "#f3f3f8",
+        "every": 4,
+        "len": 2
+      },
+      "plug": 6
+    },
+    {
+      "between": [
+        "jaw",
+        "fin"
+      ],
+      "cols": [
+        26,
+        35
+      ],
+      "color": "#bbbbc4",
+      "edge": "#bbbbc4"
+    }
+  ],
+  "frames": [
+    {},
+    {
+      "body": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": 3
+      },
+      "jaw": {
+        "rot": -4,
+        "dx": -1,
+        "dy": -1
+      },
+      "tail": {
+        "rot": -3
+      }
+    },
+    {
+      "body": {
+        "rot": 7
+      },
+      "fin": {
+        "rot": 7
+      },
+      "jaw": {
+        "rot": -8,
+        "dx": -1,
+        "dy": -2
+      },
+      "tail": {
+        "rot": -6
+      }
+    },
+    {
+      "body": {
+        "rot": 10
+      },
+      "fin": {
+        "rot": 10
+      },
+      "jaw": {
+        "rot": -11,
+        "dx": -2,
+        "dy": -3
+      },
+      "tail": {
+        "rot": -8
+      }
+    },
+    {
+      "body": {
+        "rot": 10
+      },
+      "fin": {
+        "rot": 10
+      },
+      "jaw": {
+        "rot": -11,
+        "dx": -2,
+        "dy": -3
+      },
+      "tail": {
+        "rot": 5
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "body": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": 4
+      },
+      "jaw": {
+        "rot": 10,
+        "dx": -1,
+        "dy": -1
+      },
+      "tail": {
+        "rot": 9
+      },
+      "shift": [
+        -2,
+        0
+      ]
+    },
+    {
+      "body": {
+        "rot": -3
+      },
+      "fin": {
+        "rot": -3
+      },
+      "jaw": {
+        "rot": 15,
+        "dx": 1,
+        "dy": 1
+      },
+      "tail": {
+        "rot": 6
+      },
+      "shift": [
+        -2,
+        1
+      ]
+    },
+    {
+      "body": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 0
+      },
+      "jaw": {
+        "rot": 4
+      },
+      "tail": {
+        "rot": 0
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "body": {
+        "rot": 5
+      },
+      "fin": {
+        "rot": 5
+      },
+      "jaw": {
+        "rot": -6,
+        "dx": -1,
+        "dy": -2
+      },
+      "tail": {
+        "rot": -5
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {
+      "body": {
+        "rot": -1
+      },
+      "fin": {
+        "rot": -1
+      },
+      "jaw": {
+        "rot": 12
+      },
+      "tail": {
+        "rot": 3
+      },
+      "shift": [
+        -1,
+        0
+      ]
+    },
+    {}
+  ],
+  "variants": {
+    "shiny": {
+      "src": "public/sprites/pokemon/shiny/319.gif",
+      "frame": 38,
+      "out": "public/sprites/pokemon/idle/shiny/319.gif",
+      "fills": [
+        {
+          "between": [
+            "body",
+            "jaw"
+          ],
+          "cols": [
+            7,
+            33
+          ],
+          "color": "#5c565f",
+          "edge": "#272526",
+          "teeth": {
+            "color": "#f1dcf7",
+            "every": 4,
+            "len": 2
+          },
+          "plug": 6
+        },
+        {
+          "between": [
+            "jaw",
+            "fin"
+          ],
+          "cols": [
+            26,
+            35
+          ],
+          "color": "#d3c0db",
+          "edge": "#d3c0db"
+        }
+      ]
+    }
+  }
+}

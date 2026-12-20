@@ -887,6 +887,11 @@ for (const s of Object.values(SPECIES)) {
 }
 
 export const SPECIES_LIST: SpeciesConfig[] = Object.values(SPECIES);
+/** Can a wild of this species roll SHINY on the reef (COMBAT.REEF_SHINY, 2026-12-20)? Predators carry their own pack-lead
+ *  shinies; reef giants, legendaries, the Lapras ferry, trial sprites, sky and boss-only species never roll. */
+export function reefShinyAble(s: SpeciesConfig): boolean {
+  return !s.skyOnly && !s.bossOnly && !s.trial && s.primary !== 'predator' && s.primary !== 'giant' && s.primary !== 'sky' && s.rarity !== 'legendary' && s.id !== 'lapras';
+}
 /** The Pokédex: every species but the trials (SpeciesConfig.trial) — the roster the landing, the trainer chip and the leaderboard count. */
 export const DEX_SIZE = SPECIES_LIST.filter((s) => !s.trial).length;
 
@@ -894,8 +899,15 @@ export const DEX_SIZE = SPECIES_LIST.filter((s) => !s.trial).length;
  * Shiny variants live beside their species everywhere (collection, party) as `<id>__shiny` tokens.
  */
 export const SHINY_SUFFIX = '__shiny';
-export function isShinyToken(token: string): boolean { return token.endsWith(SHINY_SUFFIX); }
-export function baseSpeciesId(token: string): string { return isShinyToken(token) ? token.slice(0, -SHINY_SUFFIX.length) : token; }
+/** A PARTY token names one caught INDIVIDUAL: the species token plus `#k` for its kit — the k-th distinct kit caught
+ *  for that species token (CollectionEntry.kits), `#0` omitted — so two Gyarados with different moves are two picks
+ *  (USER RULING 2026-12-20: a Pokémon keeps the moves it spawned with for life). Collection keys stay species tokens. */
+const KIT_RE = /#(\d+)$/;
+export function speciesTokenOf(token: string): string { return token.replace(KIT_RE, ''); }
+export function kitIndexOf(token: string): number { const m = KIT_RE.exec(token); return m ? Number(m[1]) : 0; }
+export function withKit(speciesToken: string, k: number): string { return k > 0 ? `${speciesToken}#${k}` : speciesToken; }
+export function isShinyToken(token: string): boolean { return speciesTokenOf(token).endsWith(SHINY_SUFFIX); }
+export function baseSpeciesId(token: string): string { const t = speciesTokenOf(token); return t.endsWith(SHINY_SUFFIX) ? t.slice(0, -SHINY_SUFFIX.length) : t; }
 export function makeToken(speciesId: string, shiny: boolean): string { return shiny ? speciesId + SHINY_SUFFIX : speciesId; }
 export function tokenLabel(token: string): string {
   const sp = SPECIES[baseSpeciesId(token)];

@@ -1,0 +1,462 @@
+{
+  "src": "public/sprites/pokemon/117.gif",
+  "frame": 0,
+  "out": "public/sprites/pokemon/idle/117.gif",
+  "delay": 5,
+  "parts": [
+    {
+      "name": "body",
+      "rect": [
+        0,
+        32,
+        42,
+        50
+      ],
+      "pivot": [
+        23,
+        32
+      ]
+    },
+    {
+      "name": "head",
+      "rect": [
+        0,
+        0,
+        68,
+        31
+      ],
+      "pivot": [
+        23,
+        31
+      ]
+    },
+    {
+      "name": "tail",
+      "rect": [
+        13,
+        51,
+        36,
+        69
+      ],
+      "pivot": [
+        25,
+        51
+      ]
+    },
+    {
+      "name": "fin",
+      "poly": [
+        [
+          36,
+          20
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          40
+        ],
+        [
+          42,
+          40
+        ],
+        [
+          36,
+          34
+        ]
+      ],
+      "pivot": [
+        38,
+        30
+      ]
+    }
+  ],
+  "fills": [
+    {
+      "between": [
+        "head",
+        "body"
+      ],
+      "cols": [
+        14,
+        33
+      ],
+      "color": "below",
+      "maxGap": 4
+    },
+    {
+      "between": [
+        "body",
+        "tail"
+      ],
+      "cols": [
+        16,
+        34
+      ],
+      "color": "above",
+      "maxGap": 4
+    }
+  ],
+  "paints": {
+    "angry": [
+      [
+        24,
+        21,
+        "#b3101c"
+      ],
+      [
+        21,
+        22,
+        "#7a0a12"
+      ],
+      [
+        22,
+        22,
+        "#b3101c"
+      ],
+      [
+        23,
+        22,
+        "#3a0407"
+      ],
+      [
+        24,
+        22,
+        "#b3101c"
+      ],
+      [
+        21,
+        23,
+        "#7a0a12"
+      ],
+      [
+        22,
+        23,
+        "#b3101c"
+      ],
+      [
+        23,
+        23,
+        "#b3101c"
+      ],
+      [
+        3,
+        25,
+        "#2a2c2e"
+      ],
+      [
+        4,
+        25,
+        "#2a2c2e"
+      ],
+      [
+        5,
+        25,
+        "#2a2c2e"
+      ],
+      [
+        6,
+        26,
+        "#2a2c2e"
+      ]
+    ]
+  },
+  "frames": [
+    {
+      "head": {
+        "rot": 0
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 0
+      }
+    },
+    {
+      "head": {
+        "rot": -2
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": -16,
+        "dx": 0,
+        "dy": -1
+      }
+    },
+    {
+      "head": {
+        "rot": -5
+      },
+      "tail": {
+        "rot": 1
+      },
+      "fin": {
+        "rot": 7,
+        "dx": 0,
+        "dy": -1
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -8
+      },
+      "tail": {
+        "rot": 2
+      },
+      "fin": {
+        "rot": -24,
+        "dx": 0,
+        "dy": -2
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -11
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": 3,
+        "dx": 0,
+        "dy": -3
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -14
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": -30,
+        "dx": -1,
+        "dy": -4
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -17
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -3,
+        "dx": -1,
+        "dy": -4
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -34,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -4,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 4
+      },
+      "fin": {
+        "rot": -34,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -18
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": -6,
+        "dx": -1,
+        "dy": -5
+      },
+      "shift": [
+        0,
+        1
+      ],
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -15
+      },
+      "tail": {
+        "rot": 3
+      },
+      "fin": {
+        "rot": -27,
+        "dx": -1,
+        "dy": -4
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -10
+      },
+      "tail": {
+        "rot": 2
+      },
+      "fin": {
+        "rot": -2,
+        "dx": 0,
+        "dy": -3
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": -5
+      },
+      "tail": {
+        "rot": 1
+      },
+      "fin": {
+        "rot": -9,
+        "dx": 0,
+        "dy": -1
+      },
+      "paint": "angry"
+    },
+    {
+      "head": {
+        "rot": 0
+      },
+      "tail": {
+        "rot": 0
+      },
+      "fin": {
+        "rot": 0
+      }
+    }
+  ],
+  "variants": {
+    "shiny": {
+      "src": "public/sprites/pokemon/shiny/117.gif",
+      "frame": 12,
+      "out": "public/sprites/pokemon/idle/shiny/117.gif",
+      "paints": {
+        "angry": [
+          [
+            24,
+            21,
+            "#b3101c"
+          ],
+          [
+            21,
+            22,
+            "#7a0a12"
+          ],
+          [
+            22,
+            22,
+            "#b3101c"
+          ],
+          [
+            23,
+            22,
+            "#3a0407"
+          ],
+          [
+            24,
+            22,
+            "#b3101c"
+          ],
+          [
+            21,
+            23,
+            "#7a0a12"
+          ],
+          [
+            22,
+            23,
+            "#b3101c"
+          ],
+          [
+            23,
+            23,
+            "#b3101c"
+          ],
+          [
+            3,
+            25,
+            "#28282a"
+          ],
+          [
+            4,
+            25,
+            "#28282a"
+          ],
+          [
+            5,
+            25,
+            "#28282a"
+          ],
+          [
+            6,
+            26,
+            "#28282a"
+          ]
+        ]
+      }
+    }
+  }
+}

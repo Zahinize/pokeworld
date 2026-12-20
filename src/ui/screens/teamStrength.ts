@@ -93,6 +93,17 @@ export function rateTeam(party: string[], levelId: number): TeamRating | null {
 
 export const BAND_LABEL: Record<Band, string> = { weak: 'Weak', average: 'Average', strong: 'Strong' };
 
+const statValue = (m: MemberStats, key: 'hp' | 'atk' | 'def' | 'spDef') => (key === 'atk' ? Math.max(m.atk, m.spAtk) : m[key]);
+/** ONE stat held to the reference pair's mean (1 = average, a stage-2 companion) and banded with the team bar's edges, so
+ *  the lineup's HP / Atk / Def bars share the Team Strength colours — red weak, gold average, green strong — and read
+ *  the same way (USER FEEDBACK 2026-12-20). The fill is the ratio over BANDS.full, like the team bar. */
+export function statBand(token: string, key: 'hp' | 'atk' | 'def' | 'spDef'): { value: number; ratio: number; fill: number; band: Band } {
+  const value = statValue(memberStats(token), key);
+  const ref = REFERENCE_PARTY.reduce((a, id) => a + statValue(memberStats(id), key), 0) / REFERENCE_PARTY.length;
+  const ratio = value / ref;
+  return { value, ratio, fill: Math.max(0.05, Math.min(1, ratio / BANDS.full)), band: ratio < BANDS.weak ? 'weak' : ratio < BANDS.strong ? 'average' : 'strong' };
+}
+
 export interface TeamAdvice {
   /** What the bosses demand, e.g. "Dondozo is a physical wall — Special Attack gets through". */
   demands: string;

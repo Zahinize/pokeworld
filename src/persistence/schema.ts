@@ -12,7 +12,13 @@ export interface CollectionEntry {
   caught: number;
   firstCaughtLevel: number | null;
   firstCaughtAt: number | null;
+  /** Every DISTINCT kit caught for this token, in catch order, with how many times (kits.caughtKit): a Pokémon keeps
+   *  the moves it spawned with for life, and two Gyarados with different moves are two party picks — the party token
+   *  `gyarados#1` is kits[1] (USER RULING 2026-12-20). Entries from before get one kit from kits.legacyKit on load. */
+  kits?: CaughtKit[];
 }
+
+export interface CaughtKit { moves: [string, string]; n: number }
 
 export interface RunObjectiveProgress { id: string; caught: number; guardianCaught: boolean }
 
@@ -89,7 +95,8 @@ export interface Settings {
   sensitivity: number;
   invertY: boolean;
   quality: 'auto' | 'high' | 'medium' | 'low';
-  /** Battery saver: render at 1× resolution, 30 fps and a lighter reef. Auto = when discharging at or under 30%. */
+  /** Battery saver: render at 1× resolution, 30 fps and a lighter reef. Auto = when discharging at or under 30%.
+   *  Default OFF (USER RULING 2026-12-20: keep it off in Settings; the shipped Auto default is migrated to off). */
   batterySaver: 'auto' | 'on' | 'off';
   showHints: boolean;
   reducedMotion: boolean;
@@ -157,7 +164,7 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   // New trainers see the reef at its best — 'auto' stays available as an explicit downgrade path.
-  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'auto', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
+  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'off', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
 };
 
 export function createNewSave(): SaveData {

@@ -6,6 +6,7 @@
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
+import { faintSeconds, IDLE_CLIP, CAST_CLIP, DOJO_SHINY } from '@/data/personality';
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
@@ -35,7 +36,8 @@ import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/comba
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
-import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
+import { caughtKit, kitOfToken } from '@/data/kits';
+import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf } from '@/data/species';
 import { lightingAt, type LightingState } from './world/lighting';
 import { zoneAt, ZONES } from './world/zones';
 import { isDiving, type Entity } from './ai/types';
@@ -98,6 +100,8 @@ export class GameSession {
    *  trainer, whose HP never drops here, so a bolt's speed, line and dodge window can be felt first-hand (BOLT). */
   arenaTarget: 'dummy' | 'me' = 'dummy';
   private arenaHoldT = 0;
+  /** Dojo knock-out review: the fielded species comes back on its own once the fallen body is gone. */
+  private arenaRefield: { speciesId: string; t: number } | null = null;
   private demoPath: DemoPath | null = null;
   private demoLUT: Float32Array | null = null;
   private demoT = 0;
@@ -188,7 +192,9 @@ export class GameSession {
   private lastHitter = new Map<number, { speciesId: string; isPartner: boolean }>();
 
   /** Collection/party token for an entity (shiny variants tracked separately). */
-  private tok(e: Entity): string { return makeToken(e.species.id, e.isShiny); }
+  /** A companion's token is its PARTY token (the individual it was picked as, `gyarados#1`); a wild's is its species token. */
+  private partnerTokens = new Map<number, string>();
+  private tok(e: Entity): string { return this.partnerTokens.get(e.id) ?? makeToken(e.species.id, e.isShiny); }
   /** What the HUD calls a boss: its token's label, "Primal " in front once Kyogre has taken its true form. */
   private bossLabel(e: Entity): string { return (e.primal?.state === 'primal' ? 'Primal ' : '') + tokenLabel(this.tok(e)); }
 
@@ -294,7 +300,7 @@ export class GameSession {
     for (const f of SKY.FLOCKS) if (f.shiny && !this.sheets.has(sheetKey(f.speciesId, 'shiny'))) loadSpriteSheet(f.speciesId, 'shiny').then((sh) => this.sheets.set(sheetKey(f.speciesId, 'shiny'), sh));
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
-    this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.shinySeen.clear(); this.eco = new Ecosystem(this.gen, maxHpOf);
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
@@ -547,7 +553,7 @@ export class GameSession {
       // Articuno's sheet (several MB) loads behind the live demo rather than holding the landing page back; ensureSheets would catch it too
       if (festive && !this.sheets.has('articuno')) loadSpriteSheet('articuno', 'front').then((sh) => this.sheets.set('articuno', sh));
       this.gen = gen;
-      this.eco = new Ecosystem(gen, maxHpOf);
+      this.shinySeen.clear(); this.eco = new Ecosystem(gen, maxHpOf);
       this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
         this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
@@ -616,7 +622,7 @@ export class GameSession {
       preloadSpeciesData(['dondozo']),
       preloadSprites(['dondozo']).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
     ]);
-    this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.shinySeen.clear(); this.eco = new Ecosystem(this.gen, maxHpOf);
     this.eco.onPlayerDamage = () => {};
     this.eco.time = GAME.PREDATOR_GRACE;
     this.balls = new BallSystem();
@@ -652,8 +658,10 @@ export class GameSession {
   /** Swap the fielded test companion. */
   arenaSelect(speciesId: string) {
     if (!this.arena || !this.eco) return;
+    this.arenaRefield = null;
     this.downedSpecies = [];
-    this.setParty([speciesId]);
+    // DOJO_SHINY species are fielded as shinies here, so the shiny look and clips can be reviewed (USER REQUEST 2026-12-18)
+    this.setParty([makeToken(speciesId, DOJO_SHINY.has(speciesId))]);
     // the dojo reviews the species' TRUE kit — strip the companion all-damage override
     const partner = this.eco.byId.get(this.activePartners[0]);
     if (partner) partner.kitOverride = undefined;
@@ -698,6 +706,18 @@ export class GameSession {
     partner.vx = partner.vy = partner.vz = 0;
   }
 
+  /** Knock the fielded companion out on the spot, to review its FAINT choreography; it is re-fielded once the body is gone. */
+  arenaKnockOut(): boolean {
+    if (!this.arena || !this.eco) return false;
+    Audio.init();
+    const partner = this.eco.byId.get(this.activePartners[0]);
+    if (!partner || partner.state === 'ko') return false;
+    partner.hp = 0;
+    this.eco.knockOut(partner, this.arenaBossId);
+    this.arenaRefield = { speciesId: partner.species.id, t: faintSeconds(partner.species.id) + 0.6 };
+    return true;
+  }
+
   /** Fresh dummy on demand. */
   arenaResetBoss() {
     const boss = this.arena ? this.eco?.byId.get(this.arenaBossId) : undefined;
@@ -728,6 +748,8 @@ export class GameSession {
     if (partner && partner.hp < partner.maxHp * 0.2) partner.hp = partner.maxHp;
     // Target: me — hold the shooter on its spot until the bolt has flown, then let it swim back to your side
     if (partner && this.arenaHoldT > 0) { this.arenaHoldT -= 1 / 60; this.arenaHoldPartner(partner); }
+    // a knocked-out review subject swims back in once its body is gone
+    if (this.arenaRefield) { this.arenaRefield.t -= 1 / 60; if (this.arenaRefield.t <= 0) { const id = this.arenaRefield.speciesId; this.arenaRefield = null; this.arenaSelect(id); } }
   }
 
   endArena() {
@@ -797,6 +819,8 @@ export class GameSession {
   }
 
   private sheetTick = 0;
+  /** Shiny reef wilds already announced this dive (COMBAT.REEF_SHINY.SPOT_R). */
+  private shinySeen = new Set<number>();
   /**
    * Once a second: every Pokémon alive in the reef or the sky has its sheet loading or loaded. Sheets are
    * loaded on demand now — bosses when their wave rises, legendaries when one crosses, species a resume
@@ -807,12 +831,26 @@ export class GameSession {
     this.sheetTick -= dt;
     if (this.sheetTick > 0) return;
     this.sheetTick = 1;
-    const want = (id: string, variant: 'front' | 'shiny') => {
+    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike') => {
       const key = sheetKey(id, variant);
       if (this.sheets.has(key) || !SPECIES[id]) return;
       loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
     };
-    if (this.eco) for (const e of this.eco.alive) { want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny'); }
+    if (this.eco) for (const e of this.eco.alive) {
+      want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny');
+      // a SHINY reef wild announces itself once as the trainer comes near — the special moment (USER REQUEST 2026-12-20)
+      if (e.isShiny && e.role !== 'partner' && !e.isBoss && e.behavior !== 'predator' && !e.chestGuard && !this.shinySeen.has(e.id) && e.state !== 'ko' && e.state !== 'caught' && e.state !== 'removed') {
+        const p = this.eco.player;
+        if (Math.hypot(e.x - p.x, e.z - p.z) < COMBAT.REEF_SHINY.SPOT_R) {
+          this.shinySeen.add(e.id);
+          useStore.getState().pushToast({ channel: 'hunt', kind: 'catch', title: `A SHINY ${e.species.name} glitters nearby!`, body: 'Twice the HP and Attack, tougher armour, and twice as hard to hold — weaken it, then throw. A rare trophy.', speciesId: e.species.id, shiny: true, ttl: 5 });
+        }
+      }
+      // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one — a shiny's
+      // are cut from its shiny sheet
+      if (IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'shinyidle' : 'idle');
+      if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, e.isShiny ? 'shinystrike' : 'strike');
+    }
     if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
   }
 
@@ -1431,7 +1469,9 @@ export class GameSession {
     this.benchHp.clear();
     for (const id of this.activePartners) if (id >= 0) this.eco.removePartner(id);
     this.activePartners = [-1, -1];
-    this.party.slice(0, COMBAT.ACTIVE_COMPANIONS).forEach((t, i) => { this.activePartners[i] = this.eco!.addPartner(baseSpeciesId(t), i, isShinyToken(t)).id; });
+    const col = useStore.getState().save.collection; // each companion fields the kit it was caught with (kits.kitOfToken)
+    this.partnerTokens.clear();
+    this.party.slice(0, COMBAT.ACTIVE_COMPANIONS).forEach((t, i) => { const e = this.eco!.addPartner(baseSpeciesId(t), i, isShinyToken(t), this.arena ? undefined : kitOfToken(t, col)); this.partnerTokens.set(e.id, t); this.activePartners[i] = e.id; });
     this.syncPartyHud();
   }
 
@@ -1457,7 +1497,8 @@ export class GameSession {
       if (out) { this.benchHp.set(this.tok(out), { frac: out.hp / out.maxHp, at: this.eco.time }); this.berries.onPartnerGone(out, false); }
       this.eco.removePartner(this.activePartners[slot]);
     }
-    const fielded = this.eco.addPartner(baseSpeciesId(token), slot, isShinyToken(token));
+    const fielded = this.eco.addPartner(baseSpeciesId(token), slot, isShinyToken(token), kitOfToken(token, useStore.getState().save.collection));
+    this.partnerTokens.set(fielded.id, token);
     this.applyBenchHp(fielded, token);
     this.activePartners[slot] = fielded.id;
     Audio.uiConfirm();
@@ -1722,7 +1763,7 @@ export class GameSession {
     if (this.swapCooldownT > 0) this.swapCooldownT -= dt;
     if (this.bossWave >= 0 || this.bossPhaseActive) this.updateBossPhase(dt);
     // Team wipe halts the run immediately in companion levels — boss battle or not
-    if (this.companionsEnabled && this.party.length > 0 && this.downedSpecies.length >= this.party.length && this.phase === 'playing') this.triggerDefeat();
+    if (this.companionsEnabled && !this.arena && this.party.length > 0 && this.downedSpecies.length >= this.party.length && this.phase === 'playing') this.triggerDefeat(); // the dojo's knock-out review is no wipe
     for (let i = this.autoSend.length - 1; i >= 0; i--) {
       const [slot, at] = this.autoSend[i];
       if (eco.time < at) continue;
@@ -2219,10 +2260,10 @@ export class GameSession {
             const out = applyBossDefeat(this.mission, ev.speciesId);
             if (out.counted) { this.mission = out.mission; store.setMission(this.mission); }
           }
-          // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry)
-          store.recordCatch(token, this.level.id);
+          // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry), with its signature kit for life
+          store.recordCatch(token, this.level.id, caughtKit(sp.id, undefined));
           // the team that did it: its Catchers board shows these six as portraits
-          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, [...this.party]);
+          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, this.party.map(speciesTokenOf)); // the boards draw species portraits: individuals fold to their species token
           this.run.catches++;
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();
@@ -2296,7 +2337,7 @@ export class GameSession {
     Audio.catchSuccess();
     Audio.playCry(sp.dexId, 0.5, 0.25);
     this.pushFx('catch', at.x, at.y, at.z, sp.size);
-    store.recordCatch(makeToken(sp.id, shiny), this.level.id); // a shiny is its own collection entry, like a shiny boss
+    store.recordCatch(makeToken(sp.id, shiny), this.level.id, caughtKit(sp.id, undefined)); // a shiny is its own collection entry, like a shiny boss; a bird keeps its sky kit
     this.run.catches++; if (!byCompanion) this.run.ballCatches++;
     store.setLastCatch({ speciesId: sp.id, missionTarget: false, objectiveLabel: undefined });
     const legendary = sp.rarity === 'legendary';
@@ -2593,7 +2634,7 @@ export class GameSession {
     Audio.playCry(e.species.dexId, 0.5, 0.25); // every catch is greeted by the Pokémon's own cry
     this.pushFx('catch', e.x, e.y, e.z, e.species.size);
     const token = this.tok(e); // a shiny is its own trophy and its own party pick — never folded into the plain form
-    store.recordCatch(token, this.level.id);
+    store.recordCatch(token, this.level.id, caughtKit(e.species.id, e.kitOverride)); // the moves it spawned with are its for life (USER RULING 2026-12-20)
     this.run.catches++; if (!byCompanion && !byLaser) this.run.ballCatches++;
     let missionTarget = false, label: string | undefined;
     if (this.mission) {

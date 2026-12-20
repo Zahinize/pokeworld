@@ -1355,3 +1355,301 @@ Ball icons before their names in Throw, the whole berry set beside the Berries t
 title (USER RULING: art goes either beside a card's title or inline in its text, never on a line of its own), each loot item's icon before its name (the guide keeps the user's "Laser Gun" where the HUD says "Catch Laser") —
 and "PokeWorld" in the welcome line is the landing wordmark at text size (`Wordmark` with `logo-inline`: no tilt, no
 letter hop, the ball and the seasonal hat kept). Spacing tightened so the card still clears 1024×768 (711 px).
+
+### Strike and faint choreography — Kingdra, Carvanha, Greninja (USER FEEDBACK 2026-12-17)
+
+The Showdown GIFs give every Pokémon the same single idle loop and no individual personality (the user liked the PMD
+Sprite Collab's behaviour sets but ruled on 2026-12-09 that the Showdown art looks better in our game). Nobody has made
+walk/sleep/KO/hop/attack GIFs in the Showdown format for our roster, so personality is built as a procedural layer on the
+existing GIFs, in the same levers the cast flourishes already use (continuous roll, scale, offset, alpha, flash, glow;
+no sheet swaps — the twirl remains the quality bar). Two new tables in `src/data/personality.ts`:
+
+- `STRIKE` (the attack): plays from `castAt` for `STRIKE_SECONDS` and replaces the generic "whip forward" release.
+  `spring` (Kingdra, Seadra, Horsea, 0.6 s) — a damped sway (`exp(-3.4p)·cos(2π·1.7p)`) with a stretch pulse, a 0.32·size
+  recoil against the facing and a glow. `snap` (Carvanha, Sharpedo, 0.42 s) — 2.5 chomps of head roll, a scale pop, a
+  0.3·size lunge and a white flash that fades by p = 0.14. `flip` (Greninja, 0.5 s) — a full in-plane somersault with a
+  0.55·size hop, a 0.25·size forward hop and a landing squash after p = 0.78. Wind-ups: Carvanha got the `quiver` flourish
+  (tremble that tightens into the bite), Greninja the `crouch` (shrinks 14 %, leans back, sinks, glows).
+- `FAINT` (the KO): replaces the flat 1.4 s fade for the three families, and lengthens the body's stay (`faintSeconds`,
+  which `Ecosystem` now uses for removal; the generic 1.6 s is unchanged for everyone else). `keel` (Kingdra line, 2.6 s)
+  — rolls onto its side with a wobble, slips, greys over the first second, fades in the last. `thrash` (Carvanha line,
+  2.2 s) — a decaying jitter for 0.9 s, then belly-up, grey from 0.5 s, fades in the last 0.8 s. `crumple` (Greninja,
+  2.1 s) — knocked back half a body, folds over, greys over 0.9 s and dissolves (scale ×0.85) in the last 0.9 s. The grey
+  is a shader ramp: `aStatus` 5..6 carries the fraction (4 stays the dormant-boss shadow).
+
+Move dojo: a **Knock out** button (`session.arenaKnockOut()`) KOs the fielded companion on the spot so the faint can be
+reviewed; it swims back in once the body is gone (`arenaRefield`), and the dojo is excluded from the party-wipe defeat
+(all three were tested with one companion fielded, which previously ended the dojo in a defeat screen). Reviewed frame
+by frame in the pane for all three species: strike and faint, and the re-field.
+
+BR0DE0's "Pokemon Black and White Style Animation Tutorial" (DeviantArt, 2014) was read in full: sprite one base frame,
+cut it into body parts on layers (drawing the hidden pixels under each joint), rotate/offset the parts a little per
+frame for 10–15 frames back to the start pose, add a "special" loop (jump, flex, blink) with extra parts, assemble at
+100 ms a frame. The method can be followed in code on our Showdown GIFs (decode a frame, per-species part masks,
+per-frame affine transforms, re-encode) but not in Aseprite; the parts cut and the joint fills are the hand-work, so one
+species at a time, simplest first (Carvanha). Its parts and templates may not be reused (the artist's terms); only the
+method is. Not started — the procedural layer above is the shipped answer for now.
+
+### Trial: a drawn bite for Carvanha, the BR0DE0 parts-rig way (2026-12-17)
+
+The user asked for a trial of the tutorial's method on Carvanha's bite. `scripts/partsRig.mjs` is that method in code:
+it takes ONE frame of the species' Showdown idle GIF (frame 0, tail edge-on), cuts it into parts by rectangles or
+polygons from a rig JSON (`art/rigs/carvanha-bite.json`: tail · lower jaw · head, each with a pivot; the rest stays
+static), poses the parts per frame (a rotation about the pivot, a nudge, a whole-body shift) with inverse nearest
+mapping (no holes), paints the mouth — the transparent run between the lifted head and the dropped jaw, column by
+column, in the sprite's own dark maroon with a lip line and a fang every third column — and writes the frames as a
+one-shot GIF (11 frames × 40 ms, 15 colours, 7 KB) to `public/sprites/pokemon/strike/318.gif`. Reading tools for
+cutting a rig: `scripts/gifAscii.mjs` (a frame as a colour-class map with coordinates), `scripts/gifFrames.mjs`
+(magnified frames and a contact sheet). The artist's own parts and templates are not used, only the method.
+
+In the game the clip is a sprite VARIANT (`strike`, `/sprites/pokemon/strike/`), loaded by `ensureSheets` for every
+alive species in `STRIKE_CLIP` (personality.ts; shinies keep the procedural strike). `PokemonLayer.keyOf` draws the
+clip sheet from `castAt` until its last frame has shown, with the instance phase set so the shader's frame clock reads
+the time since the cast (held on the last frame), then the idle loop again; the procedural `snap` keeps only its
+lunge and glint while the clip plays. Reviewed in the dojo: the mouth gapes dark at 0.13 s, snaps, chomps again, and
+the idle sheet is back by 0.47 s. At Carvanha's 1 m the gape is a small dark notch from the trainer's usual distance;
+it reads up close. Verdict for the roster: feasible, roughly an hour of rig work per simple body; bodies with limbs
+(Greninja) need polygon cuts and redrawn joints, and a clip per behaviour per species adds a sheet each.
+
+### The hunt bite, and Sharpedo's drawn bite (USER FEEDBACK 2026-12-18)
+
+The user kept the drawn Carvanha bite ("exactly what I wanted") and asked for two things: the bite while it chases
+its prey or the trainer, for personality, and the same clip for Sharpedo — then, on seeing the first Sharpedo cut (a
+jaw that merely closed, since the Showdown pose is drawn agape), "a huge bite like Carvanha's".
+
+**The hunt bite** is rendering only. `HUNT_BITE_PERIOD` (personality.ts) gives a snap period per chase state —
+approach 1.6 s, circle 1.4 s, rush 0.8 s, retaliate 1.1 s — and `PokemonLayer.clipTime` plays the species' clip once
+every period of the entity's time in that state (`stateT`), the idle loop between; the cast from `castAt` still wins.
+Clocking by `stateT` means every chase phase OPENS with a snap (the rush begins with a bite) and a shoal never snaps in
+unison. Wild and partner alike; the sim is untouched. Reviewed in the pane with a Carvanha and a Sharpedo set
+circling the trainer: both gape at 0.13 s into the phase, are shut at 0.25 s, and idle at 0.9 s.
+
+**Sharpedo's rig** (`art/rigs/sharpedo-bite.json`, 78×102, frame 0) is the whole body rearing rather than a head
+lifting: the BODY (everything but the tail, the lower jaw and the near pectoral fin) rotates up to 10° about the tail
+root while the JAW drops 11° about the mouth corner and is nudged to follow the hinge the body carries (dx/dy per
+frame, worked from the rotation), the fin turns with the body, the tail swings against it; then the body dips 3° as
+the jaw clenches 15° (a 2 px lunge, 1 px down), reopens, and chomps once more. The opened mouth is painted dark grey
+with an outline edge and a white fang every fourth column; a light-grey fill closes the seam between the chin and the
+fin. Two script changes carried it: a part may be marked `"under"` (drawn BENEATH the static pixels — a jaw that
+closes behind the upper lip), and fills now paint when both their parts are rendered, in draw order, so an under-drawn
+jaw works with a body part. Carvanha's clip re-renders byte-identical. 11 frames × 40 ms, 15 colours, 9.7 KB, at
+`public/sprites/pokemon/strike/319.gif`; `STRIKE_CLIP` gains sharpedo (its shiny keeps the procedural snap).
+
+### The idle bite, and Kingdra's drawn spring (USER FEEDBACK 2026-12-18)
+
+The user asked for the bite to be part of the idle loop — "they bite after 5–6 s so the trainer can see their
+behaviour right away" — kept it on the cast, and picked Kingdra next.
+
+**The idle bite.** `IDLE_BITE_PERIOD` ([5, 6] s, personality.ts): a species with a STRIKE_CLIP plays its clip once
+every period whatever it is doing, the period and the offset taken from the entity's own phase so no two fish keep the
+same beat. `PokemonLayer.clipTime` orders the clocks: the cast from `castAt` wins, then the hunt clock during a chase,
+then the idle clock; `NO_IDLE_BITE` holds it while down, in a ball or being caught. Never while a companion's BACK
+shows (`keyOf` checks `back` before the clip): the first cut turned a companion to face the trainer for its bite and
+back again (USER FEEDBACK 2026-12-18); from behind the procedural strike still plays on the cast.
+
+**Kingdra's rig** (`art/rigs/kingdra-spring.json`, 46×97, frame 0): HEAD (the rect above the neck's narrowest row,
+crown and both fins included) about the neck's centre, TAIL (the curl) about its root, the BODY between; the head
+rears back 14° while the tail curls tighter and the body eases back a pixel, then whips forward past level (7° down;
+no forward shift — the snout already touches the canvas edge, the lunge is the procedural recoil) as the tail uncurls,
+and settles through a small overshoot. The neck and tail seams are painted with `"color": "below"` / `"above"` — a
+fill colour sampled per column from the adjoining part, so the outline columns and shading continue — under a
+`maxGap` of 4 px, after a first cut whose seam fills bridged the chin-to-body and fin-to-tail concavities as long dark
+streaks. On the clip the procedural `spring` keeps its recoil, a softer pulse and the glow; the sway is the pixels'.
+11 frames × 40 ms, 15 colours, 9.6 KB at `public/sprites/pokemon/strike/230.gif`. Reviewed in the pane with all three
+on the idle clock: Kingdra reared at 0.13 s and forward at 0.25 s, Carvanha and Sharpedo gaping then shut.
+
+## Kingdra's curious idle and drawn Shoot; the idle/strike split (2026-12-18)
+
+**Variants.** Drawn clips now live in two folders: `/sprites/pokemon/idle/<dex>.gif` is the behaviour clip (IDLE_CLIP: the bite, Kingdra's curious look) and `/sprites/pokemon/strike/<dex>.gif` is a drawn cast of its own (CAST_CLIP 'strike'). Carvanha and Sharpedo cast with their idle bite (CAST_CLIP 'idle'); Kingdra casts with its Shoot clip and has no procedural STRIKE entry any more. The renderer swaps the sheet from castAt and zeroes the release tilt on a drawn cast.
+
+**Kingdra curious (art/rigs/kingdra-curious.json, replaces kingdra-spring).** Head lifts to 14° over the neck, tail counter-curls, a smile painted onto the base frame before the cut (eye squinted into an arc, mouth corner curled) on frames 3–11, so it rides on the head part. 15 frames × 50 ms. USER FEEDBACK: "a bit more curious", "make Kingdra smile in the idle animation".
+
+**Kingdra Shoot (art/rigs/kingdra-shoot.json).** The PMD Sprite Collab "Shoot" row was studied for choreography only; the user's ruling: the PMD sprite itself does NOT go in the game, every clip is cut from the Showdown sprite. The rig: rear back with the whole body (25°) and the face thrown up (head 40°, held three frames), a one-frame pass through neutral, then the lunge low and forward (body −18°, head −30°, eyes painted shut) with a ±1 px shake over five frames, and a three-frame settle. 16 frames × 40 ms = 0.64 s. partsRig gained `pad: [l,t,r,b]`, a wider canvas (30 px each side here) so the lunge clears the sprite's own edge; rig coordinates stay in the source frame's pixels. The billboard takes the padded aspect (106×97) at the same height, so the figure keeps its idle size.
+
+**One GIF vs separate sheets (user question).** Measured in the dojo with a wrapped drawElementsInstanced: 14 instanced draws per frame with every Kingdra on its idle beat, 14 with the clip playing — a clip batch replaces the species batch it empties, so the extra cost is at most one draw call per species-clip in view and zero textures when no clip plays. A combined sheet would need the clip cells padded to the idle cell, a per-instance frame-range path in the shader, a multi-source baker, and would upload the clip pixels for every instance of the species whether or not it ever casts. Decision: keep separate sheets.
+
+## Kingdra's drawn Shoot dropped; the procedural spring stays (2026-12-18, later)
+
+USER FEEDBACK: the rigged Shoot read almost the same as the procedural spring cast Kingdra already had, so it is removed (rig, GIF and the CAST_CLIP entry; Kingdra is back in STRIKE as 'spring') and the curious smile idle stays. The CAST_CLIP 'strike' path remains in the renderer and the sheet loader for a future species, with no entries; partsRig keeps `pad`.
+
+## Sharpedo's one huge bite; the shiny no-pulse trial (2026-12-18, later)
+
+**Sharpedo (art/rigs/sharpedo-bite.json).** USER FEEDBACK: the bite was identical to Carvanha's (two snaps) and the jaw too small. Now ONE bite: the head lifts to 18° about the tail root while the jaw drops 32° (hinge drift compensated: dx −3, dy −7 at full gape), held three frames with a tail swing, then the snap in one frame to a +14/+16° clench with the body dipping, and a three-frame settle. 12 frames × 40 ms. Fangs are 3 px every 3 columns across the dark mouth fill. Carvanha's bite is unchanged.
+
+**Shiny no-pulse trial.** USER REQUEST: see the shinies without the golden halo pulse. `SHINY_NO_PULSE` (personality.ts) lists kingdra, carvanha, sharpedo: their shinies render with no halo glow, and the Move dojo fields those three AS shinies (GameSession.arenaSelect makes the shiny token). Kingdra's shiny front and back Showdown sheets were vendored from the PokeAPI mirror for it (the game had only the two sharks' shiny sheets). Note the drawn clips still skip shinies (no shiny bite / curious clip), so the dojo's shiny Sharpedo and Carvanha show the plain idle loop.
+
+## Shiny clips, and the halo off for every shiny (2026-12-18, later)
+
+USER REQUEST: see the bite and curious clips in shiny form, and the no-pulse look on every wild, sky and boss shiny.
+
+**Shiny clips.** The Showdown shiny GIFs are separate rips, not palette swaps: the frame counts differ and the rig's source pose sits at another frame (Kingdra shiny frame 14, Sharpedo shiny frame 38 match the normal frame 0 exactly; Carvanha's frame 0 within 3 % of silhouette). partsRig gained `variants.shiny` (src / frame / out, own fills and paints) rendered with `node scripts/partsRig.mjs <rig> shiny`, and paint colours may be `"@x,y"` (copy the base pixel there, so Kingdra's eye-clear takes the shiny skin). Clips land under `/sprites/pokemon/idle/shiny/<dex>.gif` ('shinyidle'; a future drawn cast under `strike/shiny/`, 'shinystrike'), a missing one falls back to the shiny sheet, and the renderer picks the shiny clip for a shiny entity everywhere the normal one plays (idle beat, hunt clock, cast).
+
+**Halo.** `SHINY_HALO_PULSE = false` in personality.ts turns the golden halo pulse off for every shiny (the `shinyGlow` term); the boss aura, bioluminescence and flourish glows are untouched. `DOJO_SHINY` keeps the Move dojo fielding kingdra / carvanha / sharpedo as shinies for the review. Checked on the dojo dummy (Dondozo) flipped to shiny: no halo. **USER RULING 2026-12-18: keep, no halo** — the shiny palette alone marks the form; the toast and card copy still call them out.
+
+## Sharpedo's mouth fill, and Kingdra's happy fin (2026-12-18, later)
+
+**Sharpedo.** USER FEEDBACK: the open gape showed "black transparent dots". Two causes in partsRig's fill: the Showdown Sharpedo is drawn agape with see-through specks between its teeth, which travel with the jaw part; and a column the rotated jaw's thin left sliver skips, or where a lip pixel swings below the jaw's top, got no fill at all (a transparent stripe). Fixes: the fill takes the upper part's lowest pixel ABOVE the lower part's top; a column with no lower-part pixel borrows its nearest neighbour's bounds; and a `plug` option fills any bounded transparent pixel within ±n rows of the mouth zone. Both the normal and the shiny clip are re-cut.
+
+**Kingdra.** USER REQUEST: "make its wing flap rapidly so it looks happy". The back fin (rows 34–38, cols 28–38) is now its own part, rooted at the neck and carried with the head's rotation (its root displacement under the head's tilt is added as dx/dy), and it beats every frame from frame 2 (−18…−24° up, +12…+16° down, alternating) through the whole curious lift, settling over the last three frames. Shared by the shiny cut.
+
+## Sharpedo back on the Carvanha-style bite (2026-12-18, later)
+
+USER FEEDBACK: the single huge bite did not read smoothly. Sharpedo's rig frames are the earlier Carvanha-style two-snap again (head lift 3→10°, jaw −4→−11° then the +10/+15° clench, a second smaller snap, 11 frames × 40 ms), on top of the fixed fill (lip-above-jaw bounds, neighbour-borrowed columns, `plug`), with 2-px fangs every 4 columns. Normal and shiny clips re-cut.
+
+## Clip sheets revalidate (2026-12-18, later)
+
+USER REPORT: Sharpedo kept showing the dropped huge bite after the revert. Cause: `decode()` in sprites.ts fetched every sheet with `cache: 'force-cache'`, which trusts a stale HTTP copy even when the server says revalidate (the dev server sends `no-cache`; production caches /sprites/ for a week), so a re-cut clip never reached a browser that already held the old file. The drawn clips (idle / strike and their shiny cuts) now fetch with `no-cache`: a conditional GET, a 304 and ~300 bytes when unchanged. The Showdown sheets never change and keep `force-cache`.
+
+## Greninja's drawn Shoot cast (2026-12-18, later)
+
+USER REQUEST: build Greninja's shoot animation on the Showdown sprite, with the PMD Sprite Collab Shoot row as reference (read with scripts/pmdRow.mjs + scripts/lib/png.mjs; reference only, nothing of it ships). The PMD row: four frames of a drawn-back ready stance, then a snap into a leaning throw held with the arm thrust forward. The Showdown frame already stands in a wide lunge with one arm stretched back, so the rig (art/rigs/greninja-shoot.json) cuts legs / upper body (an L-shaped region that keeps the crest) / arm / hand, and plays: a crouching wind-up with the arm drawn further back (4 frames), the swing over the head with the body leaning forward (2), the thrust held with the arm pointing forward-up and a one-pixel hop (3), and the recovery (4) — 14 frames × 40 ms. The hand rides the wrist and the arm the shoulder: their dx/dy per frame are the joint displacements under the parent's rotation, computed when the rig is generated. The canvas is padded 10 px on the left for the thrust. CAST_CLIP greninja = 'strike', so the drawn cast replaces the procedural flip and the release tilt; the crouch flourish before the release stays. Shiny cut from shiny frame 34 (an exact silhouette match). Checked in the dojo on Water Pulse.
+
+## Seadra's glare idle (2026-12-18, later)
+
+USER REQUEST: Kingdra's curious idle on Seadra, angry instead of smiling, plus Kingdra's KO. art/rigs/seadra-curious.json: body / head / tail / pectoral fin (the body claims the flank under the fin, the fin region reaches the tip pixels), the same head lift (to 14°), tail counter-curl and shift as Kingdra, and the big pectoral fin beats a few degrees (±8–10°, half Kingdra's small fin's swing, carried by the head). The paint "angry" (frames 3–11) draws a heavier brow slanting down toward the snout and narrows the eye to a slit. 15 frames × 50 ms, IDLE_CLIP seadra. No shiny cut: the game has no shiny Seadra sheet. KO: Seadra already shares Kingdra's 'keel' FAINT (2.6 s); checked in the dojo with Knock out — the grey body rolls over and sinks.
+
+**Angrier (2026-12-18, later).** USER FEEDBACK: more angry, more head shake, a rapid fin flap. The brow is now a solid black wedge over three rows with the eye cut to a single bright pixel, and a snarl lifts the lip line at the snout; through the raised hold the head jerks 10°→17°→10° frame to frame with a 1 px side snap; the pectoral fin beats every frame of the clip (±12–16°). The paint runs frames 2–12.
+
+**Blood-red brow (2026-12-18, later).** USER FEEDBACK: the solid black brow read flat — the wedge is now blood red (#b3101c) with a deeper lower row (#7a0a12) over the dark eye slit, so the glare reads as rage at game scale.
+
+**The watching glare (2026-12-19).** USER FEEDBACK: no rapid head shake, no red brow — blood-red eyes and the head lowering slowly, as if watching you. The head now sinks to −12° over seven frames, holds the stare for four with a 1 px settle, and comes back up; the tail eases up to +3° against it; the fin keeps beating every frame. The brow paint is gone: the eye is painted blood red (#b3101c / #7a0a12 with a near-black pupil) frames 2–13, and the snarl at the snout stays.
+
+**Deeper (2026-12-19).** USER FEEDBACK: lower the head a bit more. The stare now sinks to −18° (was −12°) with the tail easing to +4°; eyes, snarl and fin unchanged.
+
+## Seaking's horn toss (2026-12-19)
+
+USER REQUEST: Seaking's idle. Its Showdown loop is already a full twirl, so the behaviour clip is a gesture of its own: a horn toss. art/rigs/seaking-toss.json cuts frame 0 (85×69, faces left) into body (head, horn, flank; pivot at the tail root 44,30), dorsal fin and pectoral fin (children carried by the body's rotation), and the tail fan (a polygon from the root at col 41–48). The nose dips to −7° over three frames, then throws up to +14° and holds for four with the dorsal fin flared forward (+16° on top of the body), the pectoral beating (to +20°) and the tail fan sweeping against the pitch (to −7°, lagging a frame); a 1 px rise at the top; then the settle. Frames 7–11 paint the eye closed in a proud arc. 15 frames × 50 ms, pad 6 above for the horn, IDLE_CLIP seaking. No shiny cut (no shiny Seaking sheet). The fill under the dorsal fin keeps its base closed as it flares.
+
+**Bigger, mouth open (2026-12-19, later).** USER FEEDBACK: a bigger toss with the mouth open at the top. The nose now dips to −10° and throws to +22° (was −7/+14), the dorsal flare to +20°, the pectoral beat to +24°, the tail sweep to −10°, with a 2 px rise at the hold (pad 8 above). The "shout" paint (frames 7–11) keeps the proud closed eye and opens the mouth: rows 25–28 under the upper lip go dark with a deeper throat, the lower lip stays on row 29.
+
+**Smoother (2026-12-19, later).** USER FEEDBACK: smoother toss. The clip is now 24 frames × 40 ms (0.96 s) on smoothstep curves — rest, a 5-frame dip to −10°, a 6-frame throw to +22°, a 5-frame hold, a 7-frame settle — so no step is more than 8° and most are 2–4°; the fins ease on the same curves (the pectoral settles through −6° during the hold), the lift is 1 px above 8° and 2 px above 17°, and the shout paint runs while the body is at 17° or more (8 frames). The renderer takes a clip's length from the sheet (frames × frameTime), so the longer clip needed no code change.
+
+## Shiny Seadra and Seaking clips (2026-12-19)
+
+USER REQUEST: the glare and the horn toss for the shinies too. Showdown's shiny rips are separate recordings, so public/sprites/pokemon/shiny/117.gif and 119.gif (+ back/shiny) were vendored from PokeAPI like Kingdra's, and the frame whose silhouette matches normal frame 0 exactly was found by alpha-mask comparison: Seadra shiny frame 12, Seaking shiny frame 18. Each rig got a `variants.shiny` with the same choreography and recoloured paints — Seadra's snarl in the shiny's near-black outline (#28282a) with the blood-red eye unchanged; Seaking's shout in the shiny's gold skin (#d58a32), outline (#343029) and lip (#dfc1bb), and the dorsal-base fill in gold. Rendered with `node scripts/partsRig.mjs <rig> shiny` to idle/shiny/117.gif and 119.gif. DOJO_SHINY now fields Seadra and Seaking as shinies too, so the dojo shows the shiny clips.
+
+Roster check (2026-12-19): 22 predators and 19 guardians in species.ts, 37 distinct species (Gyarados, Jellicent, Poliwrath and Walrein are both). Five have a drawn idle clip (Carvanha, Sharpedo, Kingdra, Seadra, Seaking); 32 are left — 20 predators and 16 guardians, four of them counted in both lists. Greninja has only its Shoot cast.
+
+## Four more behaviour idles: Gyarados, Barraskewda, Poliwrath, Basculegion (2026-12-19)
+
+USER REQUEST: idles from their behaviours and real-world species. All 40 ms frames on smoothstep curves, each with a shiny cut (shiny frames match normal frame 0 for all but Poliwrath, whose shiny frame 18 matches); IDLE_CLIP + DOJO_SHINY for all four.
+- **Gyarados — the roar** (art/rigs/gyarados-roar.json, 24 f): the thunderhead of the open water. Head (poly to the neck, pivot 50,40) rears back +9° over six frames with the jaw closing and the crest laid back, holds, then snaps to −3° as the jaw (rows 62–66, hinge 27,62) drops to −23° into a wider gape, the crest flares +12°, both whiskers and the long barbel are flung, and a 1 px tremor runs through the roar; fills close the mouth (#523c3d) and the neck seam over the belly plates.
+- **Barraskewda — the gape** (art/rigs/barraskewda-gape.json, 20 f): a real barracuda hangs dead still, mouth ajar on its teeth, then is gone. The body never moves; the jaw (rows 34–40, hinge 36,35) opens slowly to −18° over seven frames on a dark mouth with white teeth every third column, holds four, snaps shut in two frames with a +2° overshoot, a tail-fan flick (+4/−8) and a pelvic twitch, and a 1 px lunge.
+- **Poliwrath — the shadow-box** (art/rigs/poliwrath-uppercut.json, 24 f): the ocean-crossing boxer standing over its Poliwag. Two quick 12° pumps of the near glove (a bigger swing opened a notch, since that glove is the body's own left edge in the source), then the far glove, which sits in front of the body, throws a clean −32° uppercut with a 2 px bounce; guard up, settle.
+- **Basculegion — the silent moan** (art/rigs/basculegion-moan.json, 24 f): the ghost of the salmon run. The spirit plume (poly above the crest, with the soul orbs) billows ±6° the whole clip; the body rises +7° about the belly over nine frames with a 1 px lift, the jaw (rows 79–82) opens to −14° on a dark mouth for the hold, then it sinks back.
+
+
+### 2026-12-19 — the four behaviour idles redesigned, and every drawn clip made seamless
+
+USER FEEDBACK on the four idles: Gyarados's roar "looks pathetic, it barely opens its mouth and the loop transition from idle to curious state isn't smooth" (remove, think again — "perhaps close its mouth and make it swim faster like a serpent"); Poliwrath's gloves "feel cut from the middle"; Barraskewda's gape is okay but the loop transition must be smooth; Basculegion's moan is "barely doing anything, weakest of them all" (remove, think again). "I will reject these bad animations a 1000 times if they are not well thought and executed."
+
+**Two renderer defects were behind the pops, in every clip, not just these four.**
+1. *Loop-boundary pop.* The Showdown loop frame was `floor((time + phase·10) / frameTime) mod frames` with a fixed per-fish phase, and a clip cut in at whatever loop frame was showing and cut out mid-loop. Gyarados's loop is a full body wave (its tail swings from beside the head to behind it over 1.77 s), so the cut was violent. Fix (`PokemonLayer.tsx`, per-entity `ClipMemo`): the idle-beat clip is *booked* for the loop's next pass through its rest frame (frame 0 of the normal sheet; `SHINY_REST_FRAME` for a shiny, whose rip is offset — Sharpedo 38, Kingdra 14, Seadra 12, Seaking 18, Poliwrath 18, Greninja 34, found by alpha-mask match) and starts exactly there; when any clip ends, the loop's phase is shifted so it resumes from that same frame. Loops are 1.5–2.4 s, so the booking waits at most one loop. Hunt-clock bites and casts still cut in at once (violent actions). Measured in the dojo: booked at loop frame 57 → clip frame 0 at loop frame 0 → clip frame 64 → loop frame 0 (it would have been frame 6 without the shift).
+2. *Pad pop.* The quad is bottom-anchored with a fixed height, so a clip cut on a padded canvas shrank the figure by the row ratio (Seaking was 10 % smaller during its toss) and a bottom pad lifted it. Fix: a clip quad is scaled by its frame height over the loop's, and `partsRig.mjs` now takes `pad: [sides, top]` only — equal columns both sides, rows above, never below — so the figure keeps its size and place. Greninja's one-sided lunge pad became `[10, 0]`; Barraskewda dropped its bottom pad (the jaw tip fits within the 61 rows).
+
+**Designs** (USER DECISIONS 2026-12-19: serpent surge with the mouth as drawn; touch gloves + chest puff; the surge clips also move the fish in the sim):
+- **Gyarados — the serpent surge** (`art/clips/gyarados-surge.json` → `scripts/loopRemap.mjs`, 65 f × 30 ms): no rig. The Showdown loop *is* a serpentine body wave, so the clip is that wave re-timed — 0.45 s at 0.5× (the coil tightens), 1.05 s at 2.6×, 0.45 s easing to 1× — normalised to two whole loops so it starts and ends on frame 0 at loop speed. A painted-shut mouth was offered and declined (≈200 invented pixels a frame). While it plays the sim runs the fish at `IDLE_SURGE` 2.0× with the bubble wake (the renderer sets `boostT` to the clip's length; Ecosystem treats it like the hunter chase burst for non-hunters). The hunter nose-tilt is now hunters-only so the surge keeps the drawn posture. Shiny: same remap of shiny/130.gif.
+- **Basculegion — the charge** (`art/rigs/basculegion-charge.json`, 36 f × 40 ms, pad [0, 4]): parts body / tail fin (poly cols 53–72 rows 66–83, pivot 54,74) / plume (poly above the crest with the soul orbs, pivot 50,34) / **jaw as exact row spans** (the tongue rows 73–77 and the lower jaw rows 78–86 with its pink stripe and barbel, hinge 43,78 — 17 px long, so −16° drops the tip 5 px). A breath in (10 f: the whole fish eases back 3 px, the plume billows forward to −14°, the tail cocks +8°, the gape narrows +6°), the charge (4 f: lunge −9 px, plume to +20°, jaw −16°, tail −10°), the hold (8 f: 1-px shudder, plume fluttering 18–21°, tail beating ±10°), recover (13 f). Fills: body/jaw cols 26–42 `above` (the cavity colour per column), plume/body cols 44–62 `below` (the plume base only — wider columns painted the open water under the plume's underside black). `IDLE_SURGE` 2.2×.
+- **Poliwrath — the glove touch** (`art/rigs/poliwrath-taunt.json`, 36 f × 40 ms, pad [0, 2]): the gloves traced pixel by pixel from a colour-run dump (`scripts/gifRuns.mjs`) as **spans**, so no glove is cut. Finding: the near glove *is* the body's left edge (no flank exists behind it) so it can only slide inward; the far glove sits in front of the shoulder, so it carries a `backfill` ("@69,24" — the flank colour sampled per variant) and crossing it uncovers shoulder, not a hole. Near glove +4/−1, far glove −7/+1 over four frames, they meet knuckle to knuckle for three with the whole body dipping a pixel on the thump, back over four; twice; then the **torso** (rect rows 0–44) rises 2 px on the static **legs** (rows 45–62) for a seven-frame chest puff with the far glove holding in front, a `below` fill (cols 28–66) bridging the hip; settle. Shiny frame 18.
+- **Barraskewda — the gape, re-timed** (36 f × 40 ms, pad none): open to −18° over 0.6 s, a trembling 0.4 s hold, snap shut in two frames with a +2° overshoot, tail flick, pelvic twitch and a 1-px lunge, 0.3 s settle.
+
+**Checks:** `scripts/clipCheck.mjs` — every clip's first and last frame against its loop's rest frame (normal and shiny): 0 px for the four, Seaking and Greninja (Gyarados's last frame is the loop frame before 0 by construction; the older Seadra/Kingdra/Sharpedo cuts differ by 2–8 px at rest, pre-existing). Dojo: all five play front-on at 4.8 m; Seaking and Poliwrath keep their size during the clip; the sim surge measured spdMul 2.0 and a 0.67 s wake for the clip's length (speed 2.3 → 4.9 m/s).
+
+Tools added: `scripts/loopRemap.mjs` (speed-profile remap of a Showdown loop), `scripts/gifRuns.mjs` (one char per exact colour, runs with column indices), `scripts/gifCrop.mjs` (a zoomed crop with a pixel grid and red ticks every five pixels), `scripts/clipCheck.mjs`; `partsRig.mjs` gained `spans`, `backfill` and the `[sides, top]` pad rule.
+
+### 2026-12-19 (later) — the slam, the bite over the live loop, Basculegion's surge, no bubbles
+
+USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and its eyes dimmed as it readies; Basculegion's body must keep swimming like a serpent during its idle (the still-bodied charge was "incorrect animation" — do it like Gyarados); no bubbles on the Gyarados/Basculegion speed burst; Barraskewda must take a big bite like Carvanha's, and its propeller tail must keep spinning through it.
+
+**Poliwrath — the glove slam** (`art/rigs/poliwrath-taunt.json`, 36 f × 40 ms, pad [0,2]). The lids lower over both eyes for the whole taunt (a "dim" paint: the top rows of each eye white in the body blue, the row under them in the outline black). The gloves draw apart and up for three frames, then slam together in two — the near glove 5 px in, the far glove 8 px across — overshooting a pixel as they hit while the whole body jolts (shift up, right, left), hold, and part again; twice; then the chest swells on the legs with the far glove in front; the eyes open on the last two frames. Both gloves now carry a backfill LIST: the near glove's inner edge is backed by belly grey above and body blue below (`partsRig` backfill as `[{color, rect}…]`, first rect wins, no rect = removed), the far glove by flank blue over the shoulder and belly grey over the belly — so the draw-back shows body, never a hole.
+
+**Barraskewda — the bite over the live loop** (`art/rigs/barraskewda-gape.json`, 45 f × 40 ms = exactly one Showdown loop). Measurement: the Showdown loop moves the WHOLE fish (the head translates ±3 px and rocks ±5°; the tail spins; silhouettes at the tail root vary by up to 13 rows per frame), so a still base with a live tail would mismatch at the root, and a fixed jaw polygon would miss on live frames. New **loop mode** in `scripts/partsRig.mjs`: `"loop": { track, range, rot, parts }` poses output frame i over composited source frame (frame + i) mod n; the track region (the head without its fins, cols 0–38 rows 6–30) is registered against the rig frame per source frame by the best alpha-mask translation (±5 px) and rotation (±5°), and the listed parts' poly + pivot are mapped through that transform before the cut — registration residuals 6–107 px of ~1000 (the fins). The jaw opens wide to −24° over nine frames, holds three, SNAPS shut past rest to +6° with a two-pixel lunge, clenches, opens again to −20° and snaps a second time, then eases to its resting gape over the last twelve frames. The tail, pelvic and fin motion is the loop's own. First frame = rest 0 px; last frame = loop frame 44 (hands over to frame 0).
+
+**Basculegion — the serpent surge** (`art/clips/basculegion-surge.json`, loopRemap: 0.4 s at 0.5×, 1.2 s at 2.5×, 0.5 s easing 2.5→1×, scaled to three whole loops = 70 f × 30 ms, normal + shiny). `art/rigs/basculegion-charge.json` deleted. IDLE_SURGE basculegion 2.2 stays — the sim moves it while the clip plays.
+
+**No bubbles.** The IDLE_SURGE branch in Ecosystem no longer raises `wakeT`; the surge is the body wave and the pace alone (the nose tilt was already hunters-only). Dojo: spdMul 2.2 for the boost's length, wakeT 0 throughout.
+
+Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
+
+## Battery saver defaults to OFF (2026-12-20)
+
+USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.
+
+## A caught Pokémon keeps its moves for life — individuals in the collection (2026-12-20)
+
+USER FEEDBACK 2026-12-20 (annotated brief): "The Pokémon moves get different every time the trainer goes for a dive. This is incorrect. The moves should be different only when a new species gets spawned in the reef. Any Pokémon who gets caught by the trainer should persist its moves for its entire life." And the clarification: "two Gyarados can have two various moves … Whichever one the trainer catches will persist its moves for life."
+
+- **Wild spawns still roll** (the section below): every spawn has its own pair. **Companions no longer roll per dive.**
+- **The catch stores the kit** (`kits.caughtKit`): the wild's own two moves, an offensive utility swapped for the species' companion replacement ONCE at the catch (the companion rule; a shiny Horsea's Brine + Icy Wind became Brine + Water Pulse in the check), then never again. Bosses and sky birds store their fixed companion kit.
+- **Individuals** (`CollectionEntry.kits`: every DISTINCT pair caught for a species token, in catch order, with a count): a second Gyarados with a different pair is a second party pick. A **party token** names the individual — the species token plus `#k` for kits[k], `#0` omitted (`gyarados`, `gyarados#1`, `gyarados__shiny#2`; `TOKEN_RE` accepts it, so the API does too; `speciesTokenOf` / `kitIndexOf` / `withKit` in species.ts; `baseSpeciesId` and `isShinyToken` see through it). The collection's keys and counts stay per species token, so the Pokédex, boards and avatars are untouched; the boss-party boards get species tokens (`speciesTokenOf`).
+- **Everywhere reads the stored kit** (`kits.kitOfToken`): the brief's cards (one card per individual, a muted № beside the name when a species has several; the saved party keeps `#k` picks), `GameSession.setParty` / `swapPartner` → `Ecosystem.addPartner(…, kit)`, the HUD (via `kitOf`), the Collection detail ("Moves caught", each pair with its count) and the profile's partner career. A companion's HUD/battle token is its party token (`GameSession.partnerTokens`), so two Gyarados are two rows.
+- **Legacy entries** (caught before 2026-12-20, no kits): `migrateSave` gives each ONE kit for life from `kits.legacyKit` — a deterministic companion-form roll from the token alone, so every device and the cloud agree — and writes it into the entry; `recordCatch` does the same for a catch that arrives without a kit. The save carries `kits` to the cloud verbatim (the server stores the whole save).
+- **Harness**: `addPartner` without a kit (the sim, the dojo) still rolls on the dive seed (`companionKitFor`) or pins the fixed kit (`rollKits = false`).
+
+## Party screen polish: banded stat bars, roster search, Tip tags, bosses first (2026-12-20)
+
+USER FEEDBACK 2026-12-20 (two annotated screenshots of the L3 brief):
+- **Stat bars in the Team Strength colours** — the lineup's HP / Atk / Def bars had fixed per-stat colours (green / red / aqua); now each bar is banded like the team bar: `teamStrength.statBand` holds ONE stat to the reference pair's mean (Kingdra + Gyarados, 1.0 = a stage-2 companion) and uses the same edges (`BANDS`: < 0.85 weak = red, < 1.5 average = gold, else strong = green), the fill being the ratio over `BANDS.full` like the team bar. One colour language: a red Def bar means "weak for this reef". The tooltip names the band.
+- **A search box before the sort dropdown** — `Search…` filters the reef/sky roster AND the bosses by name (label or id substring); an empty match says so.
+- **"Tip:" with a lightbulb** before the brief's flavour line and the menu's line under the panel (`.tip-tag`, gold).
+- **Boss Pokémon first** — the boss section (with its "field one at a time" badge) now heads the roster; the regular grid follows under a "Your Collection" eyebrow.
+
+## Gyarados's serpent surge removed (2026-12-20)
+
+USER RULING 2026-12-20: "Shiny Gyarados's idle speed-up animation doesn't look smooth, so let's remove it completely." The re-timed loop (`art/clips/gyarados-surge.json` → `scripts/loopRemap.mjs`) is the same design on both forms, so the clip is gone for both: the rig/clip JSON, `idle/130.gif` and `idle/shiny/130.gif` deleted, Gyarados dropped from `IDLE_CLIP`, `IDLE_SURGE` and `DOJO_SHINY`. Its untouched Showdown loop plays again; the 'collapse' KO (procedural, no clip) stays. Basculegion's surge, the other loopRemap clip, is unchanged. Ten species keep drawn clips (Carvanha, Sharpedo, Kingdra, Seadra, Seaking, Barraskewda, Poliwrath, Basculegion, Blastoise, Feraligatr). The design record below stays as the record of what was tried.
+
+## Rolled move kits — two moves per spawn, from the learnset (2026-12-20)
+
+USER REQUEST 2026-12-20: "a Pokémon can learn other and new moves as well … assign different moves (our existing moves of course) to our roster every time they spawn in the reef. This way, Gyarados, companion or predator, will have two various moves every time … In the party screen, show the two move names, attack damage / utility description for every Pokémon."
+
+- **The pool** (`src/data/kits.ts`, `kitPool`): a species' own signature kit (`SPECIES_MOVES`) plus every WATER / ICE / FLYING move of the game it can learn in canon (`src/data/learnsets.ts`, GENERATED by `scripts/genLearnsets.mjs` from the PokeAPI learnsets, every method and generation — the ✓ columns of `docs/moves-learnsets.md`; 33 rollable moves, 1279 pool entries over 103 species). One entry per move NAME, so a tuned variant (`hornAttackFast`, `supersonicSlow`, `bodySlamBoss`) is never rolled beside its base move.
+- **The power ceiling** (`COMBAT.KIT_ROLL.POWER_CAP` = 65 / 90 / 999 by stage 0 / 1 / 2): a LEARNED damage move may not exceed the stage's ceiling — the hand-tuned kits top out near 65 / 90 / 120, so a Horsea never rolls Hydro Pump while a Kingdra may; the species' own kit is exempt (Wailmer keeps its 85-power Body Slam option). Pools run 2–19 moves.
+- **The roll** (`rollKit`): slot one is a damage move of the pool, drawn in proportion to its POWER (USER TUNING 2026-12-20: the first cut was a flat draw, which handed a Gyarados Whirlpool + Brine as readily as Hydro Pump — now a 110-power move comes up nearly four times as often as a 30-power one), slot two any other move of the pool, uniformly; a wild's kit rides the Ecosystem's OWN seeded stream (`KIT_SALT`), so layouts, schools, the chest and the shiny rolls are exactly what they were. Reinforcements roll too. Predators roll like everyone else. **Bosses keep their lore signatures** (the lore-based signatures ruling) and **sky birds** their SkyCombat kits.
+- **Companions** — SUPERSEDED the same day (see the individuals section above): a caught Pokémon keeps the kit it spawned with; `companionKitFor(speciesId, seed)` (a pure function of the dive seed) now serves only the harness paths that field a companion without a collection. The dojo still strips the override and reviews the species' true kit.
+- **The party screen** (MissionBrief): every roster cell shows its two moves for THIS dive as one slim chip each — the name on a tint of its type colour and ONE tag (`moveTag`: a damage move's power, a utility's effect in a word — `heals`, `Def ↑`, `slows`); the full `describeMove` line (`90 power · 7 s · 10 % chance: freezes for 1.5 s`, `Def +50 % for 6 s`) is the chip's tooltip. USER FEEDBACK 2026-12-20 on the first cut (two-line chips with the full description, plus a Def · SpD line): "too much detail is bad UX" — the card is now sprite, name, the sorted stat, two chips; Defense and Sp. Def are read by sorting on them. The lineup rows carry the two names. Different dive, different pair: the same Gyarados read Whirlpool + Brine on one seed and Brine + Surf on the next (check dives 2026-12-20).
+- **Checks**: `auditKitPools` (checks.ts) rolls 120 wild and 120 companion kits per rollable species — slot one damage, no duplicate names, the companion rule, the power ceiling — and asserts a companion kit is deterministic per seed. The sim's named-move scenarios (Heal Pulse, Withdraw, Wave Crash, Whirlpool, Dive) pin the fixed kits with `Ecosystem.rollKits = false`; the full-level sims roll.
+- **Not changed**: the Collection still shows a species' signature kit (its identity); `movesFor` / `companionMovesFor` remain the fixed kits behind the pools.
+
+## Shiny reef wilds, and the learnset table (2026-12-20)
+
+USER REQUEST: "Our wild reef pokemon don't get their shiny version in the game. We have shiny version for predators, sky and bosses. Add shiny versions of our reef roster for every level: a 20–30 % chance of a Pokémon being shiny when it spawns, so it is a special moment to catch it; 2× harder to catch, with Atk, HP and defense boosted like the predators' shiny stats."
+
+- **The roll** (`COMBAT.REEF_SHINY.CHANCE` 0.2 — USER TUNING 2026-12-20, down from the 0.25 first cut; `scripts/checks.ts` holds it inside 20–30 %): every eligible wild in the dive's first population rolls on the dive's seed (generator.ts, after all spawns are placed, so a resume reproduces it), and every reinforcement rolls the same odds in Ecosystem (`rollReefShiny`: school members, their guardian, objective top-ups). Eligible = `reefShinyAble(species)`: not a predator (they keep their two pack-lead shinies), not a reef giant, legendary, the Lapras ferry, a trial sprite, a sky or boss-only species; chest guardians and bosses are never re-rolled.
+- **The stats** (Ecosystem.spawn): HP ×2, Attack and Sp. Atk ×1.5, Defense and Sp. Def ×1.5 (USER TUNING 2026-12-20: the first cut doubled Attack like the predators' SHINY_MULT, and a shiny Horsea school knocked the trainer out in the check dive — the big health bar stays, the bite is softened). Predators and chest guardians keep their own branch.
+- **The catch** (catching.ts): a shiny wild keeps `CATCH_MULT` 0.5 of the odds after the usual formula, floored at CATCH_MIN — twice as hard to hold, every ball, Razz Berry and feeding bonus still apply on top. Bosses are not caught, so they are excluded; shiny predators now take the same halving (they had none).
+- **The moment**: within `SPOT_R` 22 m the HUD toasts once per shiny ("A SHINY Goldeen glitters nearby!", the shiny portrait) from the once-a-second sheet pass; the catch toast and `lastCatch` already say SHINY, and the trophy is its own `<id>__shiny` token in the Collection and the party picker (the party's shiny cap of three still applies).
+- **The art**: every one of the 103 species now has its shiny Showdown front AND back sheet under public/sprites/pokemon/shiny and back/shiny — 146 files, 7.4 MB, vendored by the new `scripts/fetchShinySheets.mjs` from the PokeAPI sprites mirror (the same source and paths as the normal sheets, verified byte-identical on Seadra's). Sheets load on demand, so a dive only pays for the shinies it rolls. `checks.ts` now requires shiny sheets for every reef-shiny-able species.
+- **Not changed**: the halo pulse stays off for every shiny (USER RULING 2026-12-18); sky shinies and boss shinies keep their own rolls and multipliers.
+- **Two things the stronger shinies shook loose** (sim checks): the generator's and the Ecosystem's shiny rolls run on their OWN seeded stream (`REEF_SHINY_SALT`), so a dive's layout, schools, chest and every later random draw are exactly what they were before the feature; and a Dive burst now stops under a festival floe instead of rising through it (`MoveHost.floeCeiling`, a Drednaw diving at prey hauled out on the ice). The L3 elite-boost and chest-placement checks now expect shiny reef wilds.
+
+The learnset table the user asked for is `docs/moves-learnsets.md`: all 103 species in rows, the game's 33 water, ice and flying moves in columns, ★ the wild kit's move, ◆ the companion replacement, ✓ learnable in canon (PokeAPI, every method and generation), with the full current kit in the last column. Nine current moves are outside their species' canon learnset (Spheal's Ice Shard, Frillish's and Jellicent's Draining Kiss, Octillery's Smokescreen, Kabutops's Aqua Cutter, Ho-Oh's and Yveltal's Wing Attack, Pelipper's Gust, Ducklett's Bubble) — kept as they are; the table is the map for a later move-learning feature.
+
+## A special KO for every species with a drawn clip (2026-12-19)
+
+USER REQUEST: "Add the special KO animations for all the pokemon for which we added idle/curious/attack animations." Twelve species have a drawn clip (eleven IDLE_CLIP + Greninja's drawn Shoot cast); five already had a FAINT choreography (Kingdra and Seadra keel, Carvanha and Sharpedo thrash, Greninja crumples). The other seven get one each — procedural, on the same levers as the existing three (in-plane tilt, scale, offset, alpha, flash, the grey ramp, the glow floor), never a sheet swap, so there is no new art and nothing to load. `faintPose` in PokemonLayer.tsx; FAINT / FAINT_SECONDS in personality.ts; the sim keeps the body for FAINT_SECONDS[kind] (`faintSeconds`).
+
+| species | kind | s | what you see |
+|---|---|---|---|
+| Seaking | float | 2.9 | the goldfish: rolls belly-up with a wobble, then drifts UP against the sim's sink, bobbing, greying, and fades at the top |
+| Gyarados | collapse | 3.0 | the giant: rears a beat (scale up, tilts back), topples nose-down like a felled tree on a gravity curve, THUDS with a shudder, greys, sinks |
+| Barraskewda | spiral | 2.5 | the torpedo loses power: the nose drops, it corkscrews a full turn more, slowing, drifting sideways as it sinks out |
+| Poliwrath | stagger | 2.7 | the boxer's count: sways on its feet, slowing, the knees buckle, it falls flat on its back with a bounce |
+| Basculegion | depart | 2.8 | the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out with a soft glow |
+| Blastoise | topple | 2.8 | the turtle: knocked over onto its shell past upside-down, bounces, rocks on the shell's curve until it settles, sinks |
+| Feraligatr | deathroll | 2.6 | the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash of the tail; greys, sinks |
+
+Checked in the dojo with Knock out (the pane's rAF stalls between screenshots here, so the body's `animT` was set by hand at three moments each and zoomed). The sim's solid-slab check then caught a side effect: a body that now lingers up to 3 s drifted INTO a festival floe, because the KO branch moved the body but skipped the slab solidity — it now gets `floeSolid` like every living entity and slips under a slab, never through it. Gates: typecheck, check, sim.
+
+## Two simple behaviour idles: Blastoise, Feraligatr (2026-12-19)
+
+A day of over-built drafts for four species (a shell-withdraw volley, a barrel roll, a neck-extension lunge that USER FEEDBACK called "a broken gif … its shape is distorted", a crocodile crawl) was DROPPED on the user's call; the tool fixes from it were kept (ea1b0fb). The user then gave simple specs, a first cut shipped (ddcac81), and a second round of USER FEEDBACK followed ("all four have issues": the Dewgong face marks and boost invisible, Feraligatr's jaw not filled with teeth, Blastoise's jets to be thick AND long, Drednaw's head shake barely visible). Rules carried: check the sprite's real shape before cutting — parts hug the limbs, every displaced region has a backfill or a fill, no silhouette is cut — and make the motion big enough to read at game scale.
+
+**Dewgong — REMOVED** (USER RULING 2026-12-19: "it just doesn't look great and ruins the beautiful original gif"). What was tried, for the record: lids and a smile painted over the LIVE loop in loop mode (Showdown redraws Dewgong's face turned to the viewer mid-roll, so the paint could only ride the side-on loop frames), then the gif re-timed in place into a hang and a 3× surge with IDLE_SURGE 2.6. Rig, clip, gifs and wiring all deleted; its vendored shiny sheets stay (they are its shiny front and back). Dewgong keeps its untouched Showdown loop.
+
+**Blastoise — the pose and the pumps** (`art/rigs/blastoise-pose.json`, 43 f × 40 ms, pad [36, 20]). The forearms are traced as spans (near: rows 25–41, its right edge the rim's own outline column; far: rows 24–41, the fist and forearm only — the blue strip right of it is the flank running down to the far leg, so it stays). A settle and hop (shift down 1, 1, up 1), then both curl 35° about their LOWER corners (so the base never swings into the body), dy −3: the near fist rises over the cannon, the far over the shell rim; each carries a backfill list — the rim's outline / white / blue columns behind the near shoulder, the rim white, plastron shade (`@60,46`), plastron outline and flank blue behind the far. It holds the pose and fires twice: a flash paint on both muzzles with a [1,1] recoil, then jets as thick as the bores at the muzzle and flaring wider as they run — the near one rows 11–21 leftward 34 px past the sprite's edge, the far one 11–13 px across its axis up-right out of the top — held for four frames and a thinner tail breaking into drops (USER FEEDBACK ×2: three times thicker, then thick AND long); then the arms come down. First and last frame 0 px vs rest (normal + shiny, shiny rest frame 71).
+
+**Feraligatr — the shake and the bite** (`art/rigs/feraligatr-bite.json`, 31 f × 40 ms, pad [4, 6]). Three parts: body (the rest), head (poly from the snout tip over the crest and the two back spikes down the neck to the chest), jaw (the cream lower jaw hugging its own outline — the near arm's top stays with the body). The head jerks up twice (dy −4, snout +4°, the jaw riding with it; column fills `below` between head/body and jaw/body close the neck and chin seams from the chest), then the jaw swings down 28° about the hinge behind the corner while the snout lifts 5°: the mouth a dark maroon with the lip lines in the sprite's own outline colour and FULL of fangs — `partsRig` teeth gained `width` (two columns at the base, one at the tip) and `fit` (shortened to the gap instead of skipped, so they run from the tip to the hinge), every third column from both lips, up to four long (USER FEEDBACK ×2: scarier, then "the jaw isn't filled with teeth"); holds four frames, SNAPS shut past rest to +3° with a three-pixel lunge, clenches, settles. 0 px first/last (shiny rest frame 34). The older toothed rigs (Carvanha, Sharpedo, Barraskewda) do not set `fit` and render byte-identically.
+
+**Drednaw — REMOVED** (USER RULING 2026-12-19: "remove Drednaw's animation as well, you didn't do a good job"). For the record: a 2-px head jab (invisible), a ±12° head rotation (tore the shape at the horn and the near leg, which stand in front of the head), a vertical head toss (opened a band under the chin), a parts-free 23-px lunge over the live loop (read subtle), and a staged 48-px pounce with a held coil, an arc and speed lines — all dropped. Drednaw keeps its untouched Showdown loop. Lesson: a still-bodied or slide-only motion on a wide, low, breathing sprite does not read as behaviour; do not retry Drednaw without a new idea.
+
+Wiring: IDLE_CLIP + DOJO_SHINY for the two; SHINY_REST_FRAME blastoise 71, feraligatr 34. Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` 9 0/0, 160 0/0 (normal + shiny); dojo zooms of both as shinies at 4.8 m front-on. Eleven species now have a drawn clip; 26 predators/guardians left.

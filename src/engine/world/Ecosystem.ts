@@ -4,17 +4,19 @@
  * Renderer-agnostic; emits EcoEvents consumed by the game session.
  */
 import { floeThink, floeSitY } from '../ai/floeThink';
-import { nearestFloe, floeSolid, type Floe } from './floes';
+import { nearestFloe, floeSolid, floeBottom, type Floe } from './floes';
 import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
+import { faintSeconds, IDLE_SURGE } from '@/data/personality';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
 import { memberThink, groupThink, guardianThink, predatorThink, curiousThink, bottomThink, defensiveThink, giantThink, soloDrifterThink, ferryRiderThink, seatOf, wingSlotOf } from '../ai/behaviors';
 
 const tmpSeat = { x: 0, y: 0, z: 0 };
 import type { GeneratedEcosystem, SpawnSpec, MissionObjective } from '../ecosystem/generator';
+import { REEF_SHINY_SALT } from '../ecosystem/generator';
 import { SpatialHash } from '../spatialHash';
 import { RNG } from '../rng';
-import { getSpecies } from '@/data/species';
+import { getSpecies, reefShinyAble } from '@/data/species';
 import type { BehaviorGroup, ZoneId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyPartnerScale } from '@/data/sky';
@@ -24,7 +26,8 @@ import { computeDamage } from '../sim/combat';
 import { getMove, type MoveConfig } from '@/data/moves';
 import { type SkyBodyRef, MoveSystem, type MoveTarget } from '../sim/moveSystem';
 import { combatStatsOf } from '@/pokeapi/client';
-import { companionMovesFor, isSupportive } from '@/data/moves';
+import { isSupportive } from '@/data/moves';
+import { rollKit, companionKitFor, fixedKitIds, kitRollable, KIT_SALT } from '@/data/kits';
 import { kitOf, effectiveRange, offenseOf, stagesOf, PLAYER_STATS } from '../sim/moveSystem';
 import { floorY } from './terrain';
 import type { Obstacle } from './terrain';
@@ -65,6 +68,13 @@ export class Ecosystem {
   player: PlayerSnapshot = { x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
   lureUntil = -1;
   private rng: RNG;
+  /** The shiny roll's own stream (REEF_SHINY_SALT): a reinforcement's roll never disturbs the sim's randomness. */
+  private shinyRng: RNG;
+  /** the move-kit roll's own stream (kits.ts) — layouts and every other draw stay as they were */
+  private kitRng: RNG;
+  /** false: every spawn carries its species' fixed signature kit (the sim's move scenarios pin a caster's move this way) */
+  rollKits = true;
+  private readonly genSeed: number;
   private nextId = 1;
   private groupThinkAcc = 0;
   private reinforceAcc = 0;
@@ -105,6 +115,9 @@ export class Ecosystem {
   constructor(gen: GeneratedEcosystem, hpOf: (speciesId: string) => number) {
     this.seed = gen.seed;
     this.rng = new RNG(gen.seed ^ 0x51ed);
+    this.shinyRng = new RNG((gen.seed ^ 0x51ed) ^ REEF_SHINY_SALT);
+    this.kitRng = new RNG((gen.seed ^ 0x51ed) ^ KIT_SALT);
+    this.genSeed = gen.seed;
     this.hpOf = hpOf;
     this.obstacles = gen.obstacles;
     this.objectives = gen.objectives;
@@ -158,6 +171,7 @@ export class Ecosystem {
       },
       trapPlayer: (casterId, moveId, dmg) => this.onPlayerTrap(casterId, moveId, dmg),
       divePlayer: (casterId, moveId) => this.onPlayerDive(casterId, moveId),
+      floeCeiling: (x, z) => (this.floes.length && this.floes.some((f) => Math.hypot(f.x - x, f.z - z) < f.r) ? floeBottom() : null),
       weatherMult: (move) => this.weatherMult(move),
       rng: rngFn,
       externalCaster: (id) => this.externalCaster(id),
@@ -231,11 +245,19 @@ export class Ecosystem {
     if (behavior === 'bottom') e.y = floorY(e.x, e.z) + s.size * 0.42;
     if (behavior === 'predator' || behavior === 'curious' || behavior === 'giant' || behavior === 'defensive') { e.target.x = e.x; e.target.z = e.z; }
     if (sp.shiny) {
-      // a shiny predator: twice the HP and Attack, its own sheet and glow (PokemonLayer), its own trophy
-      const m = COMBAT.PREDATOR_HUNT.SHINY_MULT;
       e.isShiny = true;
-      e.maxHp = Math.round(e.maxHp * m); e.hp = e.maxHp;
-      e.cs = { ...e.cs, atk: e.cs.atk * m, spAtk: e.cs.spAtk * m };
+      if (behavior === 'predator' || sp.chestGuard) {
+        // a shiny predator or chest guardian: twice the HP and Attack, its own sheet (PokemonLayer), its own trophy
+        const m = COMBAT.PREDATOR_HUNT.SHINY_MULT;
+        e.maxHp = Math.round(e.maxHp * m); e.hp = e.maxHp;
+        e.cs = { ...e.cs, atk: e.cs.atk * m, spAtk: e.cs.spAtk * m };
+      } else {
+        // a SHINY reef wild (COMBAT.REEF_SHINY, USER REQUEST 2026-12-20): HP, Attack and armour up, twice as hard to
+        // catch (catching.ts), its own trophy and party pick
+        const R = COMBAT.REEF_SHINY;
+        e.maxHp = Math.round(e.maxHp * R.HP_MULT); e.hp = e.maxHp;
+        e.cs = { ...e.cs, atk: e.cs.atk * R.ATK_MULT, spAtk: e.cs.spAtk * R.ATK_MULT, def: e.cs.def * R.DEF_MULT, spDef: e.cs.spDef * R.DEF_MULT };
+      }
     }
     if (this.elitePredators && behavior === 'predator' && sp.role !== 'partner' && !sp.boss) {
       // companion levels: every wild predator is an elite — twice the HP and Attack, twice the speed (on top of a
@@ -245,6 +267,9 @@ export class Ecosystem {
       e.cs = { ...e.cs, atk: e.cs.atk * E.ATK, spAtk: e.cs.spAtk * E.ATK };
       e.spdBase = E.SPEED;
     }
+    // every spawn carries its own two moves, rolled from the species' learnset pool (kits.ts, USER REQUEST 2026-12-20);
+    // companions get theirs in addPartner (bound to the dive seed, so the brief shows them), bosses keep their signatures
+    if (this.rollKits && sp.role !== 'partner' && !sp.boss && kitRollable(s)) e.kitOverride = rollKit(s.id, this.kitRng);
     const missionTarget = !!sp.objectiveId || (this.missionMinStage !== null && s.stage >= this.missionMinStage); // a mission group member, or any wild the stage-catch counts
     if (this.elitePredators && (behavior === 'predator' || missionTarget) && sp.role !== 'partner' && !sp.boss) {
       // companion levels: predators and mission Pokémon are hunters — faster, quicker on the trigger, and they
@@ -627,6 +652,11 @@ export class Ecosystem {
         e.wasChasing = chasing;
         if (e.boostT > 0) { e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7); } // bubbles boil off it while it surges
         e.spdMul = e.spdBase * (e.boostT > 0 ? COMBAT.HUNTERS.CHASE_SPEED : 1);
+      } else if (e.boostT > 0) {
+        // the surge of a drawn behaviour clip (IDLE_SURGE, 2026-12-19): the renderer sets boostT to the clip's length as
+        // Gyarados's / Basculegion's serpent surge starts; the fish really moves at that pace — no bubble wake (USER FEEDBACK)
+        e.boostT -= dt;
+        e.spdMul = e.spdBase * (e.boostT > 0 ? (IDLE_SURGE[e.species.id] ?? 1) : 1);
       }
       if (e.behavior === 'bottom') {
         // the ambush boost (COMBAT.BOTTOM.AMBUSH.STAT_MULT× speed; Attack rides atkStage), the lunge clock, the hole's fade
@@ -688,7 +718,10 @@ export class Ecosystem {
       }
       if (e.state === 'ko') {
         e.animT += dt; e.y -= dt * 0.35; e.vx *= 0.97; e.vz *= 0.97; e.x += e.vx * dt; e.z += e.vz * dt;
-        if (e.animT > 1.6) this.remove(e);
+        // the festival's slabs are solid for a sinking body too: it slips under one, never through it (2026-12-19, once the
+        // seven new FAINT choreographies kept bodies up to 3 s — long enough for a drifting corpse to cross a floe)
+        if (this.floes.length && !e.species.skyOnly) { const fix = floeSolid(this.floes, e.x, e.y, e.z, e.species.size * 0.35); if (fix) { e.x = fix.x; e.y = fix.y; e.z = fix.z; } }
+        if (e.animT > faintSeconds(e.species.id)) this.remove(e); // a species with a FAINT choreography keeps its body a little longer
         continue;
       }
       if (e.state === 'caught') { e.animT += dt; if (e.animT > 0.5) this.remove(e); continue; }
@@ -1248,7 +1281,7 @@ export class Ecosystem {
         if (need <= 0) continue;
         const pos = this.farSpawnPos(g.zone, g.speciesId);
         g.anchor = { ...pos }; g.anchorTarget = { ...pos }; g.alarm = 0; g.threatId = -1;
-        for (let i = 0; i < need; i++) this.spawn({ speciesId: g.speciesId, role: 'member', groupIndex: g.id, ambient: true, zone: g.zone, pos: { x: pos.x + this.rng.range(-3, 3), y: pos.y + this.rng.range(-1, 1), z: pos.z + this.rng.range(-3, 3) } });
+        for (let i = 0; i < need; i++) this.spawn({ speciesId: g.speciesId, role: 'member', groupIndex: g.id, ambient: true, zone: g.zone, shiny: this.rollReefShiny(g.speciesId), pos: { x: pos.x + this.rng.range(-3, 3), y: pos.y + this.rng.range(-1, 1), z: pos.z + this.rng.range(-3, 3) } });
         this.events.push({ type: 'reinforce', speciesId: g.speciesId, count: need });
         continue;
       }
@@ -1266,8 +1299,8 @@ export class Ecosystem {
         const pos = this.farSpawnPos(g.zone, g.speciesId);
         g.anchor = { ...pos }; g.anchorTarget = { ...pos }; g.alarm = 0; g.threatId = -1;
         const count = needMembers + 2;
-        for (let i = 0; i < count; i++) this.spawn({ speciesId: g.speciesId, role: 'member', groupIndex: g.id, objectiveId: o.id, ambient: false, zone: g.zone, pos: { x: pos.x + this.rng.range(-3, 3), y: pos.y + this.rng.range(-1, 1), z: pos.z + this.rng.range(-3, 3) } });
-        if (needGuardian && g.guardianSpeciesId) this.spawn({ speciesId: g.guardianSpeciesId, role: 'guardian', groupIndex: g.id, objectiveId: o.id, ambient: false, zone: g.zone, pos: { x: pos.x + 4, y: pos.y, z: pos.z } });
+        for (let i = 0; i < count; i++) this.spawn({ speciesId: g.speciesId, role: 'member', groupIndex: g.id, objectiveId: o.id, ambient: false, zone: g.zone, shiny: this.rollReefShiny(g.speciesId), pos: { x: pos.x + this.rng.range(-3, 3), y: pos.y + this.rng.range(-1, 1), z: pos.z + this.rng.range(-3, 3) } });
+        if (needGuardian && g.guardianSpeciesId) this.spawn({ speciesId: g.guardianSpeciesId, role: 'guardian', groupIndex: g.id, objectiveId: o.id, ambient: false, zone: g.zone, shiny: this.rollReefShiny(g.guardianSpeciesId), pos: { x: pos.x + 4, y: pos.y, z: pos.z } });
         this.events.push({ type: 'reinforce', speciesId: g.speciesId, count, objectiveId: o.id });
       } else {
         // never top up with a Lapras — the ferry is exactly one per dive, handled above
@@ -1276,12 +1309,15 @@ export class Ecosystem {
           const sid = this.rng.pick(pool);
           const s = getSpecies(sid);
           const zone = this.rng.pick(s.habitat);
-          this.spawn({ speciesId: sid, role: 'solo', groupIndex: -1, objectiveId: o.kind === 'stageCatch' ? undefined : o.id, ambient: o.kind === 'stageCatch', zone, pos: this.farSpawnPos(zone, sid) });
+          this.spawn({ speciesId: sid, role: 'solo', groupIndex: -1, objectiveId: o.kind === 'stageCatch' ? undefined : o.id, ambient: o.kind === 'stageCatch', zone, shiny: this.rollReefShiny(sid), pos: this.farSpawnPos(zone, sid) });
           this.events.push({ type: 'reinforce', speciesId: sid, count: 1, objectiveId: o.id });
         }
       }
     }
   }
+
+  /** A reinforcement rolls SHINY like the dive's first population did (COMBAT.REEF_SHINY; generator.ts). */
+  private rollReefShiny(speciesId: string): boolean { return reefShinyAble(getSpecies(speciesId)) && this.shinyRng.next() < COMBAT.REEF_SHINY.CHANCE; }
 
   private processRespawns() {
     for (let i = this.pendingRespawn.length - 1; i >= 0; i--) {
@@ -1919,15 +1955,15 @@ export class Ecosystem {
   // ---------------------------------------------------------------------------------------------
 
   /** Spawn a companion beside the player. `slot` is the active-formation slot (0 left, 1 right). */
-  addPartner(speciesId: string, slot: number, shiny = false): Entity {
+  /** `kit`: the two moves this companion was caught with (kits.kitOfToken); absent (the sim, the dojo) it rolls on the dive seed. */
+  addPartner(speciesId: string, slot: number, shiny = false, kit?: [string, string]): Entity {
     const p = this.player;
     const side = slot === 0 ? -1 : 1;
     const e = this.spawn({
       speciesId, role: 'partner', groupIndex: -1, ambient: true, zone: zoneAtSafe(p.x, p.z),
       pos: { x: p.x + side * 2.2, y: p.y + 0.2, z: p.z - 1.2 }, // a sky Pokémon dives in beside its trainer like any other
     });
-    const kit = companionMovesFor(speciesId);
-    e.kitOverride = [kit[0].id, kit[1].id];
+    e.kitOverride = kit ?? (this.rollKits ? companionKitFor(speciesId, this.genSeed) : fixedKitIds(speciesId, true)); // its own kit for life, else a seed roll (harness)
     e.partnerSlot = slot;
     e.state = 'wander';
     if (shiny) { // a conquered shiny boss fights for you at its full terrifying strength

@@ -6,7 +6,7 @@ import { generateEcosystem } from '@/engine/ecosystem/generator';
 import { Ecosystem } from '@/engine/world/Ecosystem';
 import { getLevel } from '@/data/levels';
 import { normalizeHp } from '@/pokeapi/hp';
-import { SPECIES } from '@/data/species';
+import { SPECIES, getSpecies } from '@/data/species';
 import { floorY } from '@/engine/world/terrain';
 import { BerrySystem } from '@/engine/sim/berries';
 import { BERRY_RULES } from '@/data/berries';
@@ -270,13 +270,13 @@ for (const levelId of [1, 2]) {
   for (let i = 0; i < 20 * 420; i++) { control.update(1 / 20, pstub, 0); for (const e of control.alive) if (e.y > GAME.SURFACE_Y - 0.3 && !exempt(e)) ctrlAir++; }
   const eco = new Ecosystem(gen, hp);
   eco.floes = floes; eco.peaceful = true;
-  let rests = 0, seated = 0, badAir = 0, through = 0;
+  let rests = 0, seated = 0, badAir = 0, through = 0; const throughWho = new Set<string>();
   const wasResting = new Set<number>();
   for (let i = 0; i < 20 * 420; i++) {
     eco.update(1 / 20, pstub, 0);
     for (const e of eco.alive) {
       // solid slabs: after every tick nobody but a sitter, a ferry party or a leaper sits inside a slab's band
-      if (!exempt(e) && floeSolid(floes, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) through++;
+      if (!exempt(e) && floeSolid(floes, e.x, e.y, e.z, e.species.size * 0.35 - 0.1)) { through++; throughWho.add(`${e.species.id}:${e.state}${e.stunT > 0 ? ':stun' : ''}${e.trap.t > 0 ? ':trap' : ''}${e.isShiny ? ':shiny' : ''}${e.role}`); }
       if (e.state === 'floeRest') {
         if (!wasResting.has(e.id)) { wasResting.add(e.id); rests++; }
         const f = floes.find((f) => Math.hypot(f.x - e.x, f.z - e.z) <= f.r + 0.5);
@@ -288,7 +288,7 @@ for (const levelId of [1, 2]) {
   // the trainer: a point inside a slab at the waterline is shoved out to open water or under the slab, never left inside
   const f0 = floes[0], fixed = floeSolid(floes, f0.x + 1, 0, f0.z, 0.6), fixedUnder = floeSolid(floes, f0.x + 0.2, 0.2, f0.z + 0.2, 0.6);
   const trainerOk = !!fixed && !floeSolid(floes, fixed.x, fixed.y, fixed.z, 0.6) && !!fixedUnder && fixedUnder.y <= floeBottom() - 0.6 + 1e-6;
-  if (floes.length !== 2 || !large || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100 || through > 0 || !trainerOk) fail(`solid slabs: ${through} ticks of somebody inside a slab, trainer shove ok ${trainerOk}; ` + `floes: ${floes.length} placed (large ${large}, near crew ${nearCrew}, ${FESTIVAL.FLOE.MIN_GAP_M} m apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
+  if (floes.length !== 2 || !large || !nearCrew || !apart || !inBounds || rests < 3 || seated < 20 * 30 || badAir > ctrlAir * 1.5 + 100 || through > 0 || !trainerOk) fail(`solid slabs: ${through} ticks (${[...throughWho].join(', ')}) of somebody inside a slab, trainer shove ok ${trainerOk}; ` + `floes: ${floes.length} placed (large ${large}, near crew ${nearCrew}, ${FESTIVAL.FLOE.MIN_GAP_M} m apart ${apart}, in bounds ${inBounds}), ${rests} haul-outs, ${seated} seated ticks, ${badAir} stray surfacer ticks vs ${ctrlAir} without floes, in 7 min`);
   else ok(`floes: two large solid slabs (r ${floes.map((f) => f.r.toFixed(1)).join(' / ')} m) near the crew, ${rests} haul-outs in 7 min, ${(seated / 20).toFixed(0)} s seated on a deck, surfacers ${badAir} vs ${ctrlAir} ticks without floes, nobody ever inside a slab, the trainer shoved round or under`);
   // sky raids on the ice: with a sitter on a slab, a diving flock member goes for it and harries it, striking every
   // STRIKE_GAP_S; once the sitter is gone every raider climbs out — nobody hangs over an empty deck
@@ -697,7 +697,7 @@ for (const levelId of [1, 2]) {
 // ---- Supportive companions: Alomomola heals a hurt teammate; Cloyster shells up ----
 {
   const gen = generateEcosystem(getLevel(1), 12);
-  const eco = new Ecosystem(gen, hp);
+  const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
   const p = { x: 0, y: -14, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false };
   eco.update(1 / 60, p, 0);
   const healer = eco.addPartner('alomomola', 0);
@@ -1121,8 +1121,10 @@ for (const levelId of [1, 2]) {
   const minStage = gen3.objectives.find((o) => o.kind === 'stageCatch')?.minStage ?? 99;
   const isMission = (e: Entity) => !!e.objectiveId || e.species.stage >= minStage;
   const mission = others.filter(isMission), bystanders = others.filter((e) => !isMission(e));
-  const okMission = mission.length > 0 && mission.every((e) => e.hunter && near(e.spdBase, CC.HUNTERS.SPEED) && near(e.cdRate, 1 / CC.HUNTERS.COOLDOWN) && e.maxHp === hp(e.species.id));
-  const okOthers = bystanders.every((e) => !e.hunter && e.spdBase === 1 && e.cdRate === 1 && e.maxHp === hp(e.species.id) * (e.isShiny ? CC.PREDATOR_HUNT.SHINY_MULT : 1));
+  // a SHINY reef wild (REEF_SHINY, 2026-12-20) carries HP_MULT× HP on top, mission target or bystander
+  const wildHp = (e: Entity) => Math.round(hp(e.species.id) * (e.isShiny ? CC.REEF_SHINY.HP_MULT : 1));
+  const okMission = mission.length > 0 && mission.every((e) => e.hunter && near(e.spdBase, CC.HUNTERS.SPEED) && near(e.cdRate, 1 / CC.HUNTERS.COOLDOWN) && e.maxHp === wildHp(e));
+  const okOthers = bystanders.every((e) => !e.hunter && e.spdBase === 1 && e.cdRate === 1 && e.maxHp === wildHp(e));
   if (okPred && okShiny && okMission && okOthers) ok(`L3: ${preds.length + shinyPreds.length} predators spawn elite (HP ×${CC.ELITE_PREDATORS.HP}, Atk ×${CC.ELITE_PREDATORS.ATK}, speed ×${CC.ELITE_PREDATORS.SPEED}) and, with ${mission.length} mission Pokémon, hunters (speed ×${CC.HUNTERS.SPEED}, cooldowns ×${CC.HUNTERS.COOLDOWN}); ${bystanders.length} bystanders untouched`);
   else fail(`L3: hunter/elite boost wrong (pred ${okPred}, shiny ${okShiny}, mission ${okMission}, others ${okOthers})`);
   const gen1 = generateEcosystem(getLevel(1), 5);
@@ -1372,7 +1374,7 @@ for (const levelId of [1, 2]) {
       const chests = gen.obstacles.filter((o) => o.kind === 'chest');
       if (chests.length !== 1) bad.push(`L${lid} s${seed}: ${chests.length} chest obstacles`);
       for (const o of gen.obstacles) if (o.kind !== 'chest' && Math.hypot(o.x - c.x, o.z - c.z) < CHEST.OBSTACLE_CLEAR_R) bad.push(`L${lid} s${seed}: a ${o.kind} ${Math.hypot(o.x - c.x, o.z - c.z).toFixed(1)}m from the chest`);
-      const packShinies = gen.spawns.filter((s) => s.shiny && !s.chestGuard).length;
+      const packShinies = gen.spawns.filter((s) => s.shiny && !s.chestGuard && getSpecies(s.speciesId).primary === 'predator').length; // reef wilds roll their own shinies (REEF_SHINY)
       if (packShinies !== COMBAT.PREDATOR_HUNT.SHINY_PER_LEVEL) bad.push(`L${lid} s${seed}: ${packShinies} shiny pack leads`);
     }
     for (const lid of [3, 4]) { const gen = generateEcosystem(getLevel(lid), 5); if (gen.chest || gen.obstacles.some((o) => o.kind === 'chest') || gen.spawns.some((s) => s.chestGuard)) bad.push(`L${lid}: has a chest`); }
@@ -1955,7 +1957,7 @@ console.log('\nWave Crash (WAVE_CRASH)');
   // c. Basculegion carries the same move: a Basculegion companion's crash lands once with its 'crash' wave keyed to it
   //    (its own look reads that key), takes the canon recoil, and the hit arrives with the wave, not at the release
   {
-    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(4), 33); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const bg0 = eco.addPartner('basculegion', 0);
     const p = P(bg0.x + 3, bg0.y, bg0.z);
     const prey = [...eco.alive].filter((e) => e.role !== 'partner' && !e.isBoss && e.state !== 'ko' && !underSand(e)).sort((a, b) => b.maxHp - a.maxHp)[0];
@@ -2012,7 +2014,7 @@ console.log('\nWhirlpool (WHIRLPOOL)');
   const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
   // a. a Starmie companion whirls a wild: trapped for 2–4 spins, one lap of the funnel per spin, rolled over, drained for half the hit once per spin
   {
-    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(3), 21); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const star = eco.addPartner('starmie', 0);
     const slot = companionMovesFor('starmie').findIndex((m) => m.id === 'whirlpool') as 0 | 1;
@@ -2046,7 +2048,7 @@ console.log('\nWhirlpool (WHIRLPOOL)');
   }
   // b. the trainer is whirled too: a wild Seadra casts it at the player and the session hook fires with the per-spin drain
   {
-    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(1), 22); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const seadra = eco.spawn({ speciesId: 'seadra', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 5, y: p.y, z: p.z } });
     let trapDmg = -1, hit = 0;
@@ -2073,7 +2075,7 @@ console.log('\nDive (DIVE)');
   const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
   // a. a Sharpedo companion dives a wild: plunges, crosses unseen (out of the hash, unhittable), bursts out beneath it with ONE hit
   {
-    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(3), 23); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const shark = eco.addPartner('sharpedo', 0);
     const slot = companionMovesFor('sharpedo').findIndex((m) => m.id === 'dive') as 0 | 1;
@@ -2107,7 +2109,7 @@ console.log('\nDive (DIVE)');
   }
   // b. the trainer can be dived: a wild Sharpedo bursts out beneath them — one hit, and the session is told to lift them
   {
-    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp);
+    const gen = generateEcosystem(getLevel(1), 24); const eco = new Ecosystem(gen, hp); eco.rollKits = false; // the scenario casts a NAMED move: the fixed signature kit
     const p = P(gen.playerStart.x, gen.playerStart.y, gen.playerStart.z);
     const shark = eco.spawn({ speciesId: 'sharpedo', role: 'solo', groupIndex: -1, ambient: true, zone: eco.alive[0].zone, pos: { x: p.x + 6, y: p.y, z: p.z } });
     let lifted = 0, hit = 0;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny, Lightbulb } from '../components/icons';
 import type { LucideIcon } from 'lucide-react';
 import { getLevel, missionTotal } from '@/data/levels';
 import { session } from '@/engine/GameSession';
@@ -8,10 +8,12 @@ import { OceanBackdrop, Panel, fmtTime } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import type { CurrentRun } from '@/persistence';
 import type { MissionObjective } from '@/engine/ecosystem/generator';
-import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
+import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf, kitIndexOf, withKit } from '@/data/species';
 import { SpriteImg } from '../components/common';
 import { COMBAT } from '@/data/combatConfig';
-import { memberStats, rateTeam, adviseTeam, BAND_LABEL, BANDS } from './teamStrength';
+import { TYPE_COLORS, getMove, type MoveConfig } from '@/data/moves';
+import { kitOfToken, describeMove, moveTag } from '@/data/kits';
+import { memberStats, rateTeam, adviseTeam, statBand, BAND_LABEL, BANDS } from './teamStrength';
 
 type StatKey = 'atk' | 'hp' | 'def' | 'spDef';
 /** Roster order: strongest-first by a stat, or only the sky Pokémon you have caught (sorted by Attack). */
@@ -27,6 +29,23 @@ function statOf(token: string, key: StatKey): number {
 /** The lineup's mini bars: HP · Atk · Def, each as a share of the strongest Pokémon the trainer owns. */
 const BAR_KEYS: StatKey[] = ['hp', 'atk', 'def'];
 
+/** The two moves this Pokémon brings to THIS dive (rolled kits, kits.ts): one slim chip each — the name on its type
+ *  colour and a single tag (a damage move's power, a utility's effect); the full line lives in the tooltip
+ *  (USER FEEDBACK 2026-12-20: only the necessary details on a card). */
+function KitChips({ kit }: { kit: MoveConfig[] | null }) {
+  if (!kit) return <span className="kit" aria-hidden />;
+  return (
+    <span className="kit" aria-label={kit.map((m) => `${m.name}: ${describeMove(m)}`).join('; ')}>
+      {kit.map((m) => (
+        <i key={m.id} className="mv" title={`${m.name} — ${describeMove(m)}`} style={{ borderLeftColor: TYPE_COLORS[m.type], background: `${TYPE_COLORS[m.type]}22` }}>
+          <b>{m.name}</b>
+          <small>{moveTag(m)}</small>
+        </i>
+      ))}
+    </span>
+  );
+}
+
 export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { levelId: number; seed?: number; resume?: CurrentRun | null; onEnter: () => void; onBack: () => void }) {
   const level = getLevel(levelId);
   const [progress, setProgress] = useState(0);
@@ -39,6 +58,14 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   const setSavedParty = useStore((s) => s.setSavedParty);
   // Roster sort: strongest first by the chosen stat, with its value shown on every cell.
   const [sortBy, setSortBy] = useState<RosterSort>('atk');
+  // the roster search (USER FEEDBACK 2026-12-20): a name filter beside the sort, over the reef/sky roster and the bosses alike
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = (t: string) => !q || tokenLabel(t).toLowerCase().includes(q) || baseSpeciesId(t).includes(q);
+  // one party pick per caught INDIVIDUAL: a species token with k distinct caught kits is k cards (`tok#k`); a legacy
+  // entry without kits is one (USER RULING 2026-12-20: two Gyarados can carry two different pairs, each for life)
+  const individuals = (tok: string): string[] => Array.from({ length: Math.max(1, collection[tok]?.kits?.length ?? 1) }, (_, k) => withKit(tok, k));
+  const siblings = (t: string) => collection[speciesTokenOf(t)]?.kits?.length ?? 1;
   const statKey: StatKey = sortBy === 'sky' ? 'atk' : sortBy;
   // Regular roster vs Boss Pokémon: bosses (and their shiny forms) are trophies — you may field ONE at a time.
   // every caught reef/sky form, shiny trophies as their own picks beside the plain form
@@ -47,21 +74,21 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     for (const sp of SPECIES_LIST) {
       if (sp.bossOnly || sp.trial) continue;
       if (sortBy === 'sky' && !sp.skyOnly) continue; // the Sky filter: flyers only
-      if ((collection[sp.id]?.caught ?? 0) > 0) out.push(sp.id);
-      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0) out.push(makeToken(sp.id, true));
+      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(...individuals(sp.id));
+      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(...individuals(makeToken(sp.id, true)));
     }
     const stage = (t: string) => SPECIES[baseSpeciesId(t)].stage, dex = (t: string) => SPECIES[baseSpeciesId(t)].dexId;
-    return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey) || stage(b) - stage(a) || dex(a) - dex(b));
-  }, [collection, sortBy, statKey]);
+    return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey) || stage(b) - stage(a) || dex(a) - dex(b) || kitIndexOf(a) - kitIndexOf(b));
+  }, [collection, sortBy, statKey, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const bossTokens = useMemo(() => {
     const out: string[] = [];
     for (const sp of SPECIES_LIST) {
       if (!sp.bossOnly) continue;
-      if ((collection[sp.id]?.caught ?? 0) > 0) out.push(sp.id);
-      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0) out.push(makeToken(sp.id, true));
+      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(...individuals(sp.id));
+      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(...individuals(makeToken(sp.id, true)));
     }
     return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey));
-  }, [collection, statKey]);
+  }, [collection, statKey, q]); // eslint-disable-line react-hooks/exhaustive-deps
   // everything the trainer owns, unfiltered: the lineup bars scale to the strongest of it, the advice picks from it
   const owned = useMemo(() => {
     const out: string[] = [];
@@ -72,16 +99,13 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     }
     return out;
   }, [collection]);
-  const barMax = useMemo(() => {
-    const max: Record<StatKey, number> = { hp: 1, atk: 1, def: 1, spDef: 1 };
-    for (const t of owned) for (const k of BAR_KEYS) max[k] = Math.max(max[k], statOf(t, k));
-    return max;
-  }, [owned]);
   const isBossToken = (t: string) => !!SPECIES[baseSpeciesId(t)]?.bossOnly;
   const shinyCount = (list: string[]) => list.filter(isShinyToken).length;
   // at most PARTY_SHINY_MAX shinies per party, a shiny boss included (six shinies steamrolled L3/L4)
   const capShinies = (list: string[]) => { let n = 0; return list.filter((t) => !isShinyToken(t) || ++n <= COMBAT.PARTY_SHINY_MAX); };
-  const [party, setParty] = useState<string[]>(() => (level.companions ? capShinies(savedParty.filter((t) => (collection[t]?.caught ?? 0) > 0)).slice(0, COMBAT.PARTY_SIZE) : []));
+  const [party, setParty] = useState<string[]>(() => (level.companions ? capShinies(savedParty.filter((t) => (collection[speciesTokenOf(t)]?.caught ?? 0) > 0 && kitIndexOf(t) < siblings(t))).slice(0, COMBAT.PARTY_SIZE) : []));
+  // the two moves each caught Pokémon keeps for life (its collection entry, kits.kitOfToken; USER RULING 2026-12-20)
+  const kitFor = (t: string): MoveConfig[] => kitOfToken(t, collection).map(getMove);
   const partyShinies = shinyCount(party);
   // the red "limit reached" note shows only when a FOURTH shiny is actually picked; it clears on the next party
   // change or after a few seconds
@@ -182,11 +206,14 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                     >
                       <b className="ln">{i + 1}</b>
                       <SpriteImg id={baseSpeciesId(t)} shiny={isShinyToken(t)} size={28} />
-                      <span className="nm">{tokenLabel(t)}</span>
+                      <span className="nm-col">
+                        <span className="nm">{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv">№{kitIndexOf(t) + 1}</small>}</span>
+                        <span className="lr-kit">{kitFor(t).map((m) => m.name).join(' · ')}</span>
+                      </span>
                       {i < 2 && <span className="badge aqua lr-active">Active</span>}
                       <span className="bars" aria-label={`HP ${st.hp}, Attack ${Math.max(st.atk, st.spAtk)}, Defense ${st.def}`}>
-                        {BAR_KEYS.map((k) => { const v = statOf(t, k); return (
-                          <span key={k} className={`bar ${k}`} title={`${STAT_SUFFIX[k]} ${v}`}><small>{STAT_SUFFIX[k]}</small><i><em style={{ width: `${Math.round(100 * Math.min(1, v / barMax[k]))}%` }} /></i></span>
+                        {BAR_KEYS.map((k) => { const b = statBand(t, k); return (
+                          <span key={k} className={`bar ${k} ${b.band}`} title={`${STAT_SUFFIX[k]} ${b.value} · ${BAND_LABEL[b.band]} for this reef`}><small>{STAT_SUFFIX[k]}</small><i><em style={{ width: `${Math.round(100 * b.fill)}%` }} /></i></span>
                         ); })}
                       </span>
                       <span className="grip" aria-hidden>⋮⋮</span>
@@ -215,6 +242,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
               </>
             )}
             <p className="muted small brief-flavor">
+              <b className="tip-tag"><Ic icon={Lightbulb} size={13} /> Tip:</b>{' '}
               {level.companions
                 ? 'The species are drawn fresh for every dive. Your team does the fighting, under the reef and on the swell — a knocked-out wild Pokémon is caught. Elite predators hunt the team.'
                 : 'The species are drawn fresh for every dive. Predators roam the reef — catch what you need before they get there first. Missed Poké Balls are lost.'}
@@ -229,6 +257,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                     <div className="muted small">Pick up to {COMBAT.PARTY_SIZE} from your collection — the first two swim at your side. Their moves weaken wild Pokémon for easier catches.</div>
                   </div>
                   <div className="row" style={{ gap: 8 }}>
+                    <input className="stat-filter roster-search" type="search" placeholder="Search…" aria-label="Search your collection by name" value={query} onChange={(e) => setQuery(e.target.value)} />
                     <select className="stat-filter" value={sortBy} aria-label="Sort or filter the roster" onChange={(e) => { Audio.uiClick(); setSortBy(e.target.value as RosterSort); }}>
                       <option value="atk">Max Atk</option>
                       <option value="hp">Max HP</option>
@@ -251,30 +280,17 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                       : `Shiny limit: up to ${COMBAT.PARTY_SHINY_MAX} shiny Pokémon per party, a shiny Boss Pokémon included (${partyShinies} of ${COMBAT.PARTY_SHINY_MAX}).`}
                   </p>
                 )}
-                {sortBy === 'sky' && caught.length === 0 ? (
+                {q && caught.length === 0 && (sortBy === 'sky' || bossTokens.length === 0) ? (
+                  <p className="muted small" style={{ marginTop: 10 }}>Nothing in your collection matches “{query.trim()}”.</p>
+                ) : sortBy === 'sky' && caught.length === 0 ? (
                   <p className="muted small" style={{ marginTop: 10 }}>No sky Pokémon caught yet — they circle above the waves on every level.</p>
                 ) : caught.length === 0 && bossTokens.length === 0 ? (
                   <p className="muted small" style={{ marginTop: 10 }}>You haven't caught any Pokémon yet — replay an earlier level to build a team.</p>
                 ) : (
                   <div className="party-scroll">
-                    <div className="party-grid">
-                      {caught.map((t) => {
-                        const idx = party.indexOf(t);
-                        const shiny = isShinyToken(t);
-                        return (
-                          <button key={t} className={`card clickable party-cell ${shiny ? 'shiny-cell' : ''} ${idx >= 0 ? 'selected' : ''}`} onClick={() => toggleParty(t)} aria-pressed={idx >= 0}>
-                            <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
-                            <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
-                            <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
-                            <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
-                            {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
                     {bossTokens.length > 0 && sortBy !== 'sky' && (
                       <>
-                        <div className="row between" style={{ marginTop: 14 }}>
+                        <div className="row between">
                           <div className="eyebrow" style={{ color: 'var(--gold)' }}>Boss Pokémon</div>
                           <span className="badge gold">field one at a time</span>
                         </div>
@@ -285,16 +301,32 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                             return (
                               <button key={t} className={`card clickable party-cell boss-cell ${idx >= 0 ? 'selected' : ''}`} onClick={() => toggleParty(t)} aria-pressed={idx >= 0}>
                                 <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
-                                <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
+                                <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv" title="One of several you caught — each keeps its own moves">№{kitIndexOf(t) + 1}</small>}</span>
                                 <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
-                                <span className="defs" title="Defense · Special Defense">Def {statOf(t, 'def')} · SpD {statOf(t, 'spDef')}</span>
+                                <KitChips kit={kitFor(t)} />
                                 {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
                               </button>
                             );
                           })}
                         </div>
+                        {caught.length > 0 && <div className="eyebrow" style={{ marginTop: 14 }}>Your Collection</div>}
                       </>
                     )}
+                    <div className="party-grid">
+                      {caught.map((t) => {
+                        const idx = party.indexOf(t);
+                        const shiny = isShinyToken(t);
+                        return (
+                          <button key={t} className={`card clickable party-cell ${shiny ? 'shiny-cell' : ''} ${idx >= 0 ? 'selected' : ''}`} onClick={() => toggleParty(t)} aria-pressed={idx >= 0}>
+                            <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
+                            <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv" title="One of several you caught — each keeps its own moves">№{kitIndexOf(t) + 1}</small>}</span>
+                            <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
+                            <KitChips kit={kitFor(t)} />
+                            {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>

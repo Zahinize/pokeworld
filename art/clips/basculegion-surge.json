@@ -1,0 +1,13 @@
+{
+  "note": "Basculegion's surge (2026-12-19, USER FEEDBACK: the body must keep swimming like a serpent — built like Gyarados's): its Showdown loop re-timed — a slow gather, then it tears through the water at 2.5×, easing back to its drifting pace on the rest frame; three whole loops. The sim moves it at IDLE_SURGE pace meanwhile.",
+  "src": "public/sprites/pokemon/902.gif",
+  "out": "public/sprites/pokemon/idle/902.gif",
+  "delay": 3,
+  "segments": [
+    { "seconds": 0.4, "speed": 0.5 },
+    { "seconds": 1.2, "speed": 2.5 },
+    { "seconds": 0.5, "speed": [2.5, 1] }
+  ],
+  "cycles": 3,
+  "variants": { "shiny": { "src": "public/sprites/pokemon/shiny/902.gif", "out": "public/sprites/pokemon/idle/shiny/902.gif" } }
+}

@@ -4,7 +4,7 @@
  */
 import { COMBAT } from '@/data/combatConfig';
 import { RNG } from '../rng';
-import { SPECIES, SPECIES_LIST, getSpecies } from '@/data/species';
+import { SPECIES, SPECIES_LIST, getSpecies, reefShinyAble } from '@/data/species';
 import type { SpeciesConfig, ZoneId, Rarity, BehaviorGroup } from '@/data/types';
 import type { LevelConfig } from '@/data/levels';
 import { ZONES, ZONE_LIST } from '../world/zones';
@@ -22,7 +22,7 @@ export interface SpawnSpec {
   ambient: boolean;
   zone: ZoneId;
   pos: Vec3;
-  /** A shiny predator: 2× HP and Attack, meaner and hungrier (COMBAT.PREDATOR_HUNT). */
+  /** A shiny predator: 2× HP and Attack, meaner and hungrier (COMBAT.PREDATOR_HUNT) — or a SHINY reef wild (COMBAT.REEF_SHINY). */
   shiny?: boolean;
   /** One of the treasure chest's two shiny guardians (src/data/chest.ts). */
   chestGuard?: boolean;
@@ -81,6 +81,8 @@ export interface GeneratedEcosystem {
 const RARITY_W: Record<Rarity, number> = { common: 1, uncommon: 0.6, rare: 0.25, legendary: 0 };
 
 /** Species eligible for normal (non-boss) spawning. */
+/** Salt for the shiny roll's own RNG stream (generator + Ecosystem reinforcements): the world's layout stays seed-identical. */
+export const REEF_SHINY_SALT = 0x5a1e7;
 const SPAWNABLE = SPECIES_LIST.filter((s) => !s.bossOnly && !s.skyOnly && !s.trial);
 
 function hasGuardian(s: SpeciesConfig) { return !!s.guardedBy && s.guardedBy.length > 0; }
@@ -504,6 +506,12 @@ export function generateEcosystem(level: LevelConfig, seed: number): GeneratedEc
       }
     }
   }
+
+  // ---- SHINY reef wilds (USER REQUEST 2026-12-20): every eligible wild — school member, drifter, curious, bottom
+  // dweller, defensive fish, guardian or extra — rolls COMBAT.REEF_SHINY.CHANCE on the dive's seed; a special catch
+  // (its own stream off the seed, so the roll never moves a rock, a school or the chest — the layout is what it was)
+  const shinyRng = new RNG(seed ^ REEF_SHINY_SALT);
+  for (const sp of spawns) if (!sp.shiny && !sp.boss && !sp.chestGuard && reefShinyAble(getSpecies(sp.speciesId)) && shinyRng.next() < COMBAT.REEF_SHINY.CHANCE) sp.shiny = true;
 
   clearPlayerStart(rng, spawns, groups, playerStart);
 

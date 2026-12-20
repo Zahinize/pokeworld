@@ -4,7 +4,7 @@
  * milestone the synced stats can prove; the title is the highest tier a trainer has reached, never stored.
  * (Profile page + framed avatars on the leaderboard, USER FEEDBACK 2026-12-13.)
  */
-export const TOKEN_RE = /^[a-z0-9-]{1,32}(__shiny)?$/;
+export const TOKEN_RE = /^[a-z0-9-]{1,32}(__shiny)?(#[1-9]\d?)?$/; // species token, or a party token naming one caught individual (#k = its kit)
 export const MOVE_ID_RE = /^[a-zA-Z0-9]{1,32}$/;
 
 export const FRAME_IDS = ['driftwood', 'coral', 'kelp', 'moonlit', 'abyss', 'tide', 'leviathan', 'flawless', 'gilded', 'dexmaster', 'primal'] as const;

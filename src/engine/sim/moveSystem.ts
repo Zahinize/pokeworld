@@ -102,6 +102,9 @@ export interface CombatHost {
   trapPlayer?(casterId: number, moveId: string, dmg: number): void;
   /** A Dive burst out beneath the trainer (the hit itself already went through damagePlayer): lift them, shake the view. */
   divePlayer?(casterId: number, moveId: string): void;
+  /** The festival's slabs are solid for a Dive too: the highest y a body may burst to at (x, z), or null in open water
+   *  (2026-12-20: a Drednaw diving at prey hauled out on a floe rose straight through the ice). */
+  floeCeiling?(x: number, z: number): number | null;
   /** The weather's rule on a move's damage (Primal Kyogre's Primordial Sea: Water ×1.25, Fire ×0); 1 when absent. */
   weatherMult?(move: MoveConfig): number;
   rng(): number;
@@ -468,6 +471,7 @@ export class MoveSystem {
         }
         const k = Math.min(1, (pl.t - DIVE.DOWN - pl.under) / DIVE.UP);
         caster.x = dv.x1; caster.z = dv.z1; caster.y = dv.y1 - depth * (1 - k) + size * 0.9 * k;
+        const ceil = h.floeCeiling?.(dv.x1, dv.z1); if (ceil != null) caster.y = Math.min(caster.y, ceil - size * 0.35); // under a slab it bursts to the ice, never through it
         if (k >= 1) {
           // out: it keeps a little of the climb and its own mind again
           dv.t = 0; dv.phase = 0;

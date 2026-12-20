@@ -1,6 +1,6 @@
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
-import { Ic, Home, Globe, Settings, Play, Waves, Map, BookOpen } from '../components/icons';
+import { Ic, Home, Globe, Settings, Play, Waves, Map, BookOpen, Lightbulb } from '../components/icons';
 import { getTrainer } from '@/data/trainers';
 import { getLevel } from '@/data/levels';
 import { OceanBackdrop, Panel, Avatar } from '../components/common';
@@ -65,7 +65,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
               </div>
             </div>
           </Panel>
-          <p className="center small" style={{ marginTop: 14, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.55)' }}>Explore the reef · observe the ecosystem · catch what the mission asks for. The reef never behaves the same way twice.</p>
+          <p className="center small" style={{ marginTop: 14, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.55)' }}><b className="tip-tag"><Ic icon={Lightbulb} size={13} /> Tip:</b> Explore the reef · observe the ecosystem · catch what the mission asks for. The reef never behaves the same way twice.</p>
         </div>
       </div>
     </>

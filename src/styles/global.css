@@ -292,9 +292,11 @@ a { color: var(--aqua); }
 .lineup-row .bar small { font-size: 8px; font-weight: 800; letter-spacing: .04em; color: var(--muted); width: 17px; text-align: right; }
 .lineup-row .bar i { display: block; width: 30px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
 .lineup-row .bar em { display: block; height: 100%; border-radius: 3px; transition: width .3s; }
-.lineup-row .bar.hp em { background: var(--green); }
-.lineup-row .bar.atk em { background: var(--red); }
-.lineup-row .bar.def em { background: var(--aqua); }
+/* HP / Atk / Def bars wear the Team Strength colours: red weak, gold average, green strong, held to the same reference
+   pair (teamStrength.statBand; USER FEEDBACK 2026-12-20: one colour language for "is this stat strong for this reef") */
+.lineup-row .bar.weak em { background: var(--red); }
+.lineup-row .bar.average em { background: var(--gold); }
+.lineup-row .bar.strong em { background: var(--green); }
 .team-strength { margin-top: 10px; padding: 8px 10px 9px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
 .team-strength .ts-band { font-family: var(--font-display); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
 .team-strength .ts-track { position: relative; height: 8px; margin-top: 6px; border-radius: 999px; overflow: hidden; border: 1px solid var(--line);
@@ -310,6 +312,11 @@ a { color: var(--aqua); }
 /* roster sort dropdown + the sorted stat on every cell */
 .stat-filter { min-height: 32px; padding: 0 10px; border-radius: 10px; background: rgba(53,208,255,.12); border: 1px solid rgba(53,208,255,.35); color: var(--aqua); font: 800 12.5px var(--font-body); cursor: pointer; color-scheme: dark; }
 .stat-filter:hover { background: rgba(53,208,255,.2); }
+.roster-search { width: 150px; cursor: text; color: #fff; }
+.roster-search::placeholder { color: var(--aqua); opacity: .75; }
+.roster-search:focus { outline: none; border-color: var(--aqua); background: rgba(53,208,255,.2); }
+/* the "Tip:" tag before a hint line (brief flavour text, the menu's line) */
+.tip-tag { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); font-weight: 800; margin-right: 2px; }
 .stat-filter.active { background: rgba(53,208,255,.3); border-color: var(--aqua); color: #fff; }
 /* leaderboard board headings: the (i) opens a plain-English note on what the board counts */
 .info-tip { position: relative; display: inline-flex; margin-left: auto; }
@@ -318,7 +325,15 @@ a { color: var(--aqua); }
 .info-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: min(280px, 78vw); padding: 10px 12px; border-radius: 12px; background: rgba(6,24,44,.96); border: 1px solid rgba(53,208,255,.35); box-shadow: 0 10px 30px rgba(0,0,0,.35); color: var(--text); font-size: 12.5px; line-height: 1.45; font-weight: 500; text-align: left; }
 .party-cell .stat { font-size: 10px; font-weight: 800; color: var(--aqua); font-variant-numeric: tabular-nums; line-height: 1; }
 .boss-cell .stat { color: var(--gold); }
-.party-cell .defs { font-size: 9.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+/* the two moves a Pokémon brings to THIS dive (rolled kits, kits.ts): one slim chip each, the name on its type colour
+   and a single tag (power, or the utility's effect) — the full line is the tooltip (USER FEEDBACK 2026-12-20: tidy cards) */
+.party-cell .n .indiv, .lineup-row .nm .indiv { color: var(--muted); font-size: 9px; font-weight: 800; margin-left: 4px; }
+.party-cell .kit { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 3px; }
+.party-cell .mv { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-style: normal; padding: 2px 6px 2px 7px; border-radius: 6px; border-left: 2px solid; line-height: 1.2; min-width: 0; }
+.party-cell .mv b { font-size: 10px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.party-cell .mv small { font-size: 9px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.lineup-row .nm-col { display: flex; flex-direction: column; min-width: 0; }
+.lineup-row .lr-kit { font-size: 9.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shiny-cell { border-color: rgba(255,209,102,.5); }
 /* the shiny cap note under the party header: blue while picks remain, red at the cap */
 .shiny-note { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; line-height: 1.3; background: rgba(53,208,255,.12); border: 1px solid rgba(53,208,255,.4); color: var(--aqua); }
@@ -354,7 +369,9 @@ a { color: var(--aqua); }
   .brief .party-cell .sprite { width: 34px; height: 34px; }
   .brief .party-cell .n { font-size: 10px; }
   .brief .party-cell .stat { font-size: 9px; }
-  .brief .party-cell .defs { font-size: 8.5px; }
+  .brief .party-cell .mv b { font-size: 9px; }
+  .brief .party-cell .mv small { font-size: 8px; }
+  .brief .lineup-row .lr-kit { font-size: 8.5px; }
   .brief .objective .count { font-size: 14px; }
   .brief .lineup-row { min-height: 26px; padding: 2px 8px; gap: 6px; }
   .brief .lineup-row .nm { font-size: 11px; }

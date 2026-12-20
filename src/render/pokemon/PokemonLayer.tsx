@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, IDLE_SURGE, SHINY_REST_FRAME, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -65,7 +65,7 @@ void main() {
   vec3 col = tex.rgb;
   // 4 = a dormant boss: a black silhouette wrapped in a slow violet-black glow — its colours are
   // revealed only when the trainer reaches the lair (no light, no depth tint, no caustics touch it)
-  if (vStatus > 3.5) {
+  if (vStatus > 3.5 && vStatus < 4.5) {
     float pulse = 0.6 + 0.4 * sin(uTime * 1.7 + vWorldY * 0.5);
     float lum = dot(tex.rgb, vec3(0.3, 0.59, 0.11));
     // the body stays black; only its brightest markings catch a faint violet sheen — the aura does the glowing
@@ -77,8 +77,10 @@ void main() {
     #include <colorspace_fragment>
     return;
   }
+  // 5..6 = knocked out: the colour drains to a cool grey as the body goes still (the fraction is how far)
+  if (vStatus > 4.5) { float lum = dot(col, vec3(0.3, 0.59, 0.11)); col = mix(col, vec3(lum) * vec3(0.62, 0.68, 0.78), clamp(vStatus - 5.0, 0.0, 1.0)); }
   // status tints: 1=slow (frost), 2=blind (ink veil), 3=stun (white pulse)
-  if (vStatus > 2.5) col = mix(col, vec3(1.0), 0.35 + 0.25 * sin(uTime * 14.0));
+  else if (vStatus > 2.5) col = mix(col, vec3(1.0), 0.35 + 0.25 * sin(uTime * 14.0));
   else if (vStatus > 1.5) col = mix(col, vec3(0.1, 0.12, 0.2), 0.45);
   else if (vStatus > 0.5) col = mix(col, vec3(0.55, 0.8, 1.0), 0.4);
   // water absorption with depth (reds go first)
@@ -142,6 +144,13 @@ const facingMemo = new Map<number, number>();
 /** Which way an entity's sprite last faced (+1/−1 along the camera's right), for layers that ride on it (HatLayer). */
 export const facingOf = (id: number): number => facingMemo.get(id) ?? 1;
 const tiltMemo = new Map<number, number>();
+/** Per-entity clip bookkeeping (2026-12-19, seamless clips): `shift` is added to the idle loop's phase so the loop sits on
+ *  its rest frame the moment a drawn clip ends; `due` is when the next idle-beat clip is wanted; `start` the render time
+ *  it is booked for (the loop's next pass through the rest frame); `playing` the render time the showing clip began
+ *  (−1 when none) and `dur` its length. */
+type ClipMemo = { shift: number; due: number; start: number; playing: number; dur: number };
+const clipMemo = new Map<number, ClipMemo>();
+if (import.meta.env.DEV) (window as unknown as { __clipMemo: Map<number, ClipMemo> }).__clipMemo = clipMemo;   // dojo checks of the clip timing
 /** Partner pose: true while the partner is clearly swimming TOWARD the trainer (show its face). */
 const partnerFrontMemo = new Map<number, boolean>();
 
@@ -152,8 +161,13 @@ interface FlourishPose {
   dx: number; dy: number; dz: number; // world-space offset from the entity's anchor
   glow: number;         // charging-power aura (floors the instance glow)
   keepCastTilt: boolean;// shiver layers OVER the rear-back; the others replace it
+  alpha: number;        // multiplied onto the instance alpha (a faint dissolving)
+  flash: number;        // floors the white flash (a fang glint, the KO hit)
+  grey: number;         // 0..1 colour drain (knock-outs)
 }
-const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, keepCastTilt: false };
+const flPose: FlourishPose = { tilt: 0, scale: 1, dx: 0, dy: 0, dz: 0, glow: 0, keepCastTilt: false, alpha: 1, flash: 0, grey: 0 };
+const resetPose = () => { flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false; flPose.alpha = 1; flPose.flash = 0; flPose.grey = 0; };
+const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 /**
  * The species' wind-up choreography at `now` — continuous transforms only (tilt, scale,
@@ -180,7 +194,7 @@ function flourishPose(e: Entity, now: number, f: number, casting: (id: number) =
   if (fl.moves && !fl.moves.includes(casting(e.id) ?? '')) return null; // a flourish kept for one move (Poliwrath's Hydro Pump spin)
   const dur = Math.max(e.castAt - e.castFrom, 0.001);
   const p = (now - e.castFrom) / dur;
-  flPose.tilt = 0; flPose.scale = 1; flPose.dx = 0; flPose.dy = 0; flPose.dz = 0; flPose.glow = 0; flPose.keepCastTilt = false;
+  resetPose();
   switch (fl.kind) {
     case 'dance': {
       // the dragon dance: a rising orbit that quickens toward the strike, banking into the
@@ -212,6 +226,212 @@ function flourishPose(e: Entity, now: number, f: number, casting: (id: number) =
     case 'twirl':
       flPose.tilt = p * p * Math.PI * 6;                   // accelerating 3-turn spin
       break;
+    case 'quiver':
+      // the piranha tenses: a tremble that grows with the wind-up, over a crouch, on top of the rear-back
+      flPose.tilt = Math.sin(now * 38 + e.phase * 9) * 0.13 * p * p;
+      flPose.scale = 1 - 0.1 * smooth(p);
+      flPose.keepCastTilt = true;
+      break;
+    case 'crouch':
+      // the ninja frog sets its feet: sinks and compresses, leaning back a touch, power gathering as glow
+      flPose.scale = 1 - 0.14 * smooth(p);
+      flPose.tilt = -f * 0.2 * smooth(p);
+      flPose.dy = -0.12 * Math.min(2.5, e.species.size) * smooth(p);
+      flPose.glow = 0.35 * p;
+      break;
+  }
+  return flPose;
+}
+
+/**
+ * The species' release choreography (STRIKE) from castAt for STRIKE_SECONDS — it replaces the generic forward
+ * whip. `rx/rz` is the camera-right axis so "forward" follows the sprite's facing f. Null outside the strike.
+ */
+function strikePose(e: Entity, now: number, f: number, rx: number, rz: number, onClip = false): FlourishPose | null {
+  const kind = STRIKE[e.species.id];
+  if (!kind || e.castAt <= 0 || now < e.castAt) return null;
+  const dur = STRIKE_SECONDS[kind];
+  const t = now - e.castAt;
+  if (t >= dur) return null;
+  const p = t / dur, size = Math.min(2.5, e.species.size);
+  resetPose();
+  switch (kind) {
+    case 'spring': {
+      // the coil lets go: whips forward past level, then a damped sway back to rest; a stretch pulse and a recoil
+      // (on a drawn clip the pixels rear and whip — only the recoil, a softer pulse and the glow ride along)
+      const sway = onClip ? 0 : Math.exp(-3.4 * p) * Math.cos(p * Math.PI * 2 * 1.7);
+      flPose.tilt = f * 0.8 * sway;
+      flPose.scale = 1 + (onClip ? 0.08 : 0.18) * Math.exp(-5 * p) * Math.sin(p * Math.PI * 2);
+      const recoil = -0.32 * size * Math.sin(p * Math.PI) * Math.exp(-2 * p);
+      flPose.dx = f * rx * recoil; flPose.dz = f * rz * recoil;
+      flPose.glow = 0.4 * (1 - p);
+      break;
+    }
+    case 'snap': {
+      // two and a half jaw chomps: the nose dips and lifts fast, the body pops on each, a fang glint on the first
+      // (on a drawn clip the pixels chomp — only the lunge and the glint ride along)
+      const chomp = onClip ? 0 : Math.sin(p * Math.PI * 5);
+      flPose.tilt = f * 0.34 * chomp * (1 - p * 0.6);
+      flPose.scale = 1 + 0.12 * Math.abs(chomp) * (1 - p);
+      const lunge = 0.3 * size * Math.sin(p * Math.PI) * (1 - p);
+      flPose.dx = f * rx * lunge; flPose.dz = f * rz * lunge;
+      flPose.flash = Math.max(0, 1 - p / 0.14) * 0.45;
+      break;
+    }
+    case 'flip': {
+      // the ninja's kick: a full forward somersault on a hop, landing in a squash
+      const roll = smooth(p);
+      flPose.tilt = f * Math.PI * 2 * roll;
+      flPose.dy = 0.55 * size * Math.sin(p * Math.PI);
+      const land = p > 0.78 ? Math.sin((p - 0.78) / 0.22 * Math.PI) : 0;
+      flPose.scale = 1 + 0.1 * Math.sin(p * Math.PI) - 0.12 * land;
+      const hop = 0.25 * size * Math.sin(p * Math.PI);
+      flPose.dx = f * rx * hop; flPose.dz = f * rz * hop;
+      flPose.glow = 0.3 * (1 - p);
+      break;
+    }
+  }
+  return flPose;
+}
+
+/**
+ * The knock-out (FAINT) over the body's whole stay (e.animT from the KO): the species' way of going down, the grey
+ * drain and the final fade. Species without an entry get the generic plain fade over FAINT_GENERIC_SECONDS.
+ */
+function faintPose(e: Entity, f: number, rx: number, rz: number): FlourishPose {
+  const kind = FAINT[e.species.id];
+  const t = e.animT, size = Math.min(2.5, e.species.size);
+  resetPose();
+  if (!kind) { flPose.alpha = Math.max(0, 1 - t / (FAINT_GENERIC_SECONDS - 0.2)); return flPose; }
+  const dur = FAINT_SECONDS[kind];
+  flPose.flash = Math.max(0, 1 - t / 0.12) * 0.6;               // the hit that did it
+  switch (kind) {
+    case 'keel': {
+      // keels over sideways, a wobble that settles, colour draining, slipping a little the way it falls
+      const roll = 1 - Math.exp(-2.2 * t);
+      flPose.tilt = f * (1.3 * roll + 0.14 * Math.sin(t * 5.5) * Math.exp(-t * 1.2));
+      const slip = 0.18 * size * roll;
+      flPose.dx = f * rx * slip; flPose.dz = f * rz * slip;
+      flPose.scale = 1 - 0.05 * t / dur;
+      flPose.grey = smooth(t / 1.0);
+      flPose.alpha = t < dur - 1.0 ? 1 : Math.max(0, (dur - t) / 1.0);
+      break;
+    }
+    case 'thrash': {
+      // a violent thrash that dies out over the first second, then it turns belly-up and goes still
+      const th = Math.max(0, 1 - t / 0.9);
+      const belly = smooth((t - 0.45) / 0.9);
+      flPose.tilt = f * (0.55 * Math.sin(t * 27 + e.phase) * th * th + Math.PI * belly);
+      const jerk = 0.16 * size * Math.sin(t * 31 + e.phase * 3) * th;
+      flPose.dx = rx * jerk; flPose.dz = rz * jerk;
+      flPose.scale = 1 + 0.06 * Math.sin(t * 27) * th;
+      flPose.grey = smooth((t - 0.5) / 1.0);
+      flPose.alpha = t < dur - 0.8 ? 1 : Math.max(0, (dur - t) / 0.8);
+      break;
+    }
+    case 'crumple': {
+      // knocked back onto its back, sagging as it goes still, then it dissolves — the ninja's exit
+      const fall = smooth(t / 0.55);
+      flPose.tilt = -f * 1.9 * fall;
+      const back = -0.5 * size * (1 - Math.exp(-3 * t));
+      flPose.dx = f * rx * back; flPose.dz = f * rz * back;
+      flPose.dy = -0.12 * size * fall;
+      const gone = smooth((t - (dur - 0.9)) / 0.9);
+      flPose.scale = (1 - 0.1 * fall) * (1 - 0.15 * gone);
+      flPose.grey = smooth(t / 0.9);
+      flPose.alpha = 1 - gone;
+      break;
+    }
+    case 'float': {
+      // the goldfish: rolls belly-up with a wobble, then drifts UP against the sim's sink, bobbing, and fades at the top
+      const roll = 1 - Math.exp(-3.2 * t);
+      flPose.tilt = f * (Math.PI * roll + 0.22 * Math.sin(t * 7) * Math.exp(-t * 1.6));
+      const rise = smooth((t - 0.5) / 1.6);
+      flPose.dy = 0.35 * Math.max(0, t - 0.5) + 0.3 * size * rise + 0.03 * size * Math.sin(t * 3.1 + e.phase);
+      flPose.dx = f * rx * 0.08 * size * roll; flPose.dz = f * rz * 0.08 * size * roll;
+      flPose.grey = smooth((t - 0.4) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
+    case 'collapse': {
+      // the serpent giant: rears a beat, topples nose-down like a felled tree, THUDS with a shudder, greys and sinks
+      const rear = smooth(t / 0.3) * (1 - smooth((t - 0.3) / 0.35));
+      const fallK = smooth((t - 0.35) / 0.95), fall = fallK * fallK;                     // gravity: slow, then all at once
+      const thud = t > 1.3 ? Math.exp(-(t - 1.3) * 5) * Math.sin((t - 1.3) * 42) : 0;
+      flPose.tilt = f * (-0.3 * rear + 1.5 * fall) + 0.06 * thud;
+      flPose.scale = 1 + 0.08 * rear + 0.05 * thud - 0.06 * t / dur;
+      flPose.dy = 0.06 * size * rear - 0.32 * size * fall;
+      const fwd = -0.22 * size * fall;
+      flPose.dx = f * rx * fwd + rx * 0.04 * size * thud; flPose.dz = f * rz * fwd + rz * 0.04 * size * thud;
+      flPose.grey = smooth((t - 1.0) / 1.0);
+      flPose.alpha = t < dur - 1.0 ? 1 : Math.max(0, (dur - t) / 1.0);
+      break;
+    }
+    case 'spiral': {
+      // the torpedo loses power: the nose drops, it corkscrews a full turn more, slowing, drifting sideways as it sinks out
+      const nose = smooth(t / 0.4);
+      const spin = Math.PI * 2 * (1 - Math.exp(-1.7 * Math.max(0, t - 0.3)));
+      flPose.tilt = -f * (Math.PI / 2 * nose + spin);
+      const r = 0.14 * size * Math.min(1, t / 0.5);
+      flPose.dx = rx * r * Math.sin(spin + e.phase); flPose.dz = rz * r * Math.sin(spin + e.phase);
+      flPose.dy = -0.22 * size * smooth(t / dur);
+      flPose.scale = 1 - 0.08 * t / dur;
+      flPose.grey = smooth((t - 0.5) / 1.0);
+      flPose.alpha = t < dur - 0.7 ? 1 : Math.max(0, (dur - t) / 0.7);
+      break;
+    }
+    case 'stagger': {
+      // the boxer's count: sways on its feet, slowing, the knees buckle, and it falls flat on its back
+      const sw = Math.sin(t * 8.5 + 0.6) * Math.exp(-t * 1.1) * (1 - smooth((t - 1.1) / 0.3));
+      const buckle = smooth((t - 0.85) / 0.3);
+      const fallK = smooth((t - 1.15) / 0.5), fall = fallK * fallK;
+      const bounce = t > 1.65 ? Math.exp(-(t - 1.65) * 7) * Math.abs(Math.sin((t - 1.65) * 18)) : 0;
+      flPose.tilt = f * (0.22 * sw - 1.65 * fall);
+      flPose.dx = rx * 0.1 * size * sw - f * rx * 0.3 * size * fall; flPose.dz = rz * 0.1 * size * sw - f * rz * 0.3 * size * fall;
+      flPose.dy = -0.1 * size * buckle - 0.12 * size * fall + 0.04 * size * bounce;
+      flPose.scale = 1 - 0.06 * buckle;
+      flPose.grey = smooth((t - 1.3) / 0.9);
+      flPose.alpha = t < dur - 0.8 ? 1 : Math.max(0, (dur - t) / 0.8);
+      break;
+    }
+    case 'depart': {
+      // the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out
+      const list = 1 - Math.exp(-2.5 * t);
+      const up = smooth((t - 0.8) / 1.6), gone = smooth((t - 1.3) / 1.4);
+      flPose.tilt = f * 0.35 * list;
+      flPose.dy = 0.35 * Math.max(0, t - 0.8) + 0.55 * size * up;
+      flPose.scale = 1 + 0.14 * up;
+      flPose.glow = 0.35 * up;
+      flPose.grey = smooth(t / 0.5);
+      flPose.alpha = (1 - gone) * (t > 1.3 ? 0.7 + 0.3 * Math.sin(t * 38 + e.phase) : 1);
+      break;
+    }
+    case 'topple': {
+      // the turtle: knocked over onto its shell with a bounce, rocks on the shell's curve until it settles, greys, sinks
+      const over = smooth(t / 0.5), bounce = Math.sin(Math.min(Math.PI, Math.max(0, t - 0.5) * 7)) * 0.3;
+      const rock = 0.2 * Math.sin(t * 6.5) * Math.exp(-t * 0.9) * smooth((t - 0.6) / 0.2);
+      flPose.tilt = -f * (2.3 * over + bounce + rock);
+      const back = -0.28 * size * (1 - Math.exp(-3 * t));
+      flPose.dx = f * rx * back; flPose.dz = f * rz * back;
+      flPose.dy = -0.1 * size * over + 0.05 * size * bounce;
+      flPose.scale = 1 - 0.04 * over;
+      flPose.grey = smooth((t - 0.8) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
+    case 'deathroll': {
+      // the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash of the tail; greys and sinks
+      const roll = 1 - Math.exp(-2.4 * t);
+      const lash = t > 1.4 ? Math.exp(-(t - 1.4) * 4) * Math.sin((t - 1.4) * 24) : 0;
+      flPose.tilt = f * (Math.PI * 3 * roll) + 0.08 * lash;
+      const slosh = 0.1 * size * Math.sin(t * 8) * Math.exp(-t * 1.5);
+      flPose.dx = rx * slosh; flPose.dz = rz * slosh;
+      flPose.scale = 1 + 0.05 * Math.sin(t * 16) * Math.exp(-t * 2);
+      flPose.dy = -0.08 * size * smooth(t / dur);
+      flPose.grey = smooth((t - 0.7) / 1.0);
+      flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
+      break;
+    }
   }
   return flPose;
 }
@@ -264,7 +484,7 @@ export function PokemonShadows() {
         if (h > 15) continue;                       // too high up: no shadow reaches the sand
         const closeness = Math.max(0, 1 - h / 15);
         let alpha = 0.5 * Math.pow(closeness, 1.5); // DARKER the nearer the bottom
-        if (e.state === 'ko') alpha *= Math.max(0, 1 - e.animT / 1.4);
+        if (e.state === 'ko') alpha *= Math.max(0, 1 - e.animT / ((FAINT[e.species.id] ? FAINT_SECONDS[FAINT[e.species.id]] : FAINT_GENERIC_SECONDS) - 0.2));
         if (alpha < 0.02) continue;
         // constant footprint, lifted off the sand: a big height-scaled quad gets sliced
         // into polygons by sloping terrain — a fixed circle never does
@@ -335,6 +555,7 @@ export function PokemonLayer() {
     const night = light.nightness;
     const festive = session.festive;
     const time = state.clock.elapsedTime;
+    if (import.meta.env.DEV) (window as unknown as { __rtime: number }).__rtime = time;
     const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
     camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
 
@@ -359,10 +580,71 @@ export function PokemonLayer() {
       const p = eco.player;
       return (e.vx * (e.x - p.x) + e.vz * (e.z - p.z)) > 0;   // heading away from the camera
     };
+    // the species' drawn clip for this moment (its sheet key), or null when the idle loop shows — and clipT / clipDur,
+    // seconds into it and its length. The CAST_CLIP from castAt wins; then the IDLE_CLIP on the hunt clock (a snap every
+    // HUNT_BITE_PERIOD[state] seconds of a chase, by the entity's time in the state), else on the idle beat (once every
+    // 5–6 s by the entity's phase).
+    // SEAMLESS CLIPS (2026-12-19): every drawn clip starts and ends on the Showdown loop's rest pose (frame 0 of the normal
+    // sheet; SHINY_REST_FRAME of a shiny's). The idle-beat clip is therefore booked for the loop's NEXT pass through that
+    // frame rather than cut in at once, and when any clip ends the loop's phase is shifted (ClipMemo.shift) so it resumes
+    // from that same frame — no pop either way. Hunt-clock bites and casts still cut in at once (violent actions).
+    let clipT = 0, clipDur = 0;
+    const loopSheet = (e: (typeof eco.alive)[number]) =>
+      session.sheets.get(e.isShiny && session.sheets.has(sheetKey(e.species.id, 'shiny')) ? sheetKey(e.species.id, 'shiny') : e.species.id);
+    /** The loop's length and the time into it of the rest pose. */
+    const loopRest = (e: (typeof eco.alive)[number]): [number, number] => {
+      const sh = loopSheet(e);
+      if (!sh) return [0, 0];
+      return [sh.frames * sh.frameTime, (e.isShiny ? SHINY_REST_FRAME[e.species.id] ?? 0 : 0) * sh.frameTime];
+    };
+    const pickClip = (e: (typeof eco.alive)[number], now: number, m: ClipMemo): string | null => {
+      const id = e.species.id, cv = CAST_CLIP[id];
+      const idleV = e.isShiny ? 'shinyidle' : 'idle';   // a shiny's clips are cut from its shiny sheet
+      if (cv && e.castAt > 0 && now >= e.castAt) {
+        const k = sheetKey(id, cv === 'idle' ? idleV : e.isShiny ? 'shinystrike' : 'strike'), sh = session.sheets.get(k);
+        if (sh) { clipDur = sh.frames * sh.frameTime; clipT = now - e.castAt; if (clipT < clipDur) return k; }
+      }
+      if (!IDLE_CLIP[id]) return null;
+      const k = sheetKey(id, idleV), sh = session.sheets.get(k);
+      if (!sh) return null;
+      clipDur = sh.frames * sh.frameTime;
+      const period = HUNT_BITE_PERIOD[e.state];
+      if (period !== undefined) { m.start = -1; clipT = e.stateT % period; return clipT < clipDur ? k : null; }
+      if (NO_IDLE_BITE.has(e.state)) { m.start = -1; return null; }
+      if (m.start < 0) {
+        if (time < m.due) return null;
+        const [L, rest] = loopRest(e);
+        const lt = time + e.phase * 10 + m.shift;   // the loop's clock (the shader's uTime + aPhase)
+        m.start = L > 0 ? time + (((rest - lt % L) % L) + L) % L : time;   // its next pass through the rest frame
+      }
+      if (time < m.start) return null;
+      clipT = time - m.start;
+      return clipT < clipDur ? k : null;
+    };
+    const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
+      const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
+      let m = clipMemo.get(e.id);
+      if (!m) { m = { shift: 0, due: time + idle * ((e.phase * 2.718) % 1), start: -1, playing: -1, dur: 0 }; clipMemo.set(e.id, m); }
+      const k = pickClip(e, now, m);
+      if (k) {
+        // a surge clip (IDLE_SURGE) moves the fish too: the sim's boost runs for the clip's length (Ecosystem)
+        if (m.playing < 0 && IDLE_SURGE[e.species.id]) e.boostT = Math.max(e.boostT, clipDur - clipT);
+        m.playing = time - clipT; m.dur = clipDur;
+      } else if (m.playing >= 0) {
+        // the clip just ended on the rest pose: shift the loop onto its rest frame from that moment, re-arm the beat
+        const end = m.playing + m.dur, [L, rest] = loopRest(e);
+        if (L > 0) m.shift = rest - ((end + e.phase * 10) % L);
+        m.playing = -1; m.start = -1; m.due = Math.max(m.due, end + idle);
+      }
+      return k;
+    };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
       // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
       if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
+      // a drawn clip (IDLE_CLIP / CAST_CLIP): its sheet while clipKey says it plays, then the idle loop again — never
+      // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back)
+      if (!back) { const k = clipKey(e, eco.time); if (k) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');
@@ -389,17 +671,26 @@ export function PokemonLayer() {
 
     let haloN = 0;
     for (const e of eco.alive) {
-      const b = batches.current.get(keyOf(e)) ?? batches.current.get(e.species.id);
+      const bk = keyOf(e), bb = batches.current.get(bk);
+      const b = bb ?? batches.current.get(e.species.id);
       if (!b || b.mesh.count >= b.capacity) continue;
+      // on a drawn clip (its batch is up): the clip's own frame clock below; a drawn CAST replaces the release tilt too
+      const onClip = !!bb && (bk.endsWith('idle') || bk.endsWith('strike'));   // ':idle' / ':shinyidle' / ':strike' / ':shinystrike'
+      const drawnCast = onClip && bk.endsWith('strike');
       const i = b.mesh.count++;
       // facing: flip based on velocity projected on camera right; hysteresis to avoid flicker
       const dot = e.vx * camRight.x + e.vz * camRight.z;
       let f = facingMemo.get(e.id) ?? 1;
       if (dot > 0.25) f = -1; else if (dot < -0.25) f = 1;
       facingMemo.set(e.id, f);
-      // species cast flourish (dance / coil / pump / shiver / twirl) during the wind-up
-      const fl = flourishPose(e, eco.time, f, castingOf);
+      // species choreography: the cast flourish through the wind-up, the STRIKE through the release, the FAINT
+      // through a knock-out (personality.ts) — all continuous transforms on the one sprite
+      const fl = e.state === 'ko' ? faintPose(e, f, camRight.x, camRight.z)
+        : flourishPose(e, eco.time, f, castingOf) ?? strikePose(e, eco.time, f, camRight.x, camRight.z, onClip);
       let alpha = 1, scale = drawnScale(e), y = e.y;
+      // a clip cut on a taller canvas (a rig's pad: rows above, equal columns both sides) draws its quad taller by the
+      // same ratio, so every pixel keeps its size and the feet their place — the figure never shrinks or shifts (2026-12-19)
+      if (onClip) { const cs = session.sheets.get(bk), ls = loopSheet(e); if (cs && ls) scale *= (cs.height / cs.rows) / (ls.height / ls.rows); }
       // Kyogre's Primal Reversion (PRIMAL): through the telegraph it shudders in place — rocking at shifting angles
       // (three incommensurate frequencies, so the angle never settles) and jittering off its anchor, growing toward
       // the end — and glows with Chinchou's bioluminescent pulse, climbing as it gathers; the true form keeps a steadier
@@ -413,7 +704,7 @@ export function PokemonLayer() {
         primalGlow = (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9)) * (0.6 + 0.6 * prK);
       } else if (e.primal?.state === 'primal') primalGlow = 0.35 + 0.15 * Math.sin(time * 2 + e.phase * 9);
       if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
-      if (e.state === 'ko') { alpha = Math.max(0, 1 - e.animT / 1.4); }
+      if (e.state === 'ko') { alpha = fl?.alpha ?? 1; }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
       else if (e.state === 'captureAttempt') { scale *= 0.96 + Math.sin(e.stateT * 30) * 0.03; }
       // a bottom dweller in its hole or tunnelling (COMBAT.BOTTOM): sinks out of sight over the dig time, pops back out
@@ -438,12 +729,14 @@ export function PokemonLayer() {
       y += Math.sin(time * 1.3 + e.phase * 7) * 0.06 * Math.min(1.5, e.species.size);
       tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + scale * 0.5 - e.species.size * 0.5 + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
       b.mesh.setMatrixAt(i, tmpM);
-      b.aPhase.array[i] = e.phase * 10;
+      // the clip plays ONCE per cast or hunt snap: the phase is set so the shader's frame clock reads the time into the clip,
+      // held on the last frame (the sheet's frame = floor((uTime + aPhase) / frameTime)); the idle loop keeps its per-fish phase
+      b.aPhase.array[i] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10 + (clipMemo.get(e.id)?.shift ?? 0);
       b.aFlip.array[i] = f;
       b.aAlpha.array[i] = alpha;
-      b.aFlash.array[i] = e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0;
+      b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
-      const shinyGlow = e.isShiny ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;
+      const shinyGlow = e.isShiny && SHINY_HALO_PULSE ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // the halo is off (SHINY_HALO_PULSE, USER RULING 2026-12-18)
       const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
         : e.species.bioluminescent ? night * (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9))
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
@@ -452,14 +745,14 @@ export function PokemonLayer() {
       const shadow = e.isBoss && !eco.bossesActive;
       b.aGlow.array[i] = shadow ? 0.7 + 0.3 * Math.sin(time * 1.7 + e.phase * 5) : glow;
       b.aSize.array[i] = scale;
-      b.aStatus.array[i] = shadow ? 4 : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
+      b.aStatus.array[i] = shadow ? 4 : fl && fl.grey > 0 ? 5 + Math.min(0.999, fl.grey) : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
       // grazing posture: feeding schools pitch nose-down with a peck bob — but only once
       // they've actually REACHED the bottom (no mid-water somersaults during the descent);
       // passive drifters stay level — their happy surface swirl is the tell
       const atBottom = e.state === 'feed' && e.y - floorY(e.x, e.z) < GAME.FEED_TILT_FLOOR_DIST + e.species.size * 0.5;
       // chase burst (L3/L4 hunters): nose tipped forward into the surge, eased in over the first half second
       // and eased out as the burst fades, so it reads as lunging at the trainer rather than snapping
-      const surgeTilt = e.boostT > 0 ? f * 0.3 * Math.min(1, e.boostT / 0.5) : 0;
+      const surgeTilt = e.hunter && e.boostT > 0 ? f * 0.3 * Math.min(1, e.boostT / 0.5) : 0;   // hunters only: a surge clip (IDLE_SURGE) keeps the drawn posture
       const tiltTarget = (atBottom && e.species.primary !== 'passive'
         ? f * (0.5 + Math.sin(time * 2 + e.phase * 11) * 0.14)
         : 0) + surgeTilt;
@@ -483,10 +776,11 @@ export function PokemonLayer() {
         + (diveK > 0 ? -f * 0.7 * (1 - diveK) * (1 - diveK) : 0); // bursting out of the exit pool nose-up, levelling as it clears
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
+        if (eco.time >= e.castAt && e.state !== 'ko') castTilt = 0;  // the strike IS the release
         b.aSize.array[i] = scale * fl.scale;
         b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.aTilt.array[i] = tNow + castTilt + whirl + shTilt;
+        b.aTilt.array[i] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt;   // the drawn cast IS the release
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
         tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);

@@ -1,0 +1,511 @@
+{
+ "note": "Poliwrath's glove slam (2026-12-19, USER FEEDBACK: more power, eyes dimmed as it readies): the lids lower over both eyes for the whole taunt; the gloves draw apart and up, then slam together in two frames — the near glove in, the far glove crossing — overshooting a pixel as they hit while the whole body jolts, and part again; twice; then the chest swells on the legs with the far glove holding in front. The gloves are traced pixel by pixel (spans); both carry backfills (belly grey, flank blue) for the body behind their inner edges, so the draw-back shows body, not holes.",
+ "src": "public/sprites/pokemon/62.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/62.gif",
+ "delay": 4,
+ "pad": [0, 2],
+ "parts": [
+  {
+   "name": "legs",
+   "rect": [
+    0,
+    45,
+    72,
+    62
+   ],
+   "pivot": [36, 50]
+  },
+  {
+   "name": "torso",
+   "rect": [
+    0,
+    0,
+    72,
+    44
+   ],
+   "pivot": [36, 30]
+  },
+  {
+   "name": "near",
+   "spans": [
+    [18, 11, 24],
+    [19, 10, 27],
+    [20, 9, 28],
+    [21, 8, 29],
+    [22, 7, 30],
+    [23, 6, 29],
+    [24, 6, 30],
+    [25, 5, 30],
+    [26, 4, 30],
+    [27, 4, 30],
+    [28, 4, 29],
+    [29, 4, 29],
+    [30, 4, 27],
+    [31, 4, 21],
+    [32, 4, 19],
+    [33, 4, 18],
+    [34, 4, 18],
+    [35, 5, 18],
+    [36, 7, 18],
+    [37, 11, 17],
+    [38, 13, 16]
+   ],
+   "pivot": [12, 28],
+   "backfill": [
+    {
+     "color": "@30,40",
+     "rect": [
+      19,
+      18,
+      30,
+      31
+     ]
+    },
+    {
+     "color": "@21,34",
+     "rect": [
+      15,
+      32,
+      19,
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "name": "far",
+   "spans": [
+    [15, 45, 56],
+    [16, 45, 59],
+    [17, 44, 62],
+    [18, 43, 64],
+    [19, 42, 65],
+    [20, 42, 66],
+    [21, 43, 67],
+    [22, 42, 67],
+    [23, 41, 67],
+    [24, 41, 67],
+    [25, 41, 68],
+    [26, 43, 68],
+    [27, 43, 68],
+    [28, 44, 67],
+    [29, 47, 67],
+    [30, 47, 66],
+    [31, 45, 66],
+    [32, 48, 64],
+    [33, 48, 62],
+    [34, 49, 61],
+    [35, 48, 60],
+    [36, 48, 60],
+    [37, 49, 59]
+   ],
+   "pivot": [55, 25],
+   "backfill": [
+    {
+     "color": "@69,24",
+     "rect": [
+      58,
+      15,
+      68,
+      37
+     ]
+    },
+    {
+     "color": "@69,24",
+     "rect": [
+      41,
+      15,
+      57,
+      21
+     ]
+    },
+    {
+     "color": "@30,40",
+     "rect": [
+      41,
+      22,
+      57,
+      37
+     ]
+    }
+   ]
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "torso",
+    "legs"
+   ],
+   "cols": [28, 66],
+   "color": "below",
+   "maxGap": 3
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/62.gif",
+   "frame": 18,
+   "out": "public/sprites/pokemon/idle/shiny/62.gif"
+  }
+ },
+ "frames": [
+  {},
+  {
+   "near": {
+    "dx": -1,
+    "dy": -1
+   },
+   "far": {
+    "dx": 1,
+    "dy": -1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": -2,
+    "dy": -2
+   },
+   "far": {
+    "dx": 2,
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": -2,
+    "dy": -2
+   },
+   "far": {
+    "dx": 2,
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": -1
+   },
+   "far": {
+    "dx": -3,
+    "dy": 0
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 5,
+    "dy": 0
+   },
+   "far": {
+    "dx": -8,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [0, -1]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [1, 0]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [-1, 0]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": 0
+   },
+   "far": {
+    "dx": -5,
+    "dy": 1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -2,
+    "dy": 0
+   },
+   "paint": "dim"
+  },
+  {
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": -1,
+    "dy": -1
+   },
+   "far": {
+    "dx": 1,
+    "dy": -1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": -2,
+    "dy": -2
+   },
+   "far": {
+    "dx": 2,
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": -2,
+    "dy": -2
+   },
+   "far": {
+    "dx": 2,
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 2,
+    "dy": -1
+   },
+   "far": {
+    "dx": -3,
+    "dy": 0
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 5,
+    "dy": 0
+   },
+   "far": {
+    "dx": -8,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [0, -1]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [1, 0]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim",
+   "shift": [-1, 0]
+  },
+  {
+   "near": {
+    "dx": 4,
+    "dy": 0
+   },
+   "far": {
+    "dx": -7,
+    "dy": 1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 3,
+    "dy": 0
+   },
+   "far": {
+    "dx": -5,
+    "dy": 1
+   },
+   "paint": "dim"
+  },
+  {
+   "near": {
+    "dx": 1,
+    "dy": 0
+   },
+   "far": {
+    "dx": -2,
+    "dy": 0
+   },
+   "paint": "dim"
+  },
+  {
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -2
+   },
+   "near": {
+    "dy": -2
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   },
+   "paint": "dim"
+  },
+  {
+   "torso": {
+    "dy": -1
+   },
+   "near": {
+    "dy": -1
+   },
+   "paint": "dim"
+  },
+  {
+   "paint": "dim"
+  },
+  {},
+  {}
+ ],
+ "paints": {
+  "dim": [
+   [24, 9, "@26,6"],
+   [24, 10, "@26,6"],
+   [25, 10, "@26,6"],
+   [24, 11, "@26,6"],
+   [25, 11, "@26,6"],
+   [26, 11, "@26,6"],
+   [24, 12, "@22,8"],
+   [25, 12, "@22,8"],
+   [26, 12, "@22,8"],
+   [27, 12, "@22,8"],
+   [28, 12, "@22,8"],
+   [52, 6, "@44,8"],
+   [51, 7, "@44,8"],
+   [52, 7, "@44,8"],
+   [53, 7, "@44,8"],
+   [51, 8, "@44,8"],
+   [52, 8, "@44,8"],
+   [53, 8, "@44,8"],
+   [54, 8, "@44,8"],
+   [50, 9, "@22,8"],
+   [51, 9, "@22,8"],
+   [52, 9, "@22,8"],
+   [53, 9, "@22,8"],
+   [54, 9, "@22,8"]
+  ]
+ }
+}

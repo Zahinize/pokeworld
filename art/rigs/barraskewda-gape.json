@@ -1,0 +1,335 @@
+{
+ "src": "public/sprites/pokemon/847.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/847.gif",
+ "delay": 4,
+ "pad": [
+  0,
+  0
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "rect": [
+    0,
+    0,
+    79,
+    61
+   ],
+   "pivot": [
+    40,
+    30
+   ]
+  },
+  {
+   "name": "jaw",
+   "poly": [
+    [
+     4,
+     34
+    ],
+    [
+     36,
+     34
+    ],
+    [
+     38,
+     36
+    ],
+    [
+     36,
+     41
+    ],
+    [
+     4,
+     41
+    ]
+   ],
+   "pivot": [
+    36,
+    35
+   ]
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "body",
+    "jaw"
+   ],
+   "cols": [
+    5,
+    34
+   ],
+   "color": "#2b1b14",
+   "edge": "#231f19",
+   "maxGap": 16,
+   "teeth": {
+    "color": "#fdfffc",
+    "every": 3,
+    "len": 2
+   },
+   "plug": 3
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/847.gif",
+   "frame": 0,
+   "out": "public/sprites/pokemon/idle/shiny/847.gif"
+  }
+ },
+ "frames": [
+  {},
+  {
+   "jaw": {
+    "rot": -0.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -3.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -6.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -10.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -14.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -17.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -21.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -23.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -24.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -24
+   }
+  },
+  {
+   "jaw": {
+    "rot": -23
+   }
+  },
+  {
+   "jaw": {
+    "rot": -24
+   }
+  },
+  {
+   "jaw": {
+    "rot": -8
+   }
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 4
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -0.8
+   }
+  },
+  {
+   "jaw": {
+    "rot": -5.4
+   }
+  },
+  {
+   "jaw": {
+    "rot": -10.6
+   }
+  },
+  {
+   "jaw": {
+    "rot": -15.2
+   }
+  },
+  {
+   "jaw": {
+    "rot": -18.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20
+   }
+  },
+  {
+   "jaw": {
+    "rot": -20
+   }
+  },
+  {
+   "jaw": {
+    "rot": -6
+   }
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 6
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "jaw": {
+    "rot": 5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 4
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.9
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.7
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.4
+   }
+  },
+  {
+   "jaw": {
+    "rot": 3.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 2.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 1.5
+   }
+  },
+  {
+   "jaw": {
+    "rot": 1.0
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.6
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.3
+   }
+  },
+  {
+   "jaw": {
+    "rot": 0.1
+   }
+  },
+  {}
+ ],
+ "note": "Barraskewda's bite (2026-12-19, USER FEEDBACK: a big bite like Carvanha's, and it must keep swimming): posed over the LIVE Showdown loop (loop mode \u2014 the tail keeps spinning, the fins sweeping, the body rocking; the jaw is re-aimed per frame by registering the head), 45 frames = one whole loop at 40 ms. The jaw opens wide to -24\u00b0 over 0.36 s, holds, SNAPS shut past rest to +6\u00b0 with a two-pixel lunge, clenches, opens again to -20\u00b0 and snaps a second time, then eases back to its resting gape.",
+ "loop": {
+  "track": [
+   0,
+   6,
+   38,
+   30
+  ],
+  "range": 5,
+  "rot": 5,
+  "parts": [
+   "jaw"
+  ]
+ }
+}

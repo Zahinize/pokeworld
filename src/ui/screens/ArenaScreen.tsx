@@ -8,6 +8,8 @@
  * target, zero stakes — so every move's design, animation and feel can be reviewed fast.
  * Target: me parks the companion across the stage and has it shoot at YOU (your HP never
  * drops here), so a ranged move's bolt can be dodged and its speed and line judged first-hand.
+ * Knock out fells the companion on the spot to review its FAINT choreography (personality.ts); it is re-fielded once the
+ * body is gone.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { session } from '@/engine/GameSession';
@@ -15,7 +17,7 @@ import { useStore } from '@/state/store';
 import { SPECIES_LIST } from '@/data/species';
 import { SPECIES_MOVES, getMove, TYPE_COLORS } from '@/data/moves';
 import { BOSS_TUNING } from '@/data/combatConfig';
-import { Ic, LogOut, Target } from '../components/icons';
+import { Ic, LogOut, Target, Skull } from '../components/icons';
 import { SpriteImg, TypeIcon } from '../components/common';
 
 export function ArenaScreen({ onExit }: { onExit: () => void }) {
@@ -56,6 +58,7 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
           <optgroup label="Bosses">{bosses.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}</optgroup>
         </select>
         <button className="btn ghost" style={{ minHeight: 32 }} onClick={() => session.arenaResetBoss()}><Ic icon={Target} size={14} /> Reset dummy</button>
+        <button className="btn ghost" style={{ minHeight: 32 }} title="Knock the companion out to review its faint — it swims back in once the body is gone" onClick={() => session.arenaKnockOut()}><Ic icon={Skull} size={14} /> Knock out</button>
         <button className={`btn ${atMe ? 'primary' : 'ghost'}`} style={{ minHeight: 32 }} title="Who the companion shoots at: the dummy, or you (from 10 m, no damage) — dodge its bolts here"
           onClick={() => { const v = session.arenaTarget === 'me' ? 'dummy' : 'me'; session.arenaTarget = v; setAtMe(v === 'me'); }}>
           Target: {atMe ? 'me' : 'dummy'}

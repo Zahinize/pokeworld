@@ -1,0 +1,534 @@
+{
+ "note": "Feraligatr's bite (2026-12-19, USER SPEC: the head shakes up and it takes a big bite): the head jerks up twice (dy −4 with the snout tilting up 4°, the neck and chin seams filled per column from the chest below), then the lower jaw swings down 28° about the hinge behind the mouth corner while the snout lifts 5° — the mouth a dark maroon FULL of fangs: two pixels wide at the base, up to four long, every third column from both lips, shortened to fit toward the hinge so the teeth run the whole gape (USER FEEDBACK 2026-12-19 ×2: scarier, then 'the jaw isn't filled with teeth') — holds agape four frames, SNAPS shut past rest (+3°) with a three-pixel lunge, clenches and settles. 31 frames at 40 ms; pad [4, 6] for the crest's lift.",
+ "src": "public/sprites/pokemon/160.gif",
+ "frame": 0,
+ "out": "public/sprites/pokemon/idle/160.gif",
+ "delay": 4,
+ "pad": [
+  4,
+  6
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "rect": [
+    0,
+    0,
+    81,
+    97
+   ],
+   "pivot": [
+    40,
+    60
+   ]
+  },
+  {
+   "name": "head",
+   "poly": [
+    [
+     16,
+     37
+    ],
+    [
+     17,
+     30
+    ],
+    [
+     20,
+     22
+    ],
+    [
+     28,
+     0
+    ],
+    [
+     43,
+     0
+    ],
+    [
+     43,
+     17
+    ],
+    [
+     45,
+     15
+    ],
+    [
+     48,
+     18
+    ],
+    [
+     52,
+     17
+    ],
+    [
+     56,
+     26
+    ],
+    [
+     58,
+     30
+    ],
+    [
+     58,
+     47
+    ],
+    [
+     44,
+     49
+    ],
+    [
+     40,
+     51
+    ],
+    [
+     29,
+     51
+    ],
+    [
+     25,
+     49
+    ],
+    [
+     20,
+     44
+    ],
+    [
+     18,
+     41
+    ]
+   ],
+   "pivot": [
+    52,
+    40
+   ]
+  },
+  {
+   "name": "jaw",
+   "poly": [
+    [
+     19,
+     39
+    ],
+    [
+     22,
+     39
+    ],
+    [
+     31,
+     38
+    ],
+    [
+     35,
+     37
+    ],
+    [
+     43,
+     36
+    ],
+    [
+     51,
+     36
+    ],
+    [
+     51,
+     39
+    ],
+    [
+     47,
+     46
+    ],
+    [
+     43,
+     49
+    ],
+    [
+     40,
+     50
+    ],
+    [
+     29,
+     50
+    ],
+    [
+     26,
+     49
+    ],
+    [
+     23,
+     47
+    ],
+    [
+     22,
+     45
+    ],
+    [
+     21,
+     43
+    ],
+    [
+     20,
+     42
+    ],
+    [
+     19,
+     41
+    ]
+   ],
+   "pivot": [
+    50,
+    38
+   ]
+  }
+ ],
+ "fills": [
+  {
+   "between": [
+    "head",
+    "jaw"
+   ],
+   "cols": [
+    19,
+    47
+   ],
+   "color": "#5a2230",
+   "edge": "@25,38",
+   "maxGap": 16,
+   "teeth": {
+    "color": "#fbfbf4",
+    "every": 3,
+    "len": 4,
+    "width": 2,
+    "fit": true
+   },
+   "plug": 2
+  },
+  {
+   "between": [
+    "head",
+    "body"
+   ],
+   "cols": [
+    44,
+    58
+   ],
+   "color": "below",
+   "maxGap": 6
+  },
+  {
+   "between": [
+    "jaw",
+    "body"
+   ],
+   "cols": [
+    24,
+    48
+   ],
+   "color": "below",
+   "maxGap": 6
+  }
+ ],
+ "variants": {
+  "shiny": {
+   "src": "public/sprites/pokemon/shiny/160.gif",
+   "frame": 34,
+   "out": "public/sprites/pokemon/idle/shiny/160.gif"
+  }
+ },
+ "frames": [
+  {},
+  {
+   "head": {
+    "dy": -2,
+    "rot": 2
+   },
+   "jaw": {
+    "dy": -2,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -4,
+    "rot": 4
+   },
+   "jaw": {
+    "dy": -4,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -3,
+    "rot": 3
+   },
+   "jaw": {
+    "dy": -3,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 1
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -3,
+    "rot": 3
+   },
+   "jaw": {
+    "dy": -3,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -4,
+    "rot": 4
+   },
+   "jaw": {
+    "dy": -4,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": -2,
+    "rot": 2
+   },
+   "jaw": {
+    "dy": -2,
+    "rot": 0
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0
+   }
+  },
+  {},
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -5
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -12
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -19
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -25
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -27
+   }
+  },
+  {
+   "head": {
+    "dy": -1,
+    "rot": 5
+   },
+   "jaw": {
+    "dy": -1,
+    "rot": -28
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 3
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": -10
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 3
+   },
+   "shift": [
+    -3,
+    0
+   ]
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 3
+   },
+   "shift": [
+    -3,
+    0
+   ]
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 2
+   },
+   "shift": [
+    -2,
+    0
+   ]
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 1
+   },
+   "shift": [
+    -1,
+    0
+   ]
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0.8
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0.5
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0.2
+   }
+  },
+  {
+   "head": {
+    "dy": 0,
+    "rot": 0
+   },
+   "jaw": {
+    "dy": 0,
+    "rot": 0
+   }
+  },
+  {},
+  {}
+ ]
+}
