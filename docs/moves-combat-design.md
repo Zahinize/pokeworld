@@ -1571,6 +1571,10 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## Battery saver defaults to OFF (2026-12-20)
+
+USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.
+
 ## A caught Pokémon keeps its moves for life — individuals in the collection (2026-12-20)
 
 USER FEEDBACK 2026-12-20 (annotated brief): "The Pokémon moves get different every time the trainer goes for a dive. This is incorrect. The moves should be different only when a new species gets spawned in the reef. Any Pokémon who gets caught by the trainer should persist its moves for its entire life." And the clarification: "two Gyarados can have two various moves … Whichever one the trainer catches will persist its moves for life."

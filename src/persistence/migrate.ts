@@ -43,7 +43,7 @@ export function migrateSave(raw: unknown): SaveData {
     career: sanitizeCareer(r.career),
     profile: parseProfile(r.profile),
     loot: sanitizeLoot(r.loot),
-    settings: { ...DEFAULT_SETTINGS, ...(isObj(r.settings) ? r.settings : {}) },
+    settings: sanitizeSettings(isObj(r.settings) ? r.settings : {}),
     stats: {
       totalCaught: clampInt(r.stats?.totalCaught, 0, 1e9, 0),
       levelsCompleted: clampInt(r.stats?.levelsCompleted, 0, 1e9, 0),
@@ -94,6 +94,13 @@ function sanitizeLoot(l: any): SaveData['loot'] {
 }
 function clampInt(v: unknown, min: number, max: number, dflt: number) {
   return Number.isFinite(v as number) ? Math.max(min, Math.min(max, Math.round(v as number))) : dflt;
+}
+/** Settings over the defaults. Battery saver: 'auto' was the shipped default until 2026-12-20 and is read as 'off'
+ *  (USER RULING: keep it off); an explicit 'on' stays. */
+function sanitizeSettings(x: Record<string, any>): SaveData['settings'] {
+  const s = { ...DEFAULT_SETTINGS, ...x };
+  s.batterySaver = s.batterySaver === 'on' ? 'on' : 'off';
+  return s;
 }
 function sanitizeCollection(c: Record<string, any>) {
   const out: SaveData['collection'] = {};
