@@ -63,7 +63,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   // the wordmark's "Beta x.y.z" tag reads package.json's version at build time (__APP_VERSION__, see src/vite-env.d.ts)
   const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
-  for (const k of ['SESSION_SECRET', 'BLOB_READ_WRITE_TOKEN', 'DATA_DIR']) {
+  for (const k of ['SESSION_SECRET', 'BLOB_READ_WRITE_TOKEN', 'DATA_DIR', 'VITE_GOOGLE_CLIENT_ID']) {
     if (env[k] && !process.env[k]) process.env[k] = env[k];
   }
   return {

@@ -7,7 +7,9 @@
 import { useEffect, useState, type FormEvent, useRef, type PointerEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
-import { apiLeaderboard, type LeaderboardData } from '@/net/api';
+import { apiLeaderboard, apiUsernameFree, type LeaderboardData } from '@/net/api';
+import { usernameProblem } from '@/data/username';
+import { googleEnabled, renderGoogleButton } from '@/net/google';
 import { deriveCounts, ownAvatar } from '@/net/sync';
 import { GLOBAL_BOARDS, SPECIES_TOTAL, fmtValue } from '../screens/boards';
 import { getTrainer } from '@/data/trainers';
@@ -39,7 +41,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
 }) {
   const save = useStore((s) => s.save);
   const setScreen = useStore((s) => s.setScreen);
-  const { status, user, busy, error, signup, login, logout, playAsGuest } = useAuth();
+  const { status, user, busy, error, signup, login, logout, playAsGuest, googleSignIn, googleRegister, cancelGoogle, pendingGoogle } = useAuth();
   const [tab, setTab] = useState<Tab>(mode === 'auth' ? 'login' : 'play');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -68,14 +70,43 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
     : run ? { label: `Resume Level ${run.levelId}`, icon: Play, badge: `${run.caught} / ${run.total}` }
     : { label: worldDone ? 'Replay Level 1' : `Dive in · Level ${nextId}`, icon: Waves, badge: '' };
 
+  /** Signed in (any way): the auth screen hands back, the landing card dives. */
+  const signedIn = () => { if (mode === 'auth') onDone?.(); else dive(); };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     Audio.init(); Audio.uiConfirm();
     const ok = tab === 'signup'
       ? await signup(username.trim(), password, displayName.trim() || username.trim())
       : await login(username.trim(), password);
-    if (!ok) return;
-    if (mode === 'auth') onDone?.(); else dive();
+    if (ok) signedIn();
+  };
+
+  // "Sign in with Google" (USER REQUEST 2026-12-20): the official button heads both forms; a trainer already linked
+  // signs straight in, a new Google user lands on the choose-a-name step below with the name Google suggested.
+  const gHost = useRef<HTMLDivElement>(null);
+  const googleForm = (tab === 'login' || tab === 'signup') && !pendingGoogle && googleEnabled();
+  useEffect(() => {
+    const host = gHost.current;
+    if (!googleForm || !host) return;
+    let on = true;
+    void renderGoogleButton(host, tab === 'signup' ? 'signup_with' : 'signin_with', async (credential) => {
+      if (!on) return;
+      Audio.init(); Audio.uiConfirm();
+      if ((await googleSignIn(credential)) === 'done') signedIn();
+    });
+    return () => { on = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleForm, tab]);
+  useEffect(() => { if (pendingGoogle) { setUsername(pendingGoogle.suggest); setDisplayName(pendingGoogle.name); } }, [pendingGoogle]);
+  // The trainer name is checked against the accounts while it is typed (USER REQUEST 2026-12-20): format first, then
+  // a debounced lookup; the submit waits for a free name (a lookup the network lost lets the server decide).
+  const choosing = (tab === 'signup' && !pendingGoogle) || !!pendingGoogle;
+  const nameCheck = useUsernameCheck(choosing ? username.trim() : '');
+  const nameBlocked = choosing && (nameCheck.state === 'invalid' || nameCheck.state === 'taken' || nameCheck.state === 'checking');
+  const claim = async (e: FormEvent) => {
+    e.preventDefault();
+    Audio.init(); Audio.uiConfirm();
+    if (await googleRegister(username.trim(), displayName.trim() || username.trim())) signedIn();
   };
   const pick = (t: Tab) => { Audio.uiClick(); setTab(t); };
   const toLeaderboard = () => { Audio.uiClick(); setScreen('leaderboard'); };
@@ -126,10 +157,26 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
         </div>
       )}
 
-      {(tab === 'login' || tab === 'signup') && (
+      {(tab === 'login' || tab === 'signup') && pendingGoogle && (
+        <form className="auth-body" onSubmit={(e) => { void claim(e); }}>
+          <div className="g-hello"><span className="g-mark" aria-hidden>G</span><div><b>Signed in with Google{pendingGoogle.name ? ` as ${pendingGoogle.name}` : ''}</b><span className="dim small">Choose your trainer name — the leaderboard knows you by it.</span></div></div>
+          <input className={`text-input ${nameCheck.cls}`} placeholder="Trainer name (3–20 letters, numbers, _)" value={username} autoFocus autoComplete="username"
+            onChange={(e) => setUsername(e.target.value)} maxLength={20} aria-invalid={nameCheck.state === 'taken' || nameCheck.state === 'invalid'} />
+          <NameHint check={nameCheck} />
+          <input className="text-input" placeholder="Display name (optional — shown on the leaderboard)" value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)} maxLength={24} />
+          {error && <div className="small" style={{ color: 'var(--red)' }}>{error}</div>}
+          <button className="btn primary big block" type="submit" disabled={busy || !username.trim() || nameBlocked}>{busy ? '…' : 'Claim name & dive in'}</button>
+          <button type="button" className="btn ghost block" onClick={() => { Audio.uiClick(); cancelGoogle(); }}>Back</button>
+        </form>
+      )}
+
+      {(tab === 'login' || tab === 'signup') && !pendingGoogle && (
         <form className="auth-body" onSubmit={(e) => { void submit(e); }}>
-          <input className="text-input" placeholder={tab === 'signup' ? 'Trainer name (3–20 letters, numbers, _)' : 'Trainer name'} value={username} autoFocus
-            autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
+          {googleForm && <><div className="g-btn" ref={gHost} /><div className="or"><span>or with a trainer name</span></div></>}
+          <input className={`text-input ${tab === 'signup' ? nameCheck.cls : ''}`} placeholder={tab === 'signup' ? 'Trainer name (3–20 letters, numbers, _)' : 'Trainer name'} value={username} autoFocus
+            autoComplete="username" onChange={(e) => setUsername(e.target.value)} maxLength={tab === 'signup' ? 20 : undefined} aria-invalid={tab === 'signup' && (nameCheck.state === 'taken' || nameCheck.state === 'invalid')} />
+          {tab === 'signup' && <NameHint check={nameCheck} />}
           <input className="text-input" placeholder={tab === 'signup' ? 'Password (8+ characters)' : 'Password'} type="password" value={password}
             autoComplete={tab === 'signup' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} />
           {tab === 'signup' && (
@@ -137,7 +184,7 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
               onChange={(e) => setDisplayName(e.target.value)} maxLength={24} />
           )}
           {error && <div className="small" style={{ color: 'var(--red)' }}>{error}</div>}
-          <button className="btn primary big block" type="submit" disabled={busy || !username || !password}>
+          <button className="btn primary big block" type="submit" disabled={busy || !username || !password || (tab === 'signup' && nameBlocked)}>
             {busy ? '…' : tab === 'signup' ? 'Create account & dive in' : 'Log in & dive in'}
           </button>
           {mode === 'auth' && (
@@ -152,6 +199,34 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
       {lb && <TopBoards data={lb} onOpen={toLeaderboard} onTrainer={(u) => { Audio.uiClick(); openProfile(u); }} />}
     </div>
   );
+}
+
+type NameState = 'idle' | 'invalid' | 'checking' | 'free' | 'taken' | 'unknown';
+interface NameCheck { state: NameState; hint: string; cls: '' | 'ok' | 'bad' }
+const NAME_DEBOUNCE_MS = 350;
+
+/** The live trainer-name check: the format rule at once, then (debounced) whether the accounts already have it. */
+function useUsernameCheck(name: string): NameCheck {
+  const [lookup, setLookup] = useState<{ name: string; result: 'free' | 'taken' | 'invalid' | 'unknown' } | null>(null);
+  const problem = name ? usernameProblem(name) : null;
+  useEffect(() => {
+    if (!name || problem) return;
+    let on = true;
+    const t = setTimeout(() => { void apiUsernameFree(name).then((result) => { if (on) setLookup({ name, result }); }); }, NAME_DEBOUNCE_MS);
+    return () => { on = false; clearTimeout(t); };
+  }, [name, problem]);
+  if (!name) return { state: 'idle', hint: '', cls: '' };
+  if (problem) return { state: 'invalid', hint: problem, cls: 'bad' };
+  if (lookup?.name !== name) return { state: 'checking', hint: 'Checking…', cls: '' };
+  if (lookup.result === 'free') return { state: 'free', hint: 'Available', cls: 'ok' };
+  if (lookup.result === 'taken') return { state: 'taken', hint: 'That trainer name is taken — try another', cls: 'bad' };
+  if (lookup.result === 'invalid') return { state: 'invalid', hint: 'Letters, numbers and _ only', cls: 'bad' };
+  return { state: 'unknown', hint: 'Could not check right now — we will at sign-up', cls: '' };
+}
+
+function NameHint({ check }: { check: NameCheck }) {
+  if (check.state === 'idle') return null;
+  return <div className={`name-hint ${check.state}`} role="status" aria-live="polite">{check.state === 'free' ? '✓ ' : check.state === 'taken' || check.state === 'invalid' ? '✗ ' : ''}{check.hint}</div>;
 }
 
 /** A finger has to travel this far sideways to turn the board; less is a tap or a wobble. */

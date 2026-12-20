@@ -6,7 +6,8 @@
  * brings the account's cloud save down when this device has none or an older one (adoptCloudSave, 2026-12-16).
  */
 import { create } from 'zustand';
-import { apiLogin, apiLogout, apiMe, apiSignup, type SessionData } from '@/net/api';
+import { apiGoogleRegister, apiGoogleStart, apiLogin, apiLogout, apiMe, apiSignup, type SessionData } from '@/net/api';
+import { forgetGoogleChoice } from '@/net/google';
 import { adoptCloudSave, pushStats } from '@/net/sync';
 import { setSaveOwner } from '@/persistence';
 import { useStore } from './store';
@@ -22,7 +23,14 @@ interface AuthState {
   offline: boolean;
   busy: boolean;
   error: string | null;
+  /** A Google sign-in waiting for its trainer name (USER REQUEST 2026-12-20: a new Google user picks a username). */
+  pendingGoogle: { ticket: string; suggest: string; name: string } | null;
   init(): void;
+  /** The Google button's ID token: 'done' = signed in, 'register' = pick a trainer name (pendingGoogle set), 'failed' = see error. */
+  googleSignIn(credential: string): Promise<'done' | 'register' | 'failed'>;
+  /** The second Google step: claim the trainer name. */
+  googleRegister(username: string, displayName: string): Promise<boolean>;
+  cancelGoogle(): void;
   signup(username: string, password: string, displayName: string): Promise<boolean>;
   login(username: string, password: string): Promise<boolean>;
   logout(): Promise<void>;
@@ -58,6 +66,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   offline: false,
   busy: false,
   error: null,
+  pendingGoogle: null,
 
   init() {
     const stored = recall();
@@ -100,10 +109,41 @@ export const useAuth = create<AuthState>((set, get) => ({
     return true;
   },
 
+  async googleSignIn(credential) {
+    set({ busy: true, error: null, pendingGoogle: null });
+    const r = await apiGoogleStart(credential);
+    if (r.kind === 'error') { set({ busy: false, error: r.message }); return 'failed'; }
+    if (r.kind === 'register') { set({ busy: false, pendingGoogle: { ticket: r.ticket, suggest: r.suggest, name: r.name } }); return 'register'; }
+    const user = { username: r.user.username, displayName: r.user.displayName };
+    remember(user);
+    bindSave(user.username); // as login: this trainer's save on this device…
+    adoptCloudSave(r.save);  // …and the cloud save when it is the newer one
+    set({ busy: false, status: 'authed', user, offline: false, error: null });
+    pushStats(true);
+    return 'done';
+  },
+
+  async googleRegister(username, displayName) {
+    const pending = get().pendingGoogle;
+    if (!pending) return false;
+    set({ busy: true, error: null });
+    const r = await apiGoogleRegister(pending.ticket, username, displayName);
+    if (!r.ok) { set({ busy: false, error: r.message }); return false; }
+    const user = { username: r.user.username, displayName: r.user.displayName };
+    remember(user);
+    bindSave(user.username); // as signup: a new trainer starts from their own, empty save
+    set({ busy: false, status: 'authed', user, offline: false, error: null, pendingGoogle: null });
+    pushStats(true);
+    return true;
+  },
+
+  cancelGoogle() { set({ pendingGoogle: null, error: null }); },
+
   async logout() {
     remember(null);
     bindSave(null);
-    set({ status: 'anon', user: null, offline: false, error: null });
+    forgetGoogleChoice();
+    set({ status: 'anon', user: null, offline: false, error: null, pendingGoogle: null });
     await apiLogout();
   },
 
@@ -115,3 +155,5 @@ export const useAuth = create<AuthState>((set, get) => ({
 
 /** True once the player has made any auth choice (account or guest). */
 export const authChoiceMade = () => recall() !== null;
+
+if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pwAuth = useAuth; // DEV handle, like window.pw

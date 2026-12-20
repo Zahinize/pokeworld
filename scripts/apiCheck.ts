@@ -10,6 +10,21 @@ import os from 'node:os';
 
 process.env.DATA_DIR = await fs.mkdtemp(path.join(os.tmpdir(), 'pokeworld-api-'));
 delete process.env.BLOB_READ_WRITE_TOKEN;
+// "Sign in with Google": the harness is its own Google — it signs ID tokens with a throwaway RSA key and serves
+// the matching JWKS at /jwks (GOOGLE_JWKS_URL, set once the port is known); the handler verifies against that.
+const GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
+process.env.GOOGLE_CLIENT_ID = GOOGLE_CLIENT;
+const { generateKeyPairSync, sign: rsaSign } = await import('node:crypto');
+const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = rsa.publicKey.export({ format: 'jwk' }) as { kty: string; n: string; e: string };
+const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+/** A Google-shaped ID token signed by the harness key. */
+const idToken = (claims: Record<string, unknown>, kid = 'k1') => {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u({ alg: 'RS256', kid, typ: 'JWT' });
+  const body = b64u({ iss: 'https://accounts.google.com', aud: GOOGLE_CLIENT, sub: '108899001122334455667', email: 'misty.w@gmail.com', email_verified: true, name: 'Misty Waterflower', given_name: 'Misty', iat: now, exp: now + 3600, ...claims });
+  return `${head}.${body}.${rsaSign('RSA-SHA256', Buffer.from(`${head}.${body}`), rsa.privateKey).toString('base64url')}`;
+};
 
 // import AFTER env is set (store.ts reads env lazily anyway, but be safe)
 const signup = (await import('../api/auth/signup')).default;
@@ -19,10 +34,13 @@ const me = (await import('../api/auth/me')).default;
 const stats = (await import('../api/stats')).default;
 const leaderboard = (await import('../api/leaderboard')).default;
 const profile = (await import('../api/profile')).default;
+const google = (await import('../api/auth/google')).default;
+const usernameFree = (await import('../api/auth/username')).default;
 
 const routes: Record<string, (req: any, res: any) => Promise<void> | void> = {
   '/api/auth/signup': signup, '/api/auth/login': login, '/api/auth/logout': logout,
-  '/api/auth/me': me, '/api/stats': stats, '/api/leaderboard': leaderboard, '/api/profile': profile,
+  '/api/auth/me': me, '/api/stats': stats, '/api/leaderboard': leaderboard, '/api/profile': profile, '/api/auth/google': google, '/api/auth/username': usernameFree,
+  '/jwks': (_req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ keys: [{ kid: 'k1', alg: 'RS256', use: 'sig', ...jwk }] })); },
 };
 
 const server = http.createServer(async (req, res) => {
@@ -35,16 +53,19 @@ const server = http.createServer(async (req, res) => {
 await new Promise<void>((r) => server.listen(0, r));
 const port = (server.address() as { port: number }).port;
 const base = `http://127.0.0.1:${port}`;
+process.env.GOOGLE_JWKS_URL = `${base}/jwks`;
 
 let failures = 0;
 const ok = (m: string) => console.log('  ✓', m);
 const fail = (m: string) => { failures++; console.error('  ✗', m); };
 const expect = (cond: boolean, m: string) => (cond ? ok(m) : fail(m));
 
+let callSeq = 0;
+/** Every call arrives from its own forwarded address: the checks exercise the handlers, not the ten-a-minute sign-in brake. */
 async function call(pathname: string, opts: { method?: string; body?: unknown; cookie?: string } = {}) {
   const r = await fetch(base + pathname, {
     method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
-    headers: { 'content-type': 'application/json', ...(opts.cookie ? { cookie: opts.cookie } : {}) },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.${Math.floor(callSeq / 250)}.${(callSeq++ % 250) + 1}`, ...(opts.cookie ? { cookie: opts.cookie } : {}) },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const setCookie = r.headers.get('set-cookie') ?? '';
@@ -234,6 +255,57 @@ expect(files.length === 2 && files.every((f) => /^[0-9a-f]{64}\.json$/.test(f)),
   const bl = await call('/api/leaderboard?board=fastestDive&level=1', { cookie: li.cookie });
   expect(bl.json.level === 1 && bl.json.rows.length === 2 && bl.json.rows[0].username === 'misty' && bl.json.me?.rank === 2 && bl.json.me.value === 90, 'level board query ranks ascending with the caller\'s rank');
   expect((await call('/api/leaderboard?board=nope')).status === 400 && (await call('/api/leaderboard?board=fastestDive')).status === 400 && (await call('/api/leaderboard?board=topCatchers&level=9')).status === 400, 'board query: unknown board, missing or bad level → 400');
+}
+
+// ---- trainer-name availability ----
+{
+  const free = await call('/api/auth/username?u=Brock_Rocks');
+  const taken = await call('/api/auth/username?u=ASH_K');
+  const bad = await call('/api/auth/username?u=a%20b');
+  expect(free.status === 200 && free.json?.valid === true && free.json.available === true, 'username check: a free name is available');
+  expect(taken.status === 200 && taken.json?.available === false, 'username check: a taken name is not, case-insensitively');
+  expect(bad.status === 400 && bad.json?.valid === false, 'username check: a malformed name is invalid');
+  expect((await call('/api/auth/username?u=x', { method: 'POST', body: {} })).status === 405, 'username check: GET only');
+}
+
+// ---- sign in with Google ----
+{
+  const g1 = await call('/api/auth/google', { body: { credential: idToken({}) } });
+  expect(g1.status === 200 && g1.json?.register === true && typeof g1.json.ticket === 'string' && g1.json.name === 'Misty Waterflower', 'google: a new Google user gets a registration ticket, not a session');
+  expect(g1.json?.suggest === 'Misty2', `google: the suggested trainer name steps past the taken one (got ${g1.json?.suggest})`);
+  expect(!g1.cookie, 'google: no cookie before a trainer name is chosen');
+  const taken = await call('/api/auth/google', { body: { ticket: g1.json.ticket, username: 'ash_k' } });
+  expect(taken.status === 409 && taken.json?.error === 'username_taken', 'google: a taken trainer name is refused');
+  const badName = await call('/api/auth/google', { body: { ticket: g1.json.ticket, username: 'a b' } });
+  expect(badName.status === 400 && badName.json?.error === 'bad_username', 'google: an invalid trainer name is refused');
+  const g2 = await call('/api/auth/google', { body: { ticket: g1.json.ticket, username: 'Misty_G', displayName: '  ' } });
+  expect(g2.status === 201 && g2.json?.user?.username === 'misty_g' && g2.json.user.displayName === 'Misty Waterflower' && !!g2.cookie, 'google: the name is claimed, the display name falls back to the Google name, a session is set');
+  const gme = await call('/api/auth/me', { cookie: g2.cookie });
+  expect(gme.status === 200 && gme.json?.user?.username === 'misty_g', 'google: the session works on /me');
+  const { getJSON: readDoc } = await import('../api/_lib/store');
+  const { userKey: ukey, googleKey } = await import('../api/_lib/auth');
+  const gdoc = (await readDoc(ukey('misty_g'))) as any;
+  expect(gdoc?.passwordHash === '' && gdoc?.google?.sub === '108899001122334455667' && !('passwordHash' in (gme.json.user ?? {})), 'google: the document has no password, carries the subject, and the public user leaks neither');
+  expect(((await readDoc(googleKey('108899001122334455667'))) as any)?.username === 'misty_g', 'google: the subject → trainer link is written');
+  const pwLogin = await call('/api/auth/login', { body: { username: 'misty_g', password: 'anything-goes-1' } });
+  expect(pwLogin.status === 401 && pwLogin.json?.error === 'google_account', 'google: a password login on a Google-only trainer is refused with a hint');
+  const reuse = await call('/api/auth/google', { body: { ticket: g1.json.ticket, username: 'Misty_H' } });
+  expect(reuse.status === 409 && reuse.json?.error === 'google_linked', 'google: a spent ticket cannot make a second trainer');
+  const g3 = await call('/api/auth/google', { body: { credential: idToken({}) } });
+  expect(g3.status === 200 && g3.json?.user?.username === 'misty_g' && !g3.json.register && !!g3.cookie && 'save' in g3.json, 'google: the same Google account signs straight in next time, with its cloud save');
+  const wrongAud = await call('/api/auth/google', { body: { credential: idToken({ aud: 'someone-else.apps.googleusercontent.com' }) } });
+  const expired = await call('/api/auth/google', { body: { credential: idToken({ exp: Math.floor(Date.now() / 1000) - 600 }) } });
+  const wrongIss = await call('/api/auth/google', { body: { credential: idToken({ iss: 'https://evil.example' }) } });
+  const unknownKid = await call('/api/auth/google', { body: { credential: idToken({}, 'k9') } });
+  const forged = idToken({}).replace(/\.[^.]+$/, '.' + Buffer.from('nope').toString('base64url'));
+  const badSig = await call('/api/auth/google', { body: { credential: forged } });
+  expect([wrongAud, expired, wrongIss, unknownKid, badSig].every((r) => r.status === 401 && r.json?.error === 'bad_google_token'), 'google: wrong audience, expired, wrong issuer, unknown key and a forged signature are all refused');
+  const badTicket = await call('/api/auth/google', { body: { ticket: g1.json.ticket.slice(0, -2) + 'xx', username: 'Misty_I' } });
+  expect(badTicket.status === 400 && badTicket.json?.error === 'bad_ticket', 'google: a tampered ticket is refused');
+  const saved = process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_ID;
+  const off = await call('/api/auth/google', { body: { credential: idToken({}) } });
+  expect(off.status === 503 && off.json?.error === 'google_unconfigured', 'google: 503 until a client id is configured');
+  process.env.GOOGLE_CLIENT_ID = saved;
 }
 
 // ---- logout ----
