@@ -1571,6 +1571,10 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## Gyarados's serpent surge removed (2026-12-20)
+
+USER RULING 2026-12-20: "Shiny Gyarados's idle speed-up animation doesn't look smooth, so let's remove it completely." The re-timed loop (`art/clips/gyarados-surge.json` → `scripts/loopRemap.mjs`) is the same design on both forms, so the clip is gone for both: the rig/clip JSON, `idle/130.gif` and `idle/shiny/130.gif` deleted, Gyarados dropped from `IDLE_CLIP`, `IDLE_SURGE` and `DOJO_SHINY`. Its untouched Showdown loop plays again; the 'collapse' KO (procedural, no clip) stays. Basculegion's surge, the other loopRemap clip, is unchanged. Ten species keep drawn clips (Carvanha, Sharpedo, Kingdra, Seadra, Seaking, Barraskewda, Poliwrath, Basculegion, Blastoise, Feraligatr). The design record below stays as the record of what was tried.
+
 ## Rolled move kits — two moves per spawn, from the learnset (2026-12-20)
 
 USER REQUEST 2026-12-20: "a Pokémon can learn other and new moves as well … assign different moves (our existing moves of course) to our roster every time they spawn in the reef. This way, Gyarados, companion or predator, will have two various moves every time … In the party screen, show the two move names, attack damage / utility description for every Pokémon."
