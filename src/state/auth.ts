@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { apiGoogleRegister, apiGoogleStart, apiLogin, apiLogout, apiMe, apiSignup, type SessionData } from '@/net/api';
 import { forgetGoogleChoice } from '@/net/google';
 import { adoptCloudSave, pushStats } from '@/net/sync';
-import { setSaveOwner } from '@/persistence';
+import { resetGame, setSaveOwner } from '@/persistence';
 import { useStore } from './store';
 
 const AUTH_KEY = 'pokeworld:auth:v1';
@@ -59,6 +59,14 @@ function bindSave(username: string | null) {
   setSaveOwner(username);
   useStore.getState().boot();
 }
+/** A brand-new account starts from NOTHING: the server just confirmed the name was free, so whatever this device holds
+ *  under that name is a leftover of some earlier account (a wiped dev store, a deleted trainer) — it must not become the
+ *  new trainer's progress, nor be pushed up as their cloud save (BUG 2026-12-20: a Google sign-up inherited 1,233 catches). */
+function bindFreshSave(username: string) {
+  setSaveOwner(username);
+  resetGame();
+  useStore.getState().boot();
+}
 
 export const useAuth = create<AuthState>((set, get) => ({
   status: 'unknown',
@@ -90,7 +98,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!r.ok) { set({ busy: false, error: r.message }); return false; }
     const user = { username: r.user.username, displayName: r.user.displayName };
     remember(user);
-    bindSave(user.username); // a new trainer starts from their own, empty save — the guest's progress stays the guest's
+    bindFreshSave(user.username); // a new trainer starts from their own, EMPTY save — the guest's progress stays the guest's
     set({ busy: false, status: 'authed', user, offline: false, error: null });
     pushStats(true);
     return true;
@@ -131,7 +139,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!r.ok) { set({ busy: false, error: r.message }); return false; }
     const user = { username: r.user.username, displayName: r.user.displayName };
     remember(user);
-    bindSave(user.username); // as signup: a new trainer starts from their own, empty save
+    bindFreshSave(user.username); // as signup: a new trainer starts from their own, EMPTY save
     set({ busy: false, status: 'authed', user, offline: false, error: null, pendingGoogle: null });
     pushStats(true);
     return true;
