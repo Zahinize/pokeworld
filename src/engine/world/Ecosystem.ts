@@ -1955,14 +1955,15 @@ export class Ecosystem {
   // ---------------------------------------------------------------------------------------------
 
   /** Spawn a companion beside the player. `slot` is the active-formation slot (0 left, 1 right). */
-  addPartner(speciesId: string, slot: number, shiny = false): Entity {
+  /** `kit`: the two moves this companion was caught with (kits.kitOfToken); absent (the sim, the dojo) it rolls on the dive seed. */
+  addPartner(speciesId: string, slot: number, shiny = false, kit?: [string, string]): Entity {
     const p = this.player;
     const side = slot === 0 ? -1 : 1;
     const e = this.spawn({
       speciesId, role: 'partner', groupIndex: -1, ambient: true, zone: zoneAtSafe(p.x, p.z),
       pos: { x: p.x + side * 2.2, y: p.y + 0.2, z: p.z - 1.2 }, // a sky Pokémon dives in beside its trainer like any other
     });
-    e.kitOverride = this.rollKits ? companionKitFor(speciesId, this.genSeed) : fixedKitIds(speciesId, true); // this dive's rolled companion kit, the one the brief showed
+    e.kitOverride = kit ?? (this.rollKits ? companionKitFor(speciesId, this.genSeed) : fixedKitIds(speciesId, true)); // its own kit for life, else a seed roll (harness)
     e.partnerSlot = slot;
     e.state = 'wander';
     if (shiny) { // a conquered shiny boss fights for you at its full terrifying strength

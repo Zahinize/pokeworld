@@ -327,6 +327,7 @@ a { color: var(--aqua); }
 .boss-cell .stat { color: var(--gold); }
 /* the two moves a Pokémon brings to THIS dive (rolled kits, kits.ts): one slim chip each, the name on its type colour
    and a single tag (power, or the utility's effect) — the full line is the tooltip (USER FEEDBACK 2026-12-20: tidy cards) */
+.party-cell .n .indiv, .lineup-row .nm .indiv { color: var(--muted); font-size: 9px; font-weight: 800; margin-left: 4px; }
 .party-cell .kit { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 3px; }
 .party-cell .mv { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-style: normal; padding: 2px 6px 2px 7px; border-radius: 6px; border-left: 2px solid; line-height: 1.2; min-width: 0; }
 .party-cell .mv b { font-size: 10px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

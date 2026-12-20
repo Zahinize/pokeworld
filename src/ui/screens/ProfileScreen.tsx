@@ -13,6 +13,7 @@ import { frameInputsFromSave, ownAvatar } from '@/net/sync';
 import { FRAME_ORDER, FRAME_RULES, PORTRAIT_EMOTIONS, frameUnlocked, titleFor, type FrameId, type FrameInputs, type PortraitEmotion, type ProfileAvatar } from '@/data/frames';
 import { SPECIES, SPECIES_LIST, DEX_SIZE, baseSpeciesId, isShinyToken, makeToken, tokenLabel } from '@/data/species';
 import { movesFor, getMove } from '@/data/moves';
+import { kitOfToken } from '@/data/kits';
 import { TRAINERS, getTrainer } from '@/data/trainers';
 import { LEVELS } from '@/data/levels';
 import { Audio } from '@/audio/AudioManager';
@@ -246,7 +247,7 @@ export function ProfileScreen() {
               <Panel style={{ padding: '12px 14px' }}>
                 {card.career.partners.length === 0 ? (
                   <p className="muted small" style={{ margin: 0 }}>{own ? 'Dive with a party (Level 3 and 4) and your partners\' lifetime damage, knock-outs and favourite moves show up here.' : 'No party dives on record yet.'}</p>
-                ) : <PartnerCareer career={card.career} />}
+                ) : <PartnerCareer career={card.career} own={own} />}
               </Panel>
             </>
           )}
@@ -259,7 +260,7 @@ export function ProfileScreen() {
 /** How many partners the career table lists (USER FEEDBACK 2026-12-13: top 10, not 6). The sync carries 12. */
 const PARTNERS_SHOWN = 10;
 
-function PartnerCareer({ career }: { career: Card['career'] }) {
+function PartnerCareer({ career, own }: { career: Card['career']; own: boolean }) {
   const top = career.partners.slice(0, PARTNERS_SHOWN);
   const mvp = top[0];
   const mostFielded = [...career.partners].sort((a, b) => b.dives - a.dives)[0];
@@ -275,7 +276,8 @@ function PartnerCareer({ career }: { career: Card['career'] }) {
       <div className="career-head"><span>Partner</span><span>Damage</span><span>KOs</span><span>Dives</span><span>Moves</span></div>
       {top.map((p) => {
         const base = baseSpeciesId(p.t);
-        const kit = SPECIES[base] ? movesFor(base) : [];
+        const ownKit = own ? kitOfToken(p.t, useStore.getState().save.collection) : null; // the individual's own kit for life; a visitor's card shows the species' signature kit
+        const kit = SPECIES[base] ? (ownKit ? ownKit.map(getMove) : movesFor(base)) : [];
         return (
           <div key={p.t} className="career-row">
             <span className="row" style={{ gap: 8, minWidth: 0 }}>

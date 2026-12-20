@@ -3,6 +3,7 @@
  * the store receives event-driven, throttled updates for the UI.
  */
 import { create } from 'zustand';
+import { legacyKit } from '@/data/kits';
 import type { BallId } from '@/data/types';
 import { BALLS, BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import { loadGame, saveGame, resetGame, emptyLevelStats, type SaveData, type CollectionEntry, type Settings, type CurrentRun, type LevelStats } from '@/persistence';
@@ -118,7 +119,8 @@ interface AppState {
   setInventory(inv: Record<BallId, number>): void;
   setLoot(loot: SaveData['loot']): void;
   setRestoration(secondsLeft: number | null): void;
-  recordCatch(speciesId: string, levelId: number): void;
+  /** `moves`: the kit this individual spawned with (kits.caughtKit) — a new pair becomes a new party pick (CollectionEntry.kits), a repeat counts on its pick. */
+  recordCatch(speciesId: string, levelId: number, moves?: [string, string]): void;
   recordSeen(speciesId: string): void;
   setCurrentRun(run: CurrentRun | null): void;
   setSavedParty(party: string[]): void;
@@ -219,10 +221,14 @@ export const useStore = create<AppState>((set, get) => ({
     const save = { ...get().save, restoration: { secondsLeft } };
     saveGame(save); set({ save, hud: { ...get().hud, restockLeft: secondsLeft } });
   },
-  recordCatch(speciesId, levelId) {
+  recordCatch(speciesId, levelId, moves) {
     const s = get().save;
     const prev: CollectionEntry = s.collection[speciesId] ?? { speciesId, seen: true, caught: 0, firstCaughtLevel: null, firstCaughtAt: null };
-    const entry: CollectionEntry = { ...prev, seen: true, caught: prev.caught + 1, firstCaughtLevel: prev.firstCaughtLevel ?? levelId, firstCaughtAt: prev.firstCaughtAt ?? Date.now() };
+    const mv = moves ?? legacyKit(speciesId);
+    const kits = [...(prev.kits ?? [])];
+    const same = kits.findIndex((k) => k.moves[0] === mv[0] && k.moves[1] === mv[1]);
+    if (same >= 0) kits[same] = { ...kits[same], n: kits[same].n + 1 }; else kits.push({ moves: mv, n: 1 });
+    const entry: CollectionEntry = { ...prev, seen: true, caught: prev.caught + 1, firstCaughtLevel: prev.firstCaughtLevel ?? levelId, firstCaughtAt: prev.firstCaughtAt ?? Date.now(), kits };
     const save = { ...s, collection: { ...s.collection, [speciesId]: entry }, stats: { ...s.stats, totalCaught: s.stats.totalCaught + 1 } };
     saveGame(save); set({ save });
   },

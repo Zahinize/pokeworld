@@ -1,6 +1,8 @@
 import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer, BOSS_CATCHES_KEPT } from './schema';
 import { MOVE_ID_RE, TOKEN_RE, parseProfile } from '@/data/frames';
 import { STARTING_INVENTORY } from '@/data/balls';
+import { MOVES } from '@/data/moves';
+import { legacyKit } from '@/data/kits';
 import { BERRY_IDS, type BerryId } from '@/data/berries';
 import { LOOT_ORDER, type LootId } from '@/data/chest';
 
@@ -98,6 +100,13 @@ function sanitizeCollection(c: Record<string, any>) {
   for (const [k, v] of Object.entries(c)) {
     if (!isObj(v)) continue;
     out[k] = { speciesId: k, seen: !!v.seen, caught: clampInt(v.caught, 0, 1e6, 0), firstCaughtLevel: Number.isInteger(v.firstCaughtLevel) ? v.firstCaughtLevel : null, firstCaughtAt: typeof v.firstCaughtAt === 'number' ? v.firstCaughtAt : null };
+    // the kits caught for this token (2026-12-20): valid stored pairs stay (a pre-kits single `moves` becomes kits[0]);
+    // a caught entry without any gets its legacy kit, so every individual has moves for life
+    const pair = (x: unknown): [string, string] | null => Array.isArray(x) && x.length === 2 && x.every((id) => typeof id === 'string' && MOVES[id]) ? [x[0], x[1]] : null;
+    const kits = Array.isArray(v.kits) ? v.kits.map((k: any) => (isObj(k) && pair(k.moves) ? { moves: pair(k.moves)!, n: clampInt(k.n, 1, 1e6, 1) } : null)).filter((k: unknown): k is { moves: [string, string]; n: number } => !!k).slice(0, 64) : [];
+    if (!kits.length && pair(v.moves)) kits.push({ moves: pair(v.moves)!, n: Math.max(1, out[k].caught) });
+    if (!kits.length && out[k].caught > 0) { try { kits.push({ moves: legacyKit(k), n: out[k].caught }); } catch { /* an unknown species token: no kit */ } }
+    if (kits.length) out[k].kits = kits;
   }
   return out;
 }

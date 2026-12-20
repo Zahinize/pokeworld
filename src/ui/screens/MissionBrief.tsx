@@ -8,11 +8,11 @@ import { OceanBackdrop, Panel, fmtTime } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import type { CurrentRun } from '@/persistence';
 import type { MissionObjective } from '@/engine/ecosystem/generator';
-import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
+import { SPECIES_LIST, SPECIES, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf, kitIndexOf, withKit } from '@/data/species';
 import { SpriteImg } from '../components/common';
 import { COMBAT } from '@/data/combatConfig';
 import { TYPE_COLORS, getMove, type MoveConfig } from '@/data/moves';
-import { companionKitFor, describeMove, moveTag } from '@/data/kits';
+import { kitOfToken, describeMove, moveTag } from '@/data/kits';
 import { memberStats, rateTeam, adviseTeam, statBand, BAND_LABEL, BANDS } from './teamStrength';
 
 type StatKey = 'atk' | 'hp' | 'def' | 'spDef';
@@ -62,6 +62,10 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const matches = (t: string) => !q || tokenLabel(t).toLowerCase().includes(q) || baseSpeciesId(t).includes(q);
+  // one party pick per caught INDIVIDUAL: a species token with k distinct caught kits is k cards (`tok#k`); a legacy
+  // entry without kits is one (USER RULING 2026-12-20: two Gyarados can carry two different pairs, each for life)
+  const individuals = (tok: string): string[] => Array.from({ length: Math.max(1, collection[tok]?.kits?.length ?? 1) }, (_, k) => withKit(tok, k));
+  const siblings = (t: string) => collection[speciesTokenOf(t)]?.kits?.length ?? 1;
   const statKey: StatKey = sortBy === 'sky' ? 'atk' : sortBy;
   // Regular roster vs Boss Pokémon: bosses (and their shiny forms) are trophies — you may field ONE at a time.
   // every caught reef/sky form, shiny trophies as their own picks beside the plain form
@@ -70,18 +74,18 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     for (const sp of SPECIES_LIST) {
       if (sp.bossOnly || sp.trial) continue;
       if (sortBy === 'sky' && !sp.skyOnly) continue; // the Sky filter: flyers only
-      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(sp.id);
-      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(makeToken(sp.id, true));
+      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(...individuals(sp.id));
+      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(...individuals(makeToken(sp.id, true)));
     }
     const stage = (t: string) => SPECIES[baseSpeciesId(t)].stage, dex = (t: string) => SPECIES[baseSpeciesId(t)].dexId;
-    return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey) || stage(b) - stage(a) || dex(a) - dex(b));
+    return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey) || stage(b) - stage(a) || dex(a) - dex(b) || kitIndexOf(a) - kitIndexOf(b));
   }, [collection, sortBy, statKey, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const bossTokens = useMemo(() => {
     const out: string[] = [];
     for (const sp of SPECIES_LIST) {
       if (!sp.bossOnly) continue;
-      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(sp.id);
-      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(makeToken(sp.id, true));
+      if ((collection[sp.id]?.caught ?? 0) > 0 && matches(sp.id)) out.push(...individuals(sp.id));
+      if ((collection[makeToken(sp.id, true)]?.caught ?? 0) > 0 && matches(makeToken(sp.id, true))) out.push(...individuals(makeToken(sp.id, true)));
     }
     return out.sort((a, b) => statOf(b, statKey) - statOf(a, statKey));
   }, [collection, statKey, q]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,11 +103,9 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
   const shinyCount = (list: string[]) => list.filter(isShinyToken).length;
   // at most PARTY_SHINY_MAX shinies per party, a shiny boss included (six shinies steamrolled L3/L4)
   const capShinies = (list: string[]) => { let n = 0; return list.filter((t) => !isShinyToken(t) || ++n <= COMBAT.PARTY_SHINY_MAX); };
-  const [party, setParty] = useState<string[]>(() => (level.companions ? capShinies(savedParty.filter((t) => (collection[t]?.caught ?? 0) > 0)).slice(0, COMBAT.PARTY_SIZE) : []));
-  // this dive's rolled companion kits (kits.ts): the seed is set synchronously at the top of prepare(), so the brief
-  // shows the very two moves each Pokémon will field — different on every dive
-  const [kitSeed, setKitSeed] = useState<number | null>(null);
-  const kitFor = (t: string): MoveConfig[] | null => (kitSeed == null ? null : companionKitFor(baseSpeciesId(t), kitSeed).map(getMove));
+  const [party, setParty] = useState<string[]>(() => (level.companions ? capShinies(savedParty.filter((t) => (collection[speciesTokenOf(t)]?.caught ?? 0) > 0 && kitIndexOf(t) < siblings(t))).slice(0, COMBAT.PARTY_SIZE) : []));
+  // the two moves each caught Pokémon keeps for life (its collection entry, kits.kitOfToken; USER RULING 2026-12-20)
+  const kitFor = (t: string): MoveConfig[] => kitOfToken(t, collection).map(getMove);
   const partyShinies = shinyCount(party);
   // the red "limit reached" note shows only when a FOURTH shiny is actually picked; it clears on the next party
   // change or after a few seconds
@@ -150,7 +152,6 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     let cancelled = false;
     const off = session.onChange(() => { if (!cancelled) setProgress(session.prepareProgress); });
     session.prepare(levelId, seed, resume).then(() => { if (!cancelled) { setReady(true); setProgress(1); } }).catch((e) => { console.error(e); if (!cancelled) setError(String(e?.message ?? e)); });
-    setKitSeed(session.seed);
     return () => { cancelled = true; off(); };
   }, [levelId, seed, resume]);
 
@@ -206,8 +207,8 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                       <b className="ln">{i + 1}</b>
                       <SpriteImg id={baseSpeciesId(t)} shiny={isShinyToken(t)} size={28} />
                       <span className="nm-col">
-                        <span className="nm">{tokenLabel(t)}</span>
-                        {kitFor(t) && <span className="lr-kit">{kitFor(t)!.map((m) => m.name).join(' · ')}</span>}
+                        <span className="nm">{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv">№{kitIndexOf(t) + 1}</small>}</span>
+                        <span className="lr-kit">{kitFor(t).map((m) => m.name).join(' · ')}</span>
                       </span>
                       {i < 2 && <span className="badge aqua lr-active">Active</span>}
                       <span className="bars" aria-label={`HP ${st.hp}, Attack ${Math.max(st.atk, st.spAtk)}, Defense ${st.def}`}>
@@ -300,7 +301,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                             return (
                               <button key={t} className={`card clickable party-cell boss-cell ${idx >= 0 ? 'selected' : ''}`} onClick={() => toggleParty(t)} aria-pressed={idx >= 0}>
                                 <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
-                                <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
+                                <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv" title="One of several you caught — each keeps its own moves">№{kitIndexOf(t) + 1}</small>}</span>
                                 <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
                                 <KitChips kit={kitFor(t)} />
                                 {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}
@@ -318,7 +319,7 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                         return (
                           <button key={t} className={`card clickable party-cell ${shiny ? 'shiny-cell' : ''} ${idx >= 0 ? 'selected' : ''}`} onClick={() => toggleParty(t)} aria-pressed={idx >= 0}>
                             <SpriteImg id={baseSpeciesId(t)} shiny={shiny} size={48} className={shiny ? 'shiny-glow' : ''} />
-                            <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}</span>
+                            <span className="n">{shiny && <Ic icon={Shiny} size={12} color="var(--gold)" />}{tokenLabel(t)}{siblings(t) > 1 && <small className="indiv" title="One of several you caught — each keeps its own moves">№{kitIndexOf(t) + 1}</small>}</span>
                             <span className="stat">{statOf(t, statKey)} {STAT_SUFFIX[statKey]}</span>
                             <KitChips kit={kitFor(t)} />
                             {idx >= 0 && <span className={`slot ${idx < 2 ? 'active' : ''}`}>{idx < 2 ? `Active ${idx + 1}` : `#${idx + 1}`}</span>}

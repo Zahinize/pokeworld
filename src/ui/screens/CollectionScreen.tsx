@@ -116,6 +116,7 @@ export function CollectionView({ onClose, embedded = false }: { onClose: () => v
                   <dl className="kv">
                     <dt>Caught</dt><dd>{entry?.caught ?? 0}</dd>
                     <dt>First captured</dt><dd>{entry?.firstCaughtLevel ? `Level ${entry.firstCaughtLevel}` : '—'}</dd>
+                    {entry?.kits?.length ? <><dt>Moves caught</dt><dd>{entry.kits.map((k, i) => <span key={i} style={{ display: 'block' }}>{k.moves.map((id) => MOVES[id]?.name ?? id).join(' · ')}{entry.kits!.length > 1 || k.n > 1 ? <span className="muted"> ×{k.n}</span> : null}</span>)}</dd></> : null}
                     {s.guardedBy && <><dt>Guardian</dt><dd>{s.guardedBy.map((g) => SPECIES[g].name).join(' / ')}</dd></>}
                     {s.guards && <><dt>Guards</dt><dd>{s.guards.map((g) => SPECIES[g].name).join(', ')}</dd></>}
                     <dt>Habitat</dt><dd>{s.habitatLabel ?? s.habitat.map((h) => ZONES[h].label).join(', ')}</dd>

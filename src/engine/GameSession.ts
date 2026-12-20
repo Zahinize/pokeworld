@@ -36,7 +36,8 @@ import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/comba
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
-import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
+import { caughtKit, kitOfToken } from '@/data/kits';
+import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf } from '@/data/species';
 import { lightingAt, type LightingState } from './world/lighting';
 import { zoneAt, ZONES } from './world/zones';
 import { isDiving, type Entity } from './ai/types';
@@ -191,7 +192,9 @@ export class GameSession {
   private lastHitter = new Map<number, { speciesId: string; isPartner: boolean }>();
 
   /** Collection/party token for an entity (shiny variants tracked separately). */
-  private tok(e: Entity): string { return makeToken(e.species.id, e.isShiny); }
+  /** A companion's token is its PARTY token (the individual it was picked as, `gyarados#1`); a wild's is its species token. */
+  private partnerTokens = new Map<number, string>();
+  private tok(e: Entity): string { return this.partnerTokens.get(e.id) ?? makeToken(e.species.id, e.isShiny); }
   /** What the HUD calls a boss: its token's label, "Primal " in front once Kyogre has taken its true form. */
   private bossLabel(e: Entity): string { return (e.primal?.state === 'primal' ? 'Primal ' : '') + tokenLabel(this.tok(e)); }
 
@@ -1466,7 +1469,9 @@ export class GameSession {
     this.benchHp.clear();
     for (const id of this.activePartners) if (id >= 0) this.eco.removePartner(id);
     this.activePartners = [-1, -1];
-    this.party.slice(0, COMBAT.ACTIVE_COMPANIONS).forEach((t, i) => { this.activePartners[i] = this.eco!.addPartner(baseSpeciesId(t), i, isShinyToken(t)).id; });
+    const col = useStore.getState().save.collection; // each companion fields the kit it was caught with (kits.kitOfToken)
+    this.partnerTokens.clear();
+    this.party.slice(0, COMBAT.ACTIVE_COMPANIONS).forEach((t, i) => { const e = this.eco!.addPartner(baseSpeciesId(t), i, isShinyToken(t), this.arena ? undefined : kitOfToken(t, col)); this.partnerTokens.set(e.id, t); this.activePartners[i] = e.id; });
     this.syncPartyHud();
   }
 
@@ -1492,7 +1497,8 @@ export class GameSession {
       if (out) { this.benchHp.set(this.tok(out), { frac: out.hp / out.maxHp, at: this.eco.time }); this.berries.onPartnerGone(out, false); }
       this.eco.removePartner(this.activePartners[slot]);
     }
-    const fielded = this.eco.addPartner(baseSpeciesId(token), slot, isShinyToken(token));
+    const fielded = this.eco.addPartner(baseSpeciesId(token), slot, isShinyToken(token), kitOfToken(token, useStore.getState().save.collection));
+    this.partnerTokens.set(fielded.id, token);
     this.applyBenchHp(fielded, token);
     this.activePartners[slot] = fielded.id;
     Audio.uiConfirm();
@@ -2254,10 +2260,10 @@ export class GameSession {
             const out = applyBossDefeat(this.mission, ev.speciesId);
             if (out.counted) { this.mission = out.mission; store.setMission(this.mission); }
           }
-          // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry)
-          store.recordCatch(token, this.level.id);
+          // A defeated boss is yours — into the collection, trophy-style (shinies as their own entry), with its signature kit for life
+          store.recordCatch(token, this.level.id, caughtKit(sp.id, undefined));
           // the team that did it: its Catchers board shows these six as portraits
-          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, [...this.party]);
+          if (!this.arena && (sp.id === 'kyogre' || sp.id === 'wailord') && this.party.length) store.setBossParty(sp.id, this.party.map(speciesTokenOf)); // the boards draw species portraits: individuals fold to their species token
           this.run.catches++;
           store.setLastCatch({ speciesId: sp.id, shiny: ev.shiny, missionTarget: true, objectiveLabel: ev.shiny ? 'SHINY boss defeated' : 'Boss defeated' });
           Audio.levelComplete();
@@ -2331,7 +2337,7 @@ export class GameSession {
     Audio.catchSuccess();
     Audio.playCry(sp.dexId, 0.5, 0.25);
     this.pushFx('catch', at.x, at.y, at.z, sp.size);
-    store.recordCatch(makeToken(sp.id, shiny), this.level.id); // a shiny is its own collection entry, like a shiny boss
+    store.recordCatch(makeToken(sp.id, shiny), this.level.id, caughtKit(sp.id, undefined)); // a shiny is its own collection entry, like a shiny boss; a bird keeps its sky kit
     this.run.catches++; if (!byCompanion) this.run.ballCatches++;
     store.setLastCatch({ speciesId: sp.id, missionTarget: false, objectiveLabel: undefined });
     const legendary = sp.rarity === 'legendary';
@@ -2628,7 +2634,7 @@ export class GameSession {
     Audio.playCry(e.species.dexId, 0.5, 0.25); // every catch is greeted by the Pokémon's own cry
     this.pushFx('catch', e.x, e.y, e.z, e.species.size);
     const token = this.tok(e); // a shiny is its own trophy and its own party pick — never folded into the plain form
-    store.recordCatch(token, this.level.id);
+    store.recordCatch(token, this.level.id, caughtKit(e.species.id, e.kitOverride)); // the moves it spawned with are its for life (USER RULING 2026-12-20)
     this.run.catches++; if (!byCompanion && !byLaser) this.run.ballCatches++;
     let missionTarget = false, label: string | undefined;
     if (this.mission) {

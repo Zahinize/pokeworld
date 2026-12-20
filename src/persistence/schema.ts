@@ -12,7 +12,13 @@ export interface CollectionEntry {
   caught: number;
   firstCaughtLevel: number | null;
   firstCaughtAt: number | null;
+  /** Every DISTINCT kit caught for this token, in catch order, with how many times (kits.caughtKit): a Pokémon keeps
+   *  the moves it spawned with for life, and two Gyarados with different moves are two party picks — the party token
+   *  `gyarados#1` is kits[1] (USER RULING 2026-12-20). Entries from before get one kit from kits.legacyKit on load. */
+  kits?: CaughtKit[];
 }
+
+export interface CaughtKit { moves: [string, string]; n: number }
 
 export interface RunObjectiveProgress { id: string; caught: number; guardianCaught: boolean }
 

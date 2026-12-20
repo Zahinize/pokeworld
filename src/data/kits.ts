@@ -7,9 +7,9 @@
  * stream; a companion's kit is a pure function of the dive seed and the species, so the mission brief shows the very
  * kit the dive fields. Bosses keep their lore signatures and sky birds their SkyCombat kits.
  */
-import { getMove, movesFor, companionMovesFor, isSupportive, type MoveConfig } from './moves';
+import { getMove, movesFor, companionMovesFor, isSupportive, MOVES, COMPANION_REPLACEMENTS, type MoveConfig } from './moves';
 import { LEARNSETS } from './learnsets';
-import { getSpecies, SPECIES_LIST } from './species';
+import { getSpecies, SPECIES_LIST, speciesTokenOf, kitIndexOf } from './species';
 
 type SpeciesConfig = ReturnType<typeof getSpecies>;
 import { COMBAT } from './combatConfig';
@@ -72,6 +72,38 @@ export function companionKitFor(speciesId: string, seed: number): [string, strin
   return rollKit(speciesId, new RNG(((seed ^ KIT_SALT) ^ hashStr(speciesId)) >>> 0), true);
 }
 
+/** The kit a caught Pokémon keeps for LIFE (USER RULING 2026-12-20: moves differ only between spawns; a catch persists
+ *  them): the wild's own two moves, an offensive utility swapped for the species' companion replacement ONCE, here at
+ *  the catch (the companion rule), never again. No wild kit (a boss, a sky bird): the species' fixed companion kit. */
+export function caughtKit(speciesId: string, wildKit: readonly string[] | undefined): [string, string] {
+  if (!wildKit || wildKit.length !== 2 || !wildKit.every((id) => MOVES[id])) return fixedKitIds(speciesId, true);
+  const [a, b0] = wildKit;
+  const isOffensiveUtility = (id: string) => { const m = getMove(id); return m.kind === 'utility' && !isSupportive(m); };
+  let b = b0;
+  if (isOffensiveUtility(b)) {
+    const options = [COMPANION_REPLACEMENTS[speciesId], ...fixedKitIds(speciesId, true)].filter((id): id is string => !!id && id !== a && getMove(id).name !== getMove(a).name && !isOffensiveUtility(id));
+    if (options.length) b = options[0];
+  }
+  return [a, b];
+}
+
+const LEGACY_SALT = 0x1e9ac7;
+/** A Pokémon caught before kits were persisted (2026-12-20) gets ONE kit for life, drawn from its token alone — the
+ *  same on every device and every load, and written into its collection entry by migrateSave so the cloud keeps it. */
+export function legacyKit(token: string): [string, string] {
+  const base = token.split('__')[0];
+  return rollKit(base, new RNG((hashStr(token) ^ LEGACY_SALT) >>> 0), true);
+}
+
+/** A party token's kit for life: its individual's stored kit (`#k` → kits[k]), else the species token's first, else the
+ *  legacy kit (never undefined for a caught Pokémon). */
+export function kitOfToken(token: string, collection: Record<string, { kits?: readonly { moves: readonly string[] }[] } | undefined>): [string, string] {
+  const st = speciesTokenOf(token);
+  const kits = collection[st]?.kits;
+  const m = (kits?.[kitIndexOf(token)] ?? kits?.[0])?.moves;
+  return m && m.length === 2 && m.every((id) => MOVES[id]) ? [m[0], m[1]] : legacyKit(st);
+}
+
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 const secs = (d: number) => `${+d.toFixed(1)} s`;
 
@@ -128,6 +160,15 @@ export function auditKitPools(): string[] {
       }
     }
     if (companionKitFor(s.id, 1234567).join() !== companionKitFor(s.id, 1234567).join()) errs.push(`${s.id}: companion kit not deterministic`);
+    if (legacyKit(s.id).join() !== legacyKit(s.id).join() || legacyKit(`${s.id}__shiny`).join() !== legacyKit(`${s.id}__shiny`).join()) errs.push(`${s.id}: legacy kit not deterministic`);
+    {
+      const rng = new RNG(0xca7 ^ hashStr(s.id));
+      for (let i = 0; i < 60; i++) {
+        const [a, b] = caughtKit(s.id, rollKit(s.id, rng, false));
+        const ma = getMove(a), mb = getMove(b);
+        if (ma.kind !== 'damage' || a === b || ma.name === mb.name || (mb.kind === 'utility' && !isSupportive(mb) && COMPANION_REPLACEMENTS[s.id])) { errs.push(`${s.id}: caught kit ${a}/${b} breaks the companion rule`); break; }
+      }
+    }
   }
   return errs;
 }
