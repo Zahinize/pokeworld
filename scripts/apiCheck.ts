@@ -91,6 +91,7 @@ expect(ghost.status === 401, 'unknown user → same 401');
 
 const li = await call('/api/auth/login', { body: { username: 'ASH_K', password: 'pikachu123' } });
 expect(li.status === 200 && !!li.cookie, 'login works case-insensitively, sets cookie');
+expect(typeof li.json?.user?.createdAt === 'number' && li.json.user.createdAt > 0 && !('passwordHash' in li.json.user), 'login returns the account\'s createdAt (the page discards a local save older than the account) and no secrets');
 
 const me1 = await call('/api/auth/me', { cookie: li.cookie });
 expect(me1.status === 200 && me1.json.user.displayName === 'Ash Ketchum', 'me with cookie → user');

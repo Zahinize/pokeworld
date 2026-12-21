@@ -4,7 +4,7 @@
  */
 import type { FrameId, ProfileAvatar, Profile } from '@/data/frames';
 
-export interface ApiUser { username: string; displayName: string; stats?: unknown }
+export interface ApiUser { username: string; displayName: string; /** When the account was created (ms epoch); absent from older servers. */ createdAt?: number; stats?: unknown }
 /** The account's cloud save as the server holds it: the raw save object and when that device last wrote it. */
 export interface CloudSave { at: number; data: unknown }
 /** A session response: the user and their cloud save (null until a device has synced one). */

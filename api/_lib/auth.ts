@@ -155,6 +155,6 @@ export function rateLimit(req: ApiRequest, max = 10, windowMs = 60_000, bucket =
 }
 
 /** Public projection: never leak hash/salt. */
-export const publicUser = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, stats: d.stats });
+export const publicUser = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, createdAt: d.createdAt, stats: d.stats }); // createdAt: the page discards a local save older than the account (auth.bindSave)
 /** The public profile card: what any trainer may see of another (no hash/salt, no email — there is none). */
 export const publicProfile = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, createdAt: d.createdAt, title: titleFor(frameInputsFromStats(d.stats)), stats: d.stats });
