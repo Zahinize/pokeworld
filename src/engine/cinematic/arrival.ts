@@ -23,12 +23,8 @@ export const ARRIVAL = {
   DECK_Y: 0.42, GUNWALE_Y: 0.74,
 } as const;
 
-/** Who says what, per diver: [speaker id, line] × 3. Short on purpose: each is on screen for about a second. */
-export const ARRIVAL_LINES: Record<string, readonly [string, string][]> = {
-  kai: [['marin', 'Race you to the first catch?'], ['kai', "You're staying on the boat. I win."], ['juno', 'Back by sunset, hotshot!']],
-  marin: [['kai', 'Bring me back something shiny!'], ['marin', 'Only if it follows me home.'], ['juno', 'Mind the big ones down there!']],
-  juno: [['kai', 'Got the map, navigator?'], ['juno', 'The reef is the map.'], ['marin', 'Wave if you get lost!']],
-};
+export { ARRIVAL_LINES } from '@/data/trainerLines';
+import { ARRIVAL_LINES } from '@/data/trainerLines';
 
 export interface ArrivalSetup {
   /** Where the dive begins, and the way the trainer faces there. */
@@ -58,11 +54,12 @@ export interface Person {
 /** One of the three Pokémon riding along: where its feet are, and which way the boat faces (a sprite, always
  *  turned to the camera). */
 export interface Rider { x: number; y: number; z: number }
-/** The three who ride the boat with the trainers (USER REQUEST 2026-12-22): species, sheet variant, height in
+/** The three who ride the boat with the trainers (USER REQUEST 2026-12-22; a shiny Starmie in the Staryu's place the
+ *  same day): species, sheet variant, height in
  *  metres, and their place aboard (boat-local x, y, z): two on the stern bench, one on the foredeck. */
 export const RIDERS = [
   { species: 'totodile', shiny: true, h: 0.6, at: [-0.5, 0.86, 2.7] },
-  { species: 'staryu', shiny: true, h: 0.52, at: [0.48, 0.86, 2.7] },
+  { species: 'starmie', shiny: true, h: 0.62, at: [0.48, 0.86, 2.7] },
   { species: 'psyduck', shiny: false, h: 0.78, at: [-0.3, 0.93, -1.95] },
 ] as const;
 export interface ArrivalFrame {

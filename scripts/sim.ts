@@ -2366,8 +2366,8 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   const ids = TRAINERS.map((t) => t.id);
   const linesOk = ids.every((id) => { const L = FINALE_LINES[id]; return !!L && L.length === 4 && L.every(([who, text]) => ids.includes(who) && text.length > 0 && text.length <= 40) && L[1][0] === id && L[3][0] === id && L[0][0] !== id && L[2][0] !== id && L[0][0] !== L[2][0] && /Sea World/.test(L[1][1]) && /Forest World/.test(L[3][1]); });
   if (linesOk) ok('every trainer has four short lines: a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World'); else fail('finale lines: a trainer is missing lines, a line is too long, spoken by the wrong one, or does not name the worlds');
-  const ridersOk = RIDERS.length === 3 && RIDERS.every((r) => !!SPECIES[r.species]) && RIDERS.filter((r) => r.shiny).map((r) => r.species).sort().join() === 'staryu,totodile' && RIDERS.some((r) => r.species === 'psyduck' && !r.shiny);
-  if (ridersOk) ok('three Pokémon ride the boat: a shiny Staryu, a shiny Totodile and a Psyduck'); else fail('boat riders: expected shiny Staryu, shiny Totodile and Psyduck');
+  const ridersOk = RIDERS.length === 3 && RIDERS.every((r) => !!SPECIES[r.species]) && RIDERS.filter((r) => r.shiny).map((r) => r.species).sort().join() === 'starmie,totodile' && RIDERS.some((r) => r.species === 'psyduck' && !r.shiny);
+  if (ridersOk) ok('three Pokémon ride the boat: a shiny Starmie, a shiny Totodile and a Psyduck'); else fail('boat riders: expected shiny Starmie, shiny Totodile and Psyduck');
   const cuts = [FINALE.ASCENT_SHOT, FINALE.SURFACE_SHOT];
   let worstBoat = 0, worstHero = 0, worstRider = 0, worstCam = 0, lineBack = false, bearing = 9, gain = Infinity, fadeEnd = 0, aboard = 9;
   for (const [k, hero] of ids.entries()) {
@@ -2406,6 +2406,13 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   if (worstCam < 0.35) ok('the camera never jumps inside a shot'); else fail(`finale: the camera jumps ${worstCam.toFixed(2)} m inside a shot`);
   if (!lineBack && aboard > 0) ok('the four lines run in order with the trainer standing aboard'); else fail(`finale: lines back ${lineBack}, trainer aboard margin ${aboard.toFixed(2)}`);
   if (bearing > 0.995 && gain > 40 && fadeEnd < 0.02) ok(`it ends with the boat running at the island (${gain.toFixed(0)} m closer) and the picture dark, after ${FINALE.DURATION} s`); else fail(`finale end: bearing cos ${bearing.toFixed(3)}, closed ${gain.toFixed(1)} m, fade short by ${fadeEnd.toFixed(2)}`);
+  // every line of both scenes has its recorded clip (USER REQUEST 2026-12-22: the conversation is heard)
+  { const { existsSync, statSync } = await import('node:fs');
+    const { ARRIVAL_LINES, voiceClip } = await import('@/data/trainerLines');
+    const missing: string[] = [];
+    for (const [scene, table] of [['arrival', ARRIVAL_LINES], ['finale', FINALE_LINES]] as const)
+      for (const id of ids) table[id].forEach((_, n) => { const f = `public${voiceClip(scene, id, n)}`; if (!existsSync(f) || statSync(f).size < 4000) missing.push(f); });
+    if (!missing.length) ok('every line of the arrival and the finale has its recorded voice clip (21)'); else fail(`voice clips missing: ${missing.join(', ')}`); }
   // the arrival carries the same three riders, on the boat throughout
   { const f = newArrivalFrame(); let far = 0;
     const setup = { ps: { x: 12, y: -14, z: -9 }, yaw0: 0.8, diver: ids[0], crew: ids.slice(1, 3) as [string, string], end: { x: 9, y: -13.2, z: -6 } };

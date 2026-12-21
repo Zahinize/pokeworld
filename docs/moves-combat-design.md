@@ -1609,7 +1609,7 @@ not two fields, per the V8 literal rule):
 User requests, 2026-12-22.
 
 **The finale** (`src/engine/cinematic/finale.ts`, drawn by `src/render/cinematic/ArrivalScene.tsx`). The Sea World
-Complete panel's main button is now **Continue**: it plays a 31.6 s closing scene over the reef Level 4 was won in and
+Complete panel's main button is now **Continue**: it plays a 33.5 s closing scene over the reef Level 4 was won in and
 then goes to the landing page (`start`). Six shots, each given time to be read, as in the arrival:
 
 | From (s) | Shot | What happens |
@@ -1619,7 +1619,7 @@ then goes to the landing page (`start`). Six shots, each given time to be read, 
 | 7.6 | Surface | The head breaks the surface; regulator out, mask up, a wave; the friends' boat races in and berths alongside |
 | 13.4 | Climb | A few strokes to the hull, hands on the gunwale, the haul over the side (`climbPose`), the boat heeling toward them |
 | 16.8 | Deck | Four lines per trainer (`FINALE_LINES`): a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World |
-| 26.6 | Departure | Everyone turns to the bow, the throttle goes down at 27.0, the boat runs for the forested plateau island (`SKY.ISLANDS[1]`); title card "Next stop: Forest World" at 28.4, fade from 30.3 |
+| 28.5 | Departure | Everyone turns to the bow, the throttle goes down at 28.9, the boat runs for the forested plateau island (`SKY.ISLANDS[1]`); title card "Next stop: Forest World" at 30.3, fade from 32.2 |
 
 - The same machinery as the arrival: a pure timeline returning an `ArrivalFrame`, session phase `finale`
   (`session.finale`, `startFinale`, `finishFinale`, `skipCine`), and `session.cine` = whichever boat scene is playing,
@@ -1631,9 +1631,32 @@ then goes to the landing page (`start`). Six shots, each given time to be read, 
   back) and kept off the sand; the camera takes the first of eight directions whose spot is in open water.
 - Dev: `#finale` prepares Level 4 and plays the scene on its own, saving nothing.
 
-**Three Pokémon ride the boat** in both scenes (`RIDERS` in `arrival.ts`): a shiny Totodile and a shiny Staryu on the
-stern bench, a Psyduck on the foredeck. They are the game's own sprite sheets on camera-facing quads, and they hop
+**Three Pokémon ride the boat** in both scenes (`RIDERS` in `arrival.ts`): a shiny Totodile and a shiny Starmie (a
+shiny Staryu at first; swapped the same day at the user's request) on the stern bench, a Psyduck on the foredeck. They are the game's own sprite sheets on camera-facing quads, and they hop
 when a line is spoken, at a splash and when the engine starts.
+
+**The conversation is spoken** (user request, same day): three distinct young voices, one per trainer, in both boat
+scenes. Every line in `src/data/trainerLines.ts` (the one script both scenes, the sim and the builder read) is a
+recorded clip under `public/audio/voices/<scene>-<trainer>-<n>.m4a` — 21 clips, 440 KB — played by
+`Audio.voice()` as its caption appears and cut by `Audio.stopVoice()` on a skip.
+
+| Trainer | Kokoro voice | Pace | Pitch |
+|---|---|---|---|
+| Kai | `am_puck` | 0.92 | ×1.07 |
+| Marin | `af_heart` | 0.92 | ×1.05 |
+| Juno | `af_bella` | 0.95 | ×1.10 |
+
+- Made by `scripts/buildTrainerVoices.mjs` with Kokoro-82M through `kokoro-js` (model, voices and runner all
+  Apache 2.0, so the clips may ship). The library is not a dependency of the game: it is installed outside the
+  project and found through `KOKORO_DIR`. macOS's own `say` voices were ruled out: their licence forbids publishing.
+- A voice is made younger by speaking slower and playing back faster by the pitch factor: same pace, higher voice.
+- The finale's line slots went from 2.2 s to 2.7 s so the longest line (2.41 s) is finished before the next
+  begins; the arrival's 2.0 s slots already fit (longest 1.81 s).
+- Changing a line means re-running the builder; the sim fails if any line lacks its clip.
+
+**The landing page's tune starts under the departure** (user request, same day): from the moment the throttle goes
+down (`setMenuMusicEarly` in `src/audio/menuMusic.ts`), so it is already playing when the landing page arrives and
+carries straight through. Like the landing page itself, it only has a tune in season and with Music on.
 
 **The grab** (`reachOut` in `TrainerAvatar.tsx`, `reach` in `swimPose`). From 3.2 m beyond the pick-up distance, the
 hand on the item's side goes out for a berry, a dropped held item or the open chest's loot — open, the trunk and the

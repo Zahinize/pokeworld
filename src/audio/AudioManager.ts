@@ -135,6 +135,42 @@ class AudioManagerImpl {
   setMusicPaused(p: boolean) { this.musicPaused = p; this.music?.setVolume(p || !this.musicEnabled ? 0 : this.menuMusic ? MENU_LEVEL : MUSIC_LEVEL); }
   get bossMusicPlaying() { return !!this.music?.playing && !this.menuMusic; }
 
+  // ------------------------------------------------------------------ Voices
+
+  /** The trainers' recorded lines for the boat scenes (public/audio/voices, scripts/buildTrainerVoices.mjs):
+   *  fetched and decoded once, played straight into the master bus so the Sound setting and the volume apply. */
+  private voices = new Map<string, Promise<AudioBuffer | null>>();
+  private voiceNode: AudioBufferSourceNode | null = null;
+  private voiceTurn = 0;
+  private loadVoice(url: string): Promise<AudioBuffer | null> {
+    let p = this.voices.get(url);
+    if (!p) {
+      const ctx = this.ctx; if (!ctx) return Promise.resolve(null);
+      p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).catch(() => { this.voices.delete(url); return null; });
+      this.voices.set(url, p);
+    }
+    return p;
+  }
+  /** Have these lines ready before their scene starts (after init()). */
+  preloadVoices(urls: string[]) { for (const u of urls) void this.loadVoice(u); }
+  /** Speak a line. One voice at a time: a line still in the air is cut off by the next. A clip that is not ready
+   *  within half a second of its cue is skipped rather than spoken late over the next line. */
+  voice(url: string) {
+    const ctx = this.ctx, master = this.master; if (!ctx || !master) return;
+    const turn = ++this.voiceTurn, asked = ctx.currentTime;
+    void this.loadVoice(url).then((buf) => {
+      if (!buf || turn !== this.voiceTurn || ctx.currentTime - asked > 0.5) return;
+      this.cutVoice();
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = buf; gain.gain.value = 1.2; src.connect(gain); gain.connect(master);
+      src.onended = () => { if (this.voiceNode === src) this.voiceNode = null; };
+      src.start(); this.voiceNode = src;
+    });
+  }
+  private cutVoice() { try { this.voiceNode?.stop(); } catch { /* already over */ } this.voiceNode = null; }
+  /** Silence whoever is speaking (the scene was skipped or has ended). */
+  stopVoice() { this.voiceTurn++; this.cutVoice(); }
+
   // ------------------------------------------------------------------ Menu music
 
   /** The home screens' tune (an anime-style original, src/audio/menuThemes.ts; `?music=<id>` picks a candidate):

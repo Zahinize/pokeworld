@@ -11,9 +11,9 @@
 import { ARRIVAL, clamp01, lerp, onBoat, ridersAt, smooth, type ArrivalFrame, type BoatPose } from './arrival';
 
 export const FINALE = {
-  DURATION: 31.6,
+  DURATION: 33.5,
   /** Where each shot begins: the ascent, the surface, the climb aboard, the deck, the departure. */
-  ASCENT_SHOT: 4.8, SURFACE_SHOT: 7.6, CLIMB_SHOT: 13.4, DECK_SHOT: 16.8, DEPART_SHOT: 26.6,
+  ASCENT_SHOT: 4.8, SURFACE_SHOT: 7.6, CLIMB_SHOT: 13.4, DECK_SHOT: 16.8, DEPART_SHOT: 28.5,
   /** In the reef: the thumb goes up, comes down, and the trainer kicks for the surface. */
   THUMB: 0.7, THUMB_END: 3.2, KICK: 3.5,
   /** The ascent: how deep the shot picks the trainer up, their climb rate (m/s), and when the head breaks the surface. */
@@ -22,20 +22,14 @@ export const FINALE = {
   REG_OUT: 8.5, MASK_UP: 8.9, WAVE: 9.6, RUN: 78, RUN_AT: 8.7, STOP: 13.1,
   /** The climb: the swim to the hull, the haul over the gunwale, on their feet. */
   HAUL: 14.2, ABOARD: 16.3,
-  /** Four lines, two seconds and a bit each. */
-  LINES: [17.5, 19.7, 21.9, 24.1] as readonly number[], LINE_END: 26.3,
+  /** Four lines, 2.7 s each: every one is spoken (the longest recorded line runs 2.4 s) with a breath after it. */
+  LINES: [17.5, 20.2, 22.9, 25.6] as readonly number[], LINE_END: 28.2,
   /** The departure: the throttle goes down, the title card shows, the picture fades. */
-  AWAY: 27.0, CARD: 28.4, FADE: 30.3, TOP_SPEED: 19,
+  AWAY: 28.9, CARD: 30.3, FADE: 32.2, TOP_SPEED: 19,
 } as const;
 
-/** Who says what, per trainer: a friend asks, the trainer brags, the other friend asks what is next, the trainer
- *  names it. Short on purpose: each is on screen for two seconds. */
-export const FINALE_LINES: Record<string, readonly [string, string][]> = {
-  kai: [['marin', 'Well? Did the sea eat you alive?'], ['kai', 'Sea World: conquered. Kyogre too!'], ['juno', "Show-off. So what's next, champ?"], ['kai', 'Forest World. Full throttle!']],
-  marin: [['juno', "You're back! Tell us everything!"], ['marin', 'Sea World is done. Kyogre bowed.'], ['kai', 'No way... What do we chase now?'], ['marin', 'Forest World. Try to keep up!']],
-  juno: [['kai', "There's our navigator! How deep?"], ['juno', 'All the way. Sea World: cleared.'], ['marin', "Even Kyogre? Okay, I'm impressed."], ['juno', 'Next heading: Forest World!']],
-};
-export const FINALE_CARD = 'Next stop: Forest World';
+export { FINALE_CARD, FINALE_LINES } from '@/data/trainerLines';
+import { FINALE_LINES } from '@/data/trainerLines';
 
 export interface FinaleSetup {
   /** Where the trainer hangs in the reef for the thumbs-up, and the way they face (toward the camera). */

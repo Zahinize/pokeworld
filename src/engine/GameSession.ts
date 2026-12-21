@@ -12,6 +12,8 @@ import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
 import { aimThrowThird, computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { ARRIVAL, ARRIVAL_LINES, arrivalAt, boatAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup, type BoatPose } from './cinematic/arrival';
+import { setMenuMusicEarly } from '@/audio/menuMusic';
+import { voiceClip } from '@/data/trainerLines';
 import { FINALE, FINALE_CARD, FINALE_LINES, finaleAt, finaleBoatAt, type FinaleSetup } from './cinematic/finale';
 import { chaseCamera, chaseSide } from './player/chaseCamera';
 import { TRAINERS } from '@/data/trainers';
@@ -490,6 +492,7 @@ export class GameSession {
     this.phase = 'arrival';
     store.setArrival(null);
     Audio.init(); Audio.startAmbience();
+    Audio.preloadVoices([0, 1, 2].map((i) => voiceClip('arrival', diver, i)));
     this.emit();
   }
   /** The renderer has the crew aboard: the scene may run. */
@@ -499,6 +502,7 @@ export class GameSession {
     const a = this.arrival; if (!a || this.phase !== 'arrival') return;
     const store = useStore.getState();
     this.arrival = null; this.phase = 'ready';
+    Audio.stopVoice();
     store.setArrival(false); store.setArrivalSeen(a.setup.diver);
     this.start(); this.pause();
   }
@@ -525,6 +529,7 @@ export class GameSession {
       a.line = a.frame.line;
       const ln = a.line >= 0 ? (ARRIVAL_LINES[a.setup.diver] ?? ARRIVAL_LINES.kai)[a.line] : null;
       useStore.getState().setArrival(ln ? { speaker: ln[0], text: ln[1] } : null);
+      if (ln) Audio.voice(voiceClip('arrival', a.setup.diver, a.line));     // the line is heard as well as read
     }
     if (a.t >= A.DURATION) this.finishArrival();
   }
@@ -565,6 +570,7 @@ export class GameSession {
     this.phase = 'finale';
     store.setArrival(null);
     Audio.init(); Audio.startAmbience();
+    Audio.preloadVoices([0, 1, 2, 3].map((i) => voiceClip('finale', hero, i)));
     this.emit();
     return true;
   }
@@ -572,9 +578,11 @@ export class GameSession {
   finishFinale() {
     if (!this.finale || this.phase !== 'finale') return;
     this.finale = null;
-    this.end();
+    // the landing page first, so its tune (already playing since the boat left) carries straight through
     const store = useStore.getState();
     store.setArrival(false); store.setOverlay('none'); store.setScreen('start');
+    this.end();
+    setMenuMusicEarly(false);
   }
   /** Leave whichever boat scene is playing. */
   skipCine() { if (this.phase === 'finale') this.finishFinale(); else this.finishArrival(); }
@@ -597,7 +605,7 @@ export class GameSession {
     if (a.cue === 3 && a.t >= F.RUN_AT) { Audio.boatEngine(F.STOP - F.RUN_AT); a.cue = 4; }
     if (a.cue === 4 && a.t >= F.MASK_UP) { Audio.maskSnap(); a.cue = 5; }
     if (a.cue === 5 && a.t >= F.HAUL + 0.3) { Audio.splash(); a.cue = 6; }
-    if (a.cue === 6 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); a.cue = 7; }
+    if (a.cue === 6 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); setMenuMusicEarly(true); a.cue = 7; }
     finaleAt(a.frame, a.t, a.setup);
     const card = a.t >= F.CARD;
     const line = card ? 99 : a.frame.line;
@@ -605,6 +613,7 @@ export class GameSession {
       a.line = line;
       const ln = line >= 0 && line < 99 ? (FINALE_LINES[a.setup.hero] ?? FINALE_LINES.kai)[line] : null;
       useStore.getState().setArrival(card ? { speaker: '', text: FINALE_CARD, card: true } : ln ? { speaker: ln[0], text: ln[1] } : null);
+      if (ln && !card) Audio.voice(voiceClip('finale', a.setup.hero, line));
     }
     if (a.t >= F.DURATION) this.finishFinale();
   }
@@ -632,6 +641,7 @@ export class GameSession {
     this.sheets.clear();
     this.ride = null;
     if (this.arrival || this.finale) { this.arrival = null; this.finale = null; useStore.getState().setArrival(false); }
+    setMenuMusicEarly(false); Audio.stopVoice();
     this.phase = 'idle'; this.eco = null; this.gen = null; this.mission = null; this.sky = null; this.clearSlingAim();
     this.persistLoot();
     this.tutorial = null; useStore.getState().setHud({ tutorial: null, berries: null, chest: null });
