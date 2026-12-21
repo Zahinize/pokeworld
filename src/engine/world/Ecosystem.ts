@@ -112,7 +112,8 @@ export class Ecosystem {
   objectives: MissionObjective[];
   readonly seed: number;
 
-  constructor(gen: GeneratedEcosystem, hpOf: (speciesId: string) => number) {
+  constructor(gen: GeneratedEcosystem, hpOf: (speciesId: string) => number, opts?: { touch?: boolean }) {
+    this.touch = !!opts?.touch;
     this.seed = gen.seed;
     this.rng = new RNG(gen.seed ^ 0x51ed);
     this.shinyRng = new RNG((gen.seed ^ 0x51ed) ^ REEF_SHINY_SALT);
@@ -278,7 +279,11 @@ export class Ecosystem {
       e.hunter = true; e.spdBase *= H.SPEED; e.cdRate = 1 / H.COOLDOWN;
     }
     // the level's own pace for the reef's hunters and explorers (COMBAT.WILD_PACE: L1/L2 predators ×1.5, curious ×1.3)
-    if (sp.role !== 'partner' && !sp.boss && (behavior === 'predator' || behavior === 'curious')) e.spdBase *= COMBAT.WILD_PACE[behavior][this.levelId] ?? 1;
+    if (sp.role !== 'partner' && !sp.boss && (behavior === 'predator' || behavior === 'curious')) {
+      e.spdBase *= COMBAT.WILD_PACE[behavior][this.levelId] ?? 1;
+      // phones and tablets: L1/L2 predators at half pace — the small screen needs the time (COMBAT.WILD_PACE_TOUCH, USER RULING 2026-12-21)
+      if (this.touch) e.spdBase *= COMBAT.WILD_PACE_TOUCH[behavior]?.[this.levelId] ?? 1;
+    }
     e.spdMul = e.spdBase;
     this.entities.push(e); this.alive.push(e); this.byId.set(e.id, e);
     if (sp.groupIndex >= 0) {
@@ -1364,6 +1369,8 @@ export class Ecosystem {
   elitePredators = false;
   /** The level being played (COMBAT.WILD_PACE is keyed by it). */
   levelId = 0;
+  /** The dive is played on a phone or tablet (COMBAT.WILD_PACE_TOUCH slows the L1/L2 predators); set by the constructor. */
+  readonly touch: boolean;
   /** The level's stage-catch objective, if any: every wild at or above this stage is a mission Pokémon (a hunter on L3/L4). */
   missionMinStage: number | null = null;
 

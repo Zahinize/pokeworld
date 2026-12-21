@@ -300,7 +300,7 @@ export class GameSession {
     for (const f of SKY.FLOCKS) if (f.shiny && !this.sheets.has(sheetKey(f.speciesId, 'shiny'))) loadSpriteSheet(f.speciesId, 'shiny').then((sh) => this.sheets.set(sheetKey(f.speciesId, 'shiny'), sh));
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
-    this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.eco = new Ecosystem(this.gen, maxHpOf, { touch: useStore.getState().isTouch }); // phones/tablets: slower L1/L2 predators
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);

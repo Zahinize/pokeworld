@@ -157,6 +157,11 @@ export const COMBAT = {
   /** Solo levels felt slow (USER RULING 2026-11-22): wild predators and curious explorers swim this much faster per
    *  level (cruise and burst alike, on top of a shiny lead's or an elite's own multipliers). Levels not listed = ×1. */
   WILD_PACE: { predator: { 1: 1.5, 2: 1.5 }, curious: { 1: 1.3, 2: 1.3 } } as Record<'predator' | 'curious', Record<number, number>>,
+  /** Phones and tablets (USER RULING 2026-12-21): on L1/L2 the predators reached and killed the trainer before the small
+   *  screen let them see which one was closing in — on a touch device a wild predator swims at this fraction of its pace
+   *  (on top of WILD_PACE, so ×1.5 × 0.5 = ×0.75 of the species' base; cruise, burst and hunt alike). Desktop keeps ×1.
+   *  Levels not listed = ×1. */
+  WILD_PACE_TOUCH: { predator: { 1: 0.5, 2: 0.5 } } as Partial<Record<'predator' | 'curious', Record<number, number>>>,
   /** Bottom dwellers (USER RULING 2026-11-23) — the solo floor Pokémon (Krabby, Kingler, Shellder, Staryu, Omastar…):
    *  BURROW: at rest, with CHANCE per rest cycle, one digs a hole in the sand (BIG_CHANCE of them big; radius HOLE_R × size,
    *  small/big) and hides in it for HIDE s — unseen, out of every hash query, no ball or move reaches it. DIG is the dig-in

@@ -675,6 +675,14 @@ against the trainer's 5.5 / 9.5; a Starmie bursts at 9.6 m/s. Side effect, accep
 more fish — the sim's reef-wide predator move hits on L1 rose from under 220 to ~255 per 5 min, so its budget cap is
 now 300 (schools are reinforced on KO pressure, so the reef stays populated).
 
+**Phones and tablets: L1/L2 predators at half pace (USER RULING 2026-12-21).** On a small screen the trainer could not
+tell which predator was closing in before it had reached and killed them. `COMBAT.WILD_PACE_TOUCH` (predator ×0.5 on
+L1 and L2) multiplies on top of `WILD_PACE` at spawn when the dive runs on a touch device (the UI store's `isTouch`,
+which App.tsx sets from `(pointer: coarse)` / touch points; the real dive passes it to the Ecosystem as the
+constructor's `{ touch }` option, the menu demo and the dojo do not). So a phone's L1 Sharpedo cruises at ×0.75 of its
+base instead of ×1.5 — half the desktop pace, cruise, burst and hunt alike. Curious explorers, bosses, companions and
+L3/L4 are unchanged, and desktop keeps the 2026-11-22 pace. Sim check "touch pace" asserts the ×0.5 / ×1 ratios.
+
 ### Attract mode is peaceful · fewer bubbles on touch (USER RULINGS 2026-11-22)
 The homepage reef (`startDemo`) sets `Ecosystem.peaceful` and `SkyLife.peaceful`: no proximity hostility, no
 retaliation at the camera, no chest guard or swarm, no dives at the camera — predators still hunt fish and

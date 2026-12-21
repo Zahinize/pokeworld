@@ -2232,5 +2232,25 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   if (k2.primal?.state === 'none' && !eco2.primordialSea && k2.scaleMul === 1) ok('an un-fated Kyogre at 10% HP never reverts'); else fail(`un-fated: ${JSON.stringify(k2.primal)}`);
 }
 
+// phones and tablets: L1/L2 wild predators at half pace (COMBAT.WILD_PACE_TOUCH, USER RULING 2026-12-21); desktop, bosses,
+// partners and the curious explorers unchanged; L3/L4 unchanged
+{
+  console.log('\ntouch pace');
+  for (const levelId of [1, 2, 3]) {
+    const gen = generateEcosystem(getLevel(levelId), 7);
+    const desk = new Ecosystem(gen, hp), phone = new Ecosystem(gen, hp, { touch: true });
+    const ratio = (f: (e: Entity) => boolean) => {
+      const a = desk.alive.filter(f), b = phone.alive.filter(f);
+      if (a.length !== b.length || a.length === 0) return NaN;
+      return b.reduce((s, e) => s + e.spdBase, 0) / a.reduce((s, e) => s + e.spdBase, 0);
+    };
+    const pred = ratio((e) => e.behavior === 'predator' && e.role !== 'partner' && !e.isBoss);
+    const cur = ratio((e) => e.behavior === 'curious');
+    const want = levelId <= 2 ? 0.5 : 1;
+    if (Math.abs(pred - want) < 1e-6) ok(`L${levelId}: touch predators swim at ×${want} of the desktop pace`); else fail(`L${levelId} touch predator pace ×${pred.toFixed(3)} (want ${want})`);
+    if (Number.isNaN(cur) || Math.abs(cur - 1) < 1e-6) ok(`L${levelId}: curious explorers unchanged on touch`); else fail(`L${levelId} touch curious pace ×${cur.toFixed(3)}`);
+  }
+}
+
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');
