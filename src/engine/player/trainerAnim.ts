@@ -26,9 +26,11 @@ export interface TrainerPose {
   regulator: number;
   /** 0 = a calm smile, 1 = cheering (open-mouthed, brows up). */
   mood: number;
+  /** 1 = wearing the dive gear (off in the picker and the portraits). */
+  gear: number;
 }
 
-export const newPose = (): TrainerPose => ({ rot: new Float32Array(JOINTS.length * 3), maskDown: 0, blink: 0, regulator: 0, mood: 0 });
+export const newPose = (): TrainerPose => ({ rot: new Float32Array(JOINTS.length * 3), maskDown: 0, blink: 0, regulator: 0, mood: 0, gear: 0 });
 export function setJoint(p: TrainerPose, j: Joint, x: number, y = 0, z = 0) { const i = INDEX[j]; p.rot[i] = x; p.rot[i + 1] = y; p.rot[i + 2] = z; }
 export function addJoint(p: TrainerPose, j: Joint, x: number, y = 0, z = 0) { const i = INDEX[j]; p.rot[i] += x; p.rot[i + 1] += y; p.rot[i + 2] += z; }
 export const jointIndex = (j: Joint) => INDEX[j];
@@ -84,7 +86,7 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
   setJoint(out, 'ankleL', 0.03, 0, 0.06);
   setJoint(out, 'ankleR', 0.03, 0, -0.06);
   out.blink = blinkAt(t, seed);
-  out.maskDown = 0; out.regulator = 0; out.mood = wave > 0.5 ? 1 : 0;
+  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.mood = wave > 0.5 ? 1 : 0;
   return out;
 }
 
@@ -196,6 +198,23 @@ export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBo
     body.tilt = body.tilt * (1 - w) + 0.9 * w; body.roll += Math.sin(t * 0.8) * 0.2 * w;
   }
   out.blink = i.out > 0.5 ? 1 : blinkAt(t);
-  out.mood = 0; out.maskDown = 1; out.regulator = 1;
+  out.mood = 0; out.maskDown = 1; out.regulator = 1; out.gear = 1;
   return body;
+}
+
+/** Off the boat and into the water: `u` runs 0–1 through the air. The arms sweep from the sides to a point ahead of
+ *  the head, the legs come together and trail, the back stays long. */
+export function divePose(out: TrainerPose, u: number): TrainerPose {
+  out.rot.fill(0);
+  const a = smooth(u / 0.55);
+  setJoint(out, 'spine', -0.1 * a); setJoint(out, 'chest', -0.12 * a); setJoint(out, 'neck', -0.25 * a); setJoint(out, 'head', -0.2 * a);
+  for (const [side, s] of [['L', -1], ['R', 1]] as const) {
+    setJoint(out, `shoulder${side}`, 0.2 + a * 2.75, 0, s * (0.45 - a * 0.33));
+    setJoint(out, `elbow${side}`, 0.5 * (1 - a), 0, 0);
+    setJoint(out, `hip${side}`, 0.35 * (1 - a) - 0.08 * a, 0, s * 0.04);
+    setJoint(out, `knee${side}`, -0.6 * (1 - a));
+    setJoint(out, `ankle${side}`, -0.8 * a);
+  }
+  out.blink = 0; out.mood = 0; out.maskDown = 1; out.regulator = 1; out.gear = 1;
+  return out;
 }

@@ -1367,3 +1367,16 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .auth-card .lb-teaser { display: none; }
   .landing-foot { grid-column: 1; grid-row: 2; width: auto; padding-top: 6px; }
 }
+
+/* the arrival scene (2026-12-21): cinema bars, the spoken line, Skip */
+.arrival-overlay { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.arrival-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #020810; }
+.arrival-bar.top { top: 0; animation: arrival-bar-in .5s ease-out both; }
+.arrival-bar.bottom { bottom: 0; animation: arrival-bar-in .5s ease-out both; }
+@keyframes arrival-bar-in { from { height: 0; } to { height: 9vh; } }
+.arrival-caption { position: absolute; left: 50%; bottom: calc(9vh + 22px); transform: translateX(-50%); max-width: min(680px, 88vw); padding: 12px 20px 13px; border-radius: 16px; background: rgba(6, 20, 38, .82); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(10px); text-align: center; animation: arrival-line-in .18s ease-out both; }
+.arrival-caption .who { display: block; font-family: var(--font-display); font-weight: 900; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+.arrival-caption .line { font-size: 21px; font-weight: 700; color: #fff; line-height: 1.25; }
+@keyframes arrival-line-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%); } }
+.arrival-skip { position: absolute; right: 18px; bottom: calc(9vh + 18px); pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-radius: 12px; background: rgba(6, 20, 38, .7); border: 1px solid rgba(255,255,255,.2); color: #dbeafe; font-weight: 700; font-size: 14px; }
+@media (max-width: 640px) { .arrival-caption .line { font-size: 17px; } .arrival-caption { bottom: calc(9vh + 62px); } }

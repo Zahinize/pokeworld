@@ -14,6 +14,7 @@ import { MoveProjectiles, MoveMotes, MoveLights, DamageNumbers } from './fx/Move
 import { CameraRig } from './player/CameraRig';
 import { WeaponView } from './player/WeaponView';
 import { TrainerAvatar } from './player/TrainerAvatar';
+import { ArrivalScene } from './cinematic/ArrivalScene';
 import { rebakeAllSheets, bindTextureUploader } from './pokemon/sprites';
 import { SkyWorld } from './env/Sky';
 import { SkyLifeLayer } from './sky/SkyLifeLayer';
@@ -190,6 +191,7 @@ export function Scene() {
       <CameraRig />
       <WeaponView />
       <TrainerAvatar />
+      <ArrivalScene />
     </Canvas>
   );
 }

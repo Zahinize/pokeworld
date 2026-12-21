@@ -12,7 +12,7 @@ import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { GAME } from '@/data/gameConfig';
 import { TRAINERS } from '@/data/trainers';
-import { kickRate, newPose, swimPose, type SwimBody } from '@/engine/player/trainerAnim';
+import { divePose, kickRate, newPose, standPose, swimPose, type SwimBody } from '@/engine/player/trainerAnim';
 import { loadTrainerBody, type TrainerBody } from './trainerVrm';
 
 /** Where the player point sits on the body: this far up the spine from the hips (about the chest). */
@@ -25,10 +25,10 @@ export function TrainerAvatar() {
     let live = true, made: TrainerBody | null = null;
     void loadTrainerBody(trainerId).then((b) => {
       if (!live) { b.dispose(); return; }
-      made = b; setBody(b);
+      made = b; setBody(b); session.trainerBodyReady = true;
       if (import.meta.env.DEV) (window as unknown as { pwTrainerBody?: TrainerBody }).pwTrainerBody = b;   // dev: inspect the swimmer
     }).catch(() => { /* no model: first-person still plays */ });
-    return () => { live = false; made?.dispose(); setBody(null); };
+    return () => { live = false; made?.dispose(); setBody(null); session.trainerBodyReady = false; };
   }, [trainerId]);
 
   const pose = useMemo(() => newPose(), []);
@@ -39,6 +39,27 @@ export function TrainerAvatar() {
   useFrame((_, frameDt) => {
     if (!body) return;
     const root = body.root;
+    // the arrival scene: this body is the diver — on deck, through the air, down to where the dive begins
+    const arr = session.phase === 'arrival' ? session.arrival : null;
+    if (arr) {
+      const d = arr.frame.diver, dt = Math.min(0.05, frameDt), s = st.current;
+      root.visible = true; s.t += dt; s.primed = false;
+      if (!d.free) {
+        standPose(pose, s.t, { seed: 0, wave: d.wave, proud: d.talk });
+        if (d.talk > 0.5) pose.mood = 1;
+        pose.gear = 1; pose.maskDown = d.mask; pose.regulator = d.regulator;
+        v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
+        root.position.set(d.x, d.y + body.hipsHeight, d.z);
+      } else {
+        if (d.swim > 0 || d.air <= 0) { s.kick += kickRate(d.swim) * dt; swimPose(pose, { t: s.t, kick: s.kick, speed: d.swim, strafe: 0, rise: 0, yawRate: 0, throwT: 9, hurtT: 9, orderT: 9, out: 0 }, swim); }
+        else divePose(pose, d.air);
+        v.e.set(-d.tilt, d.yaw, 0); root.quaternion.setFromEuler(v.e);
+        v.up.set(0, 1, 0).applyQuaternion(root.quaternion);
+        root.position.set(d.x - v.up.x * CHEST, d.y - v.up.y * CHEST, d.z - v.up.z * CHEST);
+      }
+      body.apply(pose, dt);
+      return;
+    }
     const show = session.viewMode === 'third' && useStore.getState().screen === 'play' && session.aimNear - GAME.THIRD.NEAR > 1.15;
     root.visible = show;
     if (!show) { st.current.primed = false; return; }

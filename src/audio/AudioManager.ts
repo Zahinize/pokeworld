@@ -450,6 +450,10 @@ class AudioManagerImpl {
       src.start(t0);
     });
   }
+  /** The arrival scene: an outboard winding down over `dur` seconds, the diver's splash, the mask snapping into place. */
+  boatEngine(dur: number) { this.tone(118, dur, 0.09, 'sawtooth', 46); this.tone(59, dur, 0.07, 'square', 30); this.noiseBurst(dur, 0.1, 420, 0.5); this.noiseBurst(dur * 0.7, 0.08, 1500, 0.7); }
+  splash() { this.noiseBurst(0.9, 0.4, 900, 0.5); this.noiseBurst(0.5, 0.25, 2600, 0.8, 0.04); this.tone(90, 0.6, 0.18, 'sine', 45); }
+  maskSnap() { this.tone(1500, 0.04, 0.08, 'square', 900); this.noiseBurst(0.05, 0.12, 2400, 2); }
   playerHurt() { this.tone(110, 0.3, 0.25, 'triangle', 60); this.noiseBurst(0.2, 0.2, 350, 0.8); }
 }
 

@@ -2320,5 +2320,39 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   }
 }
 
+// the arrival scene (2026-12-21): one continuous piece of motion from the boat's run-in to the dive's first frame,
+// ending exactly where the dive begins; every trainer has three lines and speaks the middle one themselves
+{
+  console.log('\narrival scene');
+  const { ARRIVAL, ARRIVAL_LINES, arrivalAt, newArrivalFrame } = await import('@/engine/cinematic/arrival');
+  const { TRAINERS } = await import('@/data/trainers');
+  const ids = TRAINERS.map((t) => t.id);
+  const linesOk = ids.every((id) => { const L = ARRIVAL_LINES[id]; return !!L && L.length === 3 && L.every(([who, text]) => ids.includes(who) && text.length > 0 && text.length <= 40) && L[1][0] === id && L[0][0] !== id && L[2][0] !== id; });
+  if (linesOk) ok(`every trainer has three short lines: a friend, the diver, the other friend`); else fail('arrival lines: a trainer is missing lines, or a line is too long or spoken by the wrong one');
+  let worstBoat = 0, worstDiver = 0, worstCrew = 0, lineBack = false, endMiss = 0, camMiss = 0;
+  for (const [k, diver] of ids.entries()) {
+    const setup = { ps: { x: 12 + k * 7, y: -14, z: -9 + k * 5 }, yaw0: 0.8 + k * 1.9, diver, crew: ids.filter((x) => x !== diver).slice(0, 2) as [string, string], end: { x: 9 + k * 7, y: -13.2, z: -6 + k * 5 } };
+    const f = newArrivalFrame(); let last = { bx: 0, bz: 0, dx: 0, dy: 0, dz: 0, cx: [0, 0], cz: [0, 0], line: -1 }, first = true;
+    for (let t = 0; t <= ARRIVAL.DURATION + 1e-9; t += 1 / 60) {
+      arrivalAt(f, t, setup);
+      // standing, the diver's point is their feet; free, their chest: compare chest to chest
+      const chestY = f.diver.free ? f.diver.y : f.diver.y + 1.1;
+      if (!first) {
+        worstBoat = Math.max(worstBoat, Math.hypot(f.boat.x - last.bx, f.boat.z - last.bz) - (f.boat.speed + 3) / 60);
+        worstDiver = Math.max(worstDiver, Math.hypot(f.diver.x - last.dx, chestY - last.dy, f.diver.z - last.dz) - (f.boat.speed + 3) / 60);
+        for (let i = 0; i < 2; i++) worstCrew = Math.max(worstCrew, Math.hypot(f.crew[i].x - last.cx[i], f.crew[i].z - last.cz[i]) - (f.boat.speed + 3) / 60);
+        if (f.line >= 0 && f.line < last.line) lineBack = true;
+      }
+      last = { bx: f.boat.x, bz: f.boat.z, dx: f.diver.x, dy: chestY, dz: f.diver.z, cx: [f.crew[0].x, f.crew[1].x], cz: [f.crew[0].z, f.crew[1].z], line: Math.max(last.line, f.line) }; first = false;
+    }
+    arrivalAt(f, ARRIVAL.DURATION, setup);
+    endMiss = Math.max(endMiss, Math.hypot(f.diver.x - setup.ps.x, f.diver.y - setup.ps.y, f.diver.z - setup.ps.z));
+    camMiss = Math.max(camMiss, Math.hypot(f.cam.x - setup.end.x, f.cam.y - setup.end.y, f.cam.z - setup.end.z));
+  }
+  if (worstBoat < 0.05 && worstCrew < 0.05) ok('the boat and the two aboard move without a jump'); else fail(`arrival: boat step ${worstBoat.toFixed(3)} m, crew ${worstCrew.toFixed(3)} m over their speed`);
+  if (worstDiver < 0.45) ok(`the diver's path is continuous from the deck to the dive (worst step ${worstDiver.toFixed(2)} m over the boat's speed)`); else fail(`arrival: the diver jumps ${worstDiver.toFixed(2)} m in one frame`);
+  if (!lineBack && endMiss < 1e-6 && camMiss < 1e-6) ok(`the scene ends on the dive's start and its camera after ${ARRIVAL.DURATION} s`); else fail(`arrival end: diver ${endMiss.toFixed(4)} m, camera ${camMiss.toFixed(4)} m off, lines back ${lineBack}`);
+}
+
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');

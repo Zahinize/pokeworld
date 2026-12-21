@@ -101,7 +101,7 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
       X.setValue('blink', pose.blink > 0.5 ? 1 : 0);
       X.setValue('happy', pose.mood > 0.5 ? 1 : 0);
     }
-    gear?.set(pose.maskDown > 0 || pose.regulator > 0 ? 1 : 0, pose.maskDown, pose.regulator);
+    gear?.set(pose.gear, pose.maskDown, pose.regulator);
     vrm.update(dt);
   }
 

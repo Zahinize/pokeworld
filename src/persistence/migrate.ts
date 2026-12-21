@@ -42,6 +42,7 @@ export function migrateSave(raw: unknown): SaveData {
     bossCatches: withLegacyCatch(sanitizeBossCatches(r.bossCatches), sanitizeBossParties(r.bossParties)),
     career: sanitizeCareer(r.career),
     profile: parseProfile(r.profile),
+    arrivalSeenFor: typeof r.arrivalSeenFor === 'string' ? currentTrainerId(r.arrivalSeenFor) : null,
     loot: sanitizeLoot(r.loot),
     settings: sanitizeSettings(isObj(r.settings) ? r.settings : {}),
     stats: {

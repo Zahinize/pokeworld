@@ -24,6 +24,7 @@ import { SettingsScreen } from './ui/screens/SettingsScreen';
 import { ArenaScreen } from './ui/screens/ArenaScreen';
 import { Scene } from './render/Scene';
 import { HUD, ControlsPrompt, RotateGate } from './ui/hud/HUD';
+import { ArrivalOverlay } from './ui/hud/ArrivalOverlay';
 import { TouchControls } from './ui/controls/TouchControls';
 import { requestPointerLock } from './render/player/CameraRig';
 import { Audio } from './audio/AudioManager';
@@ -63,6 +64,7 @@ export default function App() {
   const [brief, setBrief] = useState<{ levelId: number; seed?: number; resume?: CurrentRun | null }>({ levelId: 1 });
   const [dived, setDived] = useState(false);
   const demoLive = useStore((s) => s.demoLive);
+  const arrival = useStore((s) => s.arrival) !== false;   // the boat scene before a trainer's first dive is playing
   const reducedMotion = save.settings.reducedMotion;
   // The reef canvas mounts as soon as the brief's prepare() finishes (hidden behind the
   // brief screen). That gives the "Enter Reef" click a live canvas to point-lock
@@ -162,9 +164,12 @@ export default function App() {
     if (useStore.getState().save.settings.controlsSeen) requestPointerLock();
     setScreen('play');
     setOverlay('none');
+    // A trainer's first dive opens with the arrival scene (the boat, the goodbye, the dive in); when it ends the
+    // session starts and pauses itself, exactly as below.
+    if (session.wantsArrival(!!brief.resume)) { session.startArrival(); setDived(false); return; }
     // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read "How to Play".
     session.start(); session.pause(); setDived(false);
-  }, [setScreen, setOverlay]);
+  }, [setScreen, setOverlay, brief.resume]);
 
   const dive = useCallback(() => { setDived(true); session.resume(); requestPointerLock(); }, []);
 
@@ -192,9 +197,10 @@ export default function App() {
         return (
           <>
             {screen === 'play' && <SceneCurtain />}
-            {screen === 'play' && <HUD onQuit={quitToMenu} />}
-            {screen === 'play' && isTouch && !paused && <TouchControls />}
-            {screen === 'play' && !dived && <ControlsPrompt onDive={dive} isTouch={isTouch} />}
+            {screen === 'play' && arrival && <ArrivalOverlay />}
+            {screen === 'play' && !arrival && <HUD onQuit={quitToMenu} />}
+            {screen === 'play' && !arrival && isTouch && !paused && <TouchControls />}
+            {screen === 'play' && !arrival && !dived && <ControlsPrompt onDive={dive} isTouch={isTouch} />}
             {screen === 'play' && <RotateGate />}
             {screen === 'defeat' && (
               <DefeatScreen onRestart={() => goBrief(brief.levelId)} onLevels={() => { session.end(); setScreen('levels'); }} />

@@ -94,6 +94,8 @@ interface AppState {
   isTouch: boolean;
   /** Attract mode is loaded and rendering — menu screens float over the live reef. */
   demoLive: boolean;
+  /** The arrival scene is playing: the HUD stays away and this caption (if any) is on screen. */
+  arrival: { speaker: string; text: string } | null | false;
   paused: boolean;
   mission: MissionState | null;
   levelId: number;
@@ -147,6 +149,8 @@ interface AppState {
   popToast(id: number): void;
   setLastCatch(c: AppState['lastCatch']): void;
   setPaused(p: boolean): void;
+  setArrival(a: { speaker: string; text: string } | null | false): void;
+  setArrivalSeen(id: string | null): void;
   setOverlay(o: AppState['overlay']): void;
   setCompleteStats(s: AppState['completeStats']): void;
   setIsTouch(v: boolean): void;
@@ -186,6 +190,7 @@ export const useStore = create<AppState>((set, get) => ({
   loadStatus: 'new',
   isTouch: false,
   demoLive: false,
+  arrival: false,
   paused: false,
   mission: null,
   levelId: 1,
@@ -304,6 +309,8 @@ export const useStore = create<AppState>((set, get) => ({
   popToast(id) { set({ toasts: get().toasts.filter((t) => t.id !== id) }); },
   setLastCatch(lastCatch) { set({ lastCatch }); },
   setPaused(paused) { set({ paused }); },
+  setArrival(arrival) { set({ arrival }); },
+  setArrivalSeen(id) { const save = { ...get().save, arrivalSeenFor: id }; saveGame(save); set({ save }); },
   setOverlay(overlay) { set({ overlay }); },
   setCompleteStats(completeStats) { set({ completeStats }); },
   setIsTouch(isTouch) { set({ isTouch }); },

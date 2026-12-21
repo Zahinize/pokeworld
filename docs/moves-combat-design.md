@@ -1654,7 +1654,35 @@ is still a point with a look direction, so predators, catching and combat know n
   the model's own bones (head, upper chest, feet), sized from the model's measurements (eye spacing, shoulder width,
   foot length). Colours per trainer in `TrainerStyle.gear`. The pose decides it: off in the picker, on in the water
   with the mask down and the regulator in; `maskDown` 0 tips the mask back onto the forehead (for the boat).
-- **Still to come:** the weapons in hand, the touch aiming arc in this view, the boat arrival.
+- **Still to come:** the weapons in hand, the touch aiming arc in this view.
+
+### The arrival scene (2026-12-21, the feature's fourth milestone)
+
+Before a trainer's first dive, 9.6 seconds of story: the three friends race in on a speedboat, trade a line each, and
+the one who dives pulls the mask down, steps onto the gunwale and goes over the side; the camera follows them under and
+becomes the dive's own camera. Everything in it is PokeWorld's own: the trio, the boat, the lines.
+
+- **Timeline** (`src/engine/cinematic/arrival.ts`, pure): `arrivalAt(frame, t, setup)` gives the whole picture at time
+  t — the boat (a 78 m run-in easing to a stop, bow up while it planes, a swing broadside, a rock when the diver
+  leaves it), the diver (aft deck → gunwale → an arc through the air → down to `playerStart`, turning onto the dive's
+  heading), the two aboard (they turn to the diver, talk, wave), the camera's three shots (low on the water for the
+  run-in; off the starboard beam for the lines; wide for the jump, through the surface, then eased into the dive's
+  camera) and which of the three lines is on screen. The lines (`ARRIVAL_LINES`) are per diver: a friend, the diver,
+  the other friend.
+- **Session**: a new phase `'arrival'`. The reef and the sky keep living with the trainer out of everyone's reach;
+  the HUD stays away; `CameraRig` hands the camera to the frame. It ends by starting and pausing the dive exactly as
+  a normal entry does, so the controls prompt (or a veteran's instant dive) follows. The scene waits up to 8 s for
+  the crew's models, then plays regardless.
+- **Picture** (`src/render/cinematic/`): `boat.ts` is an original runabout lofted from six hull sections, flat-shaded
+  with an ink hull; `ArrivalScene.tsx` places it, the two friends, the wake (the boat's own past positions, spreading
+  and fading) and the splash (a ring and a crown of droplets). The diver is the reef's own `TrainerAvatar`, so there
+  is no swap of bodies when the dive begins; on deck they wear the gear with the mask on the forehead.
+- **When it plays**: on a fresh dive whose trainer has not had it (`save.arrivalSeenFor`, part of the cloud save),
+  never on a resumed dive, never with reduced motion. Skip button, or Esc / Enter / Space. Settings → Arrival scene
+  → Replay. Picking another trainer plays theirs.
+- **Sound**: an outboard winding down, the mask's snap, the splash (three small synth calls in `AudioManager`).
+- **Sim checks** ("arrival scene"): every trainer has three short lines with the right speakers; the boat, the crew
+  and the diver move without a jump; the scene ends exactly on the dive's start and its camera.
 
 ## Battery saver defaults to OFF (2026-12-20)
 
