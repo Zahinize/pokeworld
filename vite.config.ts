@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 /**
  * Serve /api/* in dev without the vercel CLI: route each request to the matching
@@ -58,6 +58,34 @@ const googleTag = (): Plugin => ({
   },
 });
 
+/**
+ * Dev only: the `#portraits` page posts each trainer's rendered bust here and it lands in
+ * public/sprites/trainers/<id>.png (the picture on every trainer card). A PNG under 2 MB, a plain id, nothing else.
+ */
+const trainerPortraitDev = (): Plugin => ({
+  name: 'pokeworld-trainer-portrait-dev',
+  apply: 'serve',
+  configureServer(server: ViteDevServer) {
+    server.middlewares.use('/__dev/trainer-portrait', (req, res) => {
+      const id = new URL(req.url ?? '/', 'http://x').searchParams.get('id') ?? '';
+      if (req.method !== 'POST' || !/^[a-z]{2,12}$/.test(id)) { res.statusCode = 400; return res.end(); }
+      const chunks: Buffer[] = []; let size = 0;
+      req.on('data', (c: Buffer) => { size += c.length; if (size <= 2_000_000) chunks.push(c); });
+      req.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        const png = buf.length > 8 && buf.readUInt32BE(0) === 0x89504e47 && buf.readUInt32BE(4) === 0x0d0a1a0a;
+        if (size > 2_000_000 || !png) { res.statusCode = 400; return res.end(); }
+        // `to=preview` keeps a review picture out of the shipped assets (git-ignored ./data)
+        const preview = new URL(req.url ?? '/', 'http://x').searchParams.get('to') === 'preview';
+        const dir = path.resolve(__dirname, preview ? 'data/trainer-previews' : 'public/sprites/trainers');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, `${id}.png`), buf);
+        res.statusCode = 204; res.end();
+      });
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // let .env.local supply SESSION_SECRET / BLOB_READ_WRITE_TOKEN to the dev API
   const env = loadEnv(mode, process.cwd(), '');
@@ -68,7 +96,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [react(), apiDev(), siteUrl(), googleTag()],
+    plugins: [react(), apiDev(), siteUrl(), googleTag(), trainerPortraitDev()],
     resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
     server: { port: 5173, host: true },
     build: {

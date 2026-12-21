@@ -1,0 +1,108 @@
+/**
+ * The trainers' bodies as authored anime models (2026-12-21, USER RULING: hand-modelled characters, not code-built
+ * ones). Each trainer is a VRM file under public/models/trainers — restyled from VRoid's CC0 sample avatars (the
+ * licence rides in each file's own metadata) — loaded with @pixiv/three-vrm: toon shading with outlines, hair
+ * physics, facial expressions and a standard humanoid skeleton come from the file.
+ *
+ * A loaded trainer answers the same small interface the stage, the portrait page and the reef use: a root whose
+ * origin is the hips and which faces −Z, and apply(pose, dt) taking a TrainerPose (src/engine/player/trainerAnim.ts).
+ * The pose's joints assume limbs hanging at rest; a VRM rests in a T-pose, so the arms are re-based here.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
+import { JOINTS, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
+import { TRAINER_STYLES } from '@/data/trainerStyles';
+import { applyTrainerStyle } from './trainerStyle';
+
+export interface TrainerBody {
+  /** Origin at the hips; the model faces −Z. */
+  root: THREE.Group;
+  /** Soles-to-hips and full height in metres. */
+  hipsHeight: number;
+  height: number;
+  /** The right hand, the head and the middle of the skull (attach points and camera targets). */
+  hand: THREE.Object3D;
+  head: THREE.Object3D;
+  headCenter: THREE.Object3D;
+  vrm: VRM;
+  apply(pose: TrainerPose, dt: number): void;
+  dispose(): void;
+}
+
+/** Which humanoid bone each pose joint drives. */
+const BONE: Record<Joint, VRMHumanBoneName> = {
+  hips: 'hips', spine: 'spine', chest: 'chest', neck: 'neck', head: 'head',
+  shoulderL: 'leftUpperArm', elbowL: 'leftLowerArm', wristL: 'leftHand',
+  shoulderR: 'rightUpperArm', elbowR: 'rightLowerArm', wristR: 'rightHand',
+  hipL: 'leftUpperLeg', kneeL: 'leftLowerLeg', ankleL: 'leftFoot',
+  hipR: 'rightUpperLeg', kneeR: 'rightLowerLeg', ankleR: 'rightFoot',
+};
+/** How each arm joint is re-based from the T-pose: the upper arm takes the drop itself, the joints below it are
+ *  expressed in the dropped frame. */
+type Rebase = 'none' | 'drop' | 'conj';
+const ARM: Partial<Record<Joint, [Rebase, 1 | -1]>> = {
+  shoulderL: ['drop', -1], elbowL: ['conj', -1], wristL: ['conj', -1],
+  shoulderR: ['drop', 1], elbowR: ['conj', 1], wristR: ['conj', 1],
+};
+
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser));
+
+export const trainerModelUrl = (id: string) => `/models/trainers/${id}.vrm`;
+
+export async function loadTrainerBody(id: string): Promise<TrainerBody> {
+  const gltf = await loader.loadAsync(trainerModelUrl(id));
+  const vrm = gltf.userData.vrm as VRM;
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons(gltf.scene);
+  vrm.scene.traverse((o) => { o.frustumCulled = false; });
+  const style = TRAINER_STYLES[id];
+  const styled = style ? applyTrainerStyle(vrm, style) : [];
+
+  const H = vrm.humanoid;
+  const node = (b: VRMHumanBoneName) => H.getNormalizedBoneNode(b);
+  vrm.scene.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  // measured in the file's own metres, before the trainer's scale: hips and head above the soles, the crown
+  const k = style?.scale ?? 1;
+  const hips0 = node('hips')!.getWorldPosition(v).y;
+  const head = node('head')!;
+  const head0 = head.getWorldPosition(v).y;
+  const top0 = new THREE.Box3().setFromObject(vrm.scene).max.y;
+  const hipsHeight = hips0 * k, height = top0 * k;
+
+  const root = new THREE.Group(); root.name = `trainer:${id}`;
+  vrm.scene.position.y = -hips0; root.add(vrm.scene); root.scale.setScalar(k);
+  const headCenter = new THREE.Object3D(); headCenter.position.set(0, (top0 - head0) * 0.46, 0); head.add(headCenter);
+  const hand = new THREE.Object3D(); node('rightHand')!.add(hand);
+
+  // the T-pose's arm, dropped to hang: +X (the right arm) turns −90° about Z, −X (the left) +90°
+  const drop = { 1: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2), [-1]: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2) } as Record<number, THREE.Quaternion>;
+  const undo = { 1: drop[1].clone().invert(), [-1]: drop[-1].clone().invert() } as Record<number, THREE.Quaternion>;
+  const bones = JOINTS.map((j) => node(BONE[j]));
+  const e = new THREE.Euler(), q = new THREE.Quaternion();
+  const X = vrm.expressionManager;
+
+  function apply(pose: TrainerPose, dt: number) {
+    const r = pose.rot;
+    for (let i = 0; i < JOINTS.length; i++) {
+      const b = bones[i]; if (!b) continue;
+      q.setFromEuler(e.set(r[i * 3], r[i * 3 + 1], r[i * 3 + 2], 'XYZ'));
+      const a = ARM[JOINTS[i]];
+      if (!a) b.quaternion.copy(q);
+      else if (a[0] === 'drop') b.quaternion.copy(q).multiply(drop[a[1]]);
+      else b.quaternion.copy(undo[a[1]]).multiply(q).multiply(drop[a[1]]);
+    }
+    if (X) {
+      X.setValue('blink', pose.blink > 0.5 ? 1 : 0);
+      X.setValue('happy', pose.mood > 0.5 ? 1 : 0);
+    }
+    vrm.update(dt);
+  }
+
+  return {
+    root, hipsHeight, height, hand, head, headCenter, vrm, apply,
+    dispose() { VRMUtils.deepDispose(vrm.scene); for (const t of styled) t.dispose(); },
+  };
+}

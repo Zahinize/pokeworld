@@ -16,6 +16,7 @@
     "art:worlds": "node scripts/fetchDreamWorld.mjs"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "3.6.1",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",
     "@vercel/analytics": "^2.0.1",

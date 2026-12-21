@@ -17,7 +17,7 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
   const loadStatus = useStore((s) => s.loadStatus);
   const trainer = getTrainer(save.trainer?.id);
   const { status, user } = useAuth();
-  // the account's name on the card (the avatar is Ash or Misty, the trainer is whoever signed in); guests go by the avatar
+  // the account's name on the card (the avatar is one of the three divers, the trainer is whoever signed in); guests go by the avatar
   const name = status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer';
   const run = save.currentRun;
   const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")

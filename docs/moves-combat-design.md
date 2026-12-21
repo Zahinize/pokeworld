@@ -1604,6 +1604,30 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
+## The trainers: three original characters on authored anime models (2026-12-21)
+
+The start of the third-person trainer feature (plan approved 2026-12-21). The trainer becomes a body in the water, so
+the roster became PokeWorld's own: **Kai**, **Marin** and **Juno** — original characters with their own names, looks
+and outfits (USER RULINGS 2026-12-21: code-built bodies were rejected twice as not good enough; the trainers must be
+authored 3D models; the designs were approved the same day).
+
+- **Models.** `public/models/trainers/<id>.vrm`, loaded with `@pixiv/three-vrm` (`src/render/player/trainerVrm.ts`):
+  toon shading with outlines, hair physics, facial expressions and a standard humanoid skeleton come from the file.
+  The bases are VRoid's CC0 sample avatars (each file's VRM meta says `licenseName: CC0`, commercial use allowed):
+  Sakurada Fumiriya → kai, Sendagaya Shino → marin, Sendagaya Shibu → juno. `scripts/buildTrainerModels.mjs` re-packs
+  the 15–19 MB bases (kept in the git-ignored `data/models-src/`) with web-sized textures: ~7 MB each.
+- **Style.** `src/data/trainerStyles.ts` gives each trainer its identity on the base, applied at load
+  (`trainerStyle.ts`): hair, brows and skin through the toon materials' colour factors; the iris and the garments
+  re-toned on a canvas, which keeps every painted fold and changes only the colours; Kai's trousers are cut to shorts
+  through the texture's alpha; a per-trainer height scale so the friends stand eye to eye.
+- **Poses.** `src/engine/player/trainerAnim.ts` is pure: a pose is Euler angles per joint for limbs that hang at
+  rest. The loader re-bases the arms from the VRM's T-pose. `standPose` (breathing, weight shift, a wave) is the first.
+- **Picker.** `TrainerStage.tsx` is a live line-up: the picked trainer steps forward and waves. Phones and tablets load
+  only the picked model. Cards and profile avatars use portraits rendered from the same models by the dev page
+  `#portraits`, which posts PNGs to a dev-only Vite endpoint.
+- **Saved ids.** The picker's old ids map forward (`ash → kai`, `misty → marin`) in `migrateSave` and in the shared
+  `parseAvatar`, so no save or profile card breaks; the API check covers it.
+
 ## Battery saver defaults to OFF (2026-12-20)
 
 USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.

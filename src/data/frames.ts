@@ -16,8 +16,13 @@ export const FRAMES_DEX_SIZE = 103;
 /** The portrait moods vendored by scripts/fetchPortraits.mjs. */
 export const PORTRAIT_EMOTIONS = ['Normal', 'Happy', 'Joyous', 'Determined'] as const;
 export type PortraitEmotion = (typeof PORTRAIT_EMOTIONS)[number];
-/** The playable trainers (src/data/trainers.ts); scripts/checks.ts keeps this in step. */
-export const TRAINER_IDS = ['ash', 'misty'] as const;
+/** The playable trainers (src/data/trainers.ts); scripts/checks.ts keeps this in step. PokeWorld's own trio since
+ *  2026-12-21 (the third-person trainer feature). */
+export const TRAINER_IDS = ['kai', 'marin', 'juno'] as const;
+/** The picker's ids before 2026-12-21: a save or a profile card that still carries one maps onto the new trio. */
+export const LEGACY_TRAINER_IDS: Readonly<Record<string, string>> = { ash: 'kai', misty: 'marin' };
+/** A saved trainer id as today's roster knows it (legacy ids map forward, anything else passes through). */
+export const currentTrainerId = (id: string): string => LEGACY_TRAINER_IDS[id] ?? id;
 
 export type ProfileAvatar = { kind: 'pokemon'; token: string; emotion: PortraitEmotion } | { kind: 'trainer'; id: string };
 export interface Profile { avatar: ProfileAvatar | null; frame: FrameId }
@@ -31,7 +36,10 @@ export function parseAvatar(v: unknown): ProfileAvatar | null {
     const emotion = (PORTRAIT_EMOTIONS as readonly string[]).includes(a.emotion as string) ? (a.emotion as PortraitEmotion) : 'Normal';
     return { kind: 'pokemon', token: a.token, emotion };
   }
-  if (a.kind === 'trainer' && typeof a.id === 'string' && (TRAINER_IDS as readonly string[]).includes(a.id)) return { kind: 'trainer', id: a.id };
+  if (a.kind === 'trainer' && typeof a.id === 'string') {
+    const id = currentTrainerId(a.id);
+    if ((TRAINER_IDS as readonly string[]).includes(id)) return { kind: 'trainer', id };
+  }
   return null;
 }
 /** Shape check for a whole profile: unknown frame → driftwood. */

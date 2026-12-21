@@ -1,5 +1,5 @@
 import { createNewSave, SAVE_VERSION, type SaveData, DEFAULT_SETTINGS, LEVEL_STAT_KEYS, emptyLevelStats, emptyRunCounters, emptyCareer, PARTNER_CAREER_KEYS, type LevelStats, type RunCounters, type Career, type PartnerCareer, BOSS_CATCHES_KEPT } from './schema';
-import { MOVE_ID_RE, TOKEN_RE, parseProfile } from '@/data/frames';
+import { MOVE_ID_RE, TOKEN_RE, currentTrainerId, parseProfile } from '@/data/frames';
 import { STARTING_INVENTORY } from '@/data/balls';
 import { MOVES } from '@/data/moves';
 import { legacyKit } from '@/data/kits';
@@ -21,7 +21,7 @@ export function migrateSave(raw: unknown): SaveData {
     version: SAVE_VERSION,
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : fresh.createdAt,
     updatedAt: Date.now(),
-    trainer: r.trainer && typeof r.trainer.id === 'string' ? { id: r.trainer.id } : null,
+    trainer: r.trainer && typeof r.trainer.id === 'string' ? { id: currentTrainerId(r.trainer.id) } : null, // a pre-2026-12-21 pick maps onto the new trio
     progression: {
       unlockedLevel: clampInt(r.progression?.unlockedLevel, 1, 4, 1),
       completedLevels: Array.isArray(r.progression?.completedLevels) ? r.progression!.completedLevels.filter((n: unknown) => Number.isInteger(n)) : [],
