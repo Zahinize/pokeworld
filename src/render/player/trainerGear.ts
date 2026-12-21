@@ -12,6 +12,8 @@ export interface GearColors { frame: string; strap: string; fins: string; tank: 
 export interface TrainerGear {
   /** `on` 0–1 shows the gear at all (off in the picker); maskDown 0 = on the forehead, 1 = over the eyes; regulator 0/1. */
   set(on: number, maskDown: number, regulator: number): void;
+  /** Every material the gear draws with (the body fades them along with its own). */
+  materials: THREE.Material[];
   dispose(): void;
 }
 
@@ -63,10 +65,12 @@ export function buildTrainerGear(vrm: VRM, c: GearColors): TrainerGear {
   const headNode = node('head')!;
   const mask = new THREE.Group(); mask.position.set(0, eye.y, eye.z + span * 1.05); headNode.add(mask);
   {
-    const w = span * 1.42, h = span * 0.74, z = face - (eye.z + span * 1.05) - 0.012;
+    // the frame stands clear of the brow and cheeks (they come further forward than the eyes' own surface: at 12 mm
+    // the frame sat inside the face and only its corners showed), the skirt bridging back to the skin
+    const w = span * 1.42, h = span * 0.74, z = face - (eye.z + span * 1.05) - 0.036;
     put(new THREE.TorusGeometry(span * 1.62, 0.0075, 6, 36), c.strap, [0, 0.004, 0.002], [Math.PI / 2, 0, 0], [1, 1.16, 1]);
     put(new THREE.TorusGeometry(1, 0.14, 8, 36), c.frame, [0, 0, z], [0, 0, 0], [w, h, 0.05]);
-    put(new THREE.TorusGeometry(1, 0.14, 8, 36), mix(c.frame, '#000000', 0.45), [0, 0, z + 0.018], [0, 0, 0], [w * 1.02, h * 1.03, 0.16]);   // the skirt
+    put(new THREE.TorusGeometry(1, 0.14, 8, 36), mix(c.frame, '#000000', 0.45), [0, 0, z + 0.022], [0, 0, 0], [w * 1.02, h * 1.03, 0.2]);   // the skirt
     put(new THREE.SphereGeometry(span * 0.2, 10, 8), c.frame, [0, -h * 0.82, z - 0.004], [0, 0, 0], [1, 0.8, 0.9]);                          // nose pocket
     const g = finish(mask); groups.push(g);
     const lg = new THREE.CircleGeometry(1, 28); lg.applyMatrix4(_m.compose(_p.set(0, 0, z - 0.003), _q.setFromEuler(_e.set(0, Math.PI, 0)), _s.set(w * 0.9, h * 0.86, 1))); disposables.push(lg);
@@ -119,6 +123,7 @@ export function buildTrainerGear(vrm: VRM, c: GearColors): TrainerGear {
       mask.rotation.x = (1 - maskDown) * 0.78;
       reg.visible = show && regulatorIn > 0.5;
     },
+    materials: disposables.filter((d): d is THREE.Material => d instanceof THREE.Material),
     dispose() { for (const d of disposables) d.dispose(); },
   };
 }

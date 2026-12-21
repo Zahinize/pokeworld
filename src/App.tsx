@@ -30,6 +30,7 @@ import { requestPointerLock } from './render/player/CameraRig';
 import { Audio } from './audio/AudioManager';
 import type { CurrentRun } from './persistence';
 import { LEVELS } from './data/levels';
+import { TRAINERS } from './data/trainers';
 
 /**
  * Masks the reef's first frames (shader compile, texture upload) behind a deep-sea fade,
@@ -109,6 +110,28 @@ export default function App() {
     return () => window.removeEventListener('hashchange', tryEnter);
   }, [screen]);
 
+  // The finale on its own (DEV): #finale prepares the last level and plays the Sea World's closing scene straight
+  // away — for watching it without clearing Level 4 first. Nothing is saved; it ends on the landing page.
+  useEffect(() => {
+    if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
+    const tryPlay = () => {
+      if (window.location.hash !== '#finale') return;
+      const st = useStore.getState();
+      if (st.screen === 'loading' || st.screen === 'arena' || st.screen === 'play' || st.screen === 'brief') return;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      session.endDemo(); session.end();
+      if (!st.save.trainer) st.selectTrainer(TRAINERS[0].id);
+      void session.prepare(LEVELS[LEVELS.length - 1].id).then(() => {
+        if (!session.previewFinale()) return;
+        st.setCompleteStats({ levelId: session.level.id, total: 0, caught: 0, timeSec: 0, ballsUsed: 0, worldComplete: true });
+        st.setOverlay('none'); st.setScreen('play');
+      });
+    };
+    tryPlay();
+    window.addEventListener('hashchange', tryPlay);
+    return () => window.removeEventListener('hashchange', tryPlay);
+  }, [screen]);
+
   // Attract mode: the live reef behind the menu. It loads once, keeps simulating only
   // while its canvas is mounted, and is torn down the moment a real dive begins.
   useEffect(() => {
@@ -174,6 +197,13 @@ export default function App() {
   const dive = useCallback(() => { setDived(true); session.resume(); requestPointerLock(); }, []);
 
   const quitToMenu = useCallback(() => { session.end(); setOverlay('none'); setScreen('menu'); }, [setScreen, setOverlay]);
+  // The Sea World is complete: the finale plays over the reef the last level was won in (the thumbs-up, the swim up,
+  // the boat, the island ahead) and ends on the landing page; where it cannot play, the landing page comes at once.
+  const sailOn = useCallback(() => {
+    setOverlay('none');
+    if (session.startFinale()) { setScreen('play'); return; }
+    session.end(); setScreen('start');
+  }, [setScreen, setOverlay]);
 
   const view = (() => {
     switch (screen) {
@@ -196,7 +226,7 @@ export default function App() {
       case 'defeat':
         return (
           <>
-            {screen === 'play' && <SceneCurtain />}
+            {screen === 'play' && !arrival && <SceneCurtain />}
             {screen === 'play' && arrival && <ArrivalOverlay />}
             {screen === 'play' && !arrival && <HUD onQuit={quitToMenu} />}
             {screen === 'play' && !arrival && isTouch && !paused && <TouchControls />}
@@ -210,6 +240,7 @@ export default function App() {
                 onContinue={() => { const next = brief.levelId + 1; if (LEVELS.some((l) => l.id === next && l.status === 'playable')) goBrief(next); else { session.end(); setScreen('levels'); } }}
                 onReplay={() => goBrief(brief.levelId)}
                 onMenu={quitToMenu}
+                onFinale={sailOn}
               />
             )}
           </>

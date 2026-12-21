@@ -95,7 +95,7 @@ interface AppState {
   /** Attract mode is loaded and rendering — menu screens float over the live reef. */
   demoLive: boolean;
   /** The arrival scene is playing: the HUD stays away and this caption (if any) is on screen. */
-  arrival: { speaker: string; text: string } | null | false;
+  arrival: { speaker: string; text: string; card?: boolean } | null | false;
   paused: boolean;
   mission: MissionState | null;
   levelId: number;
@@ -149,7 +149,7 @@ interface AppState {
   popToast(id: number): void;
   setLastCatch(c: AppState['lastCatch']): void;
   setPaused(p: boolean): void;
-  setArrival(a: { speaker: string; text: string } | null | false): void;
+  setArrival(a: { speaker: string; text: string; card?: boolean } | null | false): void;
   setArrivalSeen(id: string | null): void;
   setOverlay(o: AppState['overlay']): void;
   setCompleteStats(s: AppState['completeStats']): void;

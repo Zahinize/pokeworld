@@ -11,7 +11,8 @@ import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generato
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
 import { aimThrowThird, computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
-import { ARRIVAL, ARRIVAL_LINES, arrivalAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup } from './cinematic/arrival';
+import { ARRIVAL, ARRIVAL_LINES, arrivalAt, boatAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup, type BoatPose } from './cinematic/arrival';
+import { FINALE, FINALE_CARD, FINALE_LINES, finaleAt, finaleBoatAt, type FinaleSetup } from './cinematic/finale';
 import { chaseCamera, chaseSide } from './player/chaseCamera';
 import { TRAINERS } from '@/data/trainers';
 import { pickBall } from './sim/autoBall';
@@ -59,7 +60,7 @@ function releasePointer() {
   try { if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.(); } catch { /* ignore */ }
 }
 
-export type SessionPhase = 'idle' | 'preparing' | 'ready' | 'arrival' | 'playing' | 'paused' | 'completing' | 'complete' | 'defeated';
+export type SessionPhase = 'idle' | 'preparing' | 'ready' | 'arrival' | 'playing' | 'paused' | 'completing' | 'complete' | 'finale' | 'defeated';
 
 export interface FxEvent { type: 'catch' | 'escape' | 'hit' | 'ko' | 'lure' | 'splash' | 'laser'; x: number; y: number; z: number; t: number; size: number; color?: string; /** laser: where the beam ends. */ to?: { x: number; y: number; z: number } }
 
@@ -260,7 +261,12 @@ export class GameSession {
   aimNear = 0.5;
   /** The arrival scene while it plays (the boat, the goodbye, the dive in): its setup, its clock and this frame's
    *  picture (src/engine/cinematic/arrival.ts). `ready` waits on the renderer having the crew's models. */
-  arrival: { t: number; wait: number; ready: boolean; setup: ArrivalSetup; frame: ArrivalFrame; line: number; cue: number } | null = null;
+  arrival: { kind: 'arrival'; t: number; wait: number; ready: boolean; setup: ArrivalSetup; frame: ArrivalFrame; line: number; cue: number; boatAt(out: BoatPose, t: number): BoatPose } | null = null;
+  /** The finale while it plays (the Sea World complete: the thumbs-up, the swim up, the boat, the island ahead —
+   *  src/engine/cinematic/finale.ts). The same shape as the arrival, so one renderer draws both. */
+  finale: { kind: 'finale'; t: number; wait: number; ready: boolean; setup: FinaleSetup; frame: ArrivalFrame; line: number; cue: number; boatAt(out: BoatPose, t: number): BoatPose } | null = null;
+  /** The boat scene on screen right now, whichever it is. */
+  get cine() { return this.phase === 'arrival' ? this.arrival : this.phase === 'finale' ? this.finale : null; }
   /** The renderer has the picked trainer's body loaded (the arrival waits for it). */
   trainerBodyReady = false;
   /** The trainer's body language for the renderer: seconds since the last throw or shot, hit taken and order given
@@ -480,14 +486,14 @@ export class GameSession {
     const end = { x: ps.x, y: ps.y, z: ps.z, dist: 0 };
     if (store.save.settings.view === 'third') chaseCamera(end, { x: ps.x, y: ps.y, z: ps.z, yaw: yaw0, pitch: 0 }, this.eco?.obstacles ?? [], GAME.THIRD.DIST, 1 / 60, chaseSide(this.camAspect, store.isTouch));
     const setup: ArrivalSetup = { ps: { x: ps.x, y: ps.y, z: ps.z }, yaw0, diver, crew, end };
-    this.arrival = { t: 0, wait: 0, ready: false, setup, frame: arrivalAt(newArrivalFrame(), 0, setup), line: -1, cue: 0 };
+    this.arrival = { kind: 'arrival', t: 0, wait: 0, ready: false, setup, frame: arrivalAt(newArrivalFrame(), 0, setup), line: -1, cue: 0, boatAt: (o, t) => boatAt(o, t, setup) };
     this.phase = 'arrival';
     store.setArrival(null);
     Audio.init(); Audio.startAmbience();
     this.emit();
   }
   /** The renderer has the crew aboard: the scene may run. */
-  arrivalReady() { if (this.arrival) this.arrival.ready = true; }
+  arrivalReady() { if (this.arrival) this.arrival.ready = true; if (this.finale) this.finale.ready = true; }
   /** Skip to the end of the arrival (or reach it): the dive begins, paused for the controls prompt like any other. */
   finishArrival() {
     const a = this.arrival; if (!a || this.phase !== 'arrival') return;
@@ -523,6 +529,86 @@ export class GameSession {
     if (a.t >= A.DURATION) this.finishArrival();
   }
 
+  /** Whether the finale can play: the last level has just been cleared and its reef is still here. */
+  wantsFinale(): boolean {
+    const st = useStore.getState();
+    return this.phase === 'complete' && !!this.eco && !this.demo && !this.arena && isFinalLevel(this.level.id) && !!st.save.trainer && !st.save.settings.reducedMotion;
+  }
+  /** DEV (the #finale page): play the finale on a freshly prepared last level, without clearing it first. */
+  previewFinale(): boolean {
+    if (this.phase !== 'ready' || !isFinalLevel(this.level.id)) return false;
+    this.phase = 'complete';
+    if (this.startFinale()) return true;
+    this.phase = 'ready'; return false;
+  }
+  /** Play the finale (USER REQUEST 2026-12-22), from where the trainer is when the world is won. */
+  startFinale() {
+    const store = useStore.getState(), eco = this.eco;
+    if (!this.wantsFinale() || !eco || !store.save.trainer) return false;
+    const hero = store.save.trainer.id, crew = TRAINERS.map((t) => t.id).filter((id) => id !== hero).slice(0, 2) as [string, string];
+    this.ride = null; this.clearSlingAim(); this.pendingThrows.length = 0;
+    const p = this.player;
+    // the thumbs-up happens where the trainer is — brought down under the surface (they may have won from a bird's
+    // back) and kept off the sand
+    const x = p.x, z = p.z, y = Math.max(floorY(x, z) + 2.2, Math.min(p.y, -5));
+    // the camera stands in front of them: the first of a few directions whose spot is in open water
+    let yaw0 = p.yaw + Math.PI;
+    for (const off of [Math.PI, 2.4, -2.4, 1.6, -1.6, 0.8, -0.8, 0]) {
+      const yw = p.yaw + off, cx = x - Math.sin(yw) * 3.5 + Math.cos(yw) * 0.6, cz = z - Math.cos(yw) * 3.5 - Math.sin(yw) * 0.6, cy = y + 0.22;
+      if (cy < floorY(cx, cz) + 0.6) continue;
+      if (eco.obstacles.some((o) => Math.hypot(o.x - cx, o.y - cy, o.z - cz) < o.r + 0.5 || Math.hypot(o.x - (x + cx) / 2, o.y - cy, o.z - (z + cz) / 2) < o.r + 0.3)) continue;
+      yaw0 = yw; break;
+    }
+    const isl = SKY.ISLANDS[1];   // the broad forested plateau
+    const setup: FinaleSetup = { ps: { x, y, z }, yaw0, hero, crew, sx: x, sz: z, island: { x: Math.cos(isl.angle) * isl.r, z: Math.sin(isl.angle) * isl.r } };
+    this.finale = { kind: 'finale', t: 0, wait: 0, ready: false, setup, frame: finaleAt(newArrivalFrame(), 0, setup), line: -1, cue: 0, boatAt: (o, t) => finaleBoatAt(o, t, setup) };
+    this.phase = 'finale';
+    store.setArrival(null);
+    Audio.init(); Audio.startAmbience();
+    this.emit();
+    return true;
+  }
+  /** The finale is over (or skipped): the reef is given back and the game returns to the landing page. */
+  finishFinale() {
+    if (!this.finale || this.phase !== 'finale') return;
+    this.finale = null;
+    this.end();
+    const store = useStore.getState();
+    store.setArrival(false); store.setOverlay('none'); store.setScreen('start');
+  }
+  /** Leave whichever boat scene is playing. */
+  skipCine() { if (this.phase === 'finale') this.finishFinale(); else this.finishArrival(); }
+  private updateFinale(dt: number) {
+    const a = this.finale, eco = this.eco; if (!a || !eco) return;
+    dt = Math.min(dt, 0.05);
+    this.input.lookDX = 0; this.input.lookDY = 0;
+    this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
+    lightingAt(this.timeOfDay, this.lighting);
+    const p = this.player;
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false }, this.lighting.nightness);
+    this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    eco.drainEvents();
+    if (!a.ready || !this.trainerBodyReady) { a.wait += dt; if (a.wait < 8) return; a.ready = true; }
+    const F = FINALE;
+    a.t += dt;
+    if (a.cue === 0 && a.t >= F.THUMB) { Audio.restore(); a.cue = 1; }
+    if (a.cue === 1 && a.t >= F.KICK) { Audio.bubble(3); a.cue = 2; }
+    if (a.cue === 2 && a.t >= F.BREACH) { Audio.splash(); a.cue = 3; }
+    if (a.cue === 3 && a.t >= F.RUN_AT) { Audio.boatEngine(F.STOP - F.RUN_AT); a.cue = 4; }
+    if (a.cue === 4 && a.t >= F.MASK_UP) { Audio.maskSnap(); a.cue = 5; }
+    if (a.cue === 5 && a.t >= F.HAUL + 0.3) { Audio.splash(); a.cue = 6; }
+    if (a.cue === 6 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); a.cue = 7; }
+    finaleAt(a.frame, a.t, a.setup);
+    const card = a.t >= F.CARD;
+    const line = card ? 99 : a.frame.line;
+    if (line !== a.line) {
+      a.line = line;
+      const ln = line >= 0 && line < 99 ? (FINALE_LINES[a.setup.hero] ?? FINALE_LINES.kai)[line] : null;
+      useStore.getState().setArrival(card ? { speaker: '', text: FINALE_CARD, card: true } : ln ? { speaker: ln[0], text: ln[1] } : null);
+    }
+    if (a.t >= F.DURATION) this.finishFinale();
+  }
+
   start() {
     if (this.phase !== 'ready' && this.phase !== 'paused') return;
     this.pendingThrows.length = 0;
@@ -545,7 +631,7 @@ export class GameSession {
     disposeSheetsExcept(new Set());   // leaving the reef: give back every sheet
     this.sheets.clear();
     this.ride = null;
-    if (this.arrival) { this.arrival = null; useStore.getState().setArrival(false); }
+    if (this.arrival || this.finale) { this.arrival = null; this.finale = null; useStore.getState().setArrival(false); }
     this.phase = 'idle'; this.eco = null; this.gen = null; this.mission = null; this.sky = null; this.clearSlingAim();
     this.persistLoot();
     this.tutorial = null; useStore.getState().setHud({ tutorial: null, berries: null, chest: null });
@@ -1825,6 +1911,7 @@ export class GameSession {
   update(dt: number) {
     if (this.demo) { this.updateDemo(dt); return; }
     if (this.phase === 'arrival') { this.updateArrival(dt); return; }
+    if (this.phase === 'finale') { this.updateFinale(dt); return; }
     if (this.phase !== 'playing' && this.phase !== 'completing') { this.input.lookDX = 0; this.input.lookDY = 0; return; }
     const eco = this.eco!;
     dt = Math.min(dt, 0.05);
@@ -2812,7 +2899,7 @@ export class GameSession {
 
   private persistRun() {
     // 'defeated' too: a wipe has already cleared the run, and neither the tab-hidden flush nor the autosave may write it back
-    if (!this.mission || this.phase === 'complete' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
+    if (!this.mission || this.phase === 'complete' || this.phase === 'finale' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
     const store = useStore.getState();
     if (this.restockLeft !== store.save.restoration.secondsLeft) store.setRestoration(this.restockLeft);
     store.setCurrentRun({

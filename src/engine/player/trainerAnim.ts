@@ -32,9 +32,15 @@ export interface TrainerPose {
   gear: number;
   /** 0–1: a wince (a hit just landed). */
   pain: number;
+  /** The hands: how far the four fingers are curled (0 = flat, 1 = a fist), and the thumb (−1 = stuck out, as in a
+   *  thumbs-up; 0 = at rest; 1 = folded over the fingers). */
+  curlL: number; curlR: number; thumbL: number; thumbR: number;
 }
 
-export const newPose = (): TrainerPose => ({ rot: new Float32Array(JOINTS.length * 3), maskDown: 0, blink: 0, regulator: 0, mood: 0, gear: 0, pain: 0 });
+/** A hand at rest: the fingers a little curled. */
+const REST_CURL = 0.22;
+
+export const newPose = (): TrainerPose => ({ rot: new Float32Array(JOINTS.length * 3), maskDown: 0, blink: 0, regulator: 0, mood: 0, gear: 0, pain: 0, curlL: REST_CURL, curlR: REST_CURL, thumbL: 0, thumbR: 0 });
 export function setJoint(p: TrainerPose, j: Joint, x: number, y = 0, z = 0) { const i = INDEX[j]; p.rot[i] = x; p.rot[i + 1] = y; p.rot[i + 2] = z; }
 export function addJoint(p: TrainerPose, j: Joint, x: number, y = 0, z = 0) { const i = INDEX[j]; p.rot[i] += x; p.rot[i + 1] += y; p.rot[i + 2] += z; }
 export const jointIndex = (j: Joint) => INDEX[j];
@@ -53,6 +59,10 @@ export interface StandOpts {
   seed?: number;
   /** 0..1: weight on the hips and a hand on the hip — the picked trainer's stance. */
   proud?: number;
+  /** 0..1: the right fist held out with the thumb up. */
+  thumb?: number;
+  /** 0..1: the left arm pointing ahead and up, over the heads of whoever stands there, at something far off. */
+  point?: number;
 }
 
 /** Standing at ease on deck or in the picker: breathing, a slow weight shift, relaxed arms; optionally a wave. */
@@ -82,6 +92,16 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
     setJoint(out, 'wristR', 0, 0, w * 0.25 * wave);
     addJoint(out, 'chest', 0, 0, -0.04 * wave);
   }
+  out.curlL = REST_CURL; out.curlR = REST_CURL; out.thumbL = 0; out.thumbR = 0;
+  const thumb = o.thumb ?? 0, point = o.point ?? 0;
+  if (thumb > 0) thumbsUp(out, thumb, Math.sin(t * 6.5) * 0.04, 0);
+  if (point > 0) {
+    const k = jointIndex('shoulderL'), e = jointIndex('elbowL');
+    out.rot[k] += (1.86 + Math.sin(t * 2.2) * 0.03 - out.rot[k]) * point; out.rot[k + 2] += (-0.12 - out.rot[k + 2]) * point;
+    out.rot[e] += (0.08 - out.rot[e]) * point; out.rot[e + 2] *= 1 - point;
+    out.curlL += (0.06 - out.curlL) * point; out.thumbL += (-0.5 - out.thumbL) * point;      // an open hand: that way
+    addJoint(out, 'chest', 0, -0.1 * point, 0);
+  }
   // feet a little apart, knees soft
   setJoint(out, 'hipL', 0.02, 0.1, -0.06 - sw * 0.01);
   setJoint(out, 'hipR', 0.02, -0.1, 0.06 - sw * 0.01);
@@ -90,8 +110,28 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
   setJoint(out, 'ankleL', 0.03, 0, 0.06);
   setJoint(out, 'ankleR', 0.03, 0, -0.06);
   out.blink = blinkAt(t, seed);
-  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 ? 1 : 0;
+  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 || thumb > 0.5 ? 1 : 0;
   return out;
+}
+
+/** A fist with the thumb up on the right hand (blended in by w; `bob` nudges it for emphasis). Hanging, the thumb
+ *  points forward; a quarter turn of the arm forward stands it up — so shoulder and elbow together make that quarter
+ *  turn. `out` = 1 holds the arm straight out ahead at shoulder height (toward a camera in front); 0 keeps the elbow
+ *  bent and the fist beside the chest (among friends on a small deck). */
+function thumbsUp(out: TrainerPose, w: number, bob = 0, far = 1) {
+  const k = jointIndex('shoulderR'), e = jointIndex('elbowR'), h = jointIndex('wristR');
+  const sx = 0.42 + 0.8 * far, ex = 1.16 - 0.8 * far, sz = 0.52 - 0.22 * far;
+  out.rot[k] += (sx + bob - out.rot[k]) * w; out.rot[k + 1] *= 1 - w; out.rot[k + 2] += (sz - out.rot[k + 2]) * w;
+  out.rot[e] += (ex - out.rot[e]) * w; out.rot[e + 1] *= 1 - w; out.rot[e + 2] *= 1 - w;
+  out.rot[h] *= 1 - w; out.rot[h + 1] *= 1 - w; out.rot[h + 2] *= 1 - w;
+  out.curlR += (1 - out.curlR) * w; out.thumbR += (-1 - out.thumbR) * w;
+}
+
+/** The shoulder angles that point a straight arm along a direction given in the trunk's frame (model axes: +x the
+ *  model's right, +y up the spine, −z out of the chest). Returns [x, z] for setJoint. */
+export function aimArm(dx: number, dy: number, dz: number): [number, number] {
+  const n = Math.hypot(dx, dy, dz) || 1;
+  return [Math.atan2(-dz / n, -dy / n), Math.asin(Math.max(-1, Math.min(1, dx / n)))];
 }
 
 // ------------------------------------------------------------------------------------------------ swimming
@@ -122,6 +162,14 @@ export interface SwimInput {
   /** 0–1 while knocked out, and the seconds since the knock-out began. */
   out: number;
   koT?: number;
+  /** A hand going out for a berry or a held item (USER REQUEST 2026-12-22): how far into the reach (0–1), which
+   *  hand (−1 left, 1 right), the way to the item in the trunk's frame (see aimArm), and how far the hand has
+   *  closed on it (0 = open and reaching, 1 = shut and drawn back in). */
+  reach?: { w: number; side: number; x: number; y: number; z: number; grip: number };
+  /** 0–1: the right fist out, thumb up. */
+  thumbsUp?: number;
+  /** 0–1: the right arm up out of the water, waving. */
+  wave?: number;
 }
 
 /** What swimPose asks of the whole body besides its joints: how far it tips forward from upright (negative = lying
@@ -236,6 +284,30 @@ export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBo
     body.tilt += (Math.min(body.tilt, 0.5) - body.tilt) * w * 0.75;      // a throw wants the body up, not stretched out
     body.roll *= 1 - w * 0.7;
   }
+  out.curlL = REST_CURL; out.curlR = armed > 0.5 ? 0.85 : REST_CURL; out.thumbL = 0; out.thumbR = armed > 0.5 ? 0.6 : 0;
+  // a berry or a held item within reach: the nearer hand goes out for it, open, the trunk and the eyes following;
+  // as it is taken the fingers shut on it and the arm draws back in to the chest
+  const r = i.reach;
+  if (r && r.w > 0) {
+    const S = r.side > 0 ? 'R' : 'L', [ax, az] = aimArm(r.x, r.y, r.z), pull = r.grip, w = r.w;
+    toward(`shoulder${S}`, ax * (1 - pull * 0.5), 0, az * (1 - pull * 0.4), w);
+    toward(`elbow${S}`, 0.1 + pull * 1.45, 0, 0, w);
+    toward(`wrist${S}`, -0.15 * (1 - pull), 0, 0, w);
+    addJoint(out, 'chest', 0, r.side * 0.2 * w * (1 - pull), 0);
+    addJoint(out, 'neck', 0, -r.x * 0.25 * w, 0); addJoint(out, 'head', 0, -r.x * 0.3 * w, 0);
+    const curl = 0.04 + pull * 0.96;
+    if (r.side > 0) { out.curlR += (curl - out.curlR) * w; out.thumbR += (pull - 0.4 - out.thumbR) * w; }
+    else { out.curlL += (curl - out.curlL) * w; out.thumbL += (pull - 0.4 - out.thumbL) * w; }
+  }
+  if ((i.thumbsUp ?? 0) > 0) {
+    thumbsUp(out, i.thumbsUp!, Math.sin(t * 6.5) * 0.04);
+    addJoint(out, 'head', 0.1 * i.thumbsUp!, 0, -0.08 * i.thumbsUp!);
+  }
+  if ((i.wave ?? 0) > 0) {
+    const wv = i.wave!, sw = Math.sin(t * 8.5);
+    toward('shoulderR', 0.2, 0, 2.3, wv); toward('elbowR', 0.1, 0, 0.5 + sw * 0.38, wv); toward('wristR', 0, 0, sw * 0.25, wv);
+    out.curlR += (0.05 - out.curlR) * wv;
+  }
   // an order to the team: the left arm points ahead for a moment
   if (i.orderT < 0.6) {
     const w = 1 - smooth((i.orderT - 0.3) / 0.3);
@@ -299,6 +371,26 @@ export function divePose(out: TrainerPose, u: number): TrainerPose {
     setJoint(out, `knee${side}`, -0.6 * (1 - a));
     setJoint(out, `ankle${side}`, -0.8 * a);
   }
+  out.curlL = out.curlR = 0; out.thumbL = out.thumbR = 0;
   out.blink = 0; out.mood = 0; out.pain = 0; out.maskDown = 1; out.regulator = 1; out.gear = 1;
+  return out;
+}
+
+/** Out of the water and over the side: `u` runs 0–1. Hanging from the gunwale by both hands, legs trailing; the
+ *  press — arms straighten down past the hips, a knee comes up onto the rail; then the body swings in and stands. */
+export function climbPose(out: TrainerPose, u: number): TrainerPose {
+  out.rot.fill(0);
+  const press = smooth(u / 0.5), stand = smooth((u - 0.55) / 0.45);
+  const K = (a: number, b: number, c: number) => { const ab = a + (b - a) * press; return ab + (c - ab) * stand; };
+  setJoint(out, 'spine', K(0.1, -0.3, 0)); setJoint(out, 'chest', K(0.1, -0.22, 0)); setJoint(out, 'neck', K(0.3, 0.2, 0)); setJoint(out, 'head', K(0.25, 0.15, 0));
+  for (const [side, s] of [['L', -1], ['R', 1]] as const) {
+    setJoint(out, `shoulder${side}`, K(2.55, 0.35, 0.04), 0, s * K(0.22, 0.3, 0.17));
+    setJoint(out, `elbow${side}`, K(0.35, 0.12, 0.22), 0, 0);
+    setJoint(out, `ankle${side}`, K(-0.7, -0.3, 0.03));
+  }
+  setJoint(out, 'hipL', K(0.1, 0.25, 0.02), 0, -0.06); setJoint(out, 'kneeL', K(-0.15, -0.5, -0.05));
+  setJoint(out, 'hipR', K(0.2, 1.5, 0.02), 0, 0.1); setJoint(out, 'kneeR', K(-0.3, -1.7, -0.05));
+  out.curlL = out.curlR = 0.9 * (1 - stand) + REST_CURL * stand; out.thumbL = out.thumbR = 0.5 * (1 - stand);
+  out.blink = 0; out.mood = stand > 0.5 ? 1 : 0; out.pain = 0; out.maskDown = 0; out.regulator = 0; out.gear = 1;
   return out;
 }

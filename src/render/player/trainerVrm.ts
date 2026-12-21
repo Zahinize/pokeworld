@@ -28,6 +28,8 @@ export interface TrainerBody {
   headCenter: THREE.Object3D;
   vrm: VRM;
   apply(pose: TrainerPose, dt: number): void;
+  /** 1 = solid; below it the whole figure — body, hair, clothes, gear — turns see-through (a faint fading out). */
+  setOpacity(a: number): void;
   dispose(): void;
 }
 
@@ -87,6 +89,42 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
   const bones = JOINTS.map((j) => node(BONE[j]));
   const e = new THREE.Euler(), q = new THREE.Quaternion();
   const X = vrm.expressionManager;
+  // the fingers: at rest (the T-pose) they run along the arm, palms down, so a curl turns each joint about Z — one
+  // way for the right hand, the other for the left; the thumb lies in the palm's plane and swings about Y
+  const AX_Z = new THREE.Vector3(0, 0, 1), AX_Y = new THREE.Vector3(0, 1, 0);
+  const fingersOf = (side: 'left' | 'right') => ['Index', 'Middle', 'Ring', 'Little'].flatMap((f) => ['Proximal', 'Intermediate', 'Distal'].map((s) => node(`${side}${f}${s}` as VRMHumanBoneName))).filter((n): n is THREE.Object3D => !!n);
+  const thumbOf = (side: 'left' | 'right') => ['Metacarpal', 'Proximal', 'Distal'].map((s) => node(`${side}Thumb${s}` as VRMHumanBoneName));
+  const hands = [
+    { sign: 1, fingers: fingersOf('left'), thumb: thumbOf('left') },
+    { sign: -1, fingers: fingersOf('right'), thumb: thumbOf('right') },
+  ];
+  const setHand = (h: (typeof hands)[number], curl: number, thumb: number) => {
+    q.setFromAxisAngle(AX_Z, h.sign * curl * 1.42);
+    for (const f of h.fingers) f.quaternion.copy(q);
+    // thumb > 0 folds it over the fingers (and curls its tip), thumb < 0 sticks it out square to them
+    const fold = Math.max(0, thumb), out = Math.max(0, -thumb);
+    h.thumb[0]?.quaternion.setFromAxisAngle(AX_Y, h.sign * (fold * 0.55 - out * 0.42));
+    h.thumb[1]?.quaternion.setFromAxisAngle(AX_Y, h.sign * (fold * 0.6 - out * 0.1));
+    h.thumb[2]?.quaternion.setFromAxisAngle(AX_Y, h.sign * fold * 0.7);
+  };
+
+  // fading: every material of the figure, with what it was before the fade
+  const gearMats = gear?.materials ?? [];
+  const mats: { m: THREE.Material; transparent: boolean; opacity: number; outline: boolean }[] = [];
+  { const seen = new Set<THREE.Material>();
+    const take = (m: THREE.Material) => { if (seen.has(m)) return; seen.add(m); mats.push({ m, transparent: m.transparent, opacity: m.opacity, outline: !!(m as { isOutline?: boolean }).isOutline || (m.side === THREE.BackSide && gearMats.includes(m)) }); };
+    vrm.scene.traverse((o) => { const mm = (o as THREE.Mesh).material; if (!mm) return; for (const m of Array.isArray(mm) ? mm : [mm]) take(m); });
+    for (const m of gearMats) take(m); }
+  let faded = false;
+  function setOpacity(a: number) {
+    const fade = a < 0.999;
+    if (fade !== faded) {
+      faded = fade;
+      // the ink outlines are back faces: seen through a fading body they would darken it, so they go at once
+      for (const x of mats) { x.m.transparent = fade || x.transparent; x.m.visible = !(fade && x.outline); x.m.needsUpdate = true; if (!fade) x.m.opacity = x.opacity; }
+    }
+    if (fade) for (const x of mats) x.m.opacity = x.opacity * a;
+  }
 
   function apply(pose: TrainerPose, dt: number) {
     const r = pose.rot;
@@ -103,12 +141,13 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
       X.setValue('happy', pose.mood > 0.5 ? 1 : 0);
       X.setValue('sad', pose.pain);
     }
+    setHand(hands[0], pose.curlL, pose.thumbL); setHand(hands[1], pose.curlR, pose.thumbR);
     gear?.set(pose.gear, pose.maskDown, pose.regulator);
     vrm.update(dt);
   }
 
   return {
-    root, hipsHeight, height, hand, head, headCenter, vrm, apply,
+    root, hipsHeight, height, hand, head, headCenter, vrm, apply, setOpacity,
     dispose() { VRMUtils.deepDispose(vrm.scene); for (const t of styled) t.dispose(); gear?.dispose(); },
   };
 }

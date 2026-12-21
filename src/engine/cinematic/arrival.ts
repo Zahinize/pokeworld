@@ -51,7 +51,20 @@ export interface Person {
   wave: number; talk: number; mask: number; regulator: number;
   /** In the water: swim speed as a fraction of cruise. In the air: 0–1 through the dive. */
   swim: number; air: number;
+  /** 0–1 each: a thumbs-up, pointing ahead, cheering. `climb` ≥ 0 while hauling out over the gunwale (0–1 through
+   *  it; the point is then the feet, as when standing); −1 otherwise. */
+  thumb: number; point: number; cheer: number; climb: number;
 }
+/** One of the three Pokémon riding along: where its feet are, and which way the boat faces (a sprite, always
+ *  turned to the camera). */
+export interface Rider { x: number; y: number; z: number }
+/** The three who ride the boat with the trainers (USER REQUEST 2026-12-22): species, sheet variant, height in
+ *  metres, and their place aboard (boat-local x, y, z): two on the stern bench, one on the foredeck. */
+export const RIDERS = [
+  { species: 'totodile', shiny: true, h: 0.6, at: [-0.5, 0.86, 2.7] },
+  { species: 'staryu', shiny: true, h: 0.52, at: [0.48, 0.86, 2.7] },
+  { species: 'psyduck', shiny: false, h: 0.78, at: [-0.3, 0.93, -1.95] },
+] as const;
 export interface ArrivalFrame {
   boat: BoatPose;
   cam: { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov: number };
@@ -59,22 +72,28 @@ export interface ArrivalFrame {
   crew: [Person, Person];
   /** Which line is on screen (−1 = none). */
   line: number;
-  /** Seconds since the diver hit the water (negative before). */
+  /** Seconds since the diver hit the water (negative before), and how big the splash is (1 = a dive off the boat). */
   splash: number;
+  splashSize: number;
   /** Where they went in. */
   entry: { x: number; z: number };
+  /** The three Pokémon aboard. */
+  riders: [Rider, Rider, Rider];
+  /** 0–1: the picture fading to black (the end of the finale). */
+  fade: number;
 }
 
-const person = (): Person => ({ x: 0, y: 0, z: 0, yaw: 0, free: false, tilt: 0, wave: 0, talk: 0, mask: 0, regulator: 0, swim: 0, air: 0 });
+const person = (): Person => ({ x: 0, y: 0, z: 0, yaw: 0, free: false, tilt: 0, wave: 0, talk: 0, mask: 0, regulator: 0, swim: 0, air: 0, thumb: 0, point: 0, cheer: 0, climb: -1 });
 export const newArrivalFrame = (): ArrivalFrame => ({
   boat: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0 },
   cam: { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 50 },
-  diver: person(), crew: [person(), person()], line: -1, splash: -1, entry: { x: 0, z: 0 },
+  diver: person(), crew: [person(), person()], line: -1, splash: -1, splashSize: 1, entry: { x: 0, z: 0 },
+  riders: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], fade: 0,
 });
 
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (v: number) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+export const smooth = (v: number) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The boat's swing as it stops: it comes in on `heading` and sits `SWING` further round, broadside to the camera. */
 const SWING = 0.62;
@@ -111,22 +130,37 @@ export function boatAt(out: BoatPose, t: number, s: ArrivalSetup): BoatPose {
 
 /** A boat-local point in the world. The boat's pitch and roll are small, so they only raise and lower the point
  *  (the stern sits down while the bow planes, a lean lifts one side): feet stay on the deck. */
-function onBoat(b: BoatPose, lx: number, ly: number, lz: number, p: { x: number; y: number; z: number }) {
+export function onBoat(b: BoatPose, lx: number, ly: number, lz: number, p: { x: number; y: number; z: number }) {
   const rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw), ax = Math.sin(b.yaw), az = Math.cos(b.yaw);
   p.x = b.x + rx * lx + ax * lz; p.y = b.y + ly + lx * Math.sin(b.roll) - lz * Math.sin(b.pitch); p.z = b.z + rz * lx + az * lz;
 }
 
 const _p = { x: 0, y: 0, z: 0 }, _q = { x: 0, y: 0, z: 0 };
 
+/** The three Pokémon on the boat at time t: each in its place, with a little hop whenever something happens
+ *  (`cheers`: the moments, in seconds — a line spoken, a splash, the engine starting). */
+export function ridersAt(out: [Rider, Rider, Rider], boat: BoatPose, t: number, cheers: readonly number[]) {
+  for (let i = 0; i < 3; i++) {
+    const [lx, ly, lz] = RIDERS[i].at;
+    onBoat(boat, lx, ly, lz, out[i]);
+    let hop = 0;
+    for (const c of cheers) { const u = t - c - i * 0.13; if (u > 0 && u < 0.9) hop += Math.abs(Math.sin((u * Math.PI) / 0.3)) * 0.16 * (1 - u / 0.9); }
+    out[i].y += hop;
+  }
+}
+const ARRIVAL_CHEERS: readonly number[] = [ARRIVAL.STOP + 0.2, ...ARRIVAL.LINES, ARRIVAL.SPLASH + 0.1];
+
 export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): ArrivalFrame {
   const A = ARRIVAL;
   t = Math.max(0, Math.min(A.DURATION, t));
   const boat = boatAt(out.boat, t, s), b = berth(s);
   out.entry.x = b.ex; out.entry.z = b.ez;
-  out.splash = t - A.SPLASH;
+  out.splash = t - A.SPLASH; out.splashSize = 1;
   out.line = t >= A.LINE_END ? -1 : t >= A.LINES[2] ? 2 : t >= A.LINES[1] ? 1 : t >= A.LINES[0] ? 0 : -1;
   const lines = ARRIVAL_LINES[s.diver] ?? ARRIVAL_LINES.kai;
   const speaker = out.line >= 0 ? lines[out.line][0] : '';
+
+  ridersAt(out.riders, boat, t, ARRIVAL_CHEERS); out.fade = 0;
 
   // ---- the two who stay: one by the port quarter, one at the helm; they turn to the diver and wave them off
   const spots: [number, number, number][] = [[-0.62, 0.35, 0.95], [0.5, -0.75, 0.4]];   // local x, z, and how far they turn toward the diver
@@ -136,7 +170,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
     // facing: forward on the run-in, then toward the diver's spot on the aft deck
     const toward = Math.atan2(-(0.3 - lx), -(1.2 - lz));                 // local yaw that faces the diver
     const turn = smooth((t - (A.DECK_SHOT - 0.9)) / 1.1);
-    c.yaw = boat.yaw + toward * turn; c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0;
+    c.yaw = boat.yaw + toward * turn; c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0; c.thumb = 0; c.point = 0; c.cheer = 0; c.climb = -1;
     c.talk = speaker === s.crew[i] ? 1 : 0;
     c.wave = smooth((t - (A.STEP - 0.15 + i * 0.22)) / 0.4);
   }
@@ -144,7 +178,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
   // ---- the diver
   const d = out.diver;
   d.mask = smooth((t - A.MASK) / 0.4); d.regulator = t >= A.STEP ? 1 : 0; d.talk = speaker === s.diver ? 1 : 0;
-  d.wave = 0; d.swim = 0; d.air = 0; d.tilt = 0; d.free = false;
+  d.wave = 0; d.swim = 0; d.air = 0; d.tilt = 0; d.free = false; d.thumb = 0; d.point = 0; d.cheer = 0; d.climb = -1;
   if (t < A.JUMP) {
     // on the aft deck, then up onto the gunwale, turning to face the water
     const step = smooth((t - A.STEP) / (A.JUMP - A.STEP - 0.12));

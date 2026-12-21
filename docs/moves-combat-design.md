@@ -1604,6 +1604,49 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
+## The finale, the boat's three riders, the grab and the see-through faint (2026-12-22)
+
+User requests, 2026-12-22.
+
+**The finale** (`src/engine/cinematic/finale.ts`, drawn by `src/render/cinematic/ArrivalScene.tsx`). The Sea World
+Complete panel's main button is now **Continue**: it plays a 31.6 s closing scene over the reef Level 4 was won in and
+then goes to the landing page (`start`). Six shots, each given time to be read, as in the arrival:
+
+| From (s) | Shot | What happens |
+|---|---|---|
+| 0 | Reef | The trainer hangs in the water facing the camera and gives a thumbs-up, then kicks for the surface |
+| 4.8 | Ascent | Up through the blue, shot from beside and a little above (from below, the sky shows through the surface and the trainer seems to fly) |
+| 7.6 | Surface | The head breaks the surface; regulator out, mask up, a wave; the friends' boat races in and berths alongside |
+| 13.4 | Climb | A few strokes to the hull, hands on the gunwale, the haul over the side (`climbPose`), the boat heeling toward them |
+| 16.8 | Deck | Four lines per trainer (`FINALE_LINES`): a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World |
+| 26.6 | Departure | Everyone turns to the bow, the throttle goes down at 27.0, the boat runs for the forested plateau island (`SKY.ISLANDS[1]`); title card "Next stop: Forest World" at 28.4, fade from 30.3 |
+
+- The same machinery as the arrival: a pure timeline returning an `ArrivalFrame`, session phase `finale`
+  (`session.finale`, `startFinale`, `finishFinale`, `skipCine`), and `session.cine` = whichever boat scene is playing,
+  which the renderer, the camera and the swimmer all read. Skip (button, Esc, Enter, Space) ends it at once.
+- It plays every time Level 4 is cleared and Continue is pressed; with reduced motion on, Continue goes straight to
+  the landing page. "Replay Level 4" is unchanged. Nothing is saved by the scene; a finished run is never written
+  back while it plays.
+- The thumbs-up spot is the trainer's own position, brought under the surface (they may have won from a bird's
+  back) and kept off the sand; the camera takes the first of eight directions whose spot is in open water.
+- Dev: `#finale` prepares Level 4 and plays the scene on its own, saving nothing.
+
+**Three Pokémon ride the boat** in both scenes (`RIDERS` in `arrival.ts`): a shiny Totodile and a shiny Staryu on the
+stern bench, a Psyduck on the foredeck. They are the game's own sprite sheets on camera-facing quads, and they hop
+when a line is spoken, at a splash and when the engine starts.
+
+**The grab** (`reachOut` in `TrainerAvatar.tsx`, `reach` in `swimPose`). From 3.2 m beyond the pick-up distance, the
+hand on the item's side goes out for a berry, a dropped held item or the open chest's loot — open, the trunk and the
+eyes following; when the item is taken the fingers shut and the arm draws back to the chest (0.6 s). The left hand
+is used while the right holds a weapon. The models' fingers are now posed (`curlL/R`, `thumbL/R` on a pose).
+
+**The faint fades instead of shrinking.** After the 2.4 s faint the whole figure (body, hair, clothes, gear) turns
+see-through over 1.1 s (`TrainerBody.setOpacity`), the way a fainted wild does; the ink outlines are dropped at once
+so they do not darken the fading body.
+
+**The dive mask** stood 12 mm off the eyes' own surface, which put its frame inside the brow and cheeks of all three
+models (only the corners showed from the front). It now stands 36 mm off, with a deeper skirt.
+
 ## The trainers: three original characters on authored anime models (2026-12-21)
 
 The start of the third-person trainer feature (plan approved 2026-12-21). The trainer becomes a body in the water, so

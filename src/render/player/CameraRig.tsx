@@ -114,9 +114,10 @@ export function CameraRig() {
       inp.up = (k.has('Space') ? 1 : 0) - (k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyX') ? 1 : 0);
       inp.sprint = shift.current || k.has('ShiftLeft') || k.has('ShiftRight');
     }
-    // the arrival scene owns the camera until it hands over to the dive
-    if (session.phase === 'arrival' && session.arrival) {
-      const c = session.arrival.frame.cam, pc = camera as THREE.PerspectiveCamera;
+    // a boat scene (the arrival, the finale) owns the camera until it hands over
+    const cine = session.cine;
+    if (cine) {
+      const c = cine.frame.cam, pc = camera as THREE.PerspectiveCamera;
       camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz);
       if (Math.abs(pc.fov - c.fov) > 0.01) { pc.fov = c.fov; pc.updateProjectionMatrix(); }
       session.camFov = pc.fov; session.camAspect = pc.aspect; session.camYaw = session.player.yaw;
