@@ -27,7 +27,7 @@ const CAST = {
   marin: { voice: 'af_heart', speed: 0.92, pitch: 1.05 },
   juno: { voice: 'af_bella', speed: 0.95, pitch: 1.1 },
 };
-const only = process.argv[2];   // optional: a clip name's prefix (e.g. "finale-kai") to redo just those
+const only = process.argv[2] ? new RegExp(process.argv[2]) : null;   // optional: a pattern for clip names (e.g. "^finale-kai", "-[01]$") to redo just those
 
 const dir = process.env.KOKORO_DIR;
 if (!dir) { console.error('Set KOKORO_DIR to a folder where kokoro-js is installed (see the header of this file).'); process.exit(1); }
@@ -63,7 +63,7 @@ for (const [scene, table] of [['arrival', ARRIVAL_LINES], ['finale', FINALE_LINE
   for (const [trainer, lines] of Object.entries(table)) {
     for (const [n, [speaker, text]] of lines.entries()) {
       const name = `${scene}-${trainer}-${n}`;
-      if (only && !name.startsWith(only)) continue;
+      if (only && !only.test(name)) continue;
       const c = CAST[speaker];
       const audio = await tts.generate(text, { voice: c.voice, speed: c.speed / c.pitch });
       const x = tidy(Float32Array.from(audio.audio), audio.sampling_rate);

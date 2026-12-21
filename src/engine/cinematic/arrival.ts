@@ -50,6 +50,8 @@ export interface Person {
   /** 0–1 each: a thumbs-up, pointing ahead, cheering. `climb` ≥ 0 while hauling out over the gunwale (0–1 through
    *  it; the point is then the feet, as when standing); −1 otherwise. */
   thumb: number; point: number; cheer: number; climb: number;
+  /** 0–1: the right arm up, palm open, for a high-five. */
+  five: number;
 }
 /** One of the three Pokémon riding along: where its feet are, and which way the boat faces (a sprite, always
  *  turned to the camera). */
@@ -80,7 +82,7 @@ export interface ArrivalFrame {
   fade: number;
 }
 
-const person = (): Person => ({ x: 0, y: 0, z: 0, yaw: 0, free: false, tilt: 0, wave: 0, talk: 0, mask: 0, regulator: 0, swim: 0, air: 0, thumb: 0, point: 0, cheer: 0, climb: -1 });
+const person = (): Person => ({ x: 0, y: 0, z: 0, yaw: 0, free: false, tilt: 0, wave: 0, talk: 0, mask: 0, regulator: 0, swim: 0, air: 0, thumb: 0, point: 0, cheer: 0, climb: -1, five: 0 });
 export const newArrivalFrame = (): ArrivalFrame => ({
   boat: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0 },
   cam: { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 50 },
@@ -167,7 +169,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
     // facing: forward on the run-in, then toward the diver's spot on the aft deck
     const toward = Math.atan2(-(0.3 - lx), -(1.2 - lz));                 // local yaw that faces the diver
     const turn = smooth((t - (A.DECK_SHOT - 0.9)) / 1.1);
-    c.yaw = boat.yaw + toward * turn; c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0; c.thumb = 0; c.point = 0; c.cheer = 0; c.climb = -1;
+    c.yaw = boat.yaw + toward * turn; c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0; c.thumb = 0; c.point = 0; c.cheer = 0; c.climb = -1; c.five = 0;
     c.talk = speaker === s.crew[i] ? 1 : 0;
     c.wave = smooth((t - (A.STEP - 0.15 + i * 0.22)) / 0.4);
   }
@@ -175,7 +177,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
   // ---- the diver
   const d = out.diver;
   d.mask = smooth((t - A.MASK) / 0.4); d.regulator = t >= A.STEP ? 1 : 0; d.talk = speaker === s.diver ? 1 : 0;
-  d.wave = 0; d.swim = 0; d.air = 0; d.tilt = 0; d.free = false; d.thumb = 0; d.point = 0; d.cheer = 0; d.climb = -1;
+  d.wave = 0; d.swim = 0; d.air = 0; d.tilt = 0; d.free = false; d.thumb = 0; d.point = 0; d.cheer = 0; d.climb = -1; d.five = 0;
   if (t < A.JUMP) {
     // on the aft deck, then up onto the gunwale, turning to face the water
     const step = smooth((t - A.STEP) / (A.JUMP - A.STEP - 0.12));

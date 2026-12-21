@@ -1609,7 +1609,7 @@ not two fields, per the V8 literal rule):
 User requests, 2026-12-22.
 
 **The finale** (`src/engine/cinematic/finale.ts`, drawn by `src/render/cinematic/ArrivalScene.tsx`). The Sea World
-Complete panel's main button is now **Continue**: it plays a 33.5 s closing scene over the reef Level 4 was won in and
+Complete panel's main button is now **Continue**: it plays a 40.5 s closing scene over the reef Level 4 was won in and
 then goes to the landing page (`start`). Six shots, each given time to be read, as in the arrival:
 
 | From (s) | Shot | What happens |
@@ -1618,8 +1618,8 @@ then goes to the landing page (`start`). Six shots, each given time to be read, 
 | 4.8 | Ascent | Up through the blue, shot from beside and a little above (from below, the sky shows through the surface and the trainer seems to fly) |
 | 7.6 | Surface | The head breaks the surface; regulator out, mask up, a wave; the friends' boat races in and berths alongside |
 | 13.4 | Climb | A few strokes to the hull, hands on the gunwale, the haul over the side (`climbPose`), the boat heeling toward them |
-| 16.8 | Deck | Four lines per trainer (`FINALE_LINES`): a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World |
-| 28.5 | Departure | Everyone turns to the bow, the throttle goes down at 28.9, the boat runs for the forested plateau island (`SKY.ISLANDS[1]`); title card "Next stop: Forest World" at 30.3, fade from 32.2 |
+| 16.8 | Deck | A high-five with each friend (17.6, 18.6), then six lines per trainer (`FINALE_LINES`, from 19.3): both friends congratulate them on the Sea World, then the banter — a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World |
+| 35.5 | Departure | The throttle goes down at 35.9 and the boat runs for the forested plateau island (`SKY.ISLANDS[1]`): the trainer points ahead, one friend steers, the other faces the camera astern and waves goodbye to the end; title card "Next stop: Forest World" at 37.3, fade from 39.2 |
 
 - The same machinery as the arrival: a pure timeline returning an `ArrivalFrame`, session phase `finale`
   (`session.finale`, `startFinale`, `finishFinale`, `skipCine`), and `session.cine` = whichever boat scene is playing,
@@ -1637,7 +1637,7 @@ when a line is spoken, at a splash and when the engine starts.
 
 **The conversation is spoken** (user request, same day): three distinct young voices, one per trainer, in both boat
 scenes. Every line in `src/data/trainerLines.ts` (the one script both scenes, the sim and the builder read) is a
-recorded clip under `public/audio/voices/<scene>-<trainer>-<n>.m4a` — 21 clips, 440 KB — played by
+recorded clip under `public/audio/voices/<scene>-<trainer>-<n>.m4a` — 27 clips, about 570 KB — played by
 `Audio.voice()` as its caption appears and cut by `Audio.stopVoice()` on a skip.
 
 | Trainer | Kokoro voice | Pace | Pitch |
@@ -1653,6 +1653,12 @@ recorded clip under `public/audio/voices/<scene>-<trainer>-<n>.m4a` — 21 clips
 - The finale's line slots went from 2.2 s to 2.7 s so the longest line (2.41 s) is finished before the next
   begins; the arrival's 2.0 s slots already fit (longest 1.81 s).
 - Changing a line means re-running the builder; the sim fails if any line lacks its clip.
+
+**Later the same day (user feedback):** the thumbs-up has its own fanfare (`Audio.victory`); once aboard the trainer
+high-fives each friend in turn (`five` on a `Person`, right arms across the body so the palms meet; the friend at
+the helm comes aft for it and goes back to the wheel to leave) with a clap and a "ta-da" (`Audio.highFive`,
+`Audio.cheer`); the two congratulation lines were added ahead of the banter; and under way one friend turns right
+round to the camera and waves until the fade.
 
 **The landing page's tune starts under the departure** (user request, same day): from the moment the throttle goes
 down (`setMenuMusicEarly` in `src/audio/menuMusic.ts`), so it is already playing when the landing page arrives and

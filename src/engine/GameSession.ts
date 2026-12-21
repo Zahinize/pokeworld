@@ -570,7 +570,7 @@ export class GameSession {
     this.phase = 'finale';
     store.setArrival(null);
     Audio.init(); Audio.startAmbience();
-    Audio.preloadVoices([0, 1, 2, 3].map((i) => voiceClip('finale', hero, i)));
+    Audio.preloadVoices((FINALE_LINES[hero] ?? []).map((_, i) => voiceClip('finale', hero, i)));
     this.emit();
     return true;
   }
@@ -599,13 +599,15 @@ export class GameSession {
     if (!a.ready || !this.trainerBodyReady) { a.wait += dt; if (a.wait < 8) return; a.ready = true; }
     const F = FINALE;
     a.t += dt;
-    if (a.cue === 0 && a.t >= F.THUMB) { Audio.restore(); a.cue = 1; }
+    if (a.cue === 0 && a.t >= F.THUMB + 0.15) { Audio.victory(); a.cue = 1; }
     if (a.cue === 1 && a.t >= F.KICK) { Audio.bubble(3); a.cue = 2; }
     if (a.cue === 2 && a.t >= F.BREACH) { Audio.splash(); a.cue = 3; }
     if (a.cue === 3 && a.t >= F.RUN_AT) { Audio.boatEngine(F.STOP - F.RUN_AT); a.cue = 4; }
     if (a.cue === 4 && a.t >= F.MASK_UP) { Audio.maskSnap(); a.cue = 5; }
     if (a.cue === 5 && a.t >= F.HAUL + 0.3) { Audio.splash(); a.cue = 6; }
-    if (a.cue === 6 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); setMenuMusicEarly(true); a.cue = 7; }
+    if (a.cue === 6 && a.t >= F.FIVE[0]) { Audio.highFive(); Audio.cheer(); a.cue = 7; }
+    if (a.cue === 7 && a.t >= F.FIVE[1]) { Audio.highFive(); a.cue = 8; }
+    if (a.cue === 8 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); setMenuMusicEarly(true); a.cue = 9; }
     finaleAt(a.frame, a.t, a.setup);
     const card = a.t >= F.CARD;
     const line = card ? 99 : a.frame.line;

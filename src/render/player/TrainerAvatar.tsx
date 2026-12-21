@@ -149,7 +149,7 @@ export function TrainerAvatar() {
         v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
         root.position.set(d.x, d.y + body.hipsHeight, d.z);
       } else if (!d.free) {
-        standPose(pose, s.t, { seed: 0, wave: d.wave, proud: d.talk * (1 - d.thumb), thumb: d.thumb, point: d.point });
+        standPose(pose, s.t, { seed: 0, wave: d.wave, proud: d.talk * (1 - d.thumb), thumb: d.thumb, point: d.point, five: d.five });
         if (d.talk > 0.5 || d.cheer > 0.5) pose.mood = 1;
         v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
         root.position.set(d.x, d.y + body.hipsHeight, d.z);

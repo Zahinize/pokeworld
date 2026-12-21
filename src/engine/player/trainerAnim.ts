@@ -61,6 +61,8 @@ export interface StandOpts {
   proud?: number;
   /** 0..1: the right fist held out with the thumb up. */
   thumb?: number;
+  /** 0..1: the right arm up and forward, palm open: a high-five. */
+  five?: number;
   /** 0..1: the left arm pointing ahead and up, over the heads of whoever stands there, at something far off. */
   point?: number;
 }
@@ -93,8 +95,17 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
     addJoint(out, 'chest', 0, 0, -0.04 * wave);
   }
   out.curlL = REST_CURL; out.curlR = REST_CURL; out.thumbL = 0; out.thumbR = 0;
-  const thumb = o.thumb ?? 0, point = o.point ?? 0;
+  const thumb = o.thumb ?? 0, point = o.point ?? 0, five = o.five ?? 0;
   if (thumb > 0) thumbsUp(out, thumb, Math.sin(t * 6.5) * 0.04, 0);
+  if (five > 0) {
+    // the arm swings up and forward to meet the other's palm a little above the shoulders, the body leaning into it
+    const k = jointIndex('shoulderR'), e = jointIndex('elbowR'), h = jointIndex('wristR');
+    out.rot[k] += (2.05 - out.rot[k]) * five; out.rot[k + 1] *= 1 - five; out.rot[k + 2] += (-0.27 - out.rot[k + 2]) * five;   // across the body: two right hands meet on the line between two people
+    out.rot[e] += (0.3 - out.rot[e]) * five; out.rot[e + 2] *= 1 - five;
+    out.rot[h] += (-0.35 - out.rot[h]) * five; out.rot[h + 2] *= 1 - five;
+    out.curlR += (0 - out.curlR) * five; out.thumbR += (-0.4 - out.thumbR) * five;
+    addJoint(out, 'chest', -0.06 * five, 0.14 * five, 0); addJoint(out, 'spine', -0.05 * five, 0.06 * five, 0);
+  }
   if (point > 0) {
     const k = jointIndex('shoulderL'), e = jointIndex('elbowL');
     out.rot[k] += (1.86 + Math.sin(t * 2.2) * 0.03 - out.rot[k]) * point; out.rot[k + 2] += (-0.12 - out.rot[k + 2]) * point;
@@ -110,7 +121,7 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
   setJoint(out, 'ankleL', 0.03, 0, 0.06);
   setJoint(out, 'ankleR', 0.03, 0, -0.06);
   out.blink = blinkAt(t, seed);
-  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 || thumb > 0.5 ? 1 : 0;
+  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 || thumb > 0.5 || five > 0.5 ? 1 : 0;
   return out;
 }
 

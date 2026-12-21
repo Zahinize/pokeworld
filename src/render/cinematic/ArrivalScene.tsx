@@ -117,7 +117,7 @@ export function ArrivalScene() {
     // the two who stay aboard
     for (let i = 0; i < crew.length && i < 2; i++) {
       const b = crew[i], c = f.crew[i];
-      standPose(poses[i], t + i * 1.7, { seed: i + 1, wave: c.wave, proud: c.talk });
+      standPose(poses[i], t + i * 1.7, { seed: i + 1, wave: c.wave, proud: c.talk * (1 - c.five), five: c.five });
       if (c.talk > 0.5 || c.cheer > 0.5) poses[i].mood = 1;
       b.root.position.set(c.x, c.y + b.hipsHeight, c.z);
       v.e.set(0, c.yaw, 0); b.root.quaternion.setFromEuler(v.e);
