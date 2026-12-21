@@ -18,6 +18,10 @@ import { HandWeapon } from './WeaponView';
 
 /** Where the player point sits on the body: this far up the spine from the hips (about the chest). */
 const CHEST = 0.34;
+/** The regulator's bubbles: the pool, and the seconds between two breaths out. */
+const BUBBLES = 48, BREATH_EVERY = 3.1;
+/** How long the faint plays before the knocked-out trainer fades from the water. */
+const FAINT_SECONDS = 2.4;
 
 export function TrainerAvatar() {
   const trainerId = useStore((s) => s.save.trainer?.id) ?? TRAINERS[0].id;
@@ -33,9 +37,58 @@ export function TrainerAvatar() {
   }, [trainerId]);
 
   const pose = useMemo(() => newPose(), []);
-  const st = useRef({ t: 0, kick: 0, speed: 0, strafe: 0, rise: 0, yaw: 0, yawRate: 0, out: 0, koT: 0, armed: 0, primed: false });
+  const st = useRef({ t: 0, kick: 0, speed: 0, fwd: 0, strafe: 0, rise: 0, yaw: 0, yawRate: 0, out: 0, koT: 0, gone: 0, armed: 0, primed: false, breath: 1.2, puff: 0, lastHurt: 9 });
+  // the regulator's bubbles: a small pool, each rising and wobbling until it reaches the surface or fades
+  const bubbles = useRef<THREE.InstancedMesh>(null);
+  const pool = useMemo(() => Array.from({ length: BUBBLES }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.03, ph: 0 })), []);
+  const bubbleMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#e4f7ff', transparent: true, opacity: 0.5, depthWrite: false }), []);
+  useEffect(() => () => bubbleMat.dispose(), [bubbleMat]);
   const swim = useMemo(() => newSwimBody(), []);
-  const v = useMemo(() => ({ e: new THREE.Euler(0, 0, 0, 'YXZ'), up: new THREE.Vector3() }), []);
+  const v = useMemo(() => ({ e: new THREE.Euler(0, 0, 0, 'YXZ'), up: new THREE.Vector3(), mouth: new THREE.Vector3(), m: new THREE.Matrix4(), s: new THREE.Vector3(), q: new THREE.Quaternion() }), []);
+  const baseRef = useRef(1);
+  useEffect(() => { if (body) baseRef.current = body.root.scale.x; }, [body]);   // the model's own scale (its height multiplier)
+
+  /** Let `n` bubbles go from a point, spread by `spread` metres. */
+  const puff = (x: number, y: number, z: number, n: number, spread: number) => {
+    for (const b of pool) {
+      if (n <= 0) break;
+      if (b.life > 0) continue;
+      b.life = b.max = 1.8 + Math.random() * 1.2; b.ph = Math.random() * 6.28; b.r = 0.022 + Math.random() * 0.034;
+      b.x = x + (Math.random() - 0.5) * spread; b.y = y + (Math.random() - 0.5) * spread; b.z = z + (Math.random() - 0.5) * spread;
+      b.vx = (Math.random() - 0.5) * 0.25; b.vz = (Math.random() - 0.5) * 0.25; b.vy = 0.75 + Math.random() * 0.6;
+      n--;
+    }
+  };
+  /** The trainer breathes: every few seconds a string of bubbles leaves the regulator (USER REQUEST 2026-12-21);
+   *  a blow knocks a few out at once. Then every live bubble rises. */
+  const breathe = (dt: number, breathing: boolean, hurtT: number) => {
+    const s = st.current, mesh = bubbles.current; if (!mesh || !body) return;
+    // the mouth: just in front of and below the middle of the head
+    const h = body.head.matrixWorld.elements;
+    body.headCenter.getWorldPosition(v.mouth);
+    v.mouth.x += -h[8] * 0.12 - h[4] * 0.07; v.mouth.y += -h[9] * 0.12 - h[5] * 0.07; v.mouth.z += -h[10] * 0.12 - h[6] * 0.07;
+    const under = v.mouth.y < -0.35;
+    if (breathing && under) {
+      s.breath -= dt;
+      if (s.breath <= 0) { s.breath = BREATH_EVERY + Math.random() * 0.8; s.puff = 0.75; }         // breathe out
+      if (s.puff > 0) { const was = Math.floor(s.puff / 0.085); s.puff -= dt; if (Math.floor(Math.max(0, s.puff) / 0.085) !== was) puff(v.mouth.x, v.mouth.y, v.mouth.z, 1, 0.05); }
+      if (hurtT < s.lastHurt) puff(v.mouth.x, v.mouth.y, v.mouth.z, 7, 0.16);
+    }
+    s.lastHurt = hurtT;
+    let n = 0;
+    for (const b of pool) {
+      if (b.life <= 0) continue;
+      b.life -= dt; b.ph += dt * 5;
+      b.x += (b.vx + Math.sin(b.ph) * 0.12) * dt; b.z += (b.vz + Math.cos(b.ph * 0.8) * 0.12) * dt; b.y += b.vy * dt;
+      b.vx *= 1 - dt * 1.5; b.vz *= 1 - dt * 1.5;
+      if (b.y > -0.06) b.life = 0;                                    // it reached the surface
+      if (b.life <= 0) continue;
+      const age = 1 - b.life / b.max, r = b.r * (0.6 + age * 0.9) * Math.min(1, b.life / 0.3);
+      v.s.set(r, r * (1 + Math.sin(b.ph * 1.7) * 0.12), r);
+      mesh.setMatrixAt(n++, v.m.compose(v.mouth.set(b.x, b.y, b.z), v.q.identity(), v.s));
+    }
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.visible = n > 0;
+  };
 
   useFrame((_, frameDt) => {
     if (!body) return;
@@ -58,19 +111,22 @@ export function TrainerAvatar() {
         v.up.set(0, 1, 0).applyQuaternion(root.quaternion);
         root.position.set(d.x - v.up.x * CHEST, d.y - v.up.y * CHEST, d.z - v.up.z * CHEST);
       }
+      root.scale.setScalar(baseRef.current);
       body.apply(pose, dt);
+      breathe(dt, d.free && d.air <= 0, 9);
       return;
     }
     const show = session.viewMode === 'third' && useStore.getState().screen === 'play' && session.aimNear - GAME.THIRD.NEAR > 1.15;
     root.visible = show;
-    if (!show) { st.current.primed = false; return; }
+    if (!show) { st.current.primed = false; breathe(Math.min(0.05, frameDt), false, 9); return; }
     const dt = Math.min(0.05, frameDt), p = session.player, s = st.current;
     const paused = session.phase === 'paused';
     if (!paused) s.t += dt;
     // the swimmer's motion in their own frame, eased so the body never twitches
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), k = 1 - Math.exp(-dt * 7);
-    if (!s.primed) { s.yaw = p.yaw; s.speed = 0; s.strafe = 0; s.rise = 0; s.yawRate = 0; s.primed = true; }
+    if (!s.primed) { s.yaw = p.yaw; s.speed = 0; s.fwd = 0; s.strafe = 0; s.rise = 0; s.yawRate = 0; s.primed = true; }
     s.speed += (p.speed / GAME.SWIM_SPEED - s.speed) * k;
+    { const [ax, ay, az] = p.forward(); s.fwd += ((p.vx * ax + p.vy * ay + p.vz * az) / GAME.SWIM_SPEED - s.fwd) * k; }   // signed: backing away is negative
     s.strafe += ((p.vx * rx + p.vz * rz) / GAME.SWIM_SPEED - s.strafe) * k;
     s.rise += (p.vy / GAME.SWIM_SPEED - s.rise) * k;
     let dy = p.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -81,7 +137,7 @@ export function TrainerAvatar() {
     s.armed += ((session.chest.weapon !== 'hands' ? 1 : 0) - s.armed) * (1 - Math.exp(-dt * 9));
     const f = session.trainerFx;
     if (!paused) s.kick += kickRate(s.speed) * dt;
-    swimPose(pose, { t: s.t, kick: s.kick, speed: s.speed, strafe: Math.max(-1, Math.min(1, s.strafe)), rise: Math.max(-1, Math.min(1, s.rise)), yawRate: s.yawRate, throwT: f.throwT, hurtT: f.hurtT, orderT: f.orderT, hurtSide: f.hurtSide, armed: s.armed, out: s.out, koT: s.koT }, swim);
+    swimPose(pose, { t: s.t, kick: s.kick, speed: s.speed, fwd: s.fwd, strafe: Math.max(-1, Math.min(1, s.strafe)), rise: Math.max(-1, Math.min(1, s.rise)), yawRate: s.yawRate, throwT: f.throwT, hurtT: f.hurtT, orderT: f.orderT, hurtSide: f.hurtSide, armed: s.armed, out: s.out, koT: s.koT }, swim);
     // the body follows the look direction: fully when stretched out, a little when hanging upright
     const go = Math.min(1, s.speed / 0.75);
     v.e.set(-swim.tilt + p.pitch * (0.3 + 0.7 * go) * (1 - s.out), p.yaw + swim.turn, swim.roll);
@@ -94,10 +150,25 @@ export function TrainerAvatar() {
       p.y - v.up.y * CHEST - 0.12 - swim.sink,
       p.z - v.up.z * CHEST - fz * swim.pushBack + rz * swim.pushSide,
     );
+    // knocked out: once the faint has played the body fades away (USER REQUEST 2026-12-21) — it shrinks to nothing
+    // in a burst of bubbles — and it is back, growing in, the moment the trainer comes round
+    const wasGone = s.gone;
+    s.gone = ko ? Math.min(1, s.gone + (s.koT > FAINT_SECONDS ? dt / 0.6 : 0)) : Math.max(0, s.gone - dt / 0.35);
+    if (wasGone === 0 && s.gone > 0 && ko) puff(root.position.x, root.position.y + 0.3, root.position.z, 18, 0.9);
+    const left = 1 - s.gone * s.gone * (3 - 2 * s.gone);
+    root.scale.setScalar(baseRef.current * Math.max(0.0001, left));
+    if (s.gone >= 1) root.visible = false;
     body.apply(pose, paused ? 0 : dt);
+    breathe(paused ? 0 : dt, !ko, f.hurtT);
   });
 
   // the weapon in hand shows with the swimmer, in a dive (not in the arrival scene, where the hands are free)
   const weaponShown = () => !!body && body.root.visible && session.phase !== 'arrival';
-  return body ? <><primitive object={body.root} /><HandWeapon hand={body.hand} shown={weaponShown} /></> : null;
+  return body ? (
+    <>
+      <primitive object={body.root} />
+      <HandWeapon hand={body.hand} shown={weaponShown} />
+      <instancedMesh ref={bubbles} args={[undefined, bubbleMat, BUBBLES]} frustumCulled={false} visible={false} renderOrder={7}><sphereGeometry args={[1, 8, 6]} /></instancedMesh>
+    </>
+  ) : null;
 }

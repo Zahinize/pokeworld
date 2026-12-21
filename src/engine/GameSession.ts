@@ -10,7 +10,7 @@ import { faintSeconds, IDLE_CLIP, CAST_CLIP, DOJO_SHINY } from '@/data/personali
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
-import { computeThrow, computeThrowThird, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
+import { aimThrowThird, computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { ARRIVAL, ARRIVAL_LINES, arrivalAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup } from './cinematic/arrival';
 import { chaseCamera, chaseSide } from './player/chaseCamera';
 import { TRAINERS } from '@/data/trainers';
@@ -525,6 +525,7 @@ export class GameSession {
 
   start() {
     if (this.phase !== 'ready' && this.phase !== 'paused') return;
+    this.pendingThrows.length = 0;
     this.phase = 'playing';
     Audio.init(); Audio.startAmbience();
     this.persistRun();
@@ -932,6 +933,24 @@ export class GameSession {
   /** The launcher throws faster and connects wider: the slingshot preview and lock-on follow these. */
   get throwSpeedMul(): number { return this.chest.weapon === 'ballGun' ? CHEST.GUN.SPEED_MUL : 1; }
   get throwHitMul(): number { return this.chest.weapon === 'ballGun' ? CHEST.GUN.HIT_MUL : 1; }
+  /** Third-person throws fly faster (GAME.THIRD.THROW_SPEED): the engine and both previews multiply by this. */
+  get viewThrowMul(): number { return this.viewMode === 'third' ? GAME.THIRD.THROW_SPEED : 1; }
+  /** Hand throws wound up but not yet released (third person): the ball leaves when `t` runs out, aimed then. */
+  private pendingThrows: { t: number; type: BallId; dyaw: number; dpitch: number; speed: number }[] = [];
+  private releaseThrows(dt: number) {
+    for (let i = this.pendingThrows.length - 1; i >= 0; i--) {
+      const th = this.pendingThrows[i];
+      th.t -= dt;
+      if (th.t > 0) continue;
+      this.pendingThrows.splice(i, 1);
+      // where the crosshair is now, plus whatever the throw was offset by when it began (a slingshot's drag)
+      const p = this.player, lim = Math.PI / 2 - 0.05;
+      const yaw = p.yaw + th.dyaw, pitch = Math.max(-lim, Math.min(lim, p.pitch + th.dpitch)), cp = Math.cos(pitch);
+      const { origin: [ox, oy, oz], dir: [dx, dy, dz] } = this.throwSolution(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, th.speed);
+      this.balls.throw(th.type, ox, oy, oz, dx, dy + THROW_LIFT, dz, th.speed, 1);
+      Audio.throwBall();
+    }
+  }
 
   /** Throw the selected ball along the look direction — from the bag, or from the Ball Launcher's own magazine
    *  (which never touches the bag and never starts the restock). Returns false if nothing could be thrown. */
@@ -964,10 +983,17 @@ export class GameSession {
     this.ballsUsed++;
     const p = this.player;
     // touch throws fly out of the on-screen Poké Ball (low-right) and converge onto the aim ray
-    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = this.throwSolution(dirX, dirY, dirZ);
     this.trainerFx.throwT = 0;
-    this.balls.throw(type, ox, oy, oz, tdx, tdy + THROW_LIFT, tdz, speed, launcher ? CHEST.GUN.HIT_MUL : 1);
-    if (launcher) Audio.launcher(); else Audio.throwBall();
+    speed *= this.viewThrowMul;
+    if (this.viewMode === 'third' && !launcher) {
+      // a hand throw seen from behind: the arm winds up first, and the ball leaves the hand when it comes through
+      const dyaw = Math.atan2(-dirX, -dirZ) - p.yaw, dpitch = Math.asin(Math.max(-1, Math.min(1, dirY))) - p.pitch;
+      this.pendingThrows.push({ t: GAME.THIRD.WINDUP, type, dyaw: Math.atan2(Math.sin(dyaw), Math.cos(dyaw)), dpitch, speed });
+    } else {
+      const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = this.throwSolution(dirX, dirY, dirZ, speed);
+      this.balls.throw(type, ox, oy, oz, tdx, tdy + THROW_LIFT, tdz, speed, launcher ? CHEST.GUN.HIT_MUL : 1);
+      if (launcher) Audio.launcher(); else Audio.throwBall();
+    }
     if (store.hud.ballMode === 'pinned') store.setHud({ ballMode: 'auto' }); // a pin lasts one throw
     if (this.tutorial) { if (dirY > 0.3) this.tutObs.threwSky = true; else this.tutObs.threwWater = true; }
     if (this.hintStep === 0) { this.hintStep = 1; this.hintTimer = 0; }
@@ -1738,11 +1764,28 @@ export class GameSession {
   /** Where a throw or a shot along `dir` starts and which way it really flies. First person: off the shoulder (or
    *  out of the on-screen ball on touch). Third person: out of the trainer's hand, converging on what the crosshair
    *  is on — the aimed wild's distance, else GAME.THIRD.FOCUS. The engine and the arc preview both ask here. */
-  throwSolution(dirX: number, dirY: number, dirZ: number): { origin: [number, number, number]; dir: [number, number, number] } {
+  throwSolution(dirX: number, dirY: number, dirZ: number, speed: number = GAME.THROW_SPEED * this.throwSpeedMul * this.viewThrowMul): { origin: [number, number, number]; dir: [number, number, number] } {
     const touch = useStore.getState().isTouch;
     if (this.viewMode !== 'third') return computeThrow(this.player, dirX, dirY, dirZ, touch, touch ? this.handOffsets() : undefined);
-    const hit = this.eco ? this.rayEntity(dirX, dirY, dirZ, 70) : null;
-    return computeThrowThird(this.player, this.aimOrigin, dirX, dirY, dirZ, hit ? Math.max(this.aimNear + 1, this.rayT) : GAME.THIRD.FOCUS);
+    return aimThrowThird(this.player, this.aimOrigin, dirX, dirY, dirZ, this.aimFocus(dirX, dirY, dirZ), speed);
+  }
+  /** How far along the aim ray a third-person throw converges: the wild the ray is on; else the wild nearest the
+   *  ray within GAME.THIRD.ASSIST radians (a near miss of the crosshair is thrown at that wild's range, not at open
+   *  water's); else GAME.THIRD.FOCUS. */
+  private aimFocus(fx: number, fy: number, fz: number): number {
+    const eco = this.eco; if (!eco) return GAME.THIRD.FOCUS;
+    if (this.rayEntity(fx, fy, fz, 70)) return Math.max(this.aimNear + 1, this.rayT);
+    const p = this.aimOrigin; let bestA: number = GAME.THIRD.ASSIST, bestT = -1;
+    for (const e of eco.alive) {
+      if (e.role === 'partner' || e.state === 'ko' || e.state === 'caught' || e.state === 'removed') continue;
+      const dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z;
+      const t = dx * fx + dy * fy + dz * fz;
+      if (t < this.aimNear + 1 || t > 70) continue;
+      const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - t * t));
+      const a = Math.atan2(Math.max(0, off - e.species.size * 0.5), t);
+      if (a < bestA) { bestA = a; bestT = t; }
+    }
+    return bestT > 0 ? bestT : GAME.THIRD.FOCUS;
   }
 
   private syncPartyHud() {
@@ -1787,6 +1830,7 @@ export class GameSession {
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
     { const f = this.trainerFx; f.throwT += dt; f.hurtT += dt; f.orderT += dt; }
+    if (this.pendingThrows.length) this.releaseThrows(dt);
     this.ensureSheets(dt);
     // Player HP: recovery countdown, post-respawn calm, regen
     if (this.recoveringT > 0) {
@@ -1977,7 +2021,7 @@ export class GameSession {
       if (hotL !== store.hud.slingHot) store.setHud({ slingHot: hotL });
       return;
     }
-    const { pts, n } = previewBallPath(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], GAME.THROW_SPEED * power * this.throwSpeedMul, { steps: 64, dt: 1 / 30, obstacles: eco.obstacles });
+    const { pts, n } = previewBallPath(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], GAME.THROW_SPEED * power * this.throwSpeedMul * this.viewThrowMul, { steps: 64, dt: 1 / 30, obstacles: eco.obstacles });
     let hot = false;
     for (let i = 0; i < n && !hot; i++) {
       const x = pts[i * 3], y = pts[i * 3 + 1], z = pts[i * 3 + 2];

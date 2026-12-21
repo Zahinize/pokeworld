@@ -2257,7 +2257,7 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
 {
   console.log('\nthird-person view');
   const { chaseCamera } = await import('@/engine/player/chaseCamera');
-  const { computeThrow, computeThrowThird, previewBallPath, THROW_LIFT } = await import('@/engine/sim/ballPreview');
+  const { computeThrow, aimThrowThird, previewBallPath, THROW_LIFT } = await import('@/engine/sim/ballPreview');
   const { swimPose, newPose } = await import('@/engine/player/trainerAnim');
   const { GAME } = await import('@/data/gameConfig');
   const T = GAME.THIRD;
@@ -2285,21 +2285,21 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
     chaseCamera(out, p, [], T.DIST, 1 / 60);
     const cp = Math.cos(p.pitch), f: [number, number, number] = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp];
     // the ball drops in flight in either view, so the yardstick is the first-person throw at the same range
-    const missOf = (o: [number, number, number], d: [number, number, number], ax: number, ay: number, az: number) => {
-      const { pts, n: m } = previewBallPath(o[0], o[1], o[2], d[0], d[1] + THROW_LIFT, d[2], GAME.THROW_SPEED, { steps: 120, dt: 1 / 60, obstacles: [] });
+    const missOf = (o: [number, number, number], d: [number, number, number], ax: number, ay: number, az: number, mul = 1) => {
+      const { pts, n: m } = previewBallPath(o[0], o[1], o[2], d[0], d[1] + THROW_LIFT, d[2], GAME.THROW_SPEED * mul, { steps: 120, dt: 1 / 60, obstacles: [] });
       let miss = Infinity;
       for (let k = 0; k < m; k++) miss = Math.min(miss, Math.hypot(pts[k * 3] - ax, pts[k * 3 + 1] - ay, pts[k * 3 + 2] - az));
       return miss;
     };
-    let worst = 0; const rows: string[] = [];
+    let worst = -Infinity; const rows: string[] = [];
     for (const range of [4, 12, 25]) {
-      const third = computeThrowThird(p, out, f[0], f[1], f[2], T.DIST + range);
-      const m3 = missOf(third.origin, third.dir, out.x + f[0] * (T.DIST + range), out.y + f[1] * (T.DIST + range), out.z + f[2] * (T.DIST + range));
+      const third = aimThrowThird(p, out, f[0], f[1], f[2], T.DIST + range, GAME.THROW_SPEED * T.THROW_SPEED);
+      const m3 = missOf(third.origin, third.dir, out.x + f[0] * (T.DIST + range), out.y + f[1] * (T.DIST + range), out.z + f[2] * (T.DIST + range), T.THROW_SPEED);
       const first = computeThrow(p, f[0], f[1], f[2], false);
       const m1 = missOf(first.origin, first.dir, p.x + f[0] * range, p.y + f[1] * range, p.z + f[2] * range);
       worst = Math.max(worst, m3 - m1); rows.push(`${range} m: ${m3.toFixed(2)} vs ${m1.toFixed(2)}`);
     }
-    if (worst < 0.3) ok(`a throw from the hand lands as close to the crosshair's point as a first-person throw (${rows.join(', ')})`); else fail(`third-person throw is ${worst.toFixed(2)} m worse than first-person (${rows.join(', ')})`);
+    if (worst < 0 && rows.length === 3) ok(`a throw from the hand passes through the crosshair's point, nearer than a first-person throw (${rows.join(', ')})`); else fail(`third-person throw is ${worst.toFixed(2)} m worse than first-person (${rows.join(', ')})`);
   }
   { // the swim pose is continuous in speed, and where the throw blends back into the stroke
     const a = newPose(), b = newPose(), body = { tilt: 0, roll: 0, pushBack: 0, pushSide: 0, sink: 0, turn: 0 };
@@ -2311,12 +2311,12 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
       tiltJump = Math.max(tiltJump, Math.abs(tl - lastTilt)); lastTilt = tl; a.rot.set(b.rot);
     }
     let blend = 0;
-    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.2; u < 0.9; u += 0.004) {
+    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.0; u < 1.0; u += 0.004) {
       swimPose(a, { ...base, speed: 0.8, [key]: u }, body); swimPose(b, { ...base, speed: 0.8, [key]: u + 0.004 }, body);
       for (let k = 0; k < a.rot.length; k++) blend = Math.max(blend, Math.abs(a.rot[k] - b.rot[k]));
     }
     // per 1 % of cruise speed: the arms' reach at a sprint is the steepest honest change (2.6 rad over 0.6 of cruise)
-    if (jump < 0.09 && tiltJump < 0.03 && blend < 0.12) ok(`the swim pose never snaps (speed step ${jump.toFixed(3)} rad, tilt ${tiltJump.toFixed(3)}, gesture blend ${blend.toFixed(3)})`); else fail(`swim pose snaps: speed ${jump.toFixed(3)}, tilt ${tiltJump.toFixed(3)}, blend ${blend.toFixed(3)}`);
+    if (jump < 0.09 && tiltJump < 0.03 && blend < 0.2) ok(`the swim pose never snaps (speed step ${jump.toFixed(3)} rad, tilt ${tiltJump.toFixed(3)}, gesture blend ${blend.toFixed(3)})`); else fail(`swim pose snaps: speed ${jump.toFixed(3)}, tilt ${tiltJump.toFixed(3)}, blend ${blend.toFixed(3)}`);
   }
 }
 

@@ -1667,6 +1667,24 @@ is still a point with a look direction, so predators, catching and combat know n
   - *Faint.* After the blow the body goes slack over a second and a half and settles onto its back — head lolling,
     arms drifting up, knees loose — sinking half a metre and turning slowly until the trainer comes round.
   - For the trunk, +x bends BACK: the first pass had the swimmer's chin tucked to the chest; it now lifts to look ahead.
+- **Third pass on the swimmer** (USER FEEDBACK 2026-12-21, five points):
+  - *Breathing.* Every ~3 s a string of bubbles leaves the regulator and rises, wobbling, to the surface
+    (`TrainerAvatar`: a 48-bubble instanced pool, `breathe`); a blow knocks a few out at once.
+  - *A wound-up throw.* In third person a hand throw is held for `GAME.THIRD.WINDUP` (0.16 s) before the ball leaves
+    (`GameSession.pendingThrows` → `releaseThrows`, aimed where the crosshair is at the release, a slingshot's offset
+    kept). The pose has the whole motion: the body coils away, the hand goes up and back behind the head with the
+    elbow bent, the other arm points at the target; then the whip through the release and the follow-through. First
+    person and the launcher are instant as before.
+  - *Strokes that match the direction.* Swimming ahead is a front crawl (each arm reaches past the head, pulls under
+    the body, recovers over the top with the elbow high; the trunk rolls with it). Backing away (`SwimInput.fwd`
+    negative) the body leans back and both hands sweep forward together, pushing the water ahead.
+  - *Throws as good as first person's.* The ball flies `THROW_SPEED` 1.3× faster in third person, and
+    `aimThrowThird` solves the launch direction against the ball's real flight (lift, gravity, drag) so it passes
+    through the crosshair's point; the distance it converges at is the aimed wild's, else that of the wild nearest
+    the ray within `ASSIST` radians, else `FOCUS` (28 m). Sim: it passes nearer that point than a first-person throw
+    at 4, 12 and 25 m (0.21 / 0.22 / 0.02 m against 0.35 / 0.39 / 1.52 m).
+  - *The faint ends.* After 2.4 s of the faint the body shrinks away in a burst of bubbles and stays gone until the
+    trainer comes round, when it grows back in a third of a second.
 - **Weapons in hand.** The Ball Launcher and the Catch Laser are the first-person view's own models (`WeaponModels`
   in `WeaponView.tsx`, with world-depth materials) held in the swimmer's right hand (`HandWeapon`): placed at the
   palm, pointed along the aim, kicked by a shot, the laser's muzzle flashing. The arm holds them out ahead and to the

@@ -7,6 +7,8 @@
  *   rot.x > 0 swings a hanging limb FORWARD, rot.z > 0 swings it toward the model's RIGHT, rot.y > 0 turns LEFT.
  *   So: a knee flexes with x < 0, an elbow with x > 0; the right arm lifts sideways with z > 0, the left with z < 0.
  */
+import { GAME } from '@/data/gameConfig';
+
 export const JOINTS = [
   'hips', 'spine', 'chest', 'neck', 'head',
   'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR',
@@ -102,6 +104,8 @@ export interface SwimInput {
   kick: number;
   /** Swim speed as a fraction of the cruise speed (0 = hanging in the water, 1 = cruising, above = sprinting). */
   speed: number;
+  /** Speed along the facing as a fraction of cruise, signed: negative = backing away (default: `speed`). */
+  fwd?: number;
   /** Sideways and vertical drift in the body's frame, −1..1 (a strafe leans the body, a rise lifts the chin). */
   strafe: number;
   rise: number;
@@ -139,18 +143,21 @@ export const kickRate = (speed: number) => 4.2 + smooth(speed / 0.75) * 5.2 + sm
 export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBody {
   out.rot.fill(0);
   const go = smooth(i.speed / 0.75), sprint = smooth((i.speed - 1) / 0.6), still = 1 - go;
+  // backing away: the swimmer faces where they look and moves the other way
+  const back = go * smooth(-(i.fwd ?? i.speed) / 0.4), ahead = go - back;
   const t = i.t;
-  // the body tips forward as it gets under way; a rise or a dive is mostly the look direction's doing
-  body.tilt = 0.22 + go * 1.12 + sprint * 0.08 - i.rise * 0.18 * go;
+  // the body tips forward as it gets under way (and leans back a little when backing); a rise or a dive is mostly
+  // the look direction's doing
+  body.tilt = 0.22 + ahead * 1.12 + sprint * 0.08 * (1 - back) - back * 0.42 - i.rise * 0.18 * ahead;
   body.roll = Math.max(-0.5, Math.min(0.5, -i.yawRate * 0.22 - i.strafe * 0.28));
 
   body.pushBack = 0; body.pushSide = 0; body.sink = 0; body.turn = 0;
   // the back arches and the chin lifts so the head looks ahead, not at the sand (for the trunk, +x bends BACK)
-  const arch = go * 0.2;
+  const arch = ahead * 0.2;
   setJoint(out, 'spine', arch * 0.6, 0, 0);
   setJoint(out, 'chest', arch * 0.8, 0, i.strafe * 0.08);
-  setJoint(out, 'neck', go * 0.42, 0, 0);
-  setJoint(out, 'head', go * 0.5 + Math.sin(t * 0.9) * 0.04 * still, Math.sin(t * 0.5) * 0.14 * still, 0);
+  setJoint(out, 'neck', ahead * 0.42, 0, 0);
+  setJoint(out, 'head', ahead * 0.5 + Math.sin(t * 0.9) * 0.04 * still, Math.sin(t * 0.5) * 0.14 * still, 0);
 
   // legs: a flutter kick from the hips, knees trailing, toes pointed; a slow bicycle when hanging
   const amp = 0.16 + go * 0.2 + sprint * 0.08;
@@ -163,18 +170,26 @@ export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBo
   setJoint(out, 'ankleL', -0.75 * go - 0.35 * still - k * 0.18 * go, 0, 0);
   setJoint(out, 'ankleR', -0.75 * go - 0.35 * still + k * 0.18 * go, 0, 0);
 
-  // arms: sculling out to the sides when hanging; trailing along the body when cruising; stretched ahead at a sprint
+  // arms. Hanging: sculling out to the sides. Swimming ahead: a front crawl — each arm in turn reaches out past
+  // the head, pulls down and back under the body, and comes forward again over the top with the elbow high
+  // (USER FEEDBACK 2026-12-21: the hands work forward when the swimmer goes forward). Backing away: both hands
+  // sweep forward together, pushing the water ahead, and draw back in close to the chest.
   const scull = Math.sin(t * 2.6), scullC = Math.cos(t * 2.6);
-  const reach = sprint * 2.6;                               // arms forward past the head
+  const push = Math.sin(i.kick * 0.5);
   for (const [side, s] of [['L', -1], ['R', 1]] as const) {
     const ph = s > 0 ? scull : scullC;
-    setJoint(out, `shoulder${side}`,
-      -0.2 * go * (1 - sprint) + reach + still * (0.5 + ph * 0.12),
-      0,
-      s * (0.14 + still * (0.36 + ph * 0.14) + go * 0.06 - sprint * 0.1));
-    setJoint(out, `elbow${side}`, 0.18 * go + still * (1.0 + ph * 0.22) - sprint * 0.1, 0, 0);
-    setJoint(out, `wrist${side}`, still * ph * 0.25, 0, 0);
+    const th = i.kick * 0.5 + (s > 0 ? 0 : Math.PI), c = Math.cos(th), sn = Math.sin(th);
+    const recover = Math.max(0, sn), pull = Math.max(0, -sn);          // coming forward over the top / pulling back under
+    const x = still * (0.5 + ph * 0.12) + ahead * (1.3 + 1.5 * c) + back * (0.8 + 0.5 * push);
+    const z = s * (still * (0.5 + ph * 0.14) + ahead * (0.1 + 0.55 * recover) + back * (0.55 - 0.32 * push));
+    const el = still * (1.0 + ph * 0.22) + ahead * (0.12 + 1.15 * recover + 0.4 * pull) + back * (0.85 - 0.6 * push);
+    setJoint(out, `shoulder${side}`, x, 0, z);
+    setJoint(out, `elbow${side}`, el, 0, 0);
+    setJoint(out, `wrist${side}`, still * ph * 0.25 + back * push * 0.3, 0, 0);
   }
+  // the crawl rolls the trunk toward the reaching arm
+  body.roll += Math.sin(i.kick * 0.5) * 0.13 * ahead;
+  addJoint(out, 'chest', 0, Math.sin(i.kick * 0.5) * 0.14 * ahead, 0);
 
   /** Blend a joint toward a target by weight w. */
   const toward = (j: Joint, x: number, y: number, z: number, w: number) => {
@@ -190,28 +205,36 @@ export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBo
     toward('wristR', 0, 0, 0, armed);
     addJoint(out, 'chest', 0, 0.12 * armed, 0);
   }
-  // a throw, the way a person throws a ball. The ball has just left the hand (the game never waits on the arm), so
-  // the body is caught at the release — side-on turned through, the throwing arm long and high out in front, the
-  // other arm tucked to the chest, a stride — then follows through: the arm sweeps down across the body, the chest
-  // keeps turning and bows over the front leg, the back leg swings through; then it eases back into the stroke
-  if (i.throwT < 0.75 && armed < 0.5) {
-    // seen from behind, a throw reads by the arm coming over the top: at the release the hand is above the head
-    const tt = i.throwT, f = smooth((tt - 0.03) / 0.2), w = 1 - smooth((tt - 0.34) / 0.41);
-    const R = (a: number, b: number) => a + (b - a) * f;               // release → follow-through
-    toward('shoulderR', R(2.7, 0.6), 0, R(0.3, -0.62), w);
-    toward('elbowR', R(0.22, 0.6), 0, 0, w);
-    toward('wristR', R(0.6, 0.15), 0, 0, w);
-    toward('spine', R(-0.08, -0.2), R(0.2, 0.32), 0, w);
-    toward('chest', R(-0.1, -0.3), R(0.36, 0.6), 0, w);
-    toward('neck', R(0.05, 0.2), R(-0.26, -0.42), 0, w);
-    toward('head', R(0.05, 0.15), R(-0.2, -0.32), 0, w);
-    toward('shoulderL', R(0.35, -0.2), 0, R(-0.3, -0.45), w);
-    toward('elbowL', R(1.6, 1.15), 0, 0, w);
-    toward('hipL', R(0.5, 0.32), 0, -0.06, w);
-    toward('kneeL', R(-0.5, -0.28), 0, 0, w);
-    toward('hipR', R(-0.5, 0.28), 0, 0.06, w);
-    toward('kneeR', R(-0.3, -0.75), 0, 0, w);
+  // a throw, the way a person throws a ball (USER FEEDBACK 2026-12-21: pull the hand well back, then throw). The
+  // game holds the ball for GAME.THIRD.WINDUP seconds, so the whole motion is there: the WIND-UP — the body coils
+  // away from the target, the throwing hand goes up and back behind the head with the elbow bent, the other arm
+  // points at the target, the weight sits on the back leg; the RELEASE as the ball leaves — the body uncoils, the
+  // arm whips through long and high; the FOLLOW-THROUGH — the arm sweeps down across the body, the chest keeps
+  // turning and bows over the front leg, the back leg swings through; then it eases back into the stroke
+  const W = GAME.THIRD.WINDUP;
+  if (i.throwT < W + 0.8 && armed < 0.5) {
+    const tt = i.throwT;
+    const cock = smooth(tt / (W * 0.8));                                 // into the wind-up
+    const whip = smooth((tt - W * 0.72) / (W * 0.28 + 0.07));           // wind-up → release, through the moment the ball leaves
+    const fol = smooth((tt - W - 0.05) / 0.22);                          // release → follow-through
+    const w = cock * (1 - smooth((tt - W - 0.36) / 0.44));
+    // three poses: wound up (A), released (B), followed through (C)
+    const K = (a: number, b: number, c: number) => { const ab = a + (b - a) * whip; return ab + (c - ab) * fol; };
+    toward('shoulderR', K(2.5, 2.55, 0.6), 0, K(0.75, 0.25, -0.62), w);
+    toward('elbowR', K(2.0, 0.18, 0.6), 0, 0, w);
+    toward('wristR', K(-0.5, 0.6, 0.15), 0, 0, w);
+    toward('spine', K(0.14, -0.08, -0.2), K(-0.34, 0.2, 0.32), 0, w);
+    toward('chest', K(0.12, -0.1, -0.3), K(-0.6, 0.36, 0.6), 0, w);
+    toward('neck', K(0, 0.05, 0.2), K(0.45, -0.26, -0.42), 0, w);
+    toward('head', K(0, 0.05, 0.15), K(0.35, -0.2, -0.32), 0, w);
+    toward('shoulderL', K(1.35, 0.35, -0.2), 0, K(-0.1, -0.3, -0.45), w);
+    toward('elbowL', K(0.2, 1.6, 1.15), 0, 0, w);
+    toward('hipL', K(0.3, 0.5, 0.32), 0, -0.06, w);
+    toward('kneeL', K(-0.25, -0.5, -0.28), 0, 0, w);
+    toward('hipR', K(-0.25, -0.5, 0.28), 0, 0.06, w);
+    toward('kneeR', K(-0.55, -0.3, -0.75), 0, 0, w);
     body.tilt += (Math.min(body.tilt, 0.5) - body.tilt) * w * 0.75;      // a throw wants the body up, not stretched out
+    body.roll *= 1 - w * 0.7;
   }
   // an order to the team: the left arm points ahead for a moment
   if (i.orderT < 0.6) {
