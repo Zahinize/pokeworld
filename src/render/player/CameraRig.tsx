@@ -11,7 +11,7 @@ import { BALL_ORDER } from '@/data/balls';
 import { BERRY_CODES } from '@/data/berries';
 import { LOOT_CODES } from '@/data/chest';
 import { GAME } from '@/data/gameConfig';
-import { chaseCamera, type ChaseOut } from '@/engine/player/chaseCamera';
+import { chaseCamera, chaseSide, type ChaseOut } from '@/engine/player/chaseCamera';
 
 export let canvasElement: HTMLCanvasElement | null = null;
 export function requestPointerLock() {
@@ -135,8 +135,8 @@ export function CameraRig() {
     session.viewMode = third ? 'third' : 'first';
     const sx = shake ? Math.sin(st * 37) * shake : 0, sy = shake ? Math.cos(st * 41) * shake : 0, sz = shake ? Math.sin(st * 29 + 1.7) * shake : 0;
     if (third) {
-      const c = chase.current, wide = (camera as THREE.PerspectiveCamera).aspect >= 1;
-      chaseCamera(c, p, session.eco?.obstacles ?? [], c.dist, Math.min(0.05, frameDt), wide ? 1 : 0.35);
+      const c = chase.current;
+      chaseCamera(c, p, session.eco?.obstacles ?? [], c.dist, Math.min(0.05, frameDt), chaseSide((camera as THREE.PerspectiveCamera).aspect, useStore.getState().isTouch));
       camera.position.set(c.x + sx, c.y + sy, c.z + sz);
       euler.current.set(p.pitch, p.yaw, 0);
       session.aimOrigin.x = c.x; session.aimOrigin.y = c.y; session.aimOrigin.z = c.z;

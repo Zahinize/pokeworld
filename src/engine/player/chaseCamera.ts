@@ -10,6 +10,11 @@ import type { Obstacle } from '../world/terrain';
 export interface ChasePose { x: number; y: number; z: number; yaw: number; pitch: number }
 export interface ChaseOut { x: number; y: number; z: number; dist: number }
 
+/** How far to the side of the trainer the camera sits, as a multiple of GAME.THIRD.RIGHT: the full offset on a wide
+ *  screen, a third on a portrait one, and well over double on a wide TOUCH screen — there the ball counter sits in
+ *  the middle of the screen, so the trainer stands left of it instead of under it. */
+export const chaseSide = (aspect: number, touch: boolean): number => (aspect < 1 ? 0.35 : touch ? 2.3 : 1);
+
 /** Whether a point is inside the sand or a rock (with the camera's padding). */
 function blocked(x: number, y: number, z: number, obstacles: Obstacle[]): boolean {
   const pad = GAME.THIRD.PAD;

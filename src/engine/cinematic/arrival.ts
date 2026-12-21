@@ -8,14 +8,17 @@
  * Boat-local coordinates: +x starboard, +y up from the waterline, +z aft (the boat's bow points down −z).
  */
 export const ARRIVAL = {
-  /** The whole scene, and where its three shots begin (seconds). */
-  DURATION: 9.6, DECK_SHOT: 3.2, DIVE_SHOT: 6.8,
+  /** The whole scene, and where its three shots begin (seconds). Unhurried (USER FEEDBACK 2026-12-21: a second
+   *  between its parts, time to take each one in): the boat sits for a beat before the cut to the deck, the three
+   *  are seen together for a beat before anyone speaks, each line stays two seconds, a beat passes before the
+   *  diver gets ready, and the scene holds under water before the dive begins. */
+  DURATION: 18.6, DECK_SHOT: 5.4, DIVE_SHOT: 13.3,
   /** The boat's run-in: metres covered and seconds until it sits still. */
-  RUN: 78, STOP: 4.5,
-  /** The diver: mask down, steps up to the gunwale, leaves it, hits the water. */
-  MASK: 6.85, STEP: 7.15, JUMP: 7.55, SPLASH: 8.1,
+  RUN: 78, STOP: 4.4,
+  /** The diver: a salute, mask down, steps up to the gunwale, leaves it, hits the water; how long the scene holds at the end. */
+  SALUTE: 12.6, MASK: 13.7, STEP: 14.3, JUMP: 14.9, SPLASH: 15.5, HOLD: 0.7,
   /** The three lines of banter: when each shows (seconds). */
-  LINES: [3.45, 4.6, 5.75] as readonly number[], LINE_END: 6.9,
+  LINES: [6.5, 8.5, 10.5] as readonly number[], LINE_END: 12.5,
   /** The aft deck's height above the waterline, and the gunwale step the diver jumps from. */
   DECK_Y: 0.42, GUNWALE_Y: 0.74,
 } as const;
@@ -132,23 +135,23 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
     onBoat(boat, lx, A.DECK_Y, lz, c);
     // facing: forward on the run-in, then toward the diver's spot on the aft deck
     const toward = Math.atan2(-(0.3 - lx), -(1.2 - lz));                 // local yaw that faces the diver
-    const turn = smooth((t - 2.6) / 0.9);
+    const turn = smooth((t - (A.DECK_SHOT - 0.9)) / 1.1);
     c.yaw = boat.yaw + toward * turn; c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0;
     c.talk = speaker === s.crew[i] ? 1 : 0;
-    c.wave = smooth((t - (A.STEP - 0.1 + i * 0.18)) / 0.35);
+    c.wave = smooth((t - (A.STEP - 0.15 + i * 0.22)) / 0.4);
   }
 
   // ---- the diver
   const d = out.diver;
-  d.mask = smooth((t - A.MASK) / 0.28); d.regulator = t >= A.STEP ? 1 : 0; d.talk = speaker === s.diver ? 1 : 0;
+  d.mask = smooth((t - A.MASK) / 0.4); d.regulator = t >= A.STEP ? 1 : 0; d.talk = speaker === s.diver ? 1 : 0;
   d.wave = 0; d.swim = 0; d.air = 0; d.tilt = 0; d.free = false;
   if (t < A.JUMP) {
     // on the aft deck, then up onto the gunwale, turning to face the water
-    const step = smooth((t - A.STEP) / (A.JUMP - A.STEP - 0.08));
+    const step = smooth((t - A.STEP) / (A.JUMP - A.STEP - 0.12));
     onBoat(boat, lerp(0.3, LEAVE.x, step), lerp(A.DECK_Y, A.GUNWALE_Y, step), lerp(1.2, LEAVE.z, step), d);
     const faceCrew = Math.atan2(-(-0.2 - 0.3), -(-0.2 - 1.2));           // toward the other two (local)
-    d.yaw = boat.yaw + lerp(faceCrew * smooth((t - 2.6) / 0.9), -Math.PI / 2, step);   // −90° local = facing starboard
-    d.wave = smooth((t - (A.MASK - 0.55)) / 0.25) * (1 - smooth((t - A.MASK) / 0.2));  // a quick salute before the mask
+    d.yaw = boat.yaw + lerp(faceCrew * smooth((t - (A.DECK_SHOT - 0.9)) / 1.1), -Math.PI / 2, step);   // −90° local = facing starboard
+    d.wave = smooth((t - A.SALUTE) / 0.3) * (1 - smooth((t - (A.MASK - 0.35)) / 0.3));                  // a salute to the two who stay, before the mask
   } else if (t < A.SPLASH) {
     // off the gunwale: up and over in an arc, tipping head-first
     const u = (t - A.JUMP) / (A.SPLASH - A.JUMP);
@@ -156,13 +159,13 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
     d.free = true; d.yaw = boat.yaw - Math.PI / 2; d.air = u; d.tilt = lerp(0.35, 2.35, smooth(u));
   } else {
     // under: from the entry down to where the dive begins, turning onto its heading and levelling out
-    const u = smooth((t - A.SPLASH) / (A.DURATION - A.SPLASH));
-    const depth = lerp(-0.25, s.ps.y, 1 - Math.pow(1 - clamp01((t - A.SPLASH) / (A.DURATION - A.SPLASH)), 2));
+    const span = A.DURATION - A.HOLD - A.SPLASH, k = clamp01((t - A.SPLASH) / span), u = smooth(k);
+    const depth = lerp(-0.25, s.ps.y, 1 - Math.pow(1 - k, 2));
     d.x = lerp(b.ex, s.ps.x, u); d.z = lerp(b.ez, s.ps.z, u); d.y = depth;
-    d.free = true; d.swim = lerp(1.2, 0, smooth((t - (A.DURATION - 0.7)) / 0.7));
+    d.free = true; d.swim = lerp(1.1, 0, smooth((t - (A.DURATION - A.HOLD - 0.9)) / 0.9));
     let dy = s.yaw0 - (b.yaw - Math.PI / 2); dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     d.yaw = b.yaw - Math.PI / 2 + dy * u;
-    d.tilt = lerp(2.35, 0.3, smooth((t - A.SPLASH - 0.25) / (A.DURATION - A.SPLASH - 0.35)));
+    d.tilt = lerp(2.35, 0.3, smooth((t - A.SPLASH - 0.3) / (span - 0.4)));
   }
 
   // ---- camera: the run-in from the water, the deck, the dive
@@ -182,7 +185,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
     // wider off the starboard beam for the jump; it drops through the surface with the diver, then eases into the dive's own camera
     const u = (t - A.DIVE_SHOT) / (A.SPLASH - A.DIVE_SHOT);
     onBoat(boat, 5.6, lerp(1.5, 0.9, clamp01(u)), 4.2, _p);
-    const under = smooth((t - A.SPLASH + 0.05) / 0.75), fin = smooth((t - (A.SPLASH + 0.55)) / (A.DURATION - A.SPLASH - 0.55));
+    const under = smooth((t - A.SPLASH + 0.05) / 0.9), fin = smooth((t - (A.SPLASH + 0.8)) / (A.DURATION - A.HOLD - A.SPLASH - 0.8));
     const ux = lerp(_p.x, _p.x, 1), uy = lerp(_p.y, -1.6, under), uz = _p.z;
     cam.x = lerp(ux, s.end.x, fin); cam.y = lerp(uy, s.end.y, fin); cam.z = lerp(uz, s.end.z, fin);
     // look at the diver, and at the end along the dive's heading from its own camera

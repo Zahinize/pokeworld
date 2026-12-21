@@ -12,7 +12,7 @@ import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
 import { computeThrow, computeThrowThird, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { ARRIVAL, ARRIVAL_LINES, arrivalAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup } from './cinematic/arrival';
-import { chaseCamera } from './player/chaseCamera';
+import { chaseCamera, chaseSide } from './player/chaseCamera';
 import { TRAINERS } from '@/data/trainers';
 import { pickBall } from './sim/autoBall';
 import { createTutorial, advanceTutorial, type TutorialState, type TutorialObs } from './sim/tutorial';
@@ -265,7 +265,7 @@ export class GameSession {
   trainerBodyReady = false;
   /** The trainer's body language for the renderer: seconds since the last throw or shot, hit taken and order given
    *  (large = long ago). */
-  trainerFx = { throwT: 9, hurtT: 9, orderT: 9 };
+  trainerFx = { throwT: 9, hurtT: 9, orderT: 9, hurtSide: 1 };
   /** Visual effects queue consumed by the renderer. */
   fx: FxEvent[] = [];
   private pushFx(type: FxEvent['type'], x: number, y: number, z: number, size = 1, color?: string, to?: FxEvent['to']) { this.fx.push({ type, x, y, z, t: 0, size, color, to }); if (this.fx.length > 24) this.fx.shift(); }
@@ -478,7 +478,7 @@ export class GameSession {
     const yaw0 = this.player.yaw;
     // where the dive's own camera will be: the chase camera's spot, or the trainer's eyes
     const end = { x: ps.x, y: ps.y, z: ps.z, dist: 0 };
-    if (store.save.settings.view === 'third') chaseCamera(end, { x: ps.x, y: ps.y, z: ps.z, yaw: yaw0, pitch: 0 }, this.eco?.obstacles ?? [], GAME.THIRD.DIST, 1 / 60, this.camAspect >= 1 ? 1 : 0.35);
+    if (store.save.settings.view === 'third') chaseCamera(end, { x: ps.x, y: ps.y, z: ps.z, yaw: yaw0, pitch: 0 }, this.eco?.obstacles ?? [], GAME.THIRD.DIST, 1 / 60, chaseSide(this.camAspect, store.isTouch));
     const setup: ArrivalSetup = { ps: { x: ps.x, y: ps.y, z: ps.z }, yaw0, diver, crew, end };
     this.arrival = { t: 0, wait: 0, ready: false, setup, frame: arrivalAt(newArrivalFrame(), 0, setup), line: -1, cue: 0 };
     this.phase = 'arrival';
@@ -2061,7 +2061,7 @@ export class GameSession {
           break;
         }
         case 'playerHit': {
-          Audio.playerHurt(); this.trainerFx.hurtT = 0;
+          Audio.playerHurt(); this.trainerFx.hurtT = 0; this.trainerFx.hurtSide = this.trainerFx.hurtSide > 0 ? -1 : 1;
           const p2 = this.player; const [fx2, fy2, fz2] = p2.forward(); // the damage number itself is pushed by applyPlayerDamage, post-cap
           this.pushFx('hit', p2.x + fx2 * 1.5, p2.y + fy2 * 1.5, p2.z + fz2 * 1.5, 1);
           break;

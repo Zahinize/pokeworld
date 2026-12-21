@@ -78,7 +78,8 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
   const root = new THREE.Group(); root.name = `trainer:${id}`;
   vrm.scene.position.y = -hips0; root.add(vrm.scene); root.scale.setScalar(k);
   const headCenter = new THREE.Object3D(); headCenter.position.set(0, (top0 - head0) * 0.46, 0); head.add(headCenter);
-  const hand = new THREE.Object3D(); node('rightHand')!.add(hand);
+  // the palm: a normalized bone keeps the model's axes at rest, and at rest (the T-pose) the right arm runs along +X
+  const hand = new THREE.Object3D(); hand.position.set(0.075, -0.015, 0); node('rightHand')!.add(hand);
 
   // the T-pose's arm, dropped to hang: +X (the right arm) turns −90° about Z, −X (the left) +90°
   const drop = { 1: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2), [-1]: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2) } as Record<number, THREE.Quaternion>;
@@ -100,6 +101,7 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
     if (X) {
       X.setValue('blink', pose.blink > 0.5 ? 1 : 0);
       X.setValue('happy', pose.mood > 0.5 ? 1 : 0);
+      X.setValue('sad', pose.pain);
     }
     gear?.set(pose.gear, pose.maskDown, pose.regulator);
     vrm.update(dt);

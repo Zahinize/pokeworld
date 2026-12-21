@@ -1654,11 +1654,31 @@ is still a point with a look direction, so predators, catching and combat know n
   the model's own bones (head, upper chest, feet), sized from the model's measurements (eye spacing, shoulder width,
   foot length). Colours per trainer in `TrainerStyle.gear`. The pose decides it: off in the picker, on in the water
   with the mask down and the regulator in; `maskDown` 0 tips the mask back onto the forehead (for the boat).
-- **Still to come:** the weapons in hand, the touch aiming arc in this view.
+- **Body language, second pass** (USER REQUEST 2026-12-21: feel the blow, faint when knocked out, throw like a
+  person). All in `swimPose`, with whole-body asks returned in `SwimBody` (tilt, bank, a knock back and aside, a sink,
+  a turn) for `TrainerAvatar` to apply to the body while the player point stays put:
+  - *Throw.* The ball still leaves at once, so the body is caught at the release — turned through side-on, the
+    throwing arm long and above the head (seen from behind, a throw reads by the arm coming over the top), the other
+    arm tucked to the chest, a stride — then follows through: the arm sweeps down across the body, the chest keeps
+    turning and bows over the front leg, the back leg swings through; 0.75 s in all.
+  - *Hit.* The body is knocked back and away from the blow's side (the side alternates), the trunk folds and twists,
+    the head whips then tucks, the arms fly out then guard, the knees come up, the face winces (`pose.pain` → the
+    model's sad expression, eyes shut); two thirds of a second.
+  - *Faint.* After the blow the body goes slack over a second and a half and settles onto its back — head lolling,
+    arms drifting up, knees loose — sinking half a metre and turning slowly until the trainer comes round.
+  - For the trunk, +x bends BACK: the first pass had the swimmer's chin tucked to the chest; it now lifts to look ahead.
+- **Weapons in hand.** The Ball Launcher and the Catch Laser are the first-person view's own models (`WeaponModels`
+  in `WeaponView.tsx`, with world-depth materials) held in the swimmer's right hand (`HandWeapon`): placed at the
+  palm, pointed along the aim, kicked by a shot, the laser's muzzle flashing. The arm holds them out ahead and to the
+  side so the chase camera sees them past the swimmer's back.
+- **Touch.** The aiming arc leaves the trainer's hand through `throwSolution`. On a wide touch screen the camera sits
+  2.3× further to the side (`chaseSide`), so the trainer stands left of the ball counter instead of under it.
 
 ### The arrival scene (2026-12-21, the feature's fourth milestone)
 
-Before a trainer's first dive, 9.6 seconds of story: the three friends race in on a speedboat, trade a line each, and
+Before a trainer's first dive, 18.6 seconds of story (9.6 s at first; USER FEEDBACK 2026-12-21: unhurried, a second
+between its parts — the boat sits for a beat, the three are seen together before anyone speaks, each line stays two
+seconds, a beat before the diver gets ready, a hold under water): the three friends race in on a speedboat, trade a line each, and
 the one who dives pulls the mask down, steps onto the gunwale and goes over the side; the camera follows them under and
 becomes the dive's own camera. Everything in it is PokeWorld's own: the trio, the boat, the lines.
 

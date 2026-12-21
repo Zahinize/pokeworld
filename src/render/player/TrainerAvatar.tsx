@@ -12,8 +12,9 @@ import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { GAME } from '@/data/gameConfig';
 import { TRAINERS } from '@/data/trainers';
-import { divePose, kickRate, newPose, standPose, swimPose, type SwimBody } from '@/engine/player/trainerAnim';
+import { divePose, kickRate, newPose, newSwimBody, standPose, swimPose } from '@/engine/player/trainerAnim';
 import { loadTrainerBody, type TrainerBody } from './trainerVrm';
+import { HandWeapon } from './WeaponView';
 
 /** Where the player point sits on the body: this far up the spine from the hips (about the chest). */
 const CHEST = 0.34;
@@ -26,14 +27,14 @@ export function TrainerAvatar() {
     void loadTrainerBody(trainerId).then((b) => {
       if (!live) { b.dispose(); return; }
       made = b; setBody(b); session.trainerBodyReady = true;
-      if (import.meta.env.DEV) (window as unknown as { pwTrainerBody?: TrainerBody }).pwTrainerBody = b;   // dev: inspect the swimmer
+      if (import.meta.env.DEV) { const w = window as unknown as { pwTrainerBody?: TrainerBody; pwAvatar?: unknown }; w.pwTrainerBody = b; w.pwAvatar = st.current; }   // dev: inspect the swimmer and its animation state
     }).catch(() => { /* no model: first-person still plays */ });
     return () => { live = false; made?.dispose(); setBody(null); session.trainerBodyReady = false; };
   }, [trainerId]);
 
   const pose = useMemo(() => newPose(), []);
-  const st = useRef({ t: 0, kick: 0, speed: 0, strafe: 0, rise: 0, yaw: 0, yawRate: 0, out: 0, primed: false });
-  const swim = useMemo<SwimBody>(() => ({ tilt: 0, roll: 0 }), []);
+  const st = useRef({ t: 0, kick: 0, speed: 0, strafe: 0, rise: 0, yaw: 0, yawRate: 0, out: 0, koT: 0, armed: 0, primed: false });
+  const swim = useMemo(() => newSwimBody(), []);
   const v = useMemo(() => ({ e: new THREE.Euler(0, 0, 0, 'YXZ'), up: new THREE.Vector3() }), []);
 
   useFrame((_, frameDt) => {
@@ -74,18 +75,29 @@ export function TrainerAvatar() {
     s.rise += (p.vy / GAME.SWIM_SPEED - s.rise) * k;
     let dy = p.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     s.yawRate += ((dt > 0 ? dy / dt : 0) - s.yawRate) * k; s.yaw = p.yaw;
-    s.out += ((session.recoveringT > 0 ? 1 : 0) - s.out) * (1 - Math.exp(-dt * 4));
+    const ko = session.recoveringT > 0;
+    s.out += ((ko ? 1 : 0) - s.out) * (1 - Math.exp(-dt * (ko ? 6 : 3)));
+    s.koT = ko ? s.koT + (paused ? 0 : dt) : 0;
+    s.armed += ((session.chest.weapon !== 'hands' ? 1 : 0) - s.armed) * (1 - Math.exp(-dt * 9));
     const f = session.trainerFx;
     if (!paused) s.kick += kickRate(s.speed) * dt;
-    swimPose(pose, { t: s.t, kick: s.kick, speed: s.speed, strafe: Math.max(-1, Math.min(1, s.strafe)), rise: Math.max(-1, Math.min(1, s.rise)), yawRate: s.yawRate, throwT: f.throwT, hurtT: f.hurtT, orderT: f.orderT, out: s.out }, swim);
+    swimPose(pose, { t: s.t, kick: s.kick, speed: s.speed, strafe: Math.max(-1, Math.min(1, s.strafe)), rise: Math.max(-1, Math.min(1, s.rise)), yawRate: s.yawRate, throwT: f.throwT, hurtT: f.hurtT, orderT: f.orderT, hurtSide: f.hurtSide, armed: s.armed, out: s.out, koT: s.koT }, swim);
     // the body follows the look direction: fully when stretched out, a little when hanging upright
     const go = Math.min(1, s.speed / 0.75);
-    v.e.set(-swim.tilt + p.pitch * (0.3 + 0.7 * go), p.yaw, swim.roll);
+    v.e.set(-swim.tilt + p.pitch * (0.3 + 0.7 * go) * (1 - s.out), p.yaw + swim.turn, swim.roll);
     root.quaternion.setFromEuler(v.e);
     v.up.set(0, 1, 0).applyQuaternion(root.quaternion);
-    root.position.set(p.x - v.up.x * CHEST, p.y - v.up.y * CHEST - 0.12, p.z - v.up.z * CHEST);
+    // a blow knocks the body back and aside for a moment; a faint lets it sink a little (the player point stays put)
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    root.position.set(
+      p.x - v.up.x * CHEST - fx * swim.pushBack + rx * swim.pushSide,
+      p.y - v.up.y * CHEST - 0.12 - swim.sink,
+      p.z - v.up.z * CHEST - fz * swim.pushBack + rz * swim.pushSide,
+    );
     body.apply(pose, paused ? 0 : dt);
   });
 
-  return body ? <primitive object={body.root} /> : null;
+  // the weapon in hand shows with the swimmer, in a dive (not in the arrival scene, where the hands are free)
+  const weaponShown = () => !!body && body.root.visible && session.phase !== 'arrival';
+  return body ? <><primitive object={body.root} /><HandWeapon hand={body.hand} shown={weaponShown} /></> : null;
 }

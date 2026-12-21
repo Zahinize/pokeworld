@@ -2302,7 +2302,7 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
     if (worst < 0.3) ok(`a throw from the hand lands as close to the crosshair's point as a first-person throw (${rows.join(', ')})`); else fail(`third-person throw is ${worst.toFixed(2)} m worse than first-person (${rows.join(', ')})`);
   }
   { // the swim pose is continuous in speed, and where the throw blends back into the stroke
-    const a = newPose(), b = newPose(), body = { tilt: 0, roll: 0 };
+    const a = newPose(), b = newPose(), body = { tilt: 0, roll: 0, pushBack: 0, pushSide: 0, sink: 0, turn: 0 };
     const base = { t: 3.3, kick: 1.9, strafe: 0.2, rise: 0.1, yawRate: 0.4, throwT: 9, hurtT: 9, orderT: 9, out: 0 };
     let jump = 0, tiltJump = 0, lastTilt = swimPose(a, { ...base, speed: 0 }, body).tilt;
     for (let sp = 0.01; sp <= 1.8; sp += 0.01) {
@@ -2311,7 +2311,7 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
       tiltJump = Math.max(tiltJump, Math.abs(tl - lastTilt)); lastTilt = tl; a.rot.set(b.rot);
     }
     let blend = 0;
-    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.2; u < 0.7; u += 0.004) {
+    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.2; u < 0.9; u += 0.004) {
       swimPose(a, { ...base, speed: 0.8, [key]: u }, body); swimPose(b, { ...base, speed: 0.8, [key]: u + 0.004 }, body);
       for (let k = 0; k < a.rot.length; k++) blend = Math.max(blend, Math.abs(a.rot[k] - b.rot[k]));
     }
