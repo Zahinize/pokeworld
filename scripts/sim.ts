@@ -1752,7 +1752,7 @@ for (const levelId of [1, 2]) {
     // a rest hole closes FADE s after the dweller climbs out and is never saved while occupied
     const e2 = solos(eco2).find((x) => x.state === 'rest' && !eco2.holes.some((h) => h.by === x.id))!;
     const mine = eco2.digHole(e2, 'dig'); e2.state = 'burrow'; e2.stateT = 0; e2.t1 = 1; e2.nextThink = eco2.time;
-    const occupiedSaved = eco2.holeSnapshot().some((x) => !x.ambush);
+    const occupiedSaved = eco2.holeSnapshot().some((x) => x.by === e2.id); // THIS hole: other dwellers may have rest holes closing by now (2026-12-21: the armour wear shifted the half-minute's fights)
     let closingT = -1; // out after 1 s (its think cadence is slow this far from the trainer): catch the hole as it starts closing
     for (let i = 0; i < 60 * 6 && closingT < 0; i++) { eco2.update(1 / 60, far, 0); if (mine.t < HOLE_OPEN) closingT = mine.t; }
     for (let i = 0; i < 60 * 2; i++) eco2.update(1 / 60, far, 0);

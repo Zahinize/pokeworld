@@ -260,7 +260,7 @@ function PartyBar() {
               <div key="mid" className="q-mid">
                 <SpriteImg id={a.speciesId} shiny={a.shiny} size={46} />
                 <span className="q-name">{a.shiny && <Ic icon={Shiny} size={11} color="var(--gold)" />}{SPECIES[a.speciesId].name}</span>
-                <span className="q-hp"><i style={{ width: `${(a.hp / a.maxHp) * 100}%`, background: a.hp / a.maxHp > 0.5 ? 'var(--green)' : a.hp / a.maxHp > 0.25 ? 'var(--gold)' : 'var(--red)' }} /></span>
+                <HpBar className="q-hp" hp={a.hp} maxHp={a.maxHp} def={a.def} spDef={a.spDef} />
               </div>
             )] : tile;
           })}
@@ -501,12 +501,27 @@ function BossIntro() {
 function BossBar() {
   const boss = useStore((s) => s.hud.bossBar);
   if (!boss) return null;
-  const frac = Math.max(0, boss.hp / boss.maxHp);
   return (
     <div className="boss-bar glass strong">
       <div className="row between"><span className="bn"><Ic icon={Swords} size={13} /> {boss.name}</span><span className="mono small muted">{boss.hp} / {boss.maxHp}</span></div>
-      <div className="bhp"><i style={{ width: `${frac * 100}%` }} /></div>
+      <HpBar className="bhp" hp={boss.hp} maxHp={boss.maxHp} def={boss.def} spDef={boss.spDef} fill="boss" />
+      <div className="barmor"><span className="d">Def {Math.round(boss.def * 100)}%</span><span className="s">Sp. Def {Math.round(boss.spDef * 100)}%</span></div>
     </div>
+  );
+}
+
+/** ONE health bar with the armour inside it (COMBAT.ARMOR, USER RULING 2026-12-21: no separate strips): the Defense band runs along
+ *  the top edge (steel), the Sp. Def band along the bottom (violet), the HP fill between them — each band drains as that side is
+ *  hit. `fill` 'boss' keeps the boss bar's red gradient (styled by its class). */
+export function HpBar({ hp, maxHp, def, spDef, className = 'q-hp', fill = 'hp' }: { hp: number; maxHp: number; def: number; spDef: number; className?: string; fill?: 'hp' | 'boss' }) {
+  const f = Math.max(0, Math.min(1, maxHp > 0 ? hp / maxHp : 0));
+  const hpColor = fill === 'boss' ? undefined : f > 0.5 ? 'var(--green)' : f > 0.25 ? 'var(--gold)' : 'var(--red)';
+  return (
+    <span className={`${className} hpbar`} title={`HP ${Math.round(f * 100)}% · Defense ${Math.round(def * 100)}% · Sp. Def ${Math.round(spDef * 100)}%`}>
+      <i className="ad" style={{ width: `${def * 100}%` }} />
+      <i className="hp" style={{ width: `${f * 100}%`, background: hpColor }} />
+      <i className="as" style={{ width: `${spDef * 100}%` }} />
+    </span>
   );
 }
 

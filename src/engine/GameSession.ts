@@ -34,7 +34,7 @@ import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
-import { computeDamage } from './sim/combat';
+import { computeDamage, armorShown } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
 import { caughtKit, kitOfToken } from '@/data/kits';
 import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf } from '@/data/species';
@@ -1323,8 +1323,8 @@ export class GameSession {
       useStore.getState().setHud({ bossBar: null });
     } else {
       // strongest living boss on the bar
-      let bar: { name: string; hp: number; maxHp: number } | null = null;
-      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp }; }
+      let bar: { name: string; hp: number; maxHp: number; def: number; spDef: number } | null = null;
+      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp, def: armorShown(e.armor.def), spDef: armorShown(e.armor.spDef) }; }
       useStore.getState().setHud({ bossBar: bar });
     }
   }
@@ -1655,7 +1655,7 @@ export class GameSession {
       const e = id >= 0 ? eco?.byId.get(id) : undefined;
       if (!e || e.state === 'ko' || e.state === 'removed') return null;
       const kit = kitOf(e);
-      return { token: this.tok(e), speciesId: e.species.id, shiny: e.isShiny, hp: Math.round(e.hp), maxHp: e.maxHp, moves: [kit[0].name, kit[1].name] as [string, string], moveTypes: [kit[0].type, kit[1].type] as [string, string], cd: [e.mcd[0], e.mcd[1]] as [number, number], cdMax: [kit[0].cooldown, kit[1].cooldown] as [number, number], dueling: e.duelWith !== -1 };
+      return { token: this.tok(e), speciesId: e.species.id, shiny: e.isShiny, hp: Math.round(e.hp), maxHp: e.maxHp, def: armorShown(e.armor.def), spDef: armorShown(e.armor.spDef), moves: [kit[0].name, kit[1].name] as [string, string], moveTypes: [kit[0].type, kit[1].type] as [string, string], cd: [e.mcd[0], e.mcd[1]] as [number, number], cdMax: [kit[0].cooldown, kit[1].cooldown] as [number, number], dueling: e.duelWith !== -1 };
     });
     // Low-HP swap suggestion: the game tells you exactly what to press, when it matters
     let swapPrompt: { slot: 0 | 1; from: string; to: string } | null = null;
@@ -2470,7 +2470,7 @@ export class GameSession {
     eco.hash.query(tx, ty, tz, R, (e) => {
       if (e.state === 'ko' || e.state === 'caught' || e.state === 'captureAttempt') return;
       const dmg = Math.max(1, Math.round(e.maxHp * SKY.RAMPAGE_BLAST_DMG_FRAC));
-      eco.damageAbs(e, dmg, -1);
+      eco.damageAbs(e, dmg, -1, 'special'); // a legendary's storm is special damage
       this.pushNumber(`-${dmg}`, '#ff8091', e.x, e.y + e.species.size * 0.5, e.z, true);
     });
     if (this.sky) {

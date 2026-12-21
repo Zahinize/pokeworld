@@ -12,6 +12,8 @@
  * body is gone.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { armorShown } from '@/engine/sim/combat';
+import { HpBar } from '../hud/HUD';
 import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { SPECIES_LIST } from '@/data/species';
@@ -25,6 +27,7 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
   const [species, setSpecies] = useState('corsola');
   const [atMe, setAtMe] = useState(session.arenaTarget === 'me');
   const [bossFrac, setBossFrac] = useState(1);
+  const [bossArmor, setBossArmor] = useState({ def: 1, spDef: 1 });
   const roster = useMemo(
     () => SPECIES_LIST.filter((sp) => SPECIES_MOVES[sp.id] && !sp.trial).sort((a, b) => a.name.localeCompare(b.name)),
     [],
@@ -34,7 +37,7 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     const t = setInterval(() => {
       const boss = session.eco?.byId.get(session.arenaBossId);
-      if (boss) setBossFrac(boss.hp / boss.maxHp);
+      if (boss) { setBossFrac(boss.hp / boss.maxHp); setBossArmor({ def: armorShown(boss.armor.def), spDef: armorShown(boss.armor.spDef) }); }
     }, 150);
     return () => clearInterval(t);
   }, []);
@@ -68,7 +71,7 @@ export function ArenaScreen({ onExit }: { onExit: () => void }) {
 
       <div className="arena-boss glass">
         <SpriteImg id="dondozo" size={30} />
-        <div className="bar"><i style={{ width: `${Math.round(bossFrac * 100)}%` }} /></div>
+        <HpBar className="bar" hp={bossFrac} maxHp={1} def={bossArmor.def} spDef={bossArmor.spDef} fill="boss" />
         <b className="mono">{Math.round(bossFrac * 100)}%</b>
       </div>
 

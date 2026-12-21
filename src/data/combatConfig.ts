@@ -23,6 +23,13 @@ export const COMBAT = {
   VARIANCE: 0.1,
   MIN_DAMAGE_FRAC: 0.04,
   MAX_DAMAGE_FRAC: 0.55,
+  /** ARMOUR WEAR (USER REQUEST 2026-12-21: "show how Def / Sp. Def gets depleted with HP in their health bar"). Every
+   *  Pokémon's two defences wear down WITH the damage it takes: a hit of d on a Pokémon of max HP M chips the defence the
+   *  move ran into (physical → Def, special → Sp. Def; a plain hit → both, half each) by d/M × PER_HP of its full value,
+   *  never below FLOOR of it, and the worn defence multiplies the stat in the damage formula (sim/combat.ts defenseOf) —
+   *  so pounding one side cracks that side and the fight accelerates. Left alone (no hit for HEALTH_BAR_TTL s) the armour
+   *  re-hardens at REGEN_PER_SEC of the full value per second. Every health bar shows the two strips under the HP. */
+  ARMOR: { PER_HP: 0.6, FLOOR: 0.6, REGEN_PER_SEC: 0.02 },
 
   /** Wild retaliation probabilities (see design §7). */
   RETALIATE_VS_PREDATOR_BASE: 0.35,

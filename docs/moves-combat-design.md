@@ -1571,6 +1571,31 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## Armour wear — Def and Sp. Def deplete with HP, inside the health bar (2026-12-21)
+
+USER REQUEST 2026-12-21: "For every Pokémon (wild, boss, companions), show how Def / Sp. Def gets depleted with HP in their
+health bar." There was no such mechanic — a defence only moved through stages (Withdraw, Def ↓ tags) — so one was built
+(`COMBAT.ARMOR`, `sim/combat.ts` `wearArmor` / `defenseOf` / `armorShown`, `Entity.armor {def, spDef}` — one nested object,
+not two fields, per the V8 literal rule):
+
+- **Wear.** Every hit of `d` on a Pokémon of max HP `M` wears the defence the hit ran into by `d / M × PER_HP` (0.6) of its
+  full value, never below `FLOOR` (0.6): a physical move wears Defense, a special one Sp. Def, damage that is neither
+  (a boss's body check is physical, a ball's impact physical, a legendary's storm special, a Whirlpool turn special,
+  anything else `'both'`) wears both by half. `Ecosystem.applyDamage` does it, so every damage path counts.
+- **Bite.** `defenseOf(t)` folds the wear into the stats the formula sees, so a pounded side cracks and the fight
+  accelerates: a cracked side takes 1 / 0.6 ≈ 1.67× (dojo, Sharpedo's Crunch on the dummy: 66 → 80 → 95). The Whirlpool
+  spin drain is half of a FRESH hit (`target.cs`), so the trap repeats half the opening hit and not more (the opening hit
+  has already worn the Sp. Def when the drain is rolled — the sim's Whirlpool check caught it).
+- **Re-hardening.** Left alone (no hit for `GAME.HEALTH_BAR_TTL` s, i.e. the bar has faded) both sides regrow at
+  `REGEN_PER_SEC` (0.02) of the full value per second — ~20 s from the floor to intact.
+- **The bar.** USER RULING 2026-12-21: no separate strips — ONE health bar with the armour inside it. The Defense band runs
+  along the top edge (steel `#8fc5ff`), the Sp. Def band along the bottom (violet `#c4a6ff`), the HP fill between them;
+  each band's width is `armorShown` = (armor − FLOOR) / (1 − FLOOR), so it empties exactly at the floor. `HUD.tsx` `HpBar`
+  (`.hpbar`, a 3-row grid) draws the party cards (64 × 9 px), the boss bar (14 px, red fill, with "Def 22% · Sp. Def 88%"
+  under it) and the dojo readout; `HealthBars.tsx` draws the in-world tag the same way in the shader (one frame, 0.15 tall,
+  bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
+  fractions.
+
 ## Battery saver defaults to OFF (2026-12-20)
 
 USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.
