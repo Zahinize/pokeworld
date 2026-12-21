@@ -21,6 +21,8 @@ export interface TrainerStyle {
   /** Trousers or skirt. `cutBelow` (0–1 down the garment) trims the legs there into shorts, with a `cuff` band. */
   bottoms: { color: string; cutBelow?: number; cuff?: string };
   shoes: string;
+  /** Dive gear: the mask's frame and strap, the fins, the tank. */
+  gear: { frame: string; strap: string; fins: string; tank: string };
 }
 
 export const TRAINER_STYLES: Record<string, TrainerStyle> = {
@@ -33,6 +35,7 @@ export const TRAINER_STYLES: Record<string, TrainerStyle> = {
     neck: null,
     bottoms: { color: '#3d5563', cutBelow: 0.54, cuff: '#e9eef2' },
     shoes: '#ee5a3c',
+    gear: { frame: '#19b5a5', strap: '#19b5a5', fins: '#ffd23f', tank: '#c9d1dc' },
   },
   // Marin: long teal hair, violet eyes; a violet vest, a mint bow, a deep-sea pleated skirt, white shoes
   marin: {
@@ -43,6 +46,7 @@ export const TRAINER_STYLES: Record<string, TrainerStyle> = {
     neck: '#7fe3c6',
     bottoms: { color: '#235a70' },
     shoes: '#f2f0fa',
+    gear: { frame: '#f6f3ff', strap: '#ff7eb6', fins: '#7fe3c6', tank: '#d7d2e8' },
   },
   // Juno: a chestnut bob, amber eyes, sun-browned skin; a mustard vest, a navy skirt, amber shoes
   juno: {
@@ -53,5 +57,6 @@ export const TRAINER_STYLES: Record<string, TrainerStyle> = {
     neck: '#27407a',
     bottoms: { color: '#27407a' },
     shoes: '#f0a52a',
+    gear: { frame: '#27407a', strap: '#f0a52a', fins: '#ff7a1a', tank: '#b9c3cf' },
   },
 };

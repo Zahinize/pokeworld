@@ -14,6 +14,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pix
 import { JOINTS, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
 import { TRAINER_STYLES } from '@/data/trainerStyles';
 import { applyTrainerStyle } from './trainerStyle';
+import { buildTrainerGear } from './trainerGear';
 
 export interface TrainerBody {
   /** Origin at the hips; the model faces −Z. */
@@ -64,6 +65,8 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
   const node = (b: VRMHumanBoneName) => H.getNormalizedBoneNode(b);
   vrm.scene.updateMatrixWorld(true);
   const v = new THREE.Vector3();
+  const gear = style ? buildTrainerGear(vrm, style.gear) : null;
+  gear?.set(0, 0, 0);
   // measured in the file's own metres, before the trainer's scale: hips and head above the soles, the crown
   const k = style?.scale ?? 1;
   const hips0 = node('hips')!.getWorldPosition(v).y;
@@ -98,11 +101,12 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
       X.setValue('blink', pose.blink > 0.5 ? 1 : 0);
       X.setValue('happy', pose.mood > 0.5 ? 1 : 0);
     }
+    gear?.set(pose.maskDown > 0 || pose.regulator > 0 ? 1 : 0, pose.maskDown, pose.regulator);
     vrm.update(dt);
   }
 
   return {
     root, hipsHeight, height, hand, head, headCenter, vrm, apply,
-    dispose() { VRMUtils.deepDispose(vrm.scene); for (const t of styled) t.dispose(); },
+    dispose() { VRMUtils.deepDispose(vrm.scene); for (const t of styled) t.dispose(); gear?.dispose(); },
   };
 }

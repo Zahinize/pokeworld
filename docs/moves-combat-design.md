@@ -1649,7 +1649,12 @@ is still a point with a look direction, so predators, catching and combat know n
   right arm through on a throw, points the team at a quarry, curls at a hit and goes limp while knocked out.
 - **Sim checks** ("third-person view"): the camera stays out of sand and rock over 4,000 poses and eases out in 0.6 s;
   a hand throw lands as close to the crosshair's point as a first-person throw at 4, 12 and 25 m; the pose never snaps.
-- **Still to come:** dive gear on the body, the weapons in hand, the touch aiming arc in this view, the boat arrival.
+- **Dive gear** (`src/render/player/trainerGear.ts`, 2026-12-21): a low-volume mask with its strap, a regulator, a
+  compact tank on a back plate and a pair of fins, built from a few toon-shaded shapes with an ink hull and hung on
+  the model's own bones (head, upper chest, feet), sized from the model's measurements (eye spacing, shoulder width,
+  foot length). Colours per trainer in `TrainerStyle.gear`. The pose decides it: off in the picker, on in the water
+  with the mask down and the regulator in; `maskDown` 0 tips the mask back onto the forehead (for the boat).
+- **Still to come:** the weapons in hand, the touch aiming arc in this view, the boat arrival.
 
 ## Battery saver defaults to OFF (2026-12-20)
 
