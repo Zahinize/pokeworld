@@ -8,12 +8,12 @@
  * boat, the same three Pokémon aboard. Six shots, each given time to be read; the cuts between them are the only
  * places anything jumps.
  */
-import { ARRIVAL, clamp01, lerp, onBoat, ridersAt, smooth, type ArrivalFrame, type BoatPose } from './arrival';
+import { ARRIVAL, clamp01, lerp, onBoat, ridersAt, smooth, type ArrivalFrame, type BoatPose, type Person } from './arrival';
 
 export const FINALE = {
-  DURATION: 40.5,
+  DURATION: 41.1,
   /** Where each shot begins: the ascent, the surface, the climb aboard, the deck, the departure. */
-  ASCENT_SHOT: 4.8, SURFACE_SHOT: 7.6, CLIMB_SHOT: 13.4, DECK_SHOT: 16.8, DEPART_SHOT: 35.5,
+  ASCENT_SHOT: 4.8, SURFACE_SHOT: 7.6, CLIMB_SHOT: 13.4, DECK_SHOT: 16.8, DEPART_SHOT: 36.1,
   /** In the reef: the thumb goes up, comes down, and the trainer kicks for the surface. */
   THUMB: 0.7, THUMB_END: 3.2, KICK: 3.5,
   /** The ascent: how deep the shot picks the trainer up, their climb rate (m/s), and when the head breaks the surface. */
@@ -22,12 +22,13 @@ export const FINALE = {
   REG_OUT: 8.5, MASK_UP: 8.9, WAVE: 9.6, RUN: 78, RUN_AT: 8.7, STOP: 13.1,
   /** The climb: the swim to the hull, the haul over the gunwale, on their feet. */
   HAUL: 14.2, ABOARD: 16.3,
-  /** Aboard: a high-five with each friend (the moments the palms meet), then the lines — two of congratulations,
-   *  four of banter — every one spoken (the longest recorded line runs 2.4 s) with a breath after it. */
-  FIVE: [17.6, 18.6] as readonly number[],
-  LINES: [19.3, 21.9, 24.5, 27.2, 29.9, 32.6] as readonly number[], LINE_END: 35.2,
+  /** Aboard: each friend shakes the trainer's hand (USER FEEDBACK 2026-12-22: a handshake, not a high-five) — when
+   *  each grip closes, and how long it holds; then the lines — two of congratulations, four of banter — every one
+   *  spoken (the longest recorded line runs 2.4 s) with a breath after it. */
+  SHAKE: [17.5, 18.9] as readonly number[], GRIP: 0.8,
+  LINES: [19.9, 22.5, 25.1, 27.8, 30.5, 33.2] as readonly number[], LINE_END: 35.8,
   /** The departure: the throttle goes down, the title card shows, the picture fades. */
-  AWAY: 35.9, CARD: 37.3, FADE: 39.2, TOP_SPEED: 19,
+  AWAY: 36.5, CARD: 37.9, FADE: 39.8, TOP_SPEED: 19,
 } as const;
 
 export { FINALE_CARD, FINALE_LINES } from '@/data/trainerLines';
@@ -47,13 +48,26 @@ export interface FinaleSetup {
 
 /** Where the surfaced trainer floats beside the berthed boat, where they grip the gunwale, and their spot on deck (boat-local). */
 const FLOAT = { x: 1.62, z: 1.3 }, GRIP = { x: 1.3, z: 1.3 }, DECK = { x: 0.3, z: 1.2 };
-/** The two friends: one by the port quarter; the other at the helm, who comes aft to greet the trainer (NEAR) and
- *  goes back to the wheel when it is time to leave. */
-const PORT = { x: -0.62, z: 0.35 }, HELM = { x: 0.5, z: -0.75 }, NEAR = { x: 0.82, z: 0.18 };
+/** The two friends' own places: one by the port quarter, the other at the helm. Both step in to greet the trainer
+ *  (GREET) and go back when it is time to leave. */
+const PORT = { x: -0.62, z: 0.35 }, HELM = { x: 0.5, z: -0.75 };
+/** Where each of them stands for the welcome: an arm's length and a half from the trainer, so two hands can meet. */
+const GREET = [{ x: -0.36, z: 0.54 }, { x: 0.74, z: 0.36 }];
+/** The friend from the helm waits here, a couple of steps off, until it is their turn. */
+const WAIT = { x: 0.84, z: 0.0 };
+
+/** Where two right hands meet in a handshake: midway between the two people, a little above the waist, pumping up
+ *  and down once the grip has closed. Both bodies aim their palm at this one point (the renderer solves each arm),
+ *  so the hands really clasp whatever the two trainers' sizes (USER FEEDBACK 2026-12-22). */
+export function handshakePoint(out: { x: number; y: number; z: number }, a: Person, b: Person, t: number) {
+  const grip = smooth((Math.min(a.shake, b.shake) - 0.85) / 0.15);
+  out.x = (a.x + b.x) / 2; out.z = (a.z + b.z) / 2; out.y = (a.y + b.y) / 2 + 1.04 + Math.sin(t * 15) * 0.04 * grip;
+  return out;
+}
 /** The brag and the naming of the next world: the second and fourth lines of the banter. */
 const BRAG = FINALE_CONGRATS + 1, NEXT = FINALE_CONGRATS + 3;
-/** An arm going up for a high-five whose palms meet at `c`: 0 → 1 → 0. */
-const fiveAt = (t: number, c: number) => smooth((t - (c - 0.34)) / 0.3) * (1 - smooth((t - (c + 0.1)) / 0.35));
+/** A hand going out for a handshake whose grip closes at `c`, holds, and lets go: 0 → 1 → 0. */
+const shakeAt = (t: number, c: number) => smooth((t - (c - 0.36)) / 0.32) * (1 - smooth((t - (c + FINALE.GRIP)) / 0.32));
 /** Afloat, the chest rides at the waterline: head and shoulders clear of it. */
 const FLOAT_Y = 0.04;
 /** The boat swings this far as it stops, as in the arrival. */
@@ -112,7 +126,7 @@ export function finaleBoatAt(out: BoatPose, t: number, s: FinaleSetup): BoatPose
   return out;
 }
 
-const FINALE_CHEERS: readonly number[] = [FINALE.STOP + 0.2, FINALE.ABOARD, ...FINALE.FIVE, ...FINALE.LINES, FINALE.AWAY + 0.2];
+const FINALE_CHEERS: readonly number[] = [FINALE.STOP + 0.2, FINALE.ABOARD, ...FINALE.SHAKE, ...FINALE.LINES, FINALE.AWAY + 0.2];
 const _p = { x: 0, y: 0, z: 0 }, _q = { x: 0, y: 0, z: 0 };
 
 export function finaleAt(out: ArrivalFrame, t: number, s: FinaleSetup): ArrivalFrame {
@@ -130,7 +144,7 @@ export function finaleAt(out: ArrivalFrame, t: number, s: FinaleSetup): ArrivalF
 
   // ---- the trainer
   const d = out.diver;
-  d.free = true; d.tilt = 0.12; d.wave = 0; d.talk = 0; d.swim = 0; d.air = 0; d.thumb = 0; d.point = 0; d.cheer = 0; d.climb = -1; d.five = 0;
+  d.free = true; d.tilt = 0.12; d.wave = 0; d.talk = 0; d.swim = 0; d.air = 0; d.thumb = 0; d.point = 0; d.cheer = 0; d.climb = -1; d.shake = 0;
   d.mask = 1 - smooth((t - F.MASK_UP) / 0.4); d.regulator = t < F.REG_OUT ? 1 : 0;
   const bob = Math.sin(t * 2.3) * 0.04;
   if (t < F.ASCENT_SHOT) {
@@ -163,26 +177,30 @@ export function finaleAt(out: ArrivalFrame, t: number, s: FinaleSetup): ArrivalF
     onBoat(boat, lx, ly, lz, d);
     d.free = false; d.climb = u; d.yaw = boat.yaw + Math.PI / 2;        // facing inboard (to port)
   } else {
-    // aboard: a high-five with each friend in turn, their congratulations, the banter, the brag, and — once under
+    // aboard: a handshake with each friend in turn, their congratulations, the banter, the brag, and — once under
     // way — an arm out at the island ahead
     onBoat(boat, DECK.x, ARRIVAL.DECK_Y, DECK.z, d);
     d.free = false;
     const to = (p: { x: number; z: number }) => Math.atan2(-(p.x - DECK.x), -(p.z - DECK.z));
-    let face = lerp(Math.PI / 2, to(PORT), smooth((t - F.ABOARD) / 0.6));
-    face = lerp(face, to(NEAR), smooth((t - (F.FIVE[0] + 0.25)) / 0.45));
-    face = lerp(face, to({ x: -0.2, z: -0.2 }), smooth((t - (F.FIVE[1] + 0.3)) / 0.5));       // between the two, for the talk
+    let face = lerp(Math.PI / 2, to(GREET[0]), smooth((t - F.ABOARD) / 0.6));
+    face = lerp(face, to(GREET[1]), smooth((t - (F.SHAKE[0] + F.GRIP + 0.08)) / 0.42));
+    face = lerp(face, to({ x: -0.2, z: -0.2 }), smooth((t - (F.SHAKE[1] + F.GRIP + 0.1)) / 0.5));       // between the two, for the talk
     d.yaw = boat.yaw + lerp(face, 0, away);
-    d.five = Math.max(fiveAt(t, F.FIVE[0]), fiveAt(t, F.FIVE[1]));
+    d.shake = Math.max(shakeAt(t, F.SHAKE[0]), shakeAt(t, F.SHAKE[1]));
     d.talk = speaker === s.hero ? 1 : 0;
     d.thumb = out.line === BRAG ? smooth((t - F.LINES[BRAG] - 0.15) / 0.3) * (1 - smooth((t - (F.LINES[BRAG + 1] - 0.35)) / 0.3)) : 0;
     d.point = Math.max(out.line === NEXT ? smooth((t - F.LINES[NEXT] - 0.2) / 0.35) * (1 - away) : 0, smooth((t - (F.AWAY + 0.5)) / 0.5) * (1 - smooth((t - (F.FADE - 0.2)) / 0.6)));
-    d.cheer = d.thumb > 0.5 || d.talk > 0.5 || d.five > 0.3 || (out.line >= 0 && out.line < FINALE_CONGRATS) ? 1 : 0;
+    d.cheer = d.thumb > 0.5 || d.talk > 0.5 || d.shake > 0.3 || (out.line >= 0 && out.line < FINALE_CONGRATS) ? 1 : 0;
   }
 
   // ---- the two friends: one by the port quarter; one at the helm, who comes aft for the welcome
-  const near = smooth((t - (F.ABOARD - 1.0)) / 0.9) * (1 - smooth((t - (F.DEPART_SHOT - 0.6)) / 0.9));
+  const back = 1 - smooth((t - (F.DEPART_SHOT - 0.6)) / 0.9);       // to their own places, to leave
+  const aft = smooth((t - (F.ABOARD - 1.0)) / 0.9);                    // the one at the helm comes aft as the trainer boards
   for (let i = 0; i < 2; i++) {
-    const c = out.crew[i], lx = i === 0 ? PORT.x : lerp(HELM.x, NEAR.x, near), lz = i === 0 ? PORT.z : lerp(HELM.z, NEAR.z, near);
+    // each steps right up to the trainer just before their handshake, and stays close for the talk
+    const step = smooth((t - (F.SHAKE[i] - 0.95)) / 0.55);
+    const c = out.crew[i], home = i === 0 ? PORT : HELM, from = i === 0 ? PORT : WAIT, stage = i === 0 ? 1 : aft;
+    const lx = lerp(home.x, lerp(from.x, GREET[i].x, step), stage * back), lz = lerp(home.z, lerp(from.z, GREET[i].z, step), stage * back);
     onBoat(boat, lx, ARRIVAL.DECK_Y, lz, c);
     // facing: the way the boat goes on the run-in, then the trainer (in the water, then on deck). Under way the one
     // at the wheel faces the bow; the other turns right round to the camera astern and waves the Sea World goodbye
@@ -194,7 +212,7 @@ export function finaleAt(out: ArrivalFrame, t: number, s: FinaleSetup): ArrivalF
     c.yaw = boat.yaw + lerp(toward * seen, i === 0 ? astern : 0, away);
     c.free = false; c.tilt = 0; c.mask = 0; c.regulator = 0; c.swim = 0; c.air = 0; c.thumb = 0; c.point = 0; c.climb = -1;
     c.talk = speaker === s.crew[i] ? 1 : 0;
-    c.five = fiveAt(t, F.FIVE[i]);
+    c.shake = shakeAt(t, F.SHAKE[i]);
     // a wave as they spot the trainer; and from the stern, all the way out, a goodbye
     c.wave = Math.max(
       smooth((t - (F.STOP - 2.2 + i * 0.25)) / 0.4) * (1 - smooth((t - (F.STOP + 0.5)) / 0.5)),

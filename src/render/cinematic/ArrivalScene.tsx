@@ -16,6 +16,7 @@ import { RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
 import { loadSpriteSheet, sheetUniforms, SHEET_GLSL, type SpriteSheet } from '../pokemon/sprites';
 import { newPose, standPose } from '@/engine/player/trainerAnim';
 import { loadTrainerBody, type TrainerBody } from '../player/trainerVrm';
+import { handshakePoint } from '@/engine/cinematic/finale';
 import { buildBoat } from './boat';
 
 const FOAM = 56, DROPS = 26;
@@ -85,6 +86,7 @@ export function ArrivalScene() {
   }, [due]);
   const riderRefs = useRef<(THREE.Mesh | null)[]>([null, null, null]);
 
+  useEffect(() => { if (import.meta.env.DEV) (window as unknown as { pwCrew?: TrainerBody[] }).pwCrew = crew; }, [crew]);   // dev: inspect the two aboard
   const boat = useMemo(() => buildBoat(), []);
   useEffect(() => () => boat.dispose(), [boat]);
   const poses = useMemo(() => [newPose(), newPose()], []);
@@ -117,7 +119,9 @@ export function ArrivalScene() {
     // the two who stay aboard
     for (let i = 0; i < crew.length && i < 2; i++) {
       const b = crew[i], c = f.crew[i];
-      standPose(poses[i], t + i * 1.7, { seed: i + 1, wave: c.wave, proud: c.talk * (1 - c.five), five: c.five });
+      // a handshake: this friend's palm goes to the point it shares with the trainer's
+      const arm = c.shake > 0.02 ? b.armTo(v.p.copy(handshakePoint(v.p, f.diver, c, t))) : b.armTo(null);
+      standPose(poses[i], t + i * 1.7, { seed: i + 1, wave: c.wave, proud: c.talk * (1 - c.shake), shake: c.shake, beat: t, shakeArm: arm });
       if (c.talk > 0.5 || c.cheer > 0.5) poses[i].mood = 1;
       b.root.position.set(c.x, c.y + b.hipsHeight, c.z);
       v.e.set(0, c.yaw, 0); b.root.quaternion.setFromEuler(v.e);

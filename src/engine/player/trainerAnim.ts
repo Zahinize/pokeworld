@@ -61,8 +61,13 @@ export interface StandOpts {
   proud?: number;
   /** 0..1: the right fist held out with the thumb up. */
   thumb?: number;
-  /** 0..1: the right arm up and forward, palm open: a high-five. */
-  five?: number;
+  /** 0..1: the right hand out at waist height, closed on another's, pumping: a handshake. `beat` is the clock the
+   *  pumping runs on — the same for both people, so the two hands move as one. */
+  shake?: number;
+  beat?: number;
+  /** The handshake arm solved by the rig (TrainerBody.armTo) so the palm lands on the shared meeting point: the
+   *  shoulder's x and z and the elbow's bend. Without it the arm takes a fixed, plausible reach. */
+  shakeArm?: { x: number; z: number; elbow: number } | null;
   /** 0..1: the left arm pointing ahead and up, over the heads of whoever stands there, at something far off. */
   point?: number;
 }
@@ -95,16 +100,20 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
     addJoint(out, 'chest', 0, 0, -0.04 * wave);
   }
   out.curlL = REST_CURL; out.curlR = REST_CURL; out.thumbL = 0; out.thumbR = 0;
-  const thumb = o.thumb ?? 0, point = o.point ?? 0, five = o.five ?? 0;
+  const thumb = o.thumb ?? 0, point = o.point ?? 0, shake = o.shake ?? 0;
   if (thumb > 0) thumbsUp(out, thumb, Math.sin(t * 6.5) * 0.04, 0);
-  if (five > 0) {
-    // the arm swings up and forward to meet the other's palm a little above the shoulders, the body leaning into it
+  if (shake > 0) {
+    // the arm comes forward and a little across the body (two right hands meet on the line between two people),
+    // the hand upright as it hangs — thumb on top — and closed; the forearm pumps; the body leans in
     const k = jointIndex('shoulderR'), e = jointIndex('elbowR'), h = jointIndex('wristR');
-    out.rot[k] += (2.05 - out.rot[k]) * five; out.rot[k + 1] *= 1 - five; out.rot[k + 2] += (-0.27 - out.rot[k + 2]) * five;   // across the body: two right hands meet on the line between two people
-    out.rot[e] += (0.3 - out.rot[e]) * five; out.rot[e + 2] *= 1 - five;
-    out.rot[h] += (-0.35 - out.rot[h]) * five; out.rot[h + 2] *= 1 - five;
-    out.curlR += (0 - out.curlR) * five; out.thumbR += (-0.4 - out.thumbR) * five;
-    addJoint(out, 'chest', -0.06 * five, 0.14 * five, 0); addJoint(out, 'spine', -0.05 * five, 0.06 * five, 0);
+    const arm = o.shakeArm, pump = arm ? 0 : Math.sin((o.beat ?? t) * 15) * 0.09 * smooth((shake - 0.8) / 0.2);
+    out.rot[k] += ((arm ? arm.x : 1.0 + pump * 0.35) - out.rot[k]) * shake; out.rot[k + 1] *= 1 - shake; out.rot[k + 2] += ((arm ? arm.z : -0.2) - out.rot[k + 2]) * shake;
+    out.rot[e] += ((arm ? arm.elbow : 0.36 + pump) - out.rot[e]) * shake; out.rot[e + 1] *= 1 - shake; out.rot[e + 2] *= 1 - shake;
+    out.rot[h] *= 1 - shake; out.rot[h + 2] *= 1 - shake;
+    const grip = smooth((shake - 0.6) / 0.4);
+    out.curlR += (0.08 + 0.5 * grip - out.curlR) * shake; out.thumbR += (0.35 * grip - 0.3 * (1 - grip) - out.thumbR) * shake;
+    addJoint(out, 'chest', -0.07 * shake, 0.12 * shake, 0); addJoint(out, 'spine', -0.06 * shake, 0.05 * shake, 0);
+    addJoint(out, 'head', -0.04 * shake, 0, 0);
   }
   if (point > 0) {
     const k = jointIndex('shoulderL'), e = jointIndex('elbowL');
@@ -121,7 +130,7 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
   setJoint(out, 'ankleL', 0.03, 0, 0.06);
   setJoint(out, 'ankleR', 0.03, 0, -0.06);
   out.blink = blinkAt(t, seed);
-  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 || thumb > 0.5 || five > 0.5 ? 1 : 0;
+  out.maskDown = 0; out.regulator = 0; out.gear = 0; out.pain = 0; out.mood = wave > 0.5 || thumb > 0.5 || shake > 0.5 ? 1 : 0;
   return out;
 }
 

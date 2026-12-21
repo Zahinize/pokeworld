@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
-import { JOINTS, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
+import { JOINTS, aimArm, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
 import { TRAINER_STYLES } from '@/data/trainerStyles';
 import { applyTrainerStyle } from './trainerStyle';
 import { buildTrainerGear } from './trainerGear';
@@ -28,6 +28,10 @@ export interface TrainerBody {
   headCenter: THREE.Object3D;
   vrm: VRM;
   apply(pose: TrainerPose, dt: number): void;
+  /** The right arm's shoulder and elbow angles (for a pose) that put the palm on a point in the world — a two-bone
+   *  reach, corrected from frame to frame by where the palm actually ended up. Call it every frame while reaching,
+   *  and with null when done. */
+  armTo(target: THREE.Vector3 | null): { x: number; z: number; elbow: number } | null;
   /** 1 = solid; below it the whole figure — body, hair, clothes, gear — turns see-through (a faint fading out). */
   setOpacity(a: number): void;
   dispose(): void;
@@ -108,6 +112,28 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
     h.thumb[2]?.quaternion.setFromAxisAngle(AX_Y, h.sign * fold * 0.7);
   };
 
+  // the right arm as two bones — shoulder to elbow, elbow to palm — for reaching a point
+  const armUp = node('rightUpperArm')!, armLow = node('rightLowerArm')!;
+  const lenA = armUp.getWorldPosition(new THREE.Vector3()).distanceTo(armLow.getWorldPosition(new THREE.Vector3())) * k;
+  const lenB = armLow.getWorldPosition(new THREE.Vector3()).distanceTo(hand.getWorldPosition(new THREE.Vector3())) * k;
+  const reach = { out: { x: 0, z: 0, elbow: 0 }, corr: new THREE.Vector3(), last: new THREE.Vector3(), live: false, s: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), p: new THREE.Vector3() };
+  function armTo(target: THREE.Vector3 | null) {
+    const r = reach;
+    if (!target) { r.live = false; r.corr.set(0, 0, 0); return null; }
+    // last frame's miss (the pose's shoulder turn is not exactly the arm's plane) is fed back into the aim
+    if (r.live) { hand.getWorldPosition(r.p); r.corr.add(r.d.copy(r.last).sub(r.p).multiplyScalar(0.6)); if (r.corr.length() > 0.18) r.corr.setLength(0.18); }
+    r.live = true; r.last.copy(target);
+    armUp.getWorldPosition(r.s); armUp.parent!.getWorldQuaternion(r.q).invert();
+    r.d.copy(target).add(r.corr).sub(r.s);
+    const dist = Math.max(Math.abs(lenA - lenB) + 0.02, Math.min(lenA + lenB - 0.004, r.d.length()));
+    r.d.normalize().applyQuaternion(r.q);
+    const [ax, az] = aimArm(r.d.x, r.d.y, r.d.z);
+    const alpha = Math.acos(Math.max(-1, Math.min(1, (lenA * lenA + dist * dist - lenB * lenB) / (2 * lenA * dist))));
+    const gamma = Math.acos(Math.max(-1, Math.min(1, (lenA * lenA + lenB * lenB - dist * dist) / (2 * lenA * lenB))));
+    r.out.x = ax - alpha; r.out.z = az; r.out.elbow = Math.PI - gamma;   // the upper arm under the line to the point, the forearm bent up onto it
+    return r.out;
+  }
+
   // fading: every material of the figure, with what it was before the fade
   const gearMats = gear?.materials ?? [];
   const mats: { m: THREE.Material; transparent: boolean; opacity: number; outline: boolean }[] = [];
@@ -147,7 +173,7 @@ export async function loadTrainerBody(id: string): Promise<TrainerBody> {
   }
 
   return {
-    root, hipsHeight, height, hand, head, headCenter, vrm, apply, setOpacity,
+    root, hipsHeight, height, hand, head, headCenter, vrm, apply, armTo, setOpacity,
     dispose() { VRMUtils.deepDispose(vrm.scene); for (const t of styled) t.dispose(); gear?.dispose(); },
   };
 }

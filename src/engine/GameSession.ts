@@ -605,8 +605,7 @@ export class GameSession {
     if (a.cue === 3 && a.t >= F.RUN_AT) { Audio.boatEngine(F.STOP - F.RUN_AT); a.cue = 4; }
     if (a.cue === 4 && a.t >= F.MASK_UP) { Audio.maskSnap(); a.cue = 5; }
     if (a.cue === 5 && a.t >= F.HAUL + 0.3) { Audio.splash(); a.cue = 6; }
-    if (a.cue === 6 && a.t >= F.FIVE[0]) { Audio.highFive(); Audio.cheer(); a.cue = 7; }
-    if (a.cue === 7 && a.t >= F.FIVE[1]) { Audio.highFive(); a.cue = 8; }
+    if (a.cue === 6 && a.t >= F.SHAKE[0]) { Audio.cheer(); a.cue = 8; }
     if (a.cue === 8 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); setMenuMusicEarly(true); a.cue = 9; }
     finaleAt(a.frame, a.t, a.setup);
     const card = a.t >= F.CARD;

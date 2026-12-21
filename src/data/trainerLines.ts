@@ -12,7 +12,7 @@ export const ARRIVAL_LINES: Record<string, readonly [string, string][]> = {
   juno: [['kai', 'Got the map, navigator?'], ['juno', 'The reef is the map.'], ['marin', 'Wave if you get lost!']],
 };
 
-/** Who says what, per trainer. First the two friends congratulate them, one line each, right after the high-fives
+/** Who says what, per trainer. First the two friends congratulate them, one line each, right after the handshakes
  *  (USER REQUEST 2026-12-22); then the banter: a friend asks, the trainer brags, the other friend asks what is next,
  *  the trainer names it. Short on purpose: each is on screen for under three seconds. */
 export const FINALE_LINES: Record<string, readonly [string, string][]> = {

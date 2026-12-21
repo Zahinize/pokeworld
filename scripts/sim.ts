@@ -2393,12 +2393,12 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
       last = { bx: f.boat.x, bz: f.boat.z, hx: d.x, hy, hz: d.z, rx: f.riders[0].x, rz: f.riders[0].z, cx: f.cam.x, cy: f.cam.y, cz: f.cam.z, line: Math.max(last?.line ?? -1, f.line), t };
     }
     // on deck through the talk: the trainer stands within the cockpit
-    // the high-fives: at each, the trainer and that friend both have an arm up, facing one another within reach
+    // the handshakes: mid-grip, the trainer and that friend both have a hand out, facing one another within reach
     for (let i = 0; i < 2; i++) {
-      finaleAt(f, FINALE.FIVE[i], setup);
+      finaleAt(f, FINALE.SHAKE[i] + FINALE.GRIP / 2, setup);
       const c = f.crew[i], gap = Math.hypot(c.x - f.diver.x, c.z - f.diver.z);
       const facing = Math.cos(Math.atan2(-(c.x - f.diver.x), -(c.z - f.diver.z)) - f.diver.yaw), back = Math.cos(Math.atan2(-(f.diver.x - c.x), -(f.diver.z - c.z)) - c.yaw);
-      if (f.diver.five < 0.95 || c.five < 0.95 || gap < 0.9 || gap > 1.45 || facing < 0.9 || back < 0.9) fiveBad = `high-five ${i}: arms ${f.diver.five.toFixed(2)}/${c.five.toFixed(2)}, gap ${gap.toFixed(2)} m, facing ${facing.toFixed(2)}/${back.toFixed(2)}`;
+      if (f.diver.shake < 0.95 || c.shake < 0.95 || gap < 0.9 || gap > 1.45 || facing < 0.9 || back < 0.9) fiveBad = `handshake ${i}: hands ${f.diver.shake.toFixed(2)}/${c.shake.toFixed(2)}, gap ${gap.toFixed(2)} m, facing ${facing.toFixed(2)}/${back.toFixed(2)}`;
     }
     // leaving: one friend faces astern (toward the camera) and waves to the very end
     finaleAt(f, FINALE.FADE, setup);
@@ -2416,7 +2416,7 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   if (worstBoat < 0.05 && worstRider < 0.3) ok('the boat and its riders move without a jump, in and away'); else fail(`finale: boat step ${worstBoat.toFixed(3)} m, rider ${worstRider.toFixed(3)} m over the boat's speed`);
   if (worstHero < 0.45) ok(`the trainer's path is continuous inside every shot — up to the surface, to the hull, over the side (worst step ${worstHero.toFixed(2)} m)`); else fail(`finale: the trainer jumps ${worstHero.toFixed(2)} m in one frame`);
   if (worstCam < 0.35) ok('the camera never jumps inside a shot'); else fail(`finale: the camera jumps ${worstCam.toFixed(2)} m inside a shot`);
-  if (!fiveBad) ok('aboard, the trainer high-fives each friend face to face within reach; leaving, one friend faces astern and waves to the end while the other steers'); else fail(`finale: ${fiveBad}`);
+  if (!fiveBad) ok('aboard, each friend shakes the trainer\'s hand face to face within reach; leaving, one friend faces astern and waves to the end while the other steers'); else fail(`finale: ${fiveBad}`);
   if (!lineBack && aboard > 0) ok('the six lines run in order with the trainer standing aboard'); else fail(`finale: lines back ${lineBack}, trainer aboard margin ${aboard.toFixed(2)}`);
   if (bearing > 0.995 && gain > 40 && fadeEnd < 0.02) ok(`it ends with the boat running at the island (${gain.toFixed(0)} m closer) and the picture dark, after ${FINALE.DURATION} s`); else fail(`finale end: bearing cos ${bearing.toFixed(3)}, closed ${gain.toFixed(1)} m, fade short by ${fadeEnd.toFixed(2)}`);
   // every line of both scenes has its recorded clip (USER REQUEST 2026-12-22: the conversation is heard)

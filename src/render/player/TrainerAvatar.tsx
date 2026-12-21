@@ -14,6 +14,7 @@ import { GAME } from '@/data/gameConfig';
 import { TRAINERS } from '@/data/trainers';
 import { climbPose, divePose, kickRate, newPose, newSwimBody, standPose, swimPose } from '@/engine/player/trainerAnim';
 import { BERRY_RULES } from '@/data/berries';
+import { handshakePoint } from '@/engine/cinematic/finale';
 import { CHEST as CHEST_RULES } from '@/data/chest';
 import { loadTrainerBody, type TrainerBody } from './trainerVrm';
 import { HandWeapon } from './WeaponView';
@@ -149,7 +150,10 @@ export function TrainerAvatar() {
         v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
         root.position.set(d.x, d.y + body.hipsHeight, d.z);
       } else if (!d.free) {
-        standPose(pose, s.t, { seed: 0, wave: d.wave, proud: d.talk * (1 - d.thumb), thumb: d.thumb, point: d.point, five: d.five });
+        // a handshake: the palm goes to the point shared with whichever friend has a hand out
+        const fr = arr.frame.crew[0].shake >= arr.frame.crew[1].shake ? arr.frame.crew[0] : arr.frame.crew[1];
+        const arm = d.shake > 0.02 ? body.armTo(v.d.copy(handshakePoint(v.d, d, fr, arr.t))) : body.armTo(null);
+        standPose(pose, s.t, { seed: 0, wave: d.wave, proud: d.talk * (1 - d.thumb), thumb: d.thumb, point: d.point, shake: d.shake, beat: arr.t, shakeArm: arm });
         if (d.talk > 0.5 || d.cheer > 0.5) pose.mood = 1;
         v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
         root.position.set(d.x, d.y + body.hipsHeight, d.z);

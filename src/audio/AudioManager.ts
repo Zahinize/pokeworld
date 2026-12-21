@@ -496,9 +496,7 @@ class AudioManagerImpl {
     [2093, 2637, 3136, 4186].forEach((f, i) => this.tone(f, 0.18, 0.04, 'sine', undefined, 0, 0.5 + i * 0.07));
     this.noiseBurst(0.9, 0.05, 6000, 0.7, 0.36);
   }
-  /** Two palms meeting. */
-  highFive() { this.noiseBurst(0.05, 0.5, 1900, 1.1); this.noiseBurst(0.035, 0.32, 3800, 2); this.tone(190, 0.07, 0.16, 'sine', 90); }
-  /** The welcome aboard: a quick "ta-da!" over the first high-five. */
+  /** The welcome aboard: a quick "ta-da!" as the first hand is shaken. */
   cheer() {
     [[659.25, 0.05], [783.99, 0.05], [987.77, 0.05]].forEach(([f, d]) => this.tone(f, 0.14, 0.13, 'triangle', undefined, 0, d));
     [[783.99, 0.22], [1046.5, 0.22], [1318.5, 0.22]].forEach(([f, d]) => { this.tone(f, 0.8, 0.12, 'triangle', undefined, 0, d); this.tone(f * 2, 0.5, 0.03, 'sine', undefined, 0, d); });
