@@ -132,8 +132,8 @@ export const COMBAT = {
    *  shiny with CHANCE when it spawns — in the dive's first population (generator.ts, seeded) and as a reinforcement
    *  (Ecosystem). A shiny wild has HP_MULT× HP, ATK_MULT× Attack and Sp. Atk, DEF_MULT× Defense and Sp. Def, keeps
    *  CATCH_MULT of the catch odds (twice as hard to hold — catching.ts), is its own trophy and party pick
-   *  (<id>__shiny) and announces itself once within SPOT_R m of the trainer. */
-  REEF_SHINY: { CHANCE: 0.2, HP_MULT: 2, ATK_MULT: 1.5, DEF_MULT: 1.5, CATCH_MULT: 0.5, SPOT_R: 22 },   // USER TUNING 2026-12-20: one in five, the bite softened to 1.5× (a shiny school KO'd the trainer at 2×)
+   *  (<id>__shiny). No nearby alert: the trainer spots a shiny by eye (USER RULING 2026-12-21). */
+  REEF_SHINY: { CHANCE: 0.2, HP_MULT: 2, ATK_MULT: 1.5, DEF_MULT: 1.5, CATCH_MULT: 0.5 },   // USER TUNING 2026-12-20: one in five, the bite softened to 1.5× (a shiny school KO'd the trainer at 2×)
   /** At most this many SHINY Pokémon in a party, a shiny Boss Pokémon included — six shinies steamrolled L3/L4. */
   /** Rolled move kits (kits.ts, USER REQUEST 2026-12-20): a LEARNED damage move may not exceed the stage's power ceiling
    *  (stage 0 / 1 / 2) — the hand-tuned kits top out near 65 / 90 / 120, so a Horsea never rolls Hydro Pump. */
