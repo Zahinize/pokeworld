@@ -15,6 +15,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const lower = username.toLowerCase();
   const doc = (await getJSON(userKey(lower))) as UserDoc | null;
   if (!doc) { await dummyVerify(); return fail(); }
+  if (!doc.passwordHash) { await dummyVerify(); return sendJson(res, 401, { error: 'google_account', message: 'This trainer signs in with Google — use the Google button' }); } // no password was ever set
   if (!(await verifyPassword(password, doc.salt, doc.passwordHash))) return fail();
   setSessionCookie(req, res, makeSession(lower));
   sendJson(res, 200, { user: publicUser(doc), save: await readCloudSave(lower) }); // the cloud save: this device adopts it when it is newer than its own

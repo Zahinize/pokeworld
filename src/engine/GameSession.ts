@@ -34,7 +34,7 @@ import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
-import { computeDamage } from './sim/combat';
+import { computeDamage, armorShown } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
 import { caughtKit, kitOfToken } from '@/data/kits';
 import { SPECIES, SPECIES_LIST, getSpecies, makeToken, baseSpeciesId, isShinyToken, tokenLabel, speciesTokenOf } from '@/data/species';
@@ -300,7 +300,7 @@ export class GameSession {
     for (const f of SKY.FLOCKS) if (f.shiny && !this.sheets.has(sheetKey(f.speciesId, 'shiny'))) loadSpriteSheet(f.speciesId, 'shiny').then((sh) => this.sheets.set(sheetKey(f.speciesId, 'shiny'), sh));
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
-    this.shinySeen.clear(); this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.eco = new Ecosystem(this.gen, maxHpOf);
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
@@ -553,7 +553,7 @@ export class GameSession {
       // Articuno's sheet (several MB) loads behind the live demo rather than holding the landing page back; ensureSheets would catch it too
       if (festive && !this.sheets.has('articuno')) loadSpriteSheet('articuno', 'front').then((sh) => this.sheets.set('articuno', sh));
       this.gen = gen;
-      this.shinySeen.clear(); this.eco = new Ecosystem(gen, maxHpOf);
+      this.eco = new Ecosystem(gen, maxHpOf);
       this.floes = this.eco.floes = festive ? placeFloes(gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
         this.eco.onPlayerDamage = () => {}; // nothing hurts the camera
       this.eco.peaceful = true; // …and nothing even tries: no proximity hostility, retaliation or chest guard at the camera (USER RULING 2026-11-22)
@@ -622,7 +622,7 @@ export class GameSession {
       preloadSpeciesData(['dondozo']),
       preloadSprites(['dondozo']).then((m) => { for (const [k, v] of m) this.sheets.set(k, v); }),
     ]);
-    this.shinySeen.clear(); this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.eco = new Ecosystem(this.gen, maxHpOf);
     this.eco.onPlayerDamage = () => {};
     this.eco.time = GAME.PREDATOR_GRACE;
     this.balls = new BallSystem();
@@ -819,8 +819,6 @@ export class GameSession {
   }
 
   private sheetTick = 0;
-  /** Shiny reef wilds already announced this dive (COMBAT.REEF_SHINY.SPOT_R). */
-  private shinySeen = new Set<number>();
   /**
    * Once a second: every Pokémon alive in the reef or the sky has its sheet loading or loaded. Sheets are
    * loaded on demand now — bosses when their wave rises, legendaries when one crosses, species a resume
@@ -838,14 +836,6 @@ export class GameSession {
     };
     if (this.eco) for (const e of this.eco.alive) {
       want(e.species.id, 'front'); if (e.isShiny) want(e.species.id, 'shiny');
-      // a SHINY reef wild announces itself once as the trainer comes near — the special moment (USER REQUEST 2026-12-20)
-      if (e.isShiny && e.role !== 'partner' && !e.isBoss && e.behavior !== 'predator' && !e.chestGuard && !this.shinySeen.has(e.id) && e.state !== 'ko' && e.state !== 'caught' && e.state !== 'removed') {
-        const p = this.eco.player;
-        if (Math.hypot(e.x - p.x, e.z - p.z) < COMBAT.REEF_SHINY.SPOT_R) {
-          this.shinySeen.add(e.id);
-          useStore.getState().pushToast({ channel: 'hunt', kind: 'catch', title: `A SHINY ${e.species.name} glitters nearby!`, body: 'Twice the HP and Attack, tougher armour, and twice as hard to hold — weaken it, then throw. A rare trophy.', speciesId: e.species.id, shiny: true, ttl: 5 });
-        }
-      }
       // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one — a shiny's
       // are cut from its shiny sheet
       if (IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'shinyidle' : 'idle');
@@ -1333,8 +1323,8 @@ export class GameSession {
       useStore.getState().setHud({ bossBar: null });
     } else {
       // strongest living boss on the bar
-      let bar: { name: string; hp: number; maxHp: number } | null = null;
-      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp }; }
+      let bar: { name: string; hp: number; maxHp: number; def: number; spDef: number } | null = null;
+      for (const id of alive) { const e = eco.byId.get(id)!; if (!bar || e.maxHp > bar.maxHp) bar = { name: this.bossLabel(e), hp: Math.round(e.hp), maxHp: e.maxHp, def: armorShown(e.armor.def), spDef: armorShown(e.armor.spDef) }; }
       useStore.getState().setHud({ bossBar: bar });
     }
   }
@@ -1665,7 +1655,7 @@ export class GameSession {
       const e = id >= 0 ? eco?.byId.get(id) : undefined;
       if (!e || e.state === 'ko' || e.state === 'removed') return null;
       const kit = kitOf(e);
-      return { token: this.tok(e), speciesId: e.species.id, shiny: e.isShiny, hp: Math.round(e.hp), maxHp: e.maxHp, moves: [kit[0].name, kit[1].name] as [string, string], moveTypes: [kit[0].type, kit[1].type] as [string, string], cd: [e.mcd[0], e.mcd[1]] as [number, number], cdMax: [kit[0].cooldown, kit[1].cooldown] as [number, number], dueling: e.duelWith !== -1 };
+      return { token: this.tok(e), speciesId: e.species.id, shiny: e.isShiny, hp: Math.round(e.hp), maxHp: e.maxHp, def: armorShown(e.armor.def), spDef: armorShown(e.armor.spDef), moves: [kit[0].name, kit[1].name] as [string, string], moveTypes: [kit[0].type, kit[1].type] as [string, string], cd: [e.mcd[0], e.mcd[1]] as [number, number], cdMax: [kit[0].cooldown, kit[1].cooldown] as [number, number], dueling: e.duelWith !== -1 };
     });
     // Low-HP swap suggestion: the game tells you exactly what to press, when it matters
     let swapPrompt: { slot: 0 | 1; from: string; to: string } | null = null;
@@ -2480,7 +2470,7 @@ export class GameSession {
     eco.hash.query(tx, ty, tz, R, (e) => {
       if (e.state === 'ko' || e.state === 'caught' || e.state === 'captureAttempt') return;
       const dmg = Math.max(1, Math.round(e.maxHp * SKY.RAMPAGE_BLAST_DMG_FRAC));
-      eco.damageAbs(e, dmg, -1);
+      eco.damageAbs(e, dmg, -1, 'special'); // a legendary's storm is special damage
       this.pushNumber(`-${dmg}`, '#ff8091', e.x, e.y + e.species.size * 0.5, e.z, true);
     });
     if (this.sky) {

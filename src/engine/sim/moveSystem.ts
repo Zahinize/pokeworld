@@ -28,7 +28,7 @@ export function kitOf(e: Entity): [MC, MC] {
 import { COMBAT, BOLT, WHIRLPOOL, DIVE, WATER_SPOUT, WAVE_CRASH } from '@/data/combatConfig';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyCruiseSpeed } from '@/data/sky';
-import { computeDamage } from './combat';
+import { computeDamage, defenseOf, type DamageCategory } from './combat';
 import type { CombatStats } from '@/pokeapi/hp';
 import { len3 } from '../ai/steering';
 
@@ -95,7 +95,7 @@ export interface CombatHost {
   events: EcoEvent[];
   player: { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number };
   /** Apply absolute damage to an entity (handles KO). */
-  damageAbs(target: Entity, amount: number, sourceId: number): void;
+  damageAbs(target: Entity, amount: number, sourceId: number, category?: DamageCategory): void;
   /** Apply damage to the player (HP handled by the session). */
   damagePlayer(amount: number, casterId: number, moveId: string): void;
   /** A Whirlpool closed on the trainer: `dmg` is the per-spin drain (the hit itself already went through damagePlayer). */
@@ -573,7 +573,7 @@ export class MoveSystem {
       const ext = h.externalCaster?.(target.id);
       if (!ext || !h.damageExternal) return;
       if (move.kind === 'damage') {
-        const dmg = Math.round(computeDamage(offenseOf(caster), ext.cs, ext.maxHp, move, cStages, stagesOf(ext), h.rng) * wm);
+        const dmg = Math.round(computeDamage(offenseOf(caster), defenseOf(ext), ext.maxHp, move, cStages, stagesOf(ext), h.rng) * wm);
         h.events.push({ type: 'moveHit', casterId: caster.id, targetId: ext.id, moveId: move.id, damage: dmg });
         if (dmg > 0) h.damageExternal(ext, dmg, caster.id, move.id);
         this.recoil(caster, move, dmg);
@@ -583,10 +583,10 @@ export class MoveSystem {
     }
     if (t.state === 'ko' || t.state === 'removed' || t.state === 'caught' || underSand(t) || isDiving(t)) return; // dug in under the sand or mid-Dive: nothing reaches it (an older cast arriving late included)
     if (move.kind === 'damage') {
-      let dmg = Math.round(computeDamage(offenseOf(caster), t.cs, t.maxHp, move, cStages, stagesOf(t), h.rng) * wm);
+      let dmg = Math.round(computeDamage(offenseOf(caster), defenseOf(t), t.maxHp, move, cStages, stagesOf(t), h.rng) * wm); // into the WORN defence (COMBAT.ARMOR)
       if (move.airborneMult && t.y > GAME.SURFACE_Y) dmg = Math.round(dmg * move.airborneMult); // Gust vs a flyer
       h.events.push({ type: 'moveHit', casterId: caster.id, targetId: t.id, moveId: move.id, damage: dmg }); // a 0 shows the fizzle
-      if (dmg > 0) h.damageAbs(t, dmg, caster.id);
+      if (dmg > 0) h.damageAbs(t, dmg, caster.id, move.category);
       this.recoil(caster, move, dmg);
       if (move.effect && (move.effect.chance === undefined || h.rng() < move.effect.chance)) this.applyEffectTo(caster, t, move);
     } else {
@@ -633,7 +633,7 @@ export class MoveSystem {
         if (!ally) {
           const dmg = Math.round(target.maxHp * fx.magnitude);
           h.events.push({ type: 'moveHit', casterId: caster.id, targetId: target.id, moveId: move.id, damage: dmg });
-          h.damageAbs(target, dmg, caster.id);
+          h.damageAbs(target, dmg, caster.id, 'special'); // forced healing energy is a special hit
           break;
         }
         if (fx.duration <= 0.6) {
@@ -665,6 +665,7 @@ export class MoveSystem {
         const W = WHIRLPOOL;
         const turns = W.TURNS[0] + Math.floor(h.rng() * (W.TURNS[1] - W.TURNS[0] + 1));
         const dur = turns * W.TURN_SECONDS;
+        // half of a FRESH hit (intact armour): the opening hit has just worn the target's Sp. Def, and the spins repeat half the hit, not more
         const drain = Math.max(1, Math.round(computeDamage(offenseOf(caster), target.cs, target.maxHp, move, stagesOf(caster), stagesOf(target), h.rng) * (h.weatherMult?.(move) ?? 1) * W.SPIN_DRAIN_MULT));
         target.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: caster.id, cx: target.x, cy: target.y, cz: target.z };
         target.stunT = Math.max(target.stunT, dur);

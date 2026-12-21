@@ -4,7 +4,7 @@
  */
 import type { FrameId, ProfileAvatar, Profile } from '@/data/frames';
 
-export interface ApiUser { username: string; displayName: string; stats?: unknown }
+export interface ApiUser { username: string; displayName: string; /** When the account was created (ms epoch); absent from older servers. */ createdAt?: number; stats?: unknown }
 /** The account's cloud save as the server holds it: the raw save object and when that device last wrote it. */
 export interface CloudSave { at: number; data: unknown }
 /** A session response: the user and their cloud save (null until a device has synced one). */
@@ -75,6 +75,25 @@ export const apiSignup = (username: string, password: string, displayName: strin
 export const apiLogin = (username: string, password: string) =>
   authCall('/api/auth/login', { username, password });
 export const apiLogout = () => req('/api/auth/logout', { method: 'POST' });
+/** What the Google button's ID token yields: a session (a linked trainer), or the ticket for the choose-a-name step (a new one). */
+export type GoogleStart = ({ kind: 'session' } & SessionData) | { kind: 'register'; ticket: string; suggest: string; name: string } | { kind: 'error'; message: string };
+export const apiGoogleStart = async (credential: string): Promise<GoogleStart> => {
+  const r = await req('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential }) });
+  if (!r) return { kind: 'error', message: 'Network unavailable — try again, or play as Guest.' };
+  if (r.json?.register === true && typeof r.json.ticket === 'string') return { kind: 'register', ticket: r.json.ticket, suggest: String(r.json.suggest ?? ''), name: String(r.json.name ?? '') };
+  if (r.json?.user) return { kind: 'session', user: r.json.user, save: cloudSaveOf(r.json.save) };
+  return { kind: 'error', message: r.json?.message ?? 'Google sign-in failed — try again.' };
+};
+/** Is a trainer name free? 'unknown' when the network is down (the server still decides at submit). */
+export const apiUsernameFree = async (username: string): Promise<'free' | 'taken' | 'invalid' | 'unknown'> => {
+  const r = await req(`/api/auth/username?u=${encodeURIComponent(username)}`);
+  if (!r || (r.status !== 200 && r.status !== 400)) return 'unknown';
+  if (r.json?.valid === false) return 'invalid';
+  return r.json?.available ? 'free' : 'taken';
+};
+/** The second Google step: claim a trainer name with the ticket. */
+export const apiGoogleRegister = (ticket: string, username: string, displayName: string) =>
+  authCall('/api/auth/google', { ticket, username, displayName });
 export const apiMe = async (): Promise<SessionData | null> => {
   const r = await req('/api/auth/me');
   return r?.json?.user ? { user: r.json.user, save: cloudSaveOf(r.json.save) } : null;

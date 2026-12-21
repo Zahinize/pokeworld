@@ -23,6 +23,13 @@ export const COMBAT = {
   VARIANCE: 0.1,
   MIN_DAMAGE_FRAC: 0.04,
   MAX_DAMAGE_FRAC: 0.55,
+  /** ARMOUR WEAR (USER REQUEST 2026-12-21: "show how Def / Sp. Def gets depleted with HP in their health bar"). Every
+   *  Pokémon's two defences wear down WITH the damage it takes: a hit of d on a Pokémon of max HP M chips the defence the
+   *  move ran into (physical → Def, special → Sp. Def; a plain hit → both, half each) by d/M × PER_HP of its full value,
+   *  never below FLOOR of it, and the worn defence multiplies the stat in the damage formula (sim/combat.ts defenseOf) —
+   *  so pounding one side cracks that side and the fight accelerates. Left alone (no hit for HEALTH_BAR_TTL s) the armour
+   *  re-hardens at REGEN_PER_SEC of the full value per second. Every health bar shows the two strips under the HP. */
+  ARMOR: { PER_HP: 0.6, FLOOR: 0.6, REGEN_PER_SEC: 0.02 },
 
   /** Wild retaliation probabilities (see design §7). */
   RETALIATE_VS_PREDATOR_BASE: 0.35,
@@ -132,8 +139,8 @@ export const COMBAT = {
    *  shiny with CHANCE when it spawns — in the dive's first population (generator.ts, seeded) and as a reinforcement
    *  (Ecosystem). A shiny wild has HP_MULT× HP, ATK_MULT× Attack and Sp. Atk, DEF_MULT× Defense and Sp. Def, keeps
    *  CATCH_MULT of the catch odds (twice as hard to hold — catching.ts), is its own trophy and party pick
-   *  (<id>__shiny) and announces itself once within SPOT_R m of the trainer. */
-  REEF_SHINY: { CHANCE: 0.2, HP_MULT: 2, ATK_MULT: 1.5, DEF_MULT: 1.5, CATCH_MULT: 0.5, SPOT_R: 22 },   // USER TUNING 2026-12-20: one in five, the bite softened to 1.5× (a shiny school KO'd the trainer at 2×)
+   *  (<id>__shiny). No nearby alert: the trainer spots a shiny by eye (USER RULING 2026-12-21). */
+  REEF_SHINY: { CHANCE: 0.2, HP_MULT: 2, ATK_MULT: 1.5, DEF_MULT: 1.5, CATCH_MULT: 0.5 },   // USER TUNING 2026-12-20: one in five, the bite softened to 1.5× (a shiny school KO'd the trainer at 2×)
   /** At most this many SHINY Pokémon in a party, a shiny Boss Pokémon included — six shinies steamrolled L3/L4. */
   /** Rolled move kits (kits.ts, USER REQUEST 2026-12-20): a LEARNED damage move may not exceed the stage's power ceiling
    *  (stage 0 / 1 / 2) — the hand-tuned kits top out near 65 / 90 / 120, so a Horsea never rolls Hydro Pump. */

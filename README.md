@@ -103,6 +103,19 @@ keeps its clock and counts) and are folded into `save.progression.levels` / `sav
    the deployed app, then check Storage → Blob — user files appear as
    `users/<64-hex>.json` (never a guessable username), and the session cookie is
    `HttpOnly; Secure; SameSite=Lax`.
+4. **Sign in with Google** (optional; the card has no Google button until this is set). In Google
+   Cloud → APIs & Services → Credentials create an *OAuth client ID* of type *Web application* with
+   the authorized JavaScript origins `https://getpokeworld.app`, `http://localhost:5173` and
+   `http://localhost` (no redirect URIs: the button uses a popup), publish the consent screen
+   (External, non-sensitive scopes only — no verification needed), then add
+   `VITE_GOOGLE_CLIENT_ID` = the client id (…`.apps.googleusercontent.com`) to the environment
+   variables (Production + Preview) and redeploy. Locally put it in `.env.local` (see
+   `.env.example`). No client secret is involved: the page gets an ID token from Google, and
+   `api/auth/google.ts` verifies it against Google's public keys (`api/_lib/google.ts`, no
+   dependency). A linked Google account signs straight in; a new one picks a trainer name first
+   (a ten-minute signed ticket carries the verified identity between the two calls), gets an
+   account with no password (`passwordHash: ''` — the password form refuses it with a hint) and a
+   `gidx/<64-hex>.json` link from the Google subject to the trainer name.
 
 Local dev needs nothing: `npm run dev` serves `/api/*` through a Vite middleware and
 writes JSON files to `./data` (gitignored). `npm run check:api` runs the API test suite.

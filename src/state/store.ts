@@ -65,9 +65,9 @@ export interface HudState {
   party: {
     list: string[];
     downed: string[];
-    active: ({ token: string; speciesId: string; shiny: boolean; hp: number; maxHp: number; moves: [string, string]; moveTypes: [string, string]; cd: [number, number]; cdMax: [number, number]; dueling: boolean } | null)[];
+    active: ({ token: string; speciesId: string; shiny: boolean; hp: number; maxHp: number; /** armour left, 1 intact → 0 cracked (COMBAT.ARMOR) */ def: number; spDef: number; moves: [string, string]; moveTypes: [string, string]; cd: [number, number]; cdMax: [number, number]; dueling: boolean } | null)[];
   };
-  bossBar: { name: string; hp: number; maxHp: number } | null;
+  bossBar: { name: string; hp: number; maxHp: number; def: number; spDef: number } | null;
   bossIntro: { label: string; bosses: { speciesId: string; shiny: boolean }[]; text: string; final: boolean } | null;
   swapPrompt: { slot: 0 | 1; from: string; to: string } | null;
   hint: string | null;

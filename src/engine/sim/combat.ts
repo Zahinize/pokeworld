@@ -6,6 +6,27 @@ import type { MoveConfig } from '@/data/moves';
 import type { CombatStats } from '@/pokeapi/hp';
 import { COMBAT } from '@/data/combatConfig';
 
+/** Which defence a hit ran into (COMBAT.ARMOR): a move's category, or 'both' for damage that is neither. */
+export type DamageCategory = 'physical' | 'special' | 'both';
+/** Anything with the two worn defences (an Entity). */
+export interface Armored { maxHp: number; cs: CombatStats; armor: { def: number; spDef: number } }
+
+/** Wear the armour of `t` for a hit of `amount` (COMBAT.ARMOR: d/M × PER_HP off the side the hit ran into, floored). */
+export function wearArmor(t: Armored, amount: number, category: DamageCategory) {
+  if (amount <= 0 || t.maxHp <= 0) return;
+  const A = COMBAT.ARMOR;
+  const k = (amount / t.maxHp) * A.PER_HP;
+  if (category === 'physical') t.armor.def = Math.max(A.FLOOR, t.armor.def - k);
+  else if (category === 'special') t.armor.spDef = Math.max(A.FLOOR, t.armor.spDef - k);
+  else { t.armor.def = Math.max(A.FLOOR, t.armor.def - k * 0.5); t.armor.spDef = Math.max(A.FLOOR, t.armor.spDef - k * 0.5); }
+}
+
+/** The defender's stats with its worn armour folded in: what a hit actually runs into. */
+export const defenseOf = (t: Armored): CombatStats => ({ ...t.cs, def: t.cs.def * t.armor.def, spDef: t.cs.spDef * t.armor.spDef });
+
+/** How much of the depletable armour is left, for the bars: 1 intact, 0 at the floor. */
+export const armorShown = (a: number) => Math.max(0, Math.min(1, (a - COMBAT.ARMOR.FLOOR) / (1 - COMBAT.ARMOR.FLOOR)));
+
 export interface StageMods { atk: number; def: number }
 export const NEUTRAL_STAGES: StageMods = { atk: 1, def: 1 };
 

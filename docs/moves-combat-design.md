@@ -1571,6 +1571,31 @@ USER FEEDBACK on the redesigns: Poliwrath's glove touch needed more power and it
 
 Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` — 62 first/last 0 px (normal + shiny), 847 first 0 / last = loop frame 44, 902 first 0 / last = loop frame 49; dojo zooms of all three as shinies at 4.8 m.
 
+## Armour wear — Def and Sp. Def deplete with HP, inside the health bar (2026-12-21)
+
+USER REQUEST 2026-12-21: "For every Pokémon (wild, boss, companions), show how Def / Sp. Def gets depleted with HP in their
+health bar." There was no such mechanic — a defence only moved through stages (Withdraw, Def ↓ tags) — so one was built
+(`COMBAT.ARMOR`, `sim/combat.ts` `wearArmor` / `defenseOf` / `armorShown`, `Entity.armor {def, spDef}` — one nested object,
+not two fields, per the V8 literal rule):
+
+- **Wear.** Every hit of `d` on a Pokémon of max HP `M` wears the defence the hit ran into by `d / M × PER_HP` (0.6) of its
+  full value, never below `FLOOR` (0.6): a physical move wears Defense, a special one Sp. Def, damage that is neither
+  (a boss's body check is physical, a ball's impact physical, a legendary's storm special, a Whirlpool turn special,
+  anything else `'both'`) wears both by half. `Ecosystem.applyDamage` does it, so every damage path counts.
+- **Bite.** `defenseOf(t)` folds the wear into the stats the formula sees, so a pounded side cracks and the fight
+  accelerates: a cracked side takes 1 / 0.6 ≈ 1.67× (dojo, Sharpedo's Crunch on the dummy: 66 → 80 → 95). The Whirlpool
+  spin drain is half of a FRESH hit (`target.cs`), so the trap repeats half the opening hit and not more (the opening hit
+  has already worn the Sp. Def when the drain is rolled — the sim's Whirlpool check caught it).
+- **Re-hardening.** Left alone (no hit for `GAME.HEALTH_BAR_TTL` s, i.e. the bar has faded) both sides regrow at
+  `REGEN_PER_SEC` (0.02) of the full value per second — ~20 s from the floor to intact.
+- **The bar.** USER RULING 2026-12-21: no separate strips — ONE health bar with the armour inside it. The Defense band runs
+  along the top edge (steel `#8fc5ff`), the Sp. Def band along the bottom (violet `#c4a6ff`), the HP fill between them;
+  each band's width is `armorShown` = (armor − FLOOR) / (1 − FLOOR), so it empties exactly at the floor. `HUD.tsx` `HpBar`
+  (`.hpbar`, a 3-row grid) draws the party cards (64 × 9 px), the boss bar (14 px, red fill, with "Def 22% · Sp. Def 88%"
+  under it) and the dojo readout; `HealthBars.tsx` draws the in-world tag the same way in the shader (one frame, 0.15 tall,
+  bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
+  fractions.
+
 ## Battery saver defaults to OFF (2026-12-20)
 
 USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.
@@ -1617,7 +1642,7 @@ USER REQUEST: "Our wild reef pokemon don't get their shiny version in the game. 
 - **The roll** (`COMBAT.REEF_SHINY.CHANCE` 0.2 — USER TUNING 2026-12-20, down from the 0.25 first cut; `scripts/checks.ts` holds it inside 20–30 %): every eligible wild in the dive's first population rolls on the dive's seed (generator.ts, after all spawns are placed, so a resume reproduces it), and every reinforcement rolls the same odds in Ecosystem (`rollReefShiny`: school members, their guardian, objective top-ups). Eligible = `reefShinyAble(species)`: not a predator (they keep their two pack-lead shinies), not a reef giant, legendary, the Lapras ferry, a trial sprite, a sky or boss-only species; chest guardians and bosses are never re-rolled.
 - **The stats** (Ecosystem.spawn): HP ×2, Attack and Sp. Atk ×1.5, Defense and Sp. Def ×1.5 (USER TUNING 2026-12-20: the first cut doubled Attack like the predators' SHINY_MULT, and a shiny Horsea school knocked the trainer out in the check dive — the big health bar stays, the bite is softened). Predators and chest guardians keep their own branch.
 - **The catch** (catching.ts): a shiny wild keeps `CATCH_MULT` 0.5 of the odds after the usual formula, floored at CATCH_MIN — twice as hard to hold, every ball, Razz Berry and feeding bonus still apply on top. Bosses are not caught, so they are excluded; shiny predators now take the same halving (they had none).
-- **The moment**: within `SPOT_R` 22 m the HUD toasts once per shiny ("A SHINY Goldeen glitters nearby!", the shiny portrait) from the once-a-second sheet pass; the catch toast and `lastCatch` already say SHINY, and the trophy is its own `<id>__shiny` token in the Collection and the party picker (the party's shiny cap of three still applies).
+- **The moment** — REMOVED 2026-12-21 (USER RULING: "The trainer can spot shiny Pokémon on its own"): the "A SHINY … glitters nearby!" HUD toast within 22 m, its `SPOT_R` dial and `GameSession.shinySeen` are gone; the catch toast and `lastCatch` still say SHINY, and the trophy is its own `<id>__shiny` token.
 - **The art**: every one of the 103 species now has its shiny Showdown front AND back sheet under public/sprites/pokemon/shiny and back/shiny — 146 files, 7.4 MB, vendored by the new `scripts/fetchShinySheets.mjs` from the PokeAPI sprites mirror (the same source and paths as the normal sheets, verified byte-identical on Seadra's). Sheets load on demand, so a dive only pays for the shinies it rolls. `checks.ts` now requires shiny sheets for every reef-shiny-able species.
 - **Not changed**: the halo pulse stays off for every shiny (USER RULING 2026-12-18); sky shinies and boss shinies keep their own rolls and multipliers.
 - **Two things the stronger shinies shook loose** (sim checks): the generator's and the Ecosystem's shiny rolls run on their OWN seeded stream (`REEF_SHINY_SALT`), so a dive's layout, schools, chest and every later random draw are exactly what they were before the feature; and a Dive burst now stops under a festival floe instead of rising through it (`MoveHost.floeCeiling`, a Drednaw diving at prey hauled out on the ice). The L3 elite-boost and chest-placement checks now expect shiny reef wilds.

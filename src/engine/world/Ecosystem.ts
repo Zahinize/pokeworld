@@ -22,7 +22,7 @@ import { GAME } from '@/data/gameConfig';
 import { SKY, skyPartnerScale } from '@/data/sky';
 import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, WHIRLPOOL, PRIMAL, type BossTuning } from '@/data/combatConfig';
 import { normalizeHp, type CombatStats } from '@/pokeapi/hp';
-import { computeDamage } from '../sim/combat';
+import { computeDamage, wearArmor, type DamageCategory } from '../sim/combat';
 import { getMove, type MoveConfig } from '@/data/moves';
 import { type SkyBodyRef, MoveSystem, type MoveTarget } from '../sim/moveSystem';
 import { combatStatsOf } from '@/pokeapi/client';
@@ -161,7 +161,7 @@ export class Ecosystem {
       byId: this.byId,
       events: this.events,
       player: this.player,
-      damageAbs: (t, amount, sourceId) => this.damageAbs(t, amount, sourceId),
+      damageAbs: (t, amount, sourceId, category) => this.damageAbs(t, amount, sourceId, category),
       damagePlayer: (amount, casterId, moveId) => {
         this.events.push({ type: 'playerHit', casterId, moveId, damage: amount });
         this.onPlayerDamage(amount, casterId, moveId);
@@ -231,7 +231,7 @@ export class Ecosystem {
         : s.id === 'mantine' ? 10 + this.rng.next() * 15   // the first leap comes early
         : 120 + this.rng.next() * 200,
       cs: combatStatsOf(s.id), mcd: [this.rng.next() * 2, this.rng.next() * 2],
-      atkStage: 1, atkStageUntil: 0, defStage: 1, defStageUntil: 0, atkBonus: 0, berrySpd: 1, chestGuard: !!sp.chestGuard,
+      atkStage: 1, atkStageUntil: 0, defStage: 1, defStageUntil: 0, armor: { def: 1, spDef: 1 }, atkBonus: 0, berrySpd: 1, chestGuard: !!sp.chestGuard,
       stunT: 0, slowT: 0, blindT: 0, hotRate: 0, hotT: 0, hotAcc: 0,
       concealT: 0, concealDur: 0, veilT: 0, veilDur: 0, castFrom: -1, castAt: -1, jetT: 0, jetColor: '#7dd3fc', wingT: 0, wakeT: 0, aboardT: 0, talkT: 0, talkDelay: 0, rideK: 0, leapWith: -1, leapDelay: 0, podN: 0, hopT: 0, hopDur: 0, hopH: 0, hx: 0, hy: 0, hz: 0, hx2: 0, hy2: 0, hz2: 0, frozenT: 0, kbx: 0, kby: 0, kbz: 0, kbT: 0,
       retaliateN: 0, retaliateWindowT: 0, retaliateTarget: -1, furyT: 0, furyHp: 0, proxT: 0,
@@ -296,16 +296,16 @@ export class Ecosystem {
   damage(t: Entity, fraction: number, by: 'predator' | 'ball' | 'laser', sourceId: number) {
     if (t.state === 'ko' || t.state === 'caught' || t.state === 'removed') return;
     const amount = Math.max(1, Math.round(t.maxHp * fraction));
-    this.applyDamage(t, amount, by, sourceId);
+    this.applyDamage(t, amount, by, sourceId, by === 'ball' ? 'physical' : 'both'); // a ball's impact is physical
   }
 
   /** Absolute damage from a move (MoveSystem). */
   /** The move-dojo dummy: this entity's HP clamps at 1 — it can never be knocked out. */
   immortalId = -1;
 
-  damageAbs(t: Entity, amount: number, sourceId: number) {
+  damageAbs(t: Entity, amount: number, sourceId: number, category: DamageCategory = 'both') {
     if (t.state === 'ko' || t.state === 'caught' || t.state === 'removed') return;
-    this.applyDamage(t, amount, 'predator', sourceId);
+    this.applyDamage(t, amount, 'predator', sourceId, category);
     // Wild retaliation vs the attacker (design §7) — predators fight back too when wilds strike them,
     // and a sky raider's stand-in is fair game like anything else
     const src = this.byId.get(sourceId) ?? this.externalCaster(sourceId);
@@ -383,10 +383,11 @@ export class Ecosystem {
     }
   }
 
-  private applyDamage(t: Entity, amount: number, by: 'predator' | 'ball' | 'laser', sourceId: number) {
+  private applyDamage(t: Entity, amount: number, by: 'predator' | 'ball' | 'laser', sourceId: number, category: DamageCategory = 'both') {
     if (t.isBoss && !this.bossesActive) return; // dormant bosses cannot be harmed — challenge them first
     if (t.shelterT > 0) return; // Tatsugiri in Dondozo's mouth: nothing reaches it
     t.hp = Math.max(t.id === this.immortalId ? 1 : 0, t.hp - amount);
+    wearArmor(t, amount, category); // the defence the hit ran into wears with it (COMBAT.ARMOR)
     t.hpBarT = GAME.HEALTH_BAR_TTL;
     t.flashT = 0.35;
     // hit recoil: shoved away from whatever hurt it — pain the player can SEE
@@ -689,6 +690,10 @@ export class Ecosystem {
       else if (this.trainerTooClose(e)) { e.proxT = COMBAT.TRAINER_HOSTILITY.COOLDOWN; this.maybeRetaliate(e, -2); }
       if (e.atkStage !== 1 && this.time >= e.atkStageUntil) e.atkStage = 1;
       if (e.defStage !== 1 && this.time >= e.defStageUntil) e.defStage = 1;
+      if (e.hpBarT <= 0 && (e.armor.def < 1 || e.armor.spDef < 1)) { // left alone: the armour re-hardens
+        const r = COMBAT.ARMOR.REGEN_PER_SEC * dt;
+        e.armor.def = Math.min(1, e.armor.def + r); e.armor.spDef = Math.min(1, e.armor.spDef + r);
+      }
       if (e.hotT > 0) {
         e.hotT -= dt;
         e.hp = Math.min(e.maxHp, e.hp + e.hotRate * dt);
@@ -1513,6 +1518,7 @@ export class Ecosystem {
         const turns = W.TURNS[0] + Math.floor(this.rng.next() * (W.TURNS[1] - W.TURNS[0] + 1));
         const dur = turns * W.TURN_SECONDS;
         const by = this.byId.get(v.by);
+        // the spin drain is half of a FRESH hit (intact armour, like the opening hit was rolled against), fixed for the trap
         const drain = Math.max(1, Math.round((by ? computeDamage(offenseOf(by), w.cs, w.maxHp, getMove('whirlpool'), stagesOf(by), stagesOf(w), () => this.rng.next()) * this.weatherMult(getMove('whirlpool')) : v.dmg) * W.SPIN_DRAIN_MULT));
         w.trap = { t: dur, dur, turns, next: W.TURN_SECONDS, dmg: drain, by: v.by, cx: v.x, cy: v.y, cz: v.z };
         w.stunT = Math.max(w.stunT, dur);
@@ -1536,7 +1542,7 @@ export class Ecosystem {
     if (tr.next <= 0 && tr.t > 0) {
       tr.next += W.TURN_SECONDS;
       this.events.push({ type: 'moveHit', casterId: tr.by, targetId: e.id, moveId: 'whirlpool', damage: tr.dmg });
-      this.damageAbs(e, tr.dmg, tr.by);
+      this.damageAbs(e, tr.dmg, tr.by, 'special'); // a Whirlpool's turn is special damage
     }
     if (tr.t <= 0) { tr.t = 0; e.stunT = Math.min(e.stunT, 0.2); } // let go: it comes to its senses almost at once
   }
@@ -1770,7 +1776,7 @@ export class Ecosystem {
         for (const pt of this.alive) {
           if (pt.role !== 'partner' || pt.state === 'ko') continue;
           if (len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) < pr && pt.flashT <= 0) {
-            this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * respect * BOSS_ATK_MULT), e.id);
+            this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * respect * BOSS_ATK_MULT), e.id, 'physical'); // a body check is physical
             landed = true;
           }
         }

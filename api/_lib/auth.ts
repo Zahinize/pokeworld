@@ -17,7 +17,8 @@ if (process.env.BLOB_READ_WRITE_TOKEN && !process.env.SESSION_SECRET) {
   console.warn('[pokeworld] SESSION_SECRET is not set — using the dev fallback IN PRODUCTION. Set it now.');
 }
 
-export const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+export { USERNAME_RE } from '../../src/data/username.js';
+import { USERNAME_RE } from '../../src/data/username.js';
 
 /** Lifetime records on one level (best times live in `bestTimes`). `bestBalls` is lower-is-better with 0 meaning "unset". */
 export interface LevelStats {
@@ -61,8 +62,11 @@ export interface UserDoc {
   v: 1;
   username: string;      // lowercase identity
   displayName: string;
+  /** Empty for a trainer who signs in with Google only (no password was ever set). */
   passwordHash: string;
   salt: string;
+  /** Set when the account signs in with Google: the stable Google subject it is linked to (2026-12-20). */
+  google?: { sub: string; linkedAt: number };
   createdAt: number;
   updatedAt: number;
   stats: UserStats;
@@ -86,6 +90,10 @@ const hmacB64 = (msg: string) => createHmac('sha256', SECRET).update(msg).digest
 
 /** Storage key for a user document — unguessable without SESSION_SECRET. */
 export const userKey = (username: string) => `users/${hmacHex(`user:${username.toLowerCase()}`)}`;
+/** Storage key for the Google-subject → username link (the subject never appears in the key either). */
+export const googleKey = (sub: string) => `gidx/${hmacHex(`google:${sub}`)}`;
+/** The document behind googleKey. */
+export interface GoogleLink { v: 1; username: string; linkedAt: number }
 
 export async function hashPassword(password: string): Promise<{ hash: string; salt: string }> {
   const salt = randomBytes(16).toString('hex');
@@ -147,6 +155,6 @@ export function rateLimit(req: ApiRequest, max = 10, windowMs = 60_000, bucket =
 }
 
 /** Public projection: never leak hash/salt. */
-export const publicUser = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, stats: d.stats });
+export const publicUser = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, createdAt: d.createdAt, stats: d.stats }); // createdAt: the page discards a local save older than the account (auth.bindSave)
 /** The public profile card: what any trainer may see of another (no hash/salt, no email — there is none). */
 export const publicProfile = (d: UserDoc) => ({ username: d.username, displayName: d.displayName, createdAt: d.createdAt, title: titleFor(frameInputsFromStats(d.stats)), stats: d.stats });

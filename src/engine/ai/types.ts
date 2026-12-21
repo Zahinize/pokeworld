@@ -95,6 +95,8 @@ export interface Entity {
   /** One of the treasure chest's two shiny guardians: never respawns, attacks whoever nears the chest. */
   chestGuard: boolean;
   defStage: number; defStageUntil: number;
+  /** Armour wear (COMBAT.ARMOR): the fraction of each defence still standing, 1 = intact, FLOOR = cracked. One object, not two fields. */
+  armor: { def: number; spDef: number };
   /** Status timers (seconds remaining). */
   stunT: number; slowT: number; blindT: number;
   /** Heal-over-time: hp/sec, remaining seconds, and HP accrued since the last green tick. */
