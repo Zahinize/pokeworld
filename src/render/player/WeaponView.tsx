@@ -44,7 +44,7 @@ export function WeaponView() {
   useFrame((state, dt) => {
     const g = root.current; if (!g) return;
     const w = session.chest.weapon;
-    const show = w !== 'hands' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena && useStore.getState().screen === 'play';
+    const show = w !== 'hands' && session.viewMode === 'first' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena && useStore.getState().screen === 'play';
     if (!show) { g.visible = false; lastWeapon.current = w; return; }
     g.visible = true;
     if (launcher.current) launcher.current.visible = w === 'ballGun';

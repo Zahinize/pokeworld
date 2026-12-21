@@ -1628,6 +1628,29 @@ authored 3D models; the designs were approved the same day).
 - **Saved ids.** The picker's old ids map forward (`ash → kai`, `misty → marin`) in `migrateSave` and in the shared
   `parseAvatar`, so no save or profile card breaks; the API check covers it.
 
+### Third-person view (2026-12-21, the feature's second milestone)
+
+A dive is seen over the trainer's shoulder by default (USER RULING 2026-12-21); `V`, the HUD's view button and
+Settings → View switch to first-person, which is the old code path untouched. The simulation is unchanged: the player
+is still a point with a look direction, so predators, catching and combat know nothing of the view.
+
+- **Camera** (`src/engine/player/chaseCamera.ts`, pure; dials in `GAME.THIRD`): 3.9 m behind the trainer along their
+  own look direction, 0.95 m above and 0.42 m to the right (a third of that on a portrait screen). It keeps the
+  trainer's exact yaw and pitch. A walk outward from the trainer finds how far it may sit before sand or rock; it snaps
+  in at once and eases back out at 5 m/s. Riding a sky legendary, the dojo and the menu reef stay first-person.
+- **Aiming.** The crosshair stays screen-centre, so aim rays now start at the camera (`session.aimOrigin`) and skip
+  everything up to the trainer (`aimNear`): the crosshair's wild, the sky target, the auto-ball pick and the laser all
+  read those. `session.throwSolution()` is the one place a throw's origin and direction come from, for the engine and
+  the arc preview alike: in third person the ball leaves the trainer's right hand and converges on the crosshair's
+  point (`computeThrowThird`), at the aimed wild's distance or 18 m over open water.
+- **Body** (`src/render/player/TrainerAvatar.tsx`): the picked trainer's model placed on the player each frame.
+  `swimPose` hangs upright and sculls when still, tips forward and flutter-kicks under way (the kick's phase is
+  integrated, so a change of pace never makes the legs jump), reaches ahead at a sprint, banks into turns, whips the
+  right arm through on a throw, points the team at a quarry, curls at a hit and goes limp while knocked out.
+- **Sim checks** ("third-person view"): the camera stays out of sand and rock over 4,000 poses and eases out in 0.6 s;
+  a hand throw lands as close to the crosshair's point as a first-person throw at 4, 12 and 25 m; the pose never snaps.
+- **Still to come:** dive gear on the body, the weapons in hand, the touch aiming arc in this view, the boat arrival.
+
 ## Battery saver defaults to OFF (2026-12-20)
 
 USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.

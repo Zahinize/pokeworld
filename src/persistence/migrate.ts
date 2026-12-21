@@ -100,6 +100,7 @@ function clampInt(v: unknown, min: number, max: number, dflt: number) {
 function sanitizeSettings(x: Record<string, any>): SaveData['settings'] {
   const s = { ...DEFAULT_SETTINGS, ...x };
   s.batterySaver = s.batterySaver === 'on' ? 'on' : 'off';
+  s.view = s.view === 'first' ? 'first' : 'third';
   return s;
 }
 function sanitizeCollection(c: Record<string, any>) {

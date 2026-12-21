@@ -525,6 +525,20 @@ export function HpBar({ hp, maxHp, def, spDef, className = 'q-hp', fill = 'hp' }
   );
 }
 
+/** Over the shoulder / through the trainer's eyes (V): the one control for it on a phone, a reminder of the key on desktop. */
+function ViewButton({ isTouch }: { isTouch: boolean }) {
+  const view = useStore((s) => s.save.settings.view);
+  const setSettings = useStore((s) => s.setSettings);
+  const riding = useStore((s) => s.hud.riding);
+  if (riding) return null; // on a bird's back the view is always the rider's own
+  return (
+    <button className={`icon-btn interactive ${view === 'third' ? 'on' : ''}`} title={view === 'third' ? 'Third-person view · V for first-person' : 'First-person view · V for third-person'} aria-pressed={view === 'third'}
+      onClick={() => setSettings({ view: view === 'third' ? 'first' : 'third' })}>
+      <Ic icon={User} size={16} />{!isTouch && <span className="kbd key-badge">V</span>}
+    </button>
+  );
+}
+
 function StatusChips() {
   const hud = useStore((s) => s.hud);
   const isTouch = useStore((s) => s.isTouch);
@@ -535,6 +549,7 @@ function StatusChips() {
       <div className="row" style={{ gap: 8 }}>
         <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{hud.depth < 1 ? 'Surface' : `${Math.round(hud.depth)} m`}</span></span>
         <FullscreenButton variant="icon" className="interactive" hint={isTouch ? undefined : 'F'} />
+        <ViewButton isTouch={isTouch} />
         <button className="icon-btn interactive" title="Pause (Esc · P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} />{!isTouch && <span className="kbd key-badge">Esc</span>}</button>
       </div>
       {hud.predatorAlert && hud.huntingSpecies && <span className="chip alert"><Ic icon={AlertTriangle} size={13} /> <SpriteImg id={hud.huntingSpecies} size={22} /> {isTouch ? SPECIES[hud.huntingSpecies].name : `${SPECIES[hud.huntingSpecies].name} is hunting nearby`}</span>}

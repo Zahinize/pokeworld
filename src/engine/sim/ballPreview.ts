@@ -206,3 +206,26 @@ export function previewDots(
   if (ended || n >= maxDots) { pts[n * 3] = px; pts[n * 3 + 1] = py; pts[n * 3 + 2] = pz; n++; }
   return { pts, n };
 }
+
+/**
+ * The throw in third-person view: the ball leaves the trainer's right hand and flies at the point the crosshair
+ * is on — `focus` metres along the aim ray, which starts at the chase camera (`aim`), not at the trainer. Shared by
+ * the engine and the trajectory preview, like computeThrow.
+ */
+export function computeThrowThird(
+  p: { x: number; y: number; z: number; yaw: number },
+  aim: { x: number; y: number; z: number },
+  dirX: number, dirY: number, dirZ: number,
+  focus: number,
+): { origin: [number, number, number]; dir: [number, number, number] } {
+  const H = GAME.THIRD.HAND;
+  const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  const ox = p.x + rx * H.right + dirX * H.fwd;
+  let oy = p.y - H.down + dirY * H.fwd;
+  const oz = p.z + rz * H.right + dirZ * H.fwd;
+  const fy = floorY(ox, oz) + 0.35;
+  if (oy < fy) oy = fy;
+  const cx = aim.x + dirX * focus - ox, cy = aim.y + dirY * focus - oy, cz = aim.z + dirZ * focus - oz;
+  const L = Math.hypot(cx, cy, cz) || 1;
+  return { origin: [ox, oy, oz], dir: [cx / L, cy / L, cz / L] };
+}

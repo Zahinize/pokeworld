@@ -169,6 +169,12 @@ export const GAME = {
   HAND_DOWN_TOUCH: 0.47,
   HAND_FWD_TOUCH: 1.1,
   THROW_FOCUS: 26,
+  /** Third-person view (2026-12-21): the chase camera sits DIST behind the trainer, UP above and RIGHT of them (RIGHT
+   *  is dropped on a portrait screen), pulled in to MIN_DIST by sand and rock (PAD clear of them, easing back out at
+   *  EASE_OUT m/s). Aim rays start at that camera and ignore the first NEAR metres past the trainer; a throw leaves
+   *  the trainer's hand (HAND, beside / below / ahead of the chest) and converges on the crosshair at the aimed
+   *  wild's distance, or FOCUS metres when the crosshair is on open water. */
+  THIRD: { DIST: 3.9, UP: 0.95, RIGHT: 0.42, MIN_DIST: 0.9, PAD: 0.35, EASE_OUT: 5, FOV: 64, NEAR: 1.0, FOCUS: 18, HAND: { right: 0.36, down: 0.1, fwd: 0.5 } },
   /** Aiming dots (Angry Birds style): spaced along the WHOLE simulated flight, constant
    *  on-screen size, ending in a landing marker. Spacing is screen-proportional — the gap
    *  grows with camera distance (clamped), so the chain LOOKS evenly spaced and a dense

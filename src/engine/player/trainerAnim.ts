@@ -87,3 +87,115 @@ export function standPose(out: TrainerPose, t: number, o: StandOpts = {}): Train
   out.maskDown = 0; out.regulator = 0; out.mood = wave > 0.5 ? 1 : 0;
   return out;
 }
+
+// ------------------------------------------------------------------------------------------------ swimming
+
+export interface SwimInput {
+  /** Seconds, running (drives the idle scull and the blink). */
+  t: number;
+  /** The flutter kick's phase in radians: the caller adds kickRate(speed) × dt each frame, so a change of pace never
+   *  makes the legs jump. */
+  kick: number;
+  /** Swim speed as a fraction of the cruise speed (0 = hanging in the water, 1 = cruising, above = sprinting). */
+  speed: number;
+  /** Sideways and vertical drift in the body's frame, −1..1 (a strafe leans the body, a rise lifts the chin). */
+  strafe: number;
+  rise: number;
+  /** Turn rate, radians per second (a turn banks the body). */
+  yawRate: number;
+  /** Seconds since the last throw or shot, hit taken and order given (large = long ago). */
+  throwT: number;
+  hurtT: number;
+  orderT: number;
+  /** 1 while knocked out and drifting. */
+  out: number;
+}
+
+/** What swimPose adds to the joints: how far the whole body tips forward from upright, and its bank. */
+export interface SwimBody { tilt: number; roll: number }
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth = (v: number) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
+
+/** How fast the flutter kick runs at a swim speed (radians per second): unhurried when cruising, quick at a sprint. */
+export const kickRate = (speed: number) => 4.2 + smooth(speed / 0.75) * 5.2 + smooth((speed - 1) / 0.6) * 4.5;
+
+/**
+ * A diver's body: hanging upright and sculling when still, stretched out and flutter-kicking when under way. Returns
+ * the whole-body tilt (0 = upright, ~1.4 = prone) and bank for the caller to apply to the body's root; the joints go
+ * into `out`. Throws, hits and orders play over the stroke.
+ */
+export function swimPose(out: TrainerPose, i: SwimInput, body: SwimBody): SwimBody {
+  out.rot.fill(0);
+  const go = smooth(i.speed / 0.75), sprint = smooth((i.speed - 1) / 0.6), still = 1 - go;
+  const t = i.t;
+  // the body tips forward as it gets under way; a rise or a dive is mostly the look direction's doing
+  body.tilt = 0.22 + go * 1.12 + sprint * 0.08 - i.rise * 0.18 * go;
+  body.roll = Math.max(-0.5, Math.min(0.5, -i.yawRate * 0.22 - i.strafe * 0.28));
+
+  // spine arches back so the head looks ahead, not at the sand
+  const arch = go * 0.2;
+  setJoint(out, 'spine', -arch * 0.6, 0, 0);
+  setJoint(out, 'chest', -arch * 0.8, 0, i.strafe * 0.08);
+  setJoint(out, 'neck', -go * 0.42, 0, 0);
+  setJoint(out, 'head', -go * 0.5 + Math.sin(t * 0.9) * 0.04 * still, Math.sin(t * 0.5) * 0.14 * still, 0);
+
+  // legs: a flutter kick from the hips, knees trailing, toes pointed; a slow bicycle when hanging
+  const amp = 0.16 + go * 0.2 + sprint * 0.08;
+  const k = Math.sin(i.kick), kc = Math.cos(i.kick);
+  const idle = Math.sin(t * 2.1), idleC = Math.cos(t * 2.1);
+  setJoint(out, 'hipL', k * amp * go + (0.28 + idle * 0.22) * still, 0, -0.05 - still * 0.06);
+  setJoint(out, 'hipR', -k * amp * go + (0.28 - idle * 0.22) * still, 0, 0.05 + still * 0.06);
+  setJoint(out, 'kneeL', -(0.1 + Math.max(0, -kc) * 0.5) * go - (0.5 + idleC * 0.3) * still, 0, 0);
+  setJoint(out, 'kneeR', -(0.1 + Math.max(0, kc) * 0.5) * go - (0.5 - idleC * 0.3) * still, 0, 0);
+  setJoint(out, 'ankleL', -0.75 * go - 0.35 * still - k * 0.18 * go, 0, 0);
+  setJoint(out, 'ankleR', -0.75 * go - 0.35 * still + k * 0.18 * go, 0, 0);
+
+  // arms: sculling out to the sides when hanging; trailing along the body when cruising; stretched ahead at a sprint
+  const scull = Math.sin(t * 2.6), scullC = Math.cos(t * 2.6);
+  const reach = sprint * 2.6;                               // arms forward past the head
+  for (const [side, s] of [['L', -1], ['R', 1]] as const) {
+    const ph = s > 0 ? scull : scullC;
+    setJoint(out, `shoulder${side}`,
+      -0.2 * go * (1 - sprint) + reach + still * (0.5 + ph * 0.12),
+      0,
+      s * (0.14 + still * (0.36 + ph * 0.14) + go * 0.06 - sprint * 0.1));
+    setJoint(out, `elbow${side}`, 0.18 * go + still * (1.0 + ph * 0.22) - sprint * 0.1, 0, 0);
+    setJoint(out, `wrist${side}`, still * ph * 0.25, 0, 0);
+  }
+
+  // a throw: the right arm whips from behind the shoulder forward and through (0.42 s), the chest follows
+  if (i.throwT < 0.42) {
+    const u = i.throwT / 0.42, swing = u < 0.25 ? u / 0.25 : 1, settle = smooth((u - 0.55) / 0.45);
+    const w = 1 - settle;
+    setJoint(out, 'shoulderR', (-0.9 + swing * 3.0) * w + out.rot[jointIndex('shoulderR')] * settle, 0, (0.35 - swing * 0.2) * w + out.rot[jointIndex('shoulderR') + 2] * settle);
+    setJoint(out, 'elbowR', (1.5 - swing * 1.35) * w + out.rot[jointIndex('elbowR')] * settle, 0, 0);
+    addJoint(out, 'chest', 0, (0.3 - swing * 0.55) * w, 0);
+  }
+  // an order to the team: the left arm points ahead for a moment
+  if (i.orderT < 0.6) {
+    const w = 1 - smooth((i.orderT - 0.3) / 0.3);
+    setJoint(out, 'shoulderL', 1.5 * w + out.rot[jointIndex('shoulderL')] * (1 - w), 0, -0.1 * w + out.rot[jointIndex('shoulderL') + 2] * (1 - w));
+    setJoint(out, 'elbowL', 0.1 * w + out.rot[jointIndex('elbowL')] * (1 - w), 0, 0);
+  }
+  // a hit: the body curls and recoils for a third of a second
+  if (i.hurtT < 0.35) {
+    const w = 1 - smooth(i.hurtT / 0.35);
+    addJoint(out, 'spine', 0.35 * w); addJoint(out, 'neck', 0.3 * w);
+    addJoint(out, 'kneeL', -0.5 * w); addJoint(out, 'kneeR', -0.5 * w);
+    addJoint(out, 'shoulderL', 0.5 * w, 0, -0.3 * w); addJoint(out, 'shoulderR', 0.5 * w, 0, 0.3 * w);
+    body.tilt -= 0.25 * w;
+  }
+  // knocked out: limp, drifting, eyes shut
+  if (i.out > 0) {
+    const w = i.out;
+    for (let j = 0; j < out.rot.length; j++) out.rot[j] *= 1 - w * 0.85;
+    addJoint(out, 'spine', 0.3 * w); addJoint(out, 'head', 0.45 * w);
+    addJoint(out, 'shoulderL', 0.3 * w, 0, -0.6 * w); addJoint(out, 'shoulderR', 0.3 * w, 0, 0.6 * w);
+    addJoint(out, 'kneeL', -0.6 * w); addJoint(out, 'kneeR', -0.4 * w);
+    body.tilt = body.tilt * (1 - w) + 0.9 * w; body.roll += Math.sin(t * 0.8) * 0.2 * w;
+  }
+  out.blink = i.out > 0.5 ? 1 : blinkAt(t);
+  out.mood = 0; out.maskDown = 1; out.regulator = 1;
+  return body;
+}

@@ -2252,5 +2252,73 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   }
 }
 
+// third-person view (2026-12-21): the chase camera never sits in sand or rock and eases back out; a throw from the
+// trainer's hand still passes through what the crosshair is on; the swim pose never snaps
+{
+  console.log('\nthird-person view');
+  const { chaseCamera } = await import('@/engine/player/chaseCamera');
+  const { computeThrow, computeThrowThird, previewBallPath, THROW_LIFT } = await import('@/engine/sim/ballPreview');
+  const { swimPose, newPose } = await import('@/engine/player/trainerAnim');
+  const { GAME } = await import('@/data/gameConfig');
+  const T = GAME.THIRD;
+  const gen = generateEcosystem(getLevel(1), 5), rng = new RNG(99);
+  let buried = 0, inRock = 0, n = 0;
+  const out = { x: 0, y: 0, z: 0, dist: 0 };
+  for (let i = 0; i < 4000; i++) {
+    // half the poses hug the sand or a rock, where the camera has to give way
+    const o = gen.obstacles[Math.floor(rng.next() * gen.obstacles.length)];
+    const near = i % 2 === 0 && o;
+    const x = near ? o.x + rng.range(-1, 1) * (o.r + 2) : rng.range(-60, 60), z = near ? o.z + rng.range(-1, 1) * (o.r + 2) : rng.range(-60, 60);
+    const y = Math.max(floorY(x, z) + 1.2, near ? o.y + rng.range(-1, 1) * (o.r + 2) : floorY(x, z) + 1.2 + rng.range(0, 6));
+    chaseCamera(out, { x, y, z, yaw: rng.range(-Math.PI, Math.PI), pitch: rng.range(-1.3, 1.3) }, gen.obstacles, T.DIST, 1 / 60); n++;
+    if (out.y < floorY(out.x, out.z) + T.PAD - 1e-6) buried++;
+    if (out.dist > T.MIN_DIST + 1e-6 && gen.obstacles.some((ob) => Math.hypot(out.x - ob.x, out.y - ob.y, out.z - ob.z) < ob.r)) inRock++;
+  }
+  if (buried === 0 && inRock === 0) ok(`the chase camera stays out of sand and rock over ${n} poses`); else fail(`chase camera: ${buried} under the sand, ${inRock} inside a rock of ${n}`);
+  { // open water: from right behind the trainer it eases out to the full distance, never past it
+    const p = { x: 0, y: -6, z: 0, yaw: 0.4, pitch: -0.1 }; let d: number = T.MIN_DIST, steps = 0, mono = true;
+    while (d < T.DIST - 1e-3 && steps < 600) { chaseCamera(out, p, [], d, 1 / 60); if (out.dist < d - 1e-9) mono = false; d = out.dist; steps++; }
+    if (mono && d <= T.DIST + 1e-9 && steps / 60 < (T.DIST - T.MIN_DIST) / T.EASE_OUT + 0.2) ok(`it eases out to ${T.DIST} m in ${(steps / 60).toFixed(2)} s`); else fail(`ease-out: d ${d}, ${steps} steps, monotonic ${mono}`);
+  }
+  { // a throw from the hand flies through the point the crosshair is on
+    const p = { x: 3, y: -8, z: -2, yaw: 0.7, pitch: -0.2 };
+    chaseCamera(out, p, [], T.DIST, 1 / 60);
+    const cp = Math.cos(p.pitch), f: [number, number, number] = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp];
+    // the ball drops in flight in either view, so the yardstick is the first-person throw at the same range
+    const missOf = (o: [number, number, number], d: [number, number, number], ax: number, ay: number, az: number) => {
+      const { pts, n: m } = previewBallPath(o[0], o[1], o[2], d[0], d[1] + THROW_LIFT, d[2], GAME.THROW_SPEED, { steps: 120, dt: 1 / 60, obstacles: [] });
+      let miss = Infinity;
+      for (let k = 0; k < m; k++) miss = Math.min(miss, Math.hypot(pts[k * 3] - ax, pts[k * 3 + 1] - ay, pts[k * 3 + 2] - az));
+      return miss;
+    };
+    let worst = 0; const rows: string[] = [];
+    for (const range of [4, 12, 25]) {
+      const third = computeThrowThird(p, out, f[0], f[1], f[2], T.DIST + range);
+      const m3 = missOf(third.origin, third.dir, out.x + f[0] * (T.DIST + range), out.y + f[1] * (T.DIST + range), out.z + f[2] * (T.DIST + range));
+      const first = computeThrow(p, f[0], f[1], f[2], false);
+      const m1 = missOf(first.origin, first.dir, p.x + f[0] * range, p.y + f[1] * range, p.z + f[2] * range);
+      worst = Math.max(worst, m3 - m1); rows.push(`${range} m: ${m3.toFixed(2)} vs ${m1.toFixed(2)}`);
+    }
+    if (worst < 0.3) ok(`a throw from the hand lands as close to the crosshair's point as a first-person throw (${rows.join(', ')})`); else fail(`third-person throw is ${worst.toFixed(2)} m worse than first-person (${rows.join(', ')})`);
+  }
+  { // the swim pose is continuous in speed, and where the throw blends back into the stroke
+    const a = newPose(), b = newPose(), body = { tilt: 0, roll: 0 };
+    const base = { t: 3.3, kick: 1.9, strafe: 0.2, rise: 0.1, yawRate: 0.4, throwT: 9, hurtT: 9, orderT: 9, out: 0 };
+    let jump = 0, tiltJump = 0, lastTilt = swimPose(a, { ...base, speed: 0 }, body).tilt;
+    for (let sp = 0.01; sp <= 1.8; sp += 0.01) {
+      const tl = swimPose(b, { ...base, speed: sp }, body).tilt;
+      for (let k = 0; k < a.rot.length; k++) jump = Math.max(jump, Math.abs(a.rot[k] - b.rot[k]));
+      tiltJump = Math.max(tiltJump, Math.abs(tl - lastTilt)); lastTilt = tl; a.rot.set(b.rot);
+    }
+    let blend = 0;
+    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.2; u < 0.7; u += 0.004) {
+      swimPose(a, { ...base, speed: 0.8, [key]: u }, body); swimPose(b, { ...base, speed: 0.8, [key]: u + 0.004 }, body);
+      for (let k = 0; k < a.rot.length; k++) blend = Math.max(blend, Math.abs(a.rot[k] - b.rot[k]));
+    }
+    // per 1 % of cruise speed: the arms' reach at a sprint is the steepest honest change (2.6 rad over 0.6 of cruise)
+    if (jump < 0.09 && tiltJump < 0.03 && blend < 0.12) ok(`the swim pose never snaps (speed step ${jump.toFixed(3)} rad, tilt ${tiltJump.toFixed(3)}, gesture blend ${blend.toFixed(3)})`); else fail(`swim pose snaps: speed ${jump.toFixed(3)}, tilt ${tiltJump.toFixed(3)}, blend ${blend.toFixed(3)}`);
+  }
+}
+
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }
 console.log('\nSim checks passed.');

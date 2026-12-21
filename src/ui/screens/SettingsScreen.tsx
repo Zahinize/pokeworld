@@ -30,6 +30,7 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
         <div className="l"><b>Tutorial</b><span>{settings.tutorialDone ? 'Replay the first-dive walkthrough' : 'Plays on your next Level 1 dive'}</span></div>
         <button className="btn ghost" style={{ minHeight: 36 }} disabled={!settings.tutorialDone} onClick={() => { Audio.uiClick(); setSettings({ tutorialDone: false }); }}>Replay tutorial</button>
       </div>
+      <div className="setting"><div className="l"><b>View</b><span>See your trainer swim, or dive through their eyes (V in a dive)</span></div><Segmented value={settings.view} options={[{ value: 'third', label: 'Third-person' }, { value: 'first', label: 'First-person' }]} onChange={(v) => setSettings({ view: v as 'third' | 'first' })} /></div>
       <div className="setting"><div className="l"><b>Reduced motion</b><span>Disable camera sway</span></div><Switch on={settings.reducedMotion} label="Reduced motion" onChange={(v) => setSettings({ reducedMotion: v })} /></div>
       <div className="setting"><div className="l"><b>Trainer</b><span>Your avatar across the game</span></div><Segmented value={trainerId ?? TRAINERS[0].id} options={TRAINERS.map((t) => ({ value: t.id, label: `${t.avatar} ${t.name}` }))} onChange={(v) => selectTrainer(v)} /></div>
       <div className="setting">

@@ -10,7 +10,7 @@ import { faintSeconds, IDLE_CLIP, CAST_CLIP, DOJO_SHINY } from '@/data/personali
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
-import { computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
+import { computeThrow, computeThrowThird, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
 import { pickBall } from './sim/autoBall';
 import { createTutorial, advanceTutorial, type TutorialState, type TutorialObs } from './sim/tutorial';
 import { buildDemoPath, demoPose, buildArcLUT, arcT, buildHeroShot, heroPose, mixPose, type DemoPath, type HeroShot } from './sim/demoPath';
@@ -248,6 +248,16 @@ export class GameSession {
   private listeners = new Set<() => void>();
   /** Camera-facing info for the renderer (set by camera rig). */
   camYaw = 0;
+  /** How this dive is being seen right now (CameraRig writes it each frame from the setting; riding, the dojo and
+   *  the menu reef are always first-person). */
+  viewMode: 'first' | 'third' = 'first';
+  /** Where aim rays start: the trainer's eyes, or the chase camera in third-person view (CameraRig writes it). */
+  aimOrigin = { x: 0, y: 0, z: 0 };
+  /** Aim rays ignore anything nearer than this along the ray: in third person, everything up to the trainer. */
+  aimNear = 0.5;
+  /** The trainer's body language for the renderer: seconds since the last throw or shot, hit taken and order given
+   *  (large = long ago). */
+  trainerFx = { throwT: 9, hurtT: 9, orderT: 9 };
   /** Visual effects queue consumed by the renderer. */
   fx: FxEvent[] = [];
   private pushFx(type: FxEvent['type'], x: number, y: number, z: number, size = 1, color?: string, to?: FxEvent['to']) { this.fx.push({ type, x, y, z, t: 0, size, color, to }); if (this.fx.length > 24) this.fx.shift(); }
@@ -887,7 +897,8 @@ export class GameSession {
     this.ballsUsed++;
     const p = this.player;
     // touch throws fly out of the on-screen Poké Ball (low-right) and converge onto the aim ray
-    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = computeThrow(p, dirX, dirY, dirZ, store.isTouch, store.isTouch ? this.handOffsets() : undefined);
+    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = this.throwSolution(dirX, dirY, dirZ);
+    this.trainerFx.throwT = 0;
     this.balls.throw(type, ox, oy, oz, tdx, tdy + THROW_LIFT, tdz, speed, launcher ? CHEST.GUN.HIT_MUL : 1);
     if (launcher) Audio.launcher(); else Audio.throwBall();
     if (store.hud.ballMode === 'pinned') store.setHud({ ballMode: 'auto' }); // a pin lasts one throw
@@ -934,7 +945,8 @@ export class GameSession {
     if (!this.playing || !eco || this.recoveringT > 0 || !this.catchingAllowed) return false;
     if (!this.chest.consumeLaser()) { this.handleChestEvents(); return false; }
     const store = useStore.getState();
-    const { origin: [ox0, oy0, oz0], dir: [dx, dy, dz] } = computeThrow(this.player, dirX, dirY, dirZ, store.isTouch, store.isTouch ? this.handOffsets() : undefined);
+    const { origin: [ox0, oy0, oz0], dir: [dx, dy, dz] } = this.throwSolution(dirX, dirY, dirZ);
+    this.trainerFx.throwT = 0;
     // the bolt leaves the muzzle of the laser the trainer is holding (WeaponView), a little past the hand
     const ox = ox0 + dx * 0.45, oy = oy0 + dy * 0.45 - 0.02, oz = oz0 + dz * 0.45;
     const hit = this.laserTarget(ox, oy, oz, dx, dy, dz);
@@ -1538,6 +1550,7 @@ export class GameSession {
     const eco = this.eco;
     const target = this.attackTarget(forgiving) ?? this.aimedSkyTarget();
     if (!target) return false;
+    this.trainerFx.orderT = 0;
     // companion levels: the click marks the team's quarry — they fight it until it drops
     if (this.companionsEnabled && !this.catchingAllowed) this.focusTargetId = target.id;
     const air = target.id <= -1000 ? SKY.COMPANION_AIR_REACH_BONUS : 0; // a bird: moves carry further into open air
@@ -1616,14 +1629,14 @@ export class GameSession {
    *  with distance: birds are small and far. */
   private aimedSkyTarget(maxDist = 110): Entity | null {
     if (!this.companionsEnabled || !this.sky || !this.skyCombat) return null;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
+    const [fx, fy, fz] = this.player.forward();
     let best: SkyBird | null = null, bestT = maxDist;
     for (const b of this.sky.birds) {
       if ((b.state !== 'flying' && b.state !== 'swimming' && b.state !== 'attacking' && b.state !== 'diving' && b.state !== 'rampage') || b.fade < 0.5) continue;
       const dx = b.x - p.x, dy = b.y + b.vis * 0.45 - p.y, dz = b.z - p.z;
       const t = dx * fx + dy * fy + dz * fz;
-      if (t < 0.5 || t > bestT) continue;
+      if (t < this.aimNear || t > bestT) continue;
       const px = dx - fx * t, py = dy - fy * t, pz = dz - fz * t;
       const r = b.r + 0.6 + t * 0.06;
       if (px * px + py * py + pz * pz <= r * r) { best = b; bestT = t; }
@@ -1633,20 +1646,36 @@ export class GameSession {
 
   /** First wild Pokémon intersecting the camera ray (within maxDist). */
   private aimedEntity(maxDist: number): Entity | null {
+    const [fx, fy, fz] = this.player.forward();
+    return this.rayEntity(fx, fy, fz, maxDist);
+  }
+  /** First wild along the aim ray in direction `f` (from aimOrigin, past aimNear); `rayT` is then its distance. */
+  private rayT = 0;
+  private rayEntity(fx: number, fy: number, fz: number, maxDist: number): Entity | null {
     const eco = this.eco!;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
     let best: Entity | null = null, bestT = maxDist;
     for (const e of eco.alive) {
       if (e.role === 'partner' || e.state === 'ko' || e.state === 'caught' || e.state === 'removed') continue;
       const dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z;
       const t = dx * fx + dy * fy + dz * fz;
-      if (t < 0.5 || t > bestT) continue;
+      if (t < this.aimNear || t > bestT) continue;
       const px = dx - fx * t, py = dy - fy * t, pz = dz - fz * t;
       const r = e.species.size * 0.5 + 0.45;
       if (px * px + py * py + pz * pz <= r * r) { best = e; bestT = t; }
     }
+    this.rayT = bestT;
     return best;
+  }
+
+  /** Where a throw or a shot along `dir` starts and which way it really flies. First person: off the shoulder (or
+   *  out of the on-screen ball on touch). Third person: out of the trainer's hand, converging on what the crosshair
+   *  is on — the aimed wild's distance, else GAME.THIRD.FOCUS. The engine and the arc preview both ask here. */
+  throwSolution(dirX: number, dirY: number, dirZ: number): { origin: [number, number, number]; dir: [number, number, number] } {
+    const touch = useStore.getState().isTouch;
+    if (this.viewMode !== 'third') return computeThrow(this.player, dirX, dirY, dirZ, touch, touch ? this.handOffsets() : undefined);
+    const hit = this.eco ? this.rayEntity(dirX, dirY, dirZ, 70) : null;
+    return computeThrowThird(this.player, this.aimOrigin, dirX, dirY, dirZ, hit ? Math.max(this.aimNear + 1, this.rayT) : GAME.THIRD.FOCUS);
   }
 
   private syncPartyHud() {
@@ -1689,6 +1718,7 @@ export class GameSession {
     const eco = this.eco!;
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
+    { const f = this.trainerFx; f.throwT += dt; f.hurtT += dt; f.orderT += dt; }
     this.ensureSheets(dt);
     // Player HP: recovery countdown, post-respawn calm, regen
     if (this.recoveringT > 0) {
@@ -1873,7 +1903,7 @@ export class GameSession {
     const p = this.player;
     const [adx, ady, adz] = aim.armed ? slingDir(p, aim) : p.forward();
     const power = aim.armed && this.throwSpeedMul === 1 ? aim.power : 1; // the launcher always fires flat out
-    const { origin, dir } = computeThrow(p, adx, ady, adz, true, this.handOffsets());
+    const { origin, dir } = this.throwSolution(adx, ady, adz);
     if (this.chest.weapon === 'laserGun') { // the laser is a straight line: hot when its ray crosses a wild
       const hotL = !!this.laserTarget(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2]);
       if (hotL !== store.hud.slingHot) store.setHud({ slingHot: hotL });
@@ -1900,13 +1930,13 @@ export class GameSession {
     const store = useStore.getState();
     const eco = this.eco;
     if (!eco) return;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
+    const [fx, fy, fz] = this.player.forward();
     let best: ReturnType<typeof getSpecies> | null = null, bestDot = 0.92;
     const consider = (x: number, y: number, z: number, speciesId: string) => {
       const dx = x - p.x, dy = y - p.y, dz = z - p.z;
       const d = Math.hypot(dx, dy, dz);
-      if (d < 1.5 || d > 60) return;
+      if (d < this.aimNear + 1 || d > 60) return;
       const dot = (dx * fx + dy * fy + dz * fz) / d;
       if (dot > bestDot) { bestDot = dot; best = getSpecies(speciesId); }
     };
@@ -1963,7 +1993,7 @@ export class GameSession {
           break;
         }
         case 'playerHit': {
-          Audio.playerHurt();
+          Audio.playerHurt(); this.trainerFx.hurtT = 0;
           const p2 = this.player; const [fx2, fy2, fz2] = p2.forward(); // the damage number itself is pushed by applyPlayerDamage, post-cap
           this.pushFx('hit', p2.x + fx2 * 1.5, p2.y + fy2 * 1.5, p2.z + fz2 * 1.5, 1);
           break;
