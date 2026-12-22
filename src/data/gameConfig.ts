@@ -180,7 +180,9 @@ export const GAME = {
      *  ball flies THROW_SPEED× faster than a first-person throw, which makes up for starting behind the crosshair's
      *  ray and flattens the arc; a wild within ASSIST radians of the crosshair's ray sets the distance the throw
      *  converges at, so a near miss of the crosshair is still thrown at that wild's range. */
-    WINDUP: 0.16, THROW_SPEED: 1.3, ASSIST: 0.09 },
+    WINDUP: 0.16, THROW_SPEED: 1.3, ASSIST: 0.09,
+    /** With the trainer at the surface the chase camera never drops below this height (metres above the waterline). */
+    SURFACE_CAM_Y: 0.45 },
   /** Aiming dots (Angry Birds style): spaced along the WHOLE simulated flight, constant
    *  on-screen size, ending in a landing marker. Spacing is screen-proportional — the gap
    *  grows with camera distance (clamped), so the chain LOOKS evenly spaced and a dense

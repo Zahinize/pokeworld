@@ -4,8 +4,12 @@
  */
 export const SKY = {
   // ---- player surfacing ----
-  /** Hard cap: eye height above the waterline. The buoyancy spring makes it unreachable in practice. */
+  /** Hard cap: eye height above the waterline (first person: the eyes may come up over the swell to look at the sky). */
   SURFACE_MAX_Y: 1.1,
+  /** The same cap in third person, where the player point is the trainer's CHEST and the camera sits above it anyway:
+   *  the chest stays at the waterline — head and shoulders out, swimming on the surface, never lifted clear of it
+   *  (USER FEEDBACK 2026-12-24: a held swim-up carried the whole body a couple of feet into the air). */
+  SURFACE_MAX_THIRD_Y: 0.1,
   /** Once the player swims within this depth of the surface, they float up and stay — no key-holding. */
   FLOAT_ZONE_Y: -1.6,
   FLOAT_K: 3.5,

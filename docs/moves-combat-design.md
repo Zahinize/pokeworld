@@ -1638,6 +1638,22 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
+## Third person: the trainer swims AT the surface, never above it (USER FEEDBACK 2026-12-24)
+
+The report: at the surface the third-person trainer could be lifted "a couple feet" above the sea and kept swimming
+there. Cause: the player point may rise `SKY.SURFACE_MAX_Y` 1.1 m over the waterline — a first-person allowance, so
+the EYES can come up over the swell — and in third person that point is the visible trainer's chest, so a held
+swim-up (or swimming forward while looking up) carried the whole body into the air.
+- **The cap** (`PlayerController.surfaceMaxY`, set by the session each tick): third person, not riding →
+  `SKY.SURFACE_MAX_THIRD_Y` 0.1 m; first person keeps 1.1 m. Measured: a held swim-up tops out at 0.10 m in third
+  person (was 1.10), the float rests at −0.01 m; first person unchanged. No rule depends on the point being above
+  the waterline (every surface test is "shallower than N metres").
+- **Flat on the water** (`TrainerAvatar`): within a metre of the surface an UPWARD look no longer tips the body up
+  out of the water; a downward look still does (that is the dive). Swimming: head +0.2 m, feet at the waterline.
+- **The camera stays above the water with them** (`CameraRig`, `GAME.THIRD.SURFACE_CAM_Y` 0.45 m): looking up used
+  to swing the chase camera down under the swell, where the sky shows through the surface and the swimmer seemed
+  to hang in the air even when they were in the water.
+
 ## The arrival plays on every fresh Level 1 dive, and only there (USER RULINGS 2026-12-23)
 
 The trainer comes to the reef by boat at the start of the journey. Two rulings the same day:

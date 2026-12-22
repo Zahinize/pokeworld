@@ -195,7 +195,11 @@ export function TrainerAvatar() {
     swimPose(pose, { reach: reach.w > 0 ? reach : undefined, t: s.t, kick: s.kick, speed: s.speed, fwd: s.fwd, strafe: Math.max(-1, Math.min(1, s.strafe)), rise: Math.max(-1, Math.min(1, s.rise)), yawRate: s.yawRate, throwT: f.throwT, hurtT: f.hurtT, orderT: f.orderT, hurtSide: f.hurtSide, armed: s.armed, out: s.out, koT: s.koT }, swim);
     // the body follows the look direction: fully when stretched out, a little when hanging upright
     const go = Math.min(1, s.speed / 0.75);
-    v.e.set(-swim.tilt + p.pitch * (0.3 + 0.7 * go) * (1 - s.out), p.yaw + swim.turn, swim.roll);
+    // at the surface a swimmer lies on the water: looking UP there no longer tips the body up out of it (looking down
+    // still does — that is the dive). Below about a metre the body follows the look freely again
+    const atSurface = Math.max(0, Math.min(1, (p.y + 1.0) / 0.8)), lookUp = Math.max(0, p.pitch);
+    const pitch = p.pitch - lookUp * atSurface * atSurface * (3 - 2 * atSurface);
+    v.e.set(-swim.tilt + pitch * (0.3 + 0.7 * go) * (1 - s.out), p.yaw + swim.turn, swim.roll);
     root.quaternion.setFromEuler(v.e);
     v.up.set(0, 1, 0).applyQuaternion(root.quaternion);
     // a blow knocks the body back and aside for a moment; a faint lets it sink a little (the player point stays put)

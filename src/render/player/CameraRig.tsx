@@ -138,6 +138,9 @@ export function CameraRig() {
     if (third) {
       const c = chase.current;
       chaseCamera(c, p, session.eco?.obstacles ?? [], c.dist, Math.min(0.05, frameDt), chaseSide((camera as THREE.PerspectiveCamera).aspect, useStore.getState().isTouch));
+      // at the surface the camera stays above the water with the trainer: looking UP used to swing it down under the
+      // swell, where the sky shows through the surface and the swimmer seemed to hang in the air (USER FEEDBACK 2026-12-24)
+      { const u = Math.max(0, Math.min(1, (p.y + 0.9) / 0.7)), surf = u * u * (3 - 2 * u); if (surf > 0 && c.y < GAME.THIRD.SURFACE_CAM_Y) c.y += (GAME.THIRD.SURFACE_CAM_Y - c.y) * surf; }
       camera.position.set(c.x + sx, c.y + sy, c.z + sz);
       euler.current.set(p.pitch, p.yaw, 0);
       session.aimOrigin.x = c.x; session.aimOrigin.y = c.y; session.aimOrigin.z = c.z;

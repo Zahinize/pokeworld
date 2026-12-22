@@ -1969,6 +1969,8 @@ export class GameSession {
       if (tr.next <= 0 && tr.t > 0) { tr.next += WHIRLPOOL.TURN_SECONDS; this.applyPlayerDamage(tr.dmg, { name: tr.by, sky: false }); }
       if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
     }
+    // third person: the trainer's body is at the player point, so it stays at the waterline instead of rising over it
+    this.player.surfaceMaxY = this.viewMode === 'third' && !this.ride ? SKY.SURFACE_MAX_THIRD_Y : SKY.SURFACE_MAX_Y;
     this.player.update(dt, swim, eco.obstacles);
     if (this.floes.length) { // the festival's slabs are solid for the trainer too: round them or under them
       const p = this.player, fix = floeSolid(this.floes, p.x, p.y, p.z, 0.6);
