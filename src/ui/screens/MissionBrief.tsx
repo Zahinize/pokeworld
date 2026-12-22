@@ -1,3 +1,6 @@
+import { preloadTrainerModel } from '@/render/player/trainerVrm';
+import { ARRIVAL_LEVEL } from '@/engine/cinematic/arrival';
+import { TRAINERS } from '@/data/trainers';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny, Lightbulb, X } from '../components/icons';
 import type { LucideIcon } from 'lucide-react';
@@ -147,6 +150,15 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
     if (level.companions) { setSavedParty(party); session.setParty(party); }
     onEnter();
   };
+
+  // the trainer's model (megabytes) starts downloading while the brief is read — and the two friends' as well when
+  // this dive will open with the arrival (a fresh Level 1 dive), so the boat scene is not left waiting for them
+  useEffect(() => {
+    const st = useStore.getState().save;
+    const mine = st.trainer?.id; if (!mine) return;
+    preloadTrainerModel(mine);
+    if (levelId === ARRIVAL_LEVEL && !resume && !st.settings.reducedMotion) for (const t of TRAINERS) if (t.id !== mine) preloadTrainerModel(t.id);
+  }, [levelId, resume]);
 
   useEffect(() => {
     let cancelled = false;

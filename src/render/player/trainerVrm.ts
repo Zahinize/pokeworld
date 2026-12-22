@@ -9,9 +9,9 @@
  * The pose's joints assume limbs hanging at rest; a VRM rests in a T-pose, so the arms are re-based here.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
+import type { VRM, VRMHumanBoneName, VRMUtils as VRMUtilsType } from '@pixiv/three-vrm';
 import { JOINTS, aimArm, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
 import { TRAINER_STYLES } from '@/data/trainerStyles';
 import { applyTrainerStyle } from './trainerStyle';
@@ -91,17 +91,41 @@ function mergeAlikeMeshes(scene: THREE.Object3D): void {
   }
 }
 
-const loader = new GLTFLoader();
-loader.register((parser) => new VRMLoaderPlugin(parser));
+/** The VRM libraries, fetched the first time a trainer is needed (performance pass, 2026-12-24): they are a sizeable
+ *  chunk the landing page has no use for, so they stay out of the first download. */
+let libsP: Promise<{ loader: GLTFLoader; VRMUtils: typeof VRMUtilsType }> | null = null;
+const libs = () => (libsP ??= Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([g, v]) => {
+  const loader = new g.GLTFLoader();
+  loader.register((parser) => new v.VRMLoaderPlugin(parser));
+  return { loader, VRMUtils: v.VRMUtils };
+}));
 
 export const trainerModelUrl = (id: string) => `/models/trainers/${id}.vrm`;
 
-/** How to load a body. `merge: false` keeps the file's own primitives apart and `url` loads another file — both exist
+/** Each model file is downloaded once per page and parsed from memory after that: the picker, the reef and the boat
+ *  scenes all build their own body from the same bytes. */
+const files = new Map<string, Promise<ArrayBuffer>>();
+function modelFile(url: string): Promise<ArrayBuffer> {
+  let p = files.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); });
+    p.catch(() => { files.delete(url); });   // a failed download is asked for again next time
+    files.set(url, p);
+  }
+  return p;
+}
+/** Start a trainer's download (and the libraries') ahead of need — the mission brief does this, so the reef and the
+ *  arrival scene do not start waiting for megabytes only when they are already on screen. */
+export function preloadTrainerModel(id: string): void { void libs().catch(() => {}); void modelFile(trainerModelUrl(id)).catch(() => {}); }
+
+/** How to load a body. `merge: false` keeps the file's own primitives apart and `url` loads another file (`{id}` in
+ *  it is the trainer's id) — both exist
  *  for the parity check (src/render/perf/trainerParity.ts), which compares a reference against a candidate. */
 export interface TrainerLoadOptions { merge?: boolean; url?: string }
 
 export async function loadTrainerBody(id: string, opts: TrainerLoadOptions = {}): Promise<TrainerBody> {
-  const gltf = await loader.loadAsync(opts.url ?? trainerModelUrl(id));
+  const [{ loader, VRMUtils }, file] = await Promise.all([libs(), modelFile(opts.url ? opts.url.replace('{id}', id) : trainerModelUrl(id))]);
+  const gltf = await loader.parseAsync(file, '');
   const vrm = gltf.userData.vrm as VRM;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
