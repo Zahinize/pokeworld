@@ -1666,6 +1666,17 @@ closed), and each arm is solved to it as two bones (`TrainerBody.armTo`, correct
 actually ended up). That holds for any pair of the three, whatever their heights; fixed arm angles left the hands
 10-25 cm apart. Measured palm to palm mid-grip: 4-8 cm, i.e. the hands wrapped around each other.
 
+**A boarding ladder and a proper helm on the boat** (user feedback, 2026-12-23; in both scenes, which share
+`buildBoat`). The ladder hangs on the starboard quarter where the trainer comes aboard (`LADDER` in `arrival.ts`,
+read by the boat's builder and the finale's climb): two steel rails hooked over the gunwale with a handhold above
+it, six teak treads from just under the rail down into the water. The finale's climb is now up those treads —
+a pull on the rails, three and a half steps hand over hand, a leg swung over the gunwale (`climbPose`,
+`CLIMB_STEPS`) — in place of the haul over the bare side. In the arrival the diver steps up between the handrails
+to dive. The helm went from a console with a bare ring to a steering station: a raked instrument panel (three
+dials with needles, a chart screen, switches), a compass, a throttle with a red knob, a framed windscreen, and a
+wooden-rimmed wheel with three spokes, grips and a hub on its column. The helm seat became a leaning post and the
+one who steers stands between it and the wheel (the old spot stood them inside the wheel).
+
 **No Lapras ferry in the finale** (user feedback, 2026-12-23): the scene is the trainer's celebration with their
 friends, and Level 4 is a ferry level, so the ferry could rise beside the boat. `Ecosystem.cancelFerry()` runs when
 the finale starts: a ferry under way is called off at once (the Lapras goes back under and wanders, its riders are

@@ -396,21 +396,30 @@ export function divePose(out: TrainerPose, u: number): TrainerPose {
   return out;
 }
 
-/** Out of the water and over the side: `u` runs 0–1. Hanging from the gunwale by both hands, legs trailing; the
- *  press — arms straighten down past the hips, a knee comes up onto the rail; then the body swings in and stands. */
-export function climbPose(out: TrainerPose, u: number): TrainerPose {
+/** Up a boarding ladder and aboard: `u` runs 0–1, the first `steps` of it on the treads. A reach up the rails and
+ *  a pull out of the water; then hand over hand, each foot in turn stepping up a tread, the body close to the
+ *  ladder; then a leg swung over the gunwale, the other after it, and standing on the deck. */
+export function climbPose(out: TrainerPose, u: number, steps = 0.64): TrainerPose {
   out.rot.fill(0);
-  const press = smooth(u / 0.5), stand = smooth((u - 0.55) / 0.45);
-  const K = (a: number, b: number, c: number) => { const ab = a + (b - a) * press; return ab + (c - ab) * stand; };
-  setJoint(out, 'spine', K(0.1, -0.3, 0)); setJoint(out, 'chest', K(0.1, -0.22, 0)); setJoint(out, 'neck', K(0.3, 0.2, 0)); setJoint(out, 'head', K(0.25, 0.15, 0));
-  for (const [side, s] of [['L', -1], ['R', 1]] as const) {
-    setJoint(out, `shoulder${side}`, K(2.55, 0.35, 0.04), 0, s * K(0.22, 0.3, 0.17));
-    setJoint(out, `elbow${side}`, K(0.35, 0.12, 0.22), 0, 0);
-    setJoint(out, `ankle${side}`, K(-0.7, -0.3, 0.03));
+  const a = Math.max(0, Math.min(1, u / steps)), over = smooth((u - steps) / (1 - steps)), on = 1 - over;
+  const pull = 1 - smooth(a / 0.22);                               // the first reach, arms high
+  const ph = a * Math.PI * 3.5, sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);   // three and a half steps up
+  setJoint(out, 'spine', -0.1 * on); setJoint(out, 'chest', -0.08 * on); setJoint(out, 'neck', 0.22 * on); setJoint(out, 'head', 0.18 * on);
+  for (const [side, s, st] of [['L', -1, sL], ['R', 1, sR]] as const) {
+    const lift = Math.max(0, st);                                   // this leg is stepping up
+    // the hand on this side goes up the rail as the OTHER foot steps
+    setJoint(out, `shoulder${side}`, (1.32 - st * 0.3 + pull * 0.95) * on + 0.04 * over, 0, s * (0.06 * on + 0.17 * over));
+    setJoint(out, `elbow${side}`, (0.95 + st * 0.28 - pull * 0.6) * on + 0.22 * over, 0, 0);
+    setJoint(out, `hip${side}`, (0.2 + lift * 0.8) * on * (1 - pull * 0.7), s * 0.08 * on, s * 0.05);
+    setJoint(out, `knee${side}`, -(0.28 + lift * 1.15) * on * (1 - pull * 0.6) - 0.05 * over);
+    setJoint(out, `ankle${side}`, (-0.55 * pull + 0.1 * (1 - pull)) * on + 0.03 * over);
   }
-  setJoint(out, 'hipL', K(0.1, 0.25, 0.02), 0, -0.06); setJoint(out, 'kneeL', K(-0.15, -0.5, -0.05));
-  setJoint(out, 'hipR', K(0.2, 1.5, 0.02), 0, 0.1); setJoint(out, 'kneeR', K(-0.3, -1.7, -0.05));
-  out.curlL = out.curlR = 0.9 * (1 - stand) + REST_CURL * stand; out.thumbL = out.thumbR = 0.5 * (1 - stand);
-  out.blink = 0; out.mood = stand > 0.5 ? 1 : 0; out.pain = 0; out.maskDown = 0; out.regulator = 0; out.gear = 1;
+  // over the gunwale: the right leg swings high and in, the left follows
+  const sw = Math.sin(over * Math.PI), sw2 = Math.sin(Math.max(0, over - 0.3) / 0.7 * Math.PI);
+  addJoint(out, 'hipR', sw * 1.1 * (over < 0.6 ? 1 : 0.6), 0, sw * 0.25); addJoint(out, 'kneeR', -sw * 1.2);
+  addJoint(out, 'hipL', sw2 * 0.7); addJoint(out, 'kneeL', -sw2 * 0.9);
+  addJoint(out, 'spine', -sw * 0.18); addJoint(out, 'shoulderL', sw * 0.5); addJoint(out, 'shoulderR', sw * 0.5);
+  out.curlL = out.curlR = 0.85 * on + REST_CURL * over; out.thumbL = out.thumbR = 0.5 * on;
+  out.blink = 0; out.mood = over > 0.5 ? 1 : 0; out.pain = 0; out.maskDown = 0; out.regulator = 0; out.gear = 1;
   return out;
 }

@@ -26,6 +26,12 @@ export const ARRIVAL = {
 export { ARRIVAL_LINES } from '@/data/trainerLines';
 import { ARRIVAL_LINES } from '@/data/trainerLines';
 
+/** The boarding ladder on the boat's starboard quarter (USER FEEDBACK 2026-12-23: the trainer climbs aboard by
+ *  steps): where it hangs (boat-local x of its rails, z of its middle), its treads from the top one just under the
+ *  gunwale down into the water, and how far the treads stand out from the rails. The boat's builder and the
+ *  finale's climb both read these. */
+export const LADDER = { x: 1.15, z: 1.3, top: 0.56, bottom: -0.74, treads: 6, half: 0.2, depth: 0.11 } as const;
+
 export interface ArrivalSetup {
   /** Where the dive begins, and the way the trainer faces there. */
   ps: { x: number; y: number; z: number };
@@ -162,7 +168,7 @@ export function arrivalAt(out: ArrivalFrame, t: number, s: ArrivalSetup): Arriva
   ridersAt(out.riders, boat, t, ARRIVAL_CHEERS); out.fade = 0;
 
   // ---- the two who stay: one by the port quarter, one at the helm; they turn to the diver and wave them off
-  const spots: [number, number, number][] = [[-0.62, 0.35, 0.95], [0.5, -0.75, 0.4]];   // local x, z, and how far they turn toward the diver
+  const spots: [number, number, number][] = [[-0.62, 0.35, 0.95], [0.42, -0.5, 0.4]];   // local x, z, and how far they turn toward the diver
   for (let i = 0; i < 2; i++) {
     const c = out.crew[i], [lx, lz] = spots[i];
     onBoat(boat, lx, A.DECK_Y, lz, c);

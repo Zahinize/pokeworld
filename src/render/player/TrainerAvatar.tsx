@@ -14,7 +14,7 @@ import { GAME } from '@/data/gameConfig';
 import { TRAINERS } from '@/data/trainers';
 import { climbPose, divePose, kickRate, newPose, newSwimBody, standPose, swimPose } from '@/engine/player/trainerAnim';
 import { BERRY_RULES } from '@/data/berries';
-import { handshakePoint } from '@/engine/cinematic/finale';
+import { CLIMB_STEPS, handshakePoint } from '@/engine/cinematic/finale';
 import { CHEST as CHEST_RULES } from '@/data/chest';
 import { loadTrainerBody, type TrainerBody } from './trainerVrm';
 import { HandWeapon } from './WeaponView';
@@ -146,7 +146,7 @@ export function TrainerAvatar() {
       root.visible = true; s.t += dt; s.primed = false; s.gone = 0; reach.w = 0; reach.on = false;
       body.setOpacity(1);
       if (d.climb >= 0) {
-        climbPose(pose, d.climb);
+        climbPose(pose, d.climb, CLIMB_STEPS);
         v.e.set(0, d.yaw, 0); root.quaternion.setFromEuler(v.e);
         root.position.set(d.x, d.y + body.hipsHeight, d.z);
       } else if (!d.free) {

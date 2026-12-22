@@ -8,7 +8,7 @@
  * boat, the same three Pokémon aboard. Six shots, each given time to be read; the cuts between them are the only
  * places anything jumps.
  */
-import { ARRIVAL, clamp01, lerp, onBoat, ridersAt, smooth, type ArrivalFrame, type BoatPose, type Person } from './arrival';
+import { ARRIVAL, LADDER, clamp01, lerp, onBoat, ridersAt, smooth, type ArrivalFrame, type BoatPose, type Person } from './arrival';
 
 export const FINALE = {
   DURATION: 41.1,
@@ -47,10 +47,10 @@ export interface FinaleSetup {
 }
 
 /** Where the surfaced trainer floats beside the berthed boat, where they grip the gunwale, and their spot on deck (boat-local). */
-const FLOAT = { x: 1.62, z: 1.3 }, GRIP = { x: 1.3, z: 1.3 }, DECK = { x: 0.3, z: 1.2 };
+const FLOAT = { x: 1.62, z: 1.3 }, GRIP = { x: LADDER.x + LADDER.depth * 0.6, z: LADDER.z }, DECK = { x: 0.3, z: 1.2 };
 /** The two friends' own places: one by the port quarter, the other at the helm. Both step in to greet the trainer
  *  (GREET) and go back when it is time to leave. */
-const PORT = { x: -0.62, z: 0.35 }, HELM = { x: 0.5, z: -0.75 };
+const PORT = { x: -0.62, z: 0.35 }, HELM = { x: 0.42, z: -0.5 };
 /** Where each of them stands for the welcome: an arm's length and a half from the trainer, so two hands can meet. */
 const GREET = [{ x: -0.36, z: 0.54 }, { x: 0.74, z: 0.36 }];
 /** The friend from the helm waits here, a couple of steps off, until it is their turn. */
@@ -68,6 +68,8 @@ export function handshakePoint(out: { x: number; y: number; z: number }, a: Pers
 const BRAG = FINALE_CONGRATS + 1, NEXT = FINALE_CONGRATS + 3;
 /** A hand going out for a handshake whose grip closes at `c`, holds, and lets go: 0 → 1 → 0. */
 const shakeAt = (t: number, c: number) => smooth((t - (c - 0.36)) / 0.32) * (1 - smooth((t - (c + FINALE.GRIP)) / 0.32));
+/** How much of the climb is spent on the ladder's treads; the rest is the step over the gunwale. */
+export const CLIMB_STEPS = 0.64;
 /** Afloat, the chest rides at the waterline: head and shoulders clear of it. */
 const FLOAT_Y = 0.04;
 /** The boat swings this far as it stops, as in the arrival. */
@@ -170,10 +172,11 @@ export function finaleAt(out: ArrivalFrame, t: number, s: FinaleSetup): ArrivalF
     d.wave = smooth((t - F.WAVE) / 0.35) * (1 - smooth((t - (F.STOP - 0.9)) / 0.5));
     d.cheer = d.wave;
   } else if (t < F.ABOARD) {
-    // over the side: hands on the gunwale, the press, a knee on the rail, and in
-    const u = (t - F.HAUL) / (F.ABOARD - F.HAUL), press = smooth(u / 0.5), inb = smooth((u - 0.5) / 0.5);
-    const lx = lerp(lerp(GRIP.x, 1.08, press), DECK.x, inb), lz = lerp(GRIP.z, DECK.z, inb);
-    const ly = lerp(lerp(-1.3, -0.12, press), ARRIVAL.DECK_Y, inb) + Math.sin(inb * Math.PI) * 0.22;
+    // up the boarding ladder (USER FEEDBACK 2026-12-23): a pull on the rails, then tread by tread out of the water
+    // to the top one; a step over the gunwale and down onto the deck. climbPose splits at CLIMB_STEPS the same way
+    const u = (t - F.HAUL) / (F.ABOARD - F.HAUL), up = clamp01(u / CLIMB_STEPS), over = smooth((u - CLIMB_STEPS) / (1 - CLIMB_STEPS));
+    const lx = lerp(GRIP.x, DECK.x, over), lz = lerp(GRIP.z, DECK.z, over);
+    const ly = lerp(lerp(-1.1, LADDER.top, up), ARRIVAL.DECK_Y, over) + Math.sin(over * Math.PI) * 0.34;      // up and over the rail
     onBoat(boat, lx, ly, lz, d);
     d.free = false; d.climb = u; d.yaw = boat.yaw + Math.PI / 2;        // facing inboard (to port)
   } else {
