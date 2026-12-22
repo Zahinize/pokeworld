@@ -2084,3 +2084,15 @@ hidden, not removed, on the other tabs (the frame is never reloaded); the row ho
 while Google loads; the button fades in only when the frame has been given its size, or after 4 s if the frame is
 blocked. Pointing at the Log in / Sign up tab starts fetching Google's script. The script is still not loaded for a
 visitor who never opens a sign-in tab.
+
+### Leaderboard: bigger, polished podium trophies (2026-12-24)
+
+**User request (2026-12-24):** "On Leaderboard page, for every stat card, make the trophies bigger and shiny so
+they are highlighted!"
+
+The top three of every board on the leaderboard page (the six cards and the full-board view) now carry
+`ShinyTrophy` (`common.tsx`): the same cup shape at 26 px (was 15), in a gold / silver / bronze metal gradient with a
+glow in its own metal, a band of light that crosses the cup every 3.6 s and a star that twinkles on its rim — each
+rank a beat after the one above. Reduced motion keeps the metal and the glow, without the movement. The landing
+card's small top-three list keeps its small flat trophy. On a phone the rows wrap exactly as they did (6 of 30
+names on a second line at 375 px, before and after).

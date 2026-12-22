@@ -1198,6 +1198,18 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 .rank-badge.podium { color: var(--text); }
 .rank-badge.podium svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
 .rank-badge.p1 .rank-n { color: #ffd166; } .rank-badge.p2 .rank-n { color: #dfe7f0; } .rank-badge.p3 .rank-n { color: #e0a97e; }
+/* The leaderboard page's podium trophies: bigger and polished (USER REQUEST 2026-12-24). The metal, the glow and the
+   shapes are in ShinyTrophy; here, the movement — a band of light crossing the cup and a star twinkling on its rim,
+   each rank a beat after the one above so a card's three never flash together. */
+.rank-badge.big { gap: 4px; justify-content: flex-start; }
+.rank-badge.big .rank-n { font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.shiny-trophy .sheen { animation: trophySheen 3.6s ease-in-out infinite; }
+.shiny-trophy .glint { transform-box: fill-box; transform-origin: center; animation: trophyGlint 3.6s ease-in-out infinite; }
+.shiny-trophy.t2 .sheen, .shiny-trophy.t2 .glint { animation-delay: .45s; }
+.shiny-trophy.t3 .sheen, .shiny-trophy.t3 .glint { animation-delay: .9s; }
+@keyframes trophySheen { 0%, 55% { transform: skewX(-18deg) translateX(0); } 85%, 100% { transform: skewX(-18deg) translateX(40px); } }
+@keyframes trophyGlint { 0%, 52%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 66% { transform: scale(1) rotate(45deg); opacity: 1; } 82% { transform: scale(0) rotate(90deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shiny-trophy .sheen { animation: none; opacity: 0; } .shiny-trophy .glint { animation: none; transform: scale(.8); opacity: .9; } }
 
 /* framed avatars: the face sits in a ring; each frame is a gradient ring in the palette, unlocked by a milestone */
 .av { position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: rgba(4,18,36,.6); box-sizing: border-box; }
