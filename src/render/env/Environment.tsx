@@ -98,12 +98,24 @@ export function WaterDome() {
         vec3 dir = normalize(vDir);
         float up = clamp(dir.y, -1.0, 1.0);
 
+        // camera side picks the world; the narrow blend hides the swap while the eye crosses.
+        // Each side is only WORKED OUT where it shows (performance pass, 2026-12-24): this shader fills every pixel of
+        // the screen, and it used to compute the whole sky (sun, moon, stars, aurora) for a diver who sees none of it,
+        // and the water for a rider in the air. A side whose weight is exactly 0 adds exactly nothing to the mix, so
+        // the picture is unchanged, the blend band at the waterline included.
+        float aboveK = smoothstep(-0.35, 0.25, uCamY);
+        vec3 colWater = vec3(0.0), colAbove = vec3(0.0);
+
+        if (aboveK < 1.0) {
         // ---------- underwater view (unchanged look) ----------
         float depthK = clamp(-uCamY / 60.0, 0.0, 1.0);
         vec3 topW = uSky * (1.35 - depthK * 0.5);
-        vec3 colWater = up > 0.0 ? mix(uSky, topW, pow(up, 0.8)) : mix(uSky, uDeep, pow(-up, 0.6));
+        colWater = up > 0.0 ? mix(uSky, topW, pow(up, 0.8)) : mix(uSky, uDeep, pow(-up, 0.6));
         colWater += topW * 0.12 * pow(max(0.0, up), 6.0) * (0.6 + 0.4 * sin(uTime * 1.7 + dir.x * 14.0) * sin(uTime * 1.3 + dir.z * 11.0));
+        colWater *= 1.0 - 0.3 * uStorm;   // the storm: the water below loses a third of its light
+        }
 
+        if (aboveK > 0.0) {
         // ---------- open sky ----------
         vec3 colSky = mix(uSkyHorizon, uSkyHigh, pow(max(up, 0.0), 0.55));
         // dusk band: molten gold hugging the horizon
@@ -151,14 +163,12 @@ export function WaterDome() {
           }
         }
         // below the horizon (still above water): the sea stretching away
-        vec3 colAbove = up >= 0.0 ? colSky : mix(uSkyHorizon, uSeaFar, smoothstep(0.0, 0.18, -up));
+        colAbove = up >= 0.0 ? colSky : mix(uSkyHorizon, uSeaFar, smoothstep(0.0, 0.18, -up));
         // the storm (uStorm — a rampaging legendary or Primal Kyogre's Primordial Sea): a slate overcast swallows the sky,
         // the far sea darkens, and the water below loses a third of its light
         colAbove = mix(colAbove, up >= 0.0 ? mix(vec3(0.34, 0.39, 0.46), vec3(0.22, 0.26, 0.32), pow(max(up, 0.0), 0.5)) : uSeaFar * 0.55, 0.65 * uStorm);
-        colWater *= 1.0 - 0.3 * uStorm;
+        }
 
-        // camera side picks the world; the narrow blend hides the swap while the eye crosses
-        float aboveK = smoothstep(-0.35, 0.25, uCamY);
         vec3 col = mix(colWater, colAbove, aboveK);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -578,17 +588,24 @@ export function Surface() {
         float d = length(vW.xz - uCam.xz);
         float above = smoothstep(-0.2, 0.35, uCam.y);
 
-        // ---------- underside (unchanged): pale shimmer overhead ----------
-        float glintU = pow(clamp(w, 0.0, 1.0), 5.0) * uSunI * 0.35;
-        float fadeU = 1.0 - smoothstep(40.0, 150.0, d);
-        vec3 colU = uSky * (1.25 + 0.35 * w) + uSun * glintU;
-        float aU = (0.22 + 0.18 * glintU) * fadeU;
         // the Primordial Sea (uStorm): heavy rain pocking the surface — a grid of short-lived speckles — seen from both sides,
         // the underside darkened, the top side slate-dark with whitecaps
         float rain = step(0.975, fract(sin(dot(floor(vW.xz * 1.6) + floor(uTime * 9.0), vec2(12.9898, 78.233))) * 43758.5453)) * uStorm;
+        // each side is only worked out where it shows (performance pass, 2026-12-24) — see the dome shader
+        vec3 colU = vec3(0.0), colT = vec3(0.0);
+        float aU = 0.0, aT = 0.0;
+
+        if (above < 1.0) {
+        // ---------- underside (unchanged): pale shimmer overhead ----------
+        float glintU = pow(clamp(w, 0.0, 1.0), 5.0) * uSunI * 0.35;
+        float fadeU = 1.0 - smoothstep(40.0, 150.0, d);
+        colU = uSky * (1.25 + 0.35 * w) + uSun * glintU;
+        aU = (0.22 + 0.18 * glintU) * fadeU;
         colU = colU * (1.0 - 0.3 * uStorm) + rain * 0.5;
         aU += rain * 0.3 * fadeU;
+        }
 
+        if (above > 0.0) {
         // ---------- top side: the open sea, mirroring the sky ----------
         // Fresnel: straight down you glimpse the reef, but at grazing angles the sea is a mirror
         vec3 vd = normalize(vW - uCam);
@@ -599,10 +616,11 @@ export function Surface() {
         vec2 toFrag = normalize(vW.xz - uCam.xz + vec2(1e-4));
         float lane = pow(max(dot(toFrag, uLaneDir), 0.0), mix(46.0, 160.0, w));
         float laneSparkle = pow(clamp(w, 0.0, 1.0), 4.0);
-        vec3 colT = base + uCelestial * lane * uLaneI * (0.5 + laneSparkle);
+        colT = base + uCelestial * lane * uLaneI * (0.5 + laneSparkle);
         colT = mix(colT, uSeaFar * 0.55, uStorm * 0.6) + vec3(0.85, 0.92, 1.0) * pow(clamp(w, 0.0, 1.0), 6.0) * uStorm * 0.6 + rain * 0.7;
         float fadeT = 1.0 - smoothstep(180.0, 330.0, d) * 0.9;
-        float aT = (mix(0.5, 0.97, grazing) + 0.08 * w + lane * 0.25 + 0.15 * uStorm) * fadeT;
+        aT = (mix(0.5, 0.97, grazing) + 0.08 * w + lane * 0.25 + 0.15 * uStorm) * fadeT;
+        }
 
         vec3 col = mix(colU, colT, above);
         float a = mix(aU, aT, above);

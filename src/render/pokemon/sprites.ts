@@ -55,10 +55,13 @@ export const SHEET_GLSL = /* glsl */ `
 uniform sampler2D uMap, uLut;
 uniform vec2 uMapSize;
 uniform float uLutRows, uIndexMode;
-vec4 sheetLut(vec2 tc) {
+float sheetIndex(vec2 tc) {
   vec4 s = texture2D(uMap, tc);
   float i = floor(s.r * 255.0 + 0.5);
   if (uIndexMode > 1.5) i += floor(s.g * 255.0 + 0.5) * 256.0;
+  return i;
+}
+vec4 sheetColor(float i) {
   float row = floor(i / 256.0);
   return texture2D(uLut, vec2((i - row * 256.0 + 0.5) / 256.0, (row + 0.5) / uLutRows));
 }
@@ -68,7 +71,11 @@ vec4 sampleSheet(vec2 uv) {
   vec2 f = fract(p);
   vec2 b = (floor(p) + 0.5) / uMapSize;
   vec2 d = 1.0 / uMapSize;
-  vec4 c00 = sheetLut(b), c10 = sheetLut(b + vec2(d.x, 0.0)), c01 = sheetLut(b + vec2(0.0, d.y)), c11 = sheetLut(b + d);
+  float i00 = sheetIndex(b), i10 = sheetIndex(b + vec2(d.x, 0.0)), i01 = sheetIndex(b + vec2(0.0, d.y)), i11 = sheetIndex(b + d);
+  // all four texels are index 0, the transparent one (colour table entry 0 is 0,0,0,0): the blend is exactly zero,
+  // so the four colour look-ups are skipped — most of a sprite's quad is this (performance pass, 2026-12-24)
+  if (i00 + i10 + i01 + i11 < 0.5) return vec4(0.0);
+  vec4 c00 = sheetColor(i00), c10 = sheetColor(i10), c01 = sheetColor(i01), c11 = sheetColor(i11);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 `;

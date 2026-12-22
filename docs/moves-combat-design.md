@@ -1985,3 +1985,62 @@ A day of over-built drafts for four species (a shell-withdraw volley, a barrel r
 **Drednaw — REMOVED** (USER RULING 2026-12-19: "remove Drednaw's animation as well, you didn't do a good job"). For the record: a 2-px head jab (invisible), a ±12° head rotation (tore the shape at the horn and the near leg, which stand in front of the head), a vertical head toss (opened a band under the chin), a parts-free 23-px lunge over the live loop (read subtle), and a staged 48-px pounce with a held coil, an arc and speed lines — all dropped. Drednaw keeps its untouched Showdown loop. Lesson: a still-bodied or slide-only motion on a wide, low, breathing sprite does not read as behaviour; do not retry Drednaw without a new idea.
 
 Wiring: IDLE_CLIP + DOJO_SHINY for the two; SHINY_REST_FRAME blastoise 71, feraligatr 34. Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` 9 0/0, 160 0/0 (normal + shiny); dojo zooms of both as shinies at 4.8 m front-on. Eleven species now have a drawn clip; 26 predators/guardians left.
+
+## Performance pass (2026-12-24)
+
+**Brief (user, 2026-12-24):** measure the whole game, find the bottlenecks that make it smoother and faster when
+fixed — without compromising the game design, Pokémon moves, animations, lore behaviour, the third-person trainers
+or the game loop. Asked where it feels slow: *phones and tablets, loading and the first dive*.
+
+**Rule of the pass: lossless only.** Same geometry, textures, materials, shader output, AI, timings and RNG order.
+Two proofs stay in the repo: `pwPerf.trainerParity()` (pixel diff of every trainer, old against new) and
+`npm run sim:hash` (a fingerprint of eight fixed-seed runs that must not move).
+
+### Measured (Chrome, M1 Pro, High quality, 1536×1152 canvas)
+
+| Scene | Draw calls before | after | HUD store writes/s before | after |
+|---|---|---|---|---|
+| Level 1, third person | 218-220 | 136-139 | 9-16 | 8 |
+| Level 1, first person | 100-102 | 96 | — | 9 |
+| Level 4, roaming | 195 | 109 | 9-16 | 9 |
+| Level 4, boss fight, party of 6 | 210-211 | 113-130 | 47-76 | 8-17 |
+
+| | before | after |
+|---|---|---|
+| Trainer alone (Kai / Marin / Juno), draw calls with gear | 121 / 88 / 86 | 40 / 42 / 42 |
+| Trainer files (Kai / Marin / Juno) | 7.6 / 6.8 / 7.5 MB | 4.06 / 3.37 / 3.78 MB |
+| All three (the arrival needs them) | 21.9 MB | 11.2 MB |
+| First JavaScript download | includes the VRM libraries | 205 kB (52 kB gzipped) of them load on demand |
+| Simulation, eight fixed-seed runs (node profile) | 5932 ms | 4377 ms |
+
+JS time per frame on this Mac went from roughly 2-4.6 ms to 1.2-1.9 ms; the Browser pane's timing is noisy, so the
+draw-call, byte and profile figures above are the ones to trust. **Not measured: a real phone.** `?perf=1` puts a
+readout on screen so the numbers can be read on the device.
+
+### What changed
+
+1. **Trainer** (`trainerVrm.mergeAlikeMeshes`): a VRoid model is ~100 skinned meshes, most of them hair strands drawn
+   identically. Meshes sharing parent, skeleton, material and layout become one. Parity: 0 differing pixels in most
+   shots, 1-23 isolated pixels (≤ 0.005 %) on hair-strand seams in the rest — three.js already ordered those strands
+   by view, so the seam winner was never fixed.
+2. **Loading** (`scripts/buildTrainerModels.mjs`): only the face shapes of the three expressions the game drives
+   (blink, joy, sorrow) are kept; textures are lossless WebP where the decoded pixels match the PNG byte for byte
+   (all 90 did). Parity against the old files: 0 differing pixels in all 18 shots. Each file is downloaded once per
+   page; the mission brief starts the download (and the two friends' before a fresh Level 1 dive); `/models` and
+   `/audio` are cached by the host.
+3. **HUD**: `setHud` writes only fields whose value changed; the status chips select the values they show.
+4. **Render churn**: a Pokémon batch's eight per-instance attributes are one interleaved buffer uploaded for the
+   instances in use; empty batches and empty effect pools (move effects, health bars, talk marks, balls, confetti,
+   burrows) are hidden and upload nothing.
+5. **Engine**: the floor height was 44 % of all simulation time (28 `Math.sin` per call). The noise lattice values
+   are remembered — the same doubles, so heights are bit for bit the same. The neighbour grid reuses its buckets and
+   only walks occupied cells.
+6. **Pixels**: the water dome and the sea surface each computed the underwater AND the open-air look for every
+   pixel; now only the side in view (both inside the blend band at the waterline). The sprite shader skips its four
+   colour look-ups where all four texels are the transparent index.
+
+### Measured and left alone
+
+Autosave (7.7 KB, 0.04 ms a write), `enforcePosse` (0.6 % of the simulation), move kits (not on the profile), the
+obstacle push-out (6 %; a grid would have to prove the same push order). Out of scope because they would trade looks
+or behaviour: one sprite atlas for all species, simpler trainer models, fewer Pokémon or effects on phones.
