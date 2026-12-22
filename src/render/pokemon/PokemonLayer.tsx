@@ -123,18 +123,16 @@ void main() {
 
 const CAPACITY_PAD = 14;
 
+/** A batch's per-instance values, interleaved in one buffer (performance pass, 2026-12-24: eight separate attributes
+ *  were eight uploads per batch per frame — over 700 a frame with 80 sheets on screen; this is one). Slots, in order: */
+const INST = 8, I_PHASE = 0, I_FLIP = 1, I_ALPHA = 2, I_FLASH = 3, I_GLOW = 4, I_SIZE = 5, I_STATUS = 6, I_TILT = 7;
 interface SpeciesBatch {
   mesh: THREE.InstancedMesh;
   mat: THREE.ShaderMaterial;
   capacity: number;
-  aPhase: THREE.InstancedBufferAttribute;
-  aFlip: THREE.InstancedBufferAttribute;
-  aAlpha: THREE.InstancedBufferAttribute;
-  aFlash: THREE.InstancedBufferAttribute;
-  aGlow: THREE.InstancedBufferAttribute;
-  aSize: THREE.InstancedBufferAttribute;
-  aStatus: THREE.InstancedBufferAttribute;
-  aTilt: THREE.InstancedBufferAttribute;
+  /** capacity × INST floats: phase, flip, alpha, flash, glow, size, status, tilt per instance. */
+  data: Float32Array;
+  buffer: THREE.InstancedInterleavedBuffer;
   sheet: SpriteSheet;
 }
 
@@ -504,10 +502,11 @@ export function PokemonShadows() {
 
 function makeBatch(sheet: SpriteSheet, capacity: number): SpeciesBatch {
   const geo = planeGeo.clone();
-  const mk = (n: number, def = 0) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(def), 1); a.setUsage(THREE.DynamicDrawUsage); return a; };
-  const aPhase = mk(capacity), aFlip = mk(capacity, 1), aAlpha = mk(capacity, 1), aFlash = mk(capacity), aGlow = mk(capacity), aSize = mk(capacity, 1), aStatus = mk(capacity), aTilt = mk(capacity);
-  geo.setAttribute('aPhase', aPhase); geo.setAttribute('aFlip', aFlip); geo.setAttribute('aAlpha', aAlpha);
-  geo.setAttribute('aFlash', aFlash); geo.setAttribute('aGlow', aGlow); geo.setAttribute('aSize', aSize); geo.setAttribute('aStatus', aStatus); geo.setAttribute('aTilt', aTilt);
+  const data = new Float32Array(capacity * INST);
+  for (let i = 0; i < capacity; i++) { data[i * INST + I_FLIP] = 1; data[i * INST + I_ALPHA] = 1; data[i * INST + I_SIZE] = 1; }
+  const buffer = new THREE.InstancedInterleavedBuffer(data, INST, 1); buffer.setUsage(THREE.DynamicDrawUsage);
+  for (const [name, at] of [['aPhase', I_PHASE], ['aFlip', I_FLIP], ['aAlpha', I_ALPHA], ['aFlash', I_FLASH], ['aGlow', I_GLOW], ['aSize', I_SIZE], ['aStatus', I_STATUS], ['aTilt', I_TILT]] as const)
+    geo.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 1, at));
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide,
     uniforms: {
@@ -520,8 +519,12 @@ function makeBatch(sheet: SpriteSheet, capacity: number): SpeciesBatch {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.count = 0;
-  return { mesh, mat, capacity, aPhase, aFlip, aAlpha, aFlash, aGlow, aSize, aStatus, aTilt, sheet };
+  return { mesh, mat, capacity, data, buffer, sheet };
 }
+
+/** Per-frame scratch, kept between frames so the layer allocates nothing while it draws. */
+const frameCounts = new Map<string, number>(), frameKeys: string[] = [], frameClipT: number[] = [], frameClipDur: number[] = [];
+const scratchA = new THREE.Vector3(), scratchB = new THREE.Vector3();
 
 export function PokemonLayer() {
   const group = useRef<THREE.Group>(null);
@@ -557,7 +560,7 @@ export function PokemonLayer() {
     const time = state.clock.elapsedTime;
     if (import.meta.env.DEV) (window as unknown as { __rtime: number }).__rtime = time;
     const castingOf = (id: number) => eco.moves.castingMove(id); // which move a flourishing caster is winding up
-    camera.matrixWorld.extractBasis(camRight, new THREE.Vector3(), new THREE.Vector3());
+    camera.matrixWorld.extractBasis(camRight, scratchA, scratchB);
 
     // Partners show their BACK while swimming with you or idling at your side, but their FRONT while
     // catching up from behind — a lagging companion chasing the trainer should look at them, not away.
@@ -652,8 +655,10 @@ export function PokemonLayer() {
       if (back && session.sheets.has(sheetKey(e.species.id, 'back'))) return sheetKey(e.species.id, 'back');
       return e.species.id;
     };
-    const counts = new Map<string, number>();
-    for (const e of eco.alive) { const k = keyOf(e); counts.set(k, (counts.get(k) ?? 0) + 1); }
+    // each entity's sheet key (and its clip clock) is worked out ONCE a frame and reused by the draw pass below
+    const counts = frameCounts; counts.clear();
+    const alive = eco.alive, keys = frameKeys, clipTs = frameClipT, clipDs = frameClipDur;
+    for (let n = 0; n < alive.length; n++) { const k = keyOf(alive[n]); keys[n] = k; clipTs[n] = clipT; clipDs[n] = clipDur; counts.set(k, (counts.get(k) ?? 0) + 1); }
     // Ensure batches exist with capacity
     for (const [sid, n] of counts) {
       let b = batches.current.get(sid);
@@ -670,8 +675,10 @@ export function PokemonLayer() {
     for (const [sid, b] of batches.current) if (!counts.has(sid)) b.mesh.count = 0;
 
     let haloN = 0;
-    for (const e of eco.alive) {
-      const bk = keyOf(e), bb = batches.current.get(bk);
+    for (let n = 0; n < alive.length; n++) {
+      const e = alive[n];
+      const bk = keys[n], bb = batches.current.get(bk);
+      clipT = clipTs[n]; clipDur = clipDs[n];
       const b = bb ?? batches.current.get(e.species.id);
       if (!b || b.mesh.count >= b.capacity) continue;
       // on a drawn clip (its batch is up): the clip's own frame clock below; a drawn CAST replaces the release tilt too
@@ -731,10 +738,10 @@ export function PokemonLayer() {
       b.mesh.setMatrixAt(i, tmpM);
       // the clip plays ONCE per cast or hunt snap: the phase is set so the shader's frame clock reads the time into the clip,
       // held on the last frame (the sheet's frame = floor((uTime + aPhase) / frameTime)); the idle loop keeps its per-fish phase
-      b.aPhase.array[i] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10 + (clipMemo.get(e.id)?.shift ?? 0);
-      b.aFlip.array[i] = f;
-      b.aAlpha.array[i] = alpha;
-      b.aFlash.array[i] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
+      b.data[i * INST + I_PHASE] = onClip ? Math.min(clipT, clipDur - 0.001) - time : e.phase * 10 + (clipMemo.get(e.id)?.shift ?? 0);
+      b.data[i * INST + I_FLIP] = f;
+      b.data[i * INST + I_ALPHA] = alpha;
+      b.data[i * INST + I_FLASH] = Math.max(e.flashT > 0 ? Math.min(1, e.flashT * 2.5) * 0.8 : 0, fl?.flash ?? 0);
       // partners keep their TRUE colors — their presence is marked by a golden halo, not a tint
       const shinyGlow = e.isShiny && SHINY_HALO_PULSE ? 0.22 + 0.12 * Math.sin(time * 3.5 + e.phase * 5) : 0;   // the halo is off (SHINY_HALO_PULSE, USER RULING 2026-12-18)
       const glow = Math.max(shinyGlow, fl?.glow ?? 0, primalGlow, e.isBoss ? 0.18 + night * 0.3 + (e.state === 'charging' ? 0.5 : 0)
@@ -743,9 +750,9 @@ export function PokemonLayer() {
 
       // a boss waiting in its lair is a black glowing shadow until the trainer reaches it
       const shadow = e.isBoss && !eco.bossesActive;
-      b.aGlow.array[i] = shadow ? 0.7 + 0.3 * Math.sin(time * 1.7 + e.phase * 5) : glow;
-      b.aSize.array[i] = scale;
-      b.aStatus.array[i] = shadow ? 4 : fl && fl.grey > 0 ? 5 + Math.min(0.999, fl.grey) : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
+      b.data[i * INST + I_GLOW] = shadow ? 0.7 + 0.3 * Math.sin(time * 1.7 + e.phase * 5) : glow;
+      b.data[i * INST + I_SIZE] = scale;
+      b.data[i * INST + I_STATUS] = shadow ? 4 : fl && fl.grey > 0 ? 5 + Math.min(0.999, fl.grey) : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
       // grazing posture: feeding schools pitch nose-down with a peck bob — but only once
       // they've actually REACHED the bottom (no mid-water somersaults during the descent);
       // passive drifters stay level — their happy surface swirl is the tell
@@ -777,10 +784,10 @@ export function PokemonLayer() {
       if (fl) {
         if (!fl.keepCastTilt && eco.time < e.castAt) castTilt = 0;  // the flourish IS the anticipation
         if (eco.time >= e.castAt && e.state !== 'ko') castTilt = 0;  // the strike IS the release
-        b.aSize.array[i] = scale * fl.scale;
-        b.aTilt.array[i] = tNow + castTilt + fl.tilt + whirl + shTilt;
+        b.data[i * INST + I_SIZE] = scale * fl.scale;
+        b.data[i * INST + I_TILT] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.aTilt.array[i] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt;   // the drawn cast IS the release
+        b.data[i * INST + I_TILT] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt;   // the drawn cast IS the release
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
         tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);
@@ -821,9 +828,12 @@ export function PokemonLayer() {
     halo.mesh.count = haloN;
     halo.mesh.instanceMatrix.needsUpdate = true; halo.aSize.needsUpdate = true; halo.aAlpha.needsUpdate = true; halo.aColor.needsUpdate = true;
     for (const b of batches.current.values()) {
+      b.mesh.visible = b.mesh.count > 0;   // an empty batch is not handed to the renderer at all
       if (b.mesh.count === 0) continue;
-      b.mesh.instanceMatrix.needsUpdate = true;
-      b.aPhase.needsUpdate = b.aFlip.needsUpdate = b.aAlpha.needsUpdate = b.aFlash.needsUpdate = b.aGlow.needsUpdate = b.aSize.needsUpdate = b.aStatus.needsUpdate = b.aTilt.needsUpdate = true;
+      // only the instances in use go to the GPU: two uploads per live batch
+      const n = b.mesh.count;
+      b.mesh.instanceMatrix.clearUpdateRanges(); b.mesh.instanceMatrix.addUpdateRange(0, n * 16); b.mesh.instanceMatrix.needsUpdate = true;
+      b.buffer.clearUpdateRanges(); b.buffer.addUpdateRange(0, n * INST); b.buffer.needsUpdate = true;
       b.mat.uniforms.uTime.value = time;
       b.mat.uniforms.uFogColor.value.copy(light.sky);
       b.mat.uniforms.uFogDensity.value = light.fogDensity;

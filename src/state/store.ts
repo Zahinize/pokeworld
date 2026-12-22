@@ -45,6 +45,8 @@ export interface HudState {
   predatorAlert: boolean;
   huntingSpecies: string | null;
   timeOfDay: number;
+  /** The time of day as the HUD names it (Day, Evening, Night, Dawn). */
+  timeLabel: string;
   zoneLabel: string;
   depth: number;
   atRisk: string[];
@@ -179,6 +181,18 @@ const minRecord = (prev: number, v: number) => (prev > 0 ? Math.min(prev, v) : v
 
 let toastId = 1;
 
+/** Deep equality for the small plain values the HUD holds (numbers, strings, flat objects, short arrays). */
+function sameValue(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || depth > 4) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) { const y = b as unknown[]; if (a.length !== y.length) return false; for (let i = 0; i < a.length; i++) if (!sameValue(a[i], y[i], depth + 1)) return false; return true; }
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>, keys = Object.keys(x);
+  if (keys.length !== Object.keys(y).length) return false;
+  for (const k of keys) if (!sameValue(x[k], y[k], depth + 1)) return false;
+  return true;
+}
+
 export const useStore = create<AppState>((set, get) => ({
   screen: 'loading',
   settingsReturn: 'menu',
@@ -194,7 +208,7 @@ export const useStore = create<AppState>((set, get) => ({
   mission: null,
   levelId: 1,
   seed: 0,
-  hud: { ballType: 'pokeball', ballMode: 'auto', lureRemaining: 0, lureCooldown: 0, restockLeft: null, predatorAlert: false, huntingSpecies: null, timeOfDay: 0.4, zoneLabel: '', depth: 0, atRisk: [], nearestTarget: null, playerHp: 100, playerHitSeq: 0, recovering: 0, lives: 4, koBy: null, riding: null, rideAvail: false, ridePicker: false, party: { list: [], downed: [], active: [null, null] }, bossBar: null, bossIntro: null, swapPrompt: null, hint: null, tutorial: null, slingHot: false, attackHot: false, catchMode: true, fps: 60, ecoSummary: [], berries: null, chest: null },
+  hud: { ballType: 'pokeball', ballMode: 'auto', lureRemaining: 0, lureCooldown: 0, restockLeft: null, predatorAlert: false, huntingSpecies: null, timeOfDay: 0.4, timeLabel: 'Day', zoneLabel: '', depth: 0, atRisk: [], nearestTarget: null, playerHp: 100, playerHitSeq: 0, recovering: 0, lives: 4, koBy: null, riding: null, rideAvail: false, ridePicker: false, party: { list: [], downed: [], active: [null, null] }, bossBar: null, bossIntro: null, swapPrompt: null, hint: null, tutorial: null, slingHot: false, attackHot: false, catchMode: true, fps: 60, ecoSummary: [], berries: null, chest: null },
   toasts: [],
   lastCatch: null,
   completeStats: null,
@@ -298,7 +312,18 @@ export const useStore = create<AppState>((set, get) => ({
   },
   setMission(mission) { set({ mission }); },
   setLevel(levelId, seed) { set({ levelId, seed }); },
-  setHud(patch) { set({ hud: { ...get().hud, ...patch } }); },
+  // Only what actually changed is written (performance pass, 2026-12-24): the engine pushes fresh objects several
+  // times a second — the boss bar every frame — and most of them say what the HUD already shows. A field whose value
+  // is the same keeps its old reference, so the components reading it do not re-render; a patch that changes nothing
+  // does not touch the store at all.
+  setHud(patch) {
+    const hud = get().hud; let next: HudState | null = null;
+    for (const k of Object.keys(patch) as (keyof HudState)[]) {
+      if (sameValue(hud[k], patch[k])) continue;
+      (next ??= { ...hud } as HudState)[k] = patch[k] as never;
+    }
+    if (next) set({ hud: next });
+  },
   pushToast(t) {
     if (!t.channel) return; // only the four allowed channels show (see Toast.channel)
     const id = toastId++;

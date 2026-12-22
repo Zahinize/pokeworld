@@ -65,6 +65,8 @@ export function HealthBars() {
       n++;
     }
     mesh.count = n;
+    mesh.visible = n > 0;   // no bar showing: hidden, nothing uploaded (performance pass, 2026-12-24)
+    if (n === 0) return;
     mesh.instanceMatrix.needsUpdate = true;
     aFrac.needsUpdate = aWidth.needsUpdate = aFade.needsUpdate = aDef.needsUpdate = aSpDef.needsUpdate = true;
   });

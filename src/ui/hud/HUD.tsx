@@ -326,7 +326,7 @@ function PlayerVitals() {
 }
 
 function RecoveryOverlay() {
-  const recovering = useStore((s) => s.hud.recovering);
+  const recovering = useStore((s) => Math.ceil(Math.max(0, s.hud.recovering)));   // whole seconds: it is shown as a count
   const koBy = useStore((s) => s.hud.koBy);
   if (recovering <= 0) return null;
   return (
@@ -540,21 +540,30 @@ function ViewButton({ isTouch }: { isTouch: boolean }) {
 }
 
 function StatusChips() {
-  const hud = useStore((s) => s.hud);
+  // one selector per SHOWN value (performance pass, 2026-12-24): this used to read the whole hud object, so every
+  // push from the engine — several a second, each frame in a boss fight — re-rendered it, changed or not
+  const zoneLabel = useStore((s) => s.hud.zoneLabel);
+  const depthShown = useStore((s) => (s.hud.depth < 1 ? -1 : Math.round(s.hud.depth)));   // −1 = at the surface
+  const predatorAlert = useStore((s) => s.hud.predatorAlert);
+  const huntingSpecies = useStore((s) => s.hud.huntingSpecies);
+  const lureSeconds = useStore((s) => Math.ceil(s.hud.lureRemaining));
+  const riding = useStore((s) => s.hud.riding);
+  const rideOffered = useStore((s) => s.hud.rideAvail && s.hud.depth < 1.2);
+  const timeLabel = useStore((s) => s.hud.timeLabel);
+  const hud = { zoneLabel, predatorAlert, huntingSpecies, riding };
   const isTouch = useStore((s) => s.isTouch);
   const overlay = useStore((s) => s.setOverlay);
-  const timeLabel = session.lighting.label;
   return (
     <div className="hud-top-right">
       <div className="row" style={{ gap: 8 }}>
-        <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{hud.depth < 1 ? 'Surface' : `${Math.round(hud.depth)} m`}</span></span>
+        <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{depthShown < 0 ? 'Surface' : `${depthShown} m`}</span></span>
         <FullscreenButton variant="icon" className="interactive" hint={isTouch ? undefined : 'F'} />
         <ViewButton isTouch={isTouch} />
         <button className="icon-btn interactive" title="Pause (Esc · P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} />{!isTouch && <span className="kbd key-badge">Esc</span>}</button>
       </div>
       {hud.predatorAlert && hud.huntingSpecies && <span className="chip alert"><Ic icon={AlertTriangle} size={13} /> <SpriteImg id={hud.huntingSpecies} size={22} /> {isTouch ? SPECIES[hud.huntingSpecies].name : `${SPECIES[hud.huntingSpecies].name} is hunting nearby`}</span>}
-      {hud.lureRemaining > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{Math.ceil(hud.lureRemaining)}s</span>}
-      {(hud.riding || (hud.rideAvail && hud.depth < 1.2)) && (
+      {lureSeconds > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{lureSeconds}s</span>}
+      {(hud.riding || rideOffered) && (
         <button className="chip ride-chip interactive" onClick={() => { Audio.uiClick(); session.toggleRide(); }}>
           {hud.riding
             ? <><SpriteImg id={hud.riding} size={22} /> Riding <b>{SPECIES[hud.riding].name}</b>{!isTouch && <span className="kbd">B</span>}</>
@@ -701,7 +710,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
   const setOverlay = useStore((s) => s.setOverlay);
   const isTouch = useStore((s) => s.isTouch);
   const hint = useStore((s) => s.hud.hint);
-  const lureRem = useStore((s) => s.hud.lureRemaining);
+  const lureOn = useStore((s) => s.hud.lureRemaining > 0);
   const paused = useStore((s) => s.paused);
   const restocking = useStore((s) => s.hud.restockLeft !== null);
   const small = () => window.innerWidth < 760 || window.innerHeight < 560;
@@ -721,7 +730,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
         <StatusChips />
         <TutorialBanner />
         <BossBar />
-        {!paused && <div className={`crosshair ${lureRem > 0 ? 'lure' : ''}`} />}
+        {!paused && <div className={`crosshair ${lureOn ? 'lure' : ''}`} />}
         {!paused && <TargetPointer />}
         <div className="hud-bottom">
           <div className="hud-bottom-col"><BallCatchControls /></div>

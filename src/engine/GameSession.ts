@@ -3005,7 +3005,7 @@ export class GameSession {
       playerHp: Math.round(this.playerHp), recovering: Math.max(0, this.recoveringT),
       lureRemaining: eco.lureRemaining, lureCooldown: this.lureCooldown,
       predatorAlert: !!hunting, huntingSpecies: hunting ? hunting.species.id : null,
-      timeOfDay: this.timeOfDay, zoneLabel: zone.label, depth: -p.y, atRisk, nearestTarget: nearest,
+      timeOfDay: this.timeOfDay, timeLabel: this.lighting.label, zoneLabel: zone.label, depth: -p.y, atRisk, nearestTarget: nearest,
       catchMode: this.catchingAllowed,
       riding: this.ride, rideAvail: this.rideOptions.length > 0,
       // diving closes the stable — the call only works from the open air
