@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny, Lightbulb } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Fish, Waves, Search, Gem, Shield, Star, Swords, Shiny, Lightbulb, X } from '../components/icons';
 import type { LucideIcon } from 'lucide-react';
 import { getLevel, missionTotal } from '@/data/levels';
 import { session } from '@/engine/GameSession';
@@ -217,6 +217,13 @@ export function MissionBrief({ levelId, seed, resume, onEnter, onBack }: { level
                         ); })}
                       </span>
                       <span className="grip" aria-hidden>⋮⋮</span>
+                      {/* remove from the party (USER REQUEST 2026-12-23): a small ✕ pinned to the row's top-right corner,
+                          out of the layout; its own pointer-down never starts the row's drag */}
+                      <button
+                        type="button" className="lr-x interactive" aria-label={`Remove ${tokenLabel(t)} from the party`} title="Remove from the party"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => { e.stopPropagation(); toggleParty(t); }}
+                      ><Ic icon={X} size={10} /></button>
                     </div>
                   ) : (
                     <div key={i} data-slot={i} className={`lineup-row empty ${drag && drag.over === i ? 'drag-over' : ''}`}>

@@ -280,6 +280,12 @@ a { color: var(--aqua); }
 .lineup-row .nm { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lineup-row .lr-active { margin-left: auto; font-size: 10px; padding: 2px 8px; }
 .lineup-row.empty { border-style: dashed; background: none; }
+/* remove-from-party ✕ (2026-12-23): pinned to the row's top-right corner, absolutely, so the row's layout is untouched */
+.lineup-row { position: relative; }
+.lineup-row .lr-x { position: absolute; top: -6px; right: -6px; width: 17px; height: 17px; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--font-display); color: var(--muted); background: #10253f; border: 1px solid var(--line); cursor: pointer; z-index: 2; touch-action: manipulation; transition: color .12s, background .12s, border-color .12s, transform .12s; }
+.lineup-row .lr-x::after { content: ''; position: absolute; inset: -6px; }   /* a finger-sized target around the small mark */
+.lineup-row .lr-x:hover, .lineup-row .lr-x:focus-visible { color: #fff; background: var(--red); border-color: var(--red); transform: scale(1.12); outline: none; }
+.lineup.dragging .lr-x { display: none; }
 .lineup-row .nm-short { display: none; }   /* the two-column phone lineups swap in the short placeholder */
 .lineup-row.empty .ln { color: var(--dim); }
 .lineup-row.empty .nm { color: var(--dim); font-weight: 600; }
@@ -353,7 +359,7 @@ a { color: var(--aqua); }
   .brief.cols .brief-foot { grid-row: 3; grid-column: 1; }
   .brief.cols .brief-flavor { display: none; }   /* keep the stacked frame tight */
   .brief.cols .mission-list { max-height: 190px; }
-  .brief.cols .lineup { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .brief.cols .lineup { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding-right: 7px; }   /* room for the right column's ✕, which hangs off the row's corner */
   .brief.cols .lineup-row { min-width: 0; }
   .brief.cols .lineup-row .lr-active { display: none; }   /* slots 1-2 are the actives; the number says it */
   .brief.cols .lineup-row .bars, .brief.cols .lineup-row .grip { display: none; }
@@ -407,7 +413,8 @@ a { color: var(--aqua); }
   .brief .objective .count { font-size: 12px; }
   .brief .objective .count img { width: 20px; height: 20px; }
   .brief-left > .eyebrow + .lineup, .brief-left .eyebrow { margin-top: 0; }
-  .brief-left .lineup { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .brief-left .lineup { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding-right: 7px; }   /* room for the right column's ✕ */
+  .brief-left .lineup-row .lr-x { width: 15px; height: 15px; top: -5px; right: -5px; }
   .brief-left .lineup-row { min-width: 0; min-height: 24px; padding: 1px 6px; gap: 5px; border-radius: 8px; }
   .brief-left .lineup-row .nm { font-size: 10.5px; }
   .brief-left .lineup-row img { width: 18px; height: 18px; }

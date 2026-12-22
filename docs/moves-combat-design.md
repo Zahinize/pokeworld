@@ -1866,6 +1866,14 @@ USER FEEDBACK 2026-12-20 (annotated brief): "The Pokémon moves get different ev
 - **Legacy entries** (caught before 2026-12-20, no kits): `migrateSave` gives each ONE kit for life from `kits.legacyKit` — a deterministic companion-form roll from the token alone, so every device and the cloud agree — and writes it into the entry; `recordCatch` does the same for a catch that arrives without a kit. The save carries `kits` to the cloud verbatim (the server stores the whole save).
 - **Harness**: `addPartner` without a kit (the sim, the dojo) still rolls on the dive seed (`companionKitFor`) or pins the fixed kit (`rollKits = false`).
 
+## Lineup rows: a ✕ to remove a Pokémon (USER REQUEST 2026-12-23)
+
+Every filled row of "Your Lineup" on the mission brief carries a small ✕ on its top-right corner that takes that
+Pokémon out of the party (the same `toggleParty` the roster cell uses). It is absolutely positioned, hanging off
+the corner, so the row's layout is untouched; its pointer-down never starts the row's drag, and it hides while a
+row is being dragged. The two-column phone lineups get 7 px of right padding so the right column's ✕ is not clipped
+by the column's scroll edge. Empty slots have none.
+
 ## Party screen polish: banded stat bars, roster search, Tip tags, bosses first (2026-12-20)
 
 USER FEEDBACK 2026-12-20 (two annotated screenshots of the L3 brief):
