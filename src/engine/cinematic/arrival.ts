@@ -7,6 +7,9 @@
  * Yaw follows the player's convention: forward = (−sin yaw, 0, −cos yaw), right = (cos yaw, 0, −sin yaw).
  * Boat-local coordinates: +x starboard, +y up from the waterline, +z aft (the boat's bow points down −z).
  */
+/** The only level whose fresh dive opens with the arrival (USER FEEDBACK 2026-12-23). */
+export const ARRIVAL_LEVEL = 1;
+
 export const ARRIVAL = {
   /** The whole scene, and where its three shots begin (seconds). Unhurried (USER FEEDBACK 2026-12-21: a second
    *  between its parts, time to take each one in): the boat sits for a beat before the cut to the deck, the three

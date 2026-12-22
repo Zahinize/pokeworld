@@ -1638,6 +1638,15 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
+## The arrival plays on a fresh Level 1 dive only (USER FEEDBACK 2026-12-23)
+
+The trainer comes to the reef by boat once, at the start of the journey. `wantsArrival` now also requires
+`level.id === ARRIVAL_LEVEL` (1): a fresh dive on Level 2, 3 or 4 never opens with the scene, whatever the save says
+(before, it played on the first fresh dive of ANY level for a trainer who had not seen it — a veteran account's
+first dive after the feature shipped, or after "Replay arrival", could be Level 4). Still once per trainer
+(`arrivalSeenFor`), never on a resumed dive, never with reduced motion; Settings → "Replay arrival" re-arms it for
+the next fresh Level 1 dive. The two friends' models are no longer fetched for it on other levels.
+
 ## The finale, the boat's three riders, the grab and the see-through faint (2026-12-22)
 
 User requests, 2026-12-22.
@@ -1873,6 +1882,12 @@ Pokémon out of the party (the same `toggleParty` the roster cell uses). It is a
 the corner, so the row's layout is untouched; its pointer-down never starts the row's drag, and it hides while a
 row is being dragged. The two-column phone lineups get 7 px of right padding so the right column's ✕ is not clipped
 by the column's scroll edge. Empty slots have none.
+
+*Same day, USER REPORT: the lineup column had grown a horizontal scrollbar.* The ✕ hung 6 px past the rows' right
+edge and its invisible touch area 6 px further, both outside the scrolling column's width. Fixed: the lineup has
+7 px of right padding in every layout (the ✕ hangs into it), the touch area grows up, down and inward only, and
+the column (`.brief-left`) scrolls down only (`overflow: hidden auto`). Measured `scrollWidth === clientWidth` at
+1440, 1024, 900 and 740 px wide.
 
 ## Party screen polish: banded stat bars, roster search, Tip tags, bosses first (2026-12-20)
 

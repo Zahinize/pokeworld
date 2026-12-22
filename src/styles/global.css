@@ -241,7 +241,7 @@ a { color: var(--aqua); }
 .screen-inner.brief-wide { width: min(100%, 1240px); }
 .brief { padding: 24px 26px; display: flex; flex-direction: column; max-height: calc(100vh - 32px - var(--safe-top) - var(--safe-bottom)); max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)); }
 .brief-title { font-size: clamp(26px, 3.4vw, 42px); }
-.brief-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+.brief-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; }   /* scrolls down only, never sideways */
 .brief .mission-list { overflow: auto; min-height: 0; flex: none; }
 .brief-flavor { margin-top: 12px; }
 .brief-foot .hr { margin: 12px 0; }
@@ -274,16 +274,17 @@ a { color: var(--aqua); }
 .brief .objective.boss { background: rgba(244,63,94,.08); border-color: rgba(244,63,94,.35); border-left-color: var(--red); }
 .brief .objective.done { background: rgba(74,222,128,.08); border-color: rgba(74,222,128,.25); border-left-color: var(--green); }
 /* the chosen team, in battle order, under the mission */
-.lineup { display: flex; flex-direction: column; gap: 4px; }
+.lineup { display: flex; flex-direction: column; gap: 4px; padding-right: 7px; }   /* the rows' ✕ hangs 6 px off their right edge: this keeps it inside the column, which scrolls (no sideways scrollbar, USER REPORT 2026-12-23) */
 .lineup-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 10px; background: rgba(255,255,255,.045); border: 1px solid var(--line); min-height: 34px; }
 .lineup-row .ln { font-family: var(--font-display); font-weight: 900; font-size: 12px; color: var(--aqua); width: 14px; text-align: center; flex: none; }
 .lineup-row .nm { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lineup-row .lr-active { margin-left: auto; font-size: 10px; padding: 2px 8px; }
 .lineup-row.empty { border-style: dashed; background: none; }
-/* remove-from-party ✕ (2026-12-23): pinned to the row's top-right corner, absolutely, so the row's layout is untouched */
+/* remove-from-party ✕ (2026-12-23): pinned to the row's top-right corner, absolutely, so the row's layout is untouched
+   (the lineup's own right padding, above and in the phone layouts, is the room it hangs into) */
 .lineup-row { position: relative; }
 .lineup-row .lr-x { position: absolute; top: -6px; right: -6px; width: 17px; height: 17px; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--font-display); color: var(--muted); background: #10253f; border: 1px solid var(--line); cursor: pointer; z-index: 2; touch-action: manipulation; transition: color .12s, background .12s, border-color .12s, transform .12s; }
-.lineup-row .lr-x::after { content: ''; position: absolute; inset: -6px; }   /* a finger-sized target around the small mark */
+.lineup-row .lr-x::after { content: ''; position: absolute; inset: -6px -1px -6px -8px; }   /* a finger-sized target around the small mark — grown up, down and inward only: reaching past the column's right edge gave the column a sideways scrollbar */
 .lineup-row .lr-x:hover, .lineup-row .lr-x:focus-visible { color: #fff; background: var(--red); border-color: var(--red); transform: scale(1.12); outline: none; }
 .lineup.dragging .lr-x { display: none; }
 .lineup-row .nm-short { display: none; }   /* the two-column phone lineups swap in the short placeholder */

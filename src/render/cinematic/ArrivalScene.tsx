@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { TRAINERS } from '@/data/trainers';
-import { RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
+import { ARRIVAL_LEVEL, RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
 import { loadSpriteSheet, sheetUniforms, SHEET_GLSL, type SpriteSheet } from '../pokemon/sprites';
 import { newPose, standPose } from '@/engine/player/trainerAnim';
 import { loadTrainerBody, type TrainerBody } from '../player/trainerVrm';
@@ -59,7 +59,8 @@ export function ArrivalScene() {
   const worldWon = useStore((s) => (s.screen === 'complete' || s.screen === 'play') && !!s.completeStats?.worldComplete);
   // a scene is due whenever the picked trainer's arrival has not played, and once the last level is won (the
   // finale): have the other two ready
-  const due = !!trainerId && !reduced && (seenFor !== trainerId || worldWon);
+  // (the arrival only ever plays on Level 1, so the crew's models are not fetched for it on any other level)
+  const due = !!trainerId && !reduced && ((seenFor !== trainerId && session.level.id === ARRIVAL_LEVEL) || worldWon);
   const crewIds = useMemo(() => (trainerId ? TRAINERS.map((t) => t.id).filter((id) => id !== trainerId).slice(0, 2) : []), [trainerId]);
   const [crew, setCrew] = useState<TrainerBody[]>([]);
   useEffect(() => {

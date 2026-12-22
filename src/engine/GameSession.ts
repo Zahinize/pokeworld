@@ -11,7 +11,7 @@ import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generato
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
 import { aimThrowThird, computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
-import { ARRIVAL, ARRIVAL_LINES, arrivalAt, boatAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup, type BoatPose } from './cinematic/arrival';
+import { ARRIVAL, ARRIVAL_LEVEL, ARRIVAL_LINES, arrivalAt, boatAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup, type BoatPose } from './cinematic/arrival';
 import { setMenuMusicEarly } from '@/audio/menuMusic';
 import { voiceClip } from '@/data/trainerLines';
 import { FINALE, FINALE_CARD, FINALE_LINES, finaleAt, finaleBoatAt, type FinaleSetup } from './cinematic/finale';
@@ -473,10 +473,12 @@ export class GameSession {
     ];
   }
 
-  /** Whether this dive opens with the arrival scene: a fresh dive, with a trainer whose arrival has not played yet. */
+  /** Whether this dive opens with the arrival scene: a fresh Level 1 dive, with a trainer whose arrival has not
+   *  played yet. Only Level 1 (USER FEEDBACK 2026-12-23): the trainer comes to the reef by boat once, at the start
+   *  of the journey — a later level's first dive never plays it, whatever the save says. */
   wantsArrival(resumed: boolean): boolean {
     const save = useStore.getState().save;
-    return this.phase === 'ready' && !resumed && !this.demo && !this.arena && !!save.trainer && save.arrivalSeenFor !== save.trainer.id && !save.settings.reducedMotion;
+    return this.phase === 'ready' && !resumed && !this.demo && !this.arena && this.level.id === ARRIVAL_LEVEL && !!save.trainer && save.arrivalSeenFor !== save.trainer.id && !save.settings.reducedMotion;
   }
   /** Play the arrival: the reef lives, nothing can reach the trainer, the camera belongs to the scene. */
   startArrival() {
