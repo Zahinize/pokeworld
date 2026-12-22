@@ -109,7 +109,7 @@ interface AppState {
     sittings?: number;
     roster?: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[];
   } | null;
-  overlay: 'none' | 'mission' | 'collection' | 'pause' | 'settings';
+  overlay: 'none' | 'mission' | 'collection' | 'pause' | 'settings' | 'howto';
 
   // actions
   boot(): void;

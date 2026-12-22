@@ -777,8 +777,6 @@ a { color: var(--aqua); }
 .menu-list { display: flex; flex-direction: column; gap: 10px; }
 /* Home / Worlds / Settings / sound: wraps on narrow phones instead of widening the panel past the viewport (2026-12-10) */
 .menu-nav { flex-wrap: wrap; justify-content: center; }
-.controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 13px; color: var(--muted); }
-.controls-grid b { color: var(--text); }
 
 /* "How to Play" prompt (first dive; the pause menu keeps the full key legend). Wide enough that
    desktop and tablet read it without a scrollbar (2026-12-16) */
@@ -809,19 +807,8 @@ a { color: var(--aqua); }
 .logo.logo-inline .logo-text i { animation: none; }
 .logo.logo-inline .logo-ball { top: -.12em; right: -.08em; }
 @media (max-width: 640px) { .htp { grid-template-columns: 1fr; } .controls-prompt .panel { padding: 18px; } .htp-body { font-size: 13px; } }
-.controls-prompt .controls-grid { grid-template-columns: 1fr 1fr; gap: 10px 14px; font-size: 13.5px; }
 .controls-prompt .kbd { font-size: 12px; padding: 3px 7px; color: var(--text); }
-.ctl { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
-.ctl-keys { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; color: var(--text); }
-.ctl-keys b { color: var(--text); }
-.ctl-desc { flex: 1; min-width: 0; line-height: 1.3; color: var(--muted); }
-.ctl-desc b { color: var(--text); }
-@media (max-width: 640px) { .controls-prompt .controls-grid { grid-template-columns: 1fr; } }
 /* desktop power-user keys, collapsed by default — the first screen teaches only move + throw */
-details.vet { margin-top: 12px; }
-details.vet summary { cursor: pointer; font-size: 11.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); padding: 4px 2px; user-select: none; list-style-position: inside; }
-details.vet summary:hover { color: var(--muted); }
-details.vet[open] summary { margin-bottom: 10px; }
 
 /* Dive-in prompt */
 .dive-prompt { position: fixed; inset: 0; display: grid; place-items: center; z-index: 30; background: radial-gradient(ellipse at center, rgba(2,10,22,.2), rgba(2,10,22,.6)); cursor: pointer; }
@@ -995,7 +982,6 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .toasts { width: min(220px, calc(100vw - 24px)); }
   .dex-detail { grid-template-columns: 1fr; } .dex-detail img { margin: 0 auto; }
   .stat-grid { grid-template-columns: 1fr 1fr 1fr; }
-  .controls-grid { grid-template-columns: 1fr; }
   .target-ring { width: 120px; height: 120px; margin: -60px 0 0 -60px; }
   .target-arrow i { top: -56px; }
   .target-label { top: calc(50% + 74px); }

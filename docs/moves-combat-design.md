@@ -1880,6 +1880,14 @@ USER FEEDBACK 2026-12-20 (annotated brief): "The Pokémon moves get different ev
 - **Legacy entries** (caught before 2026-12-20, no kits): `migrateSave` gives each ONE kit for life from `kits.legacyKit` — a deterministic companion-form roll from the token alone, so every device and the cloud agree — and writes it into the entry; `recordCatch` does the same for a catch that arrives without a kit. The save carries `kits` to the cloud verbatim (the server stores the whole save).
 - **Harness**: `addPartner` without a kit (the sim, the dojo) still rolls on the dive seed (`companionKitFor`) or pins the fixed kit (`rollKits = false`).
 
+## Pause menu: "How to Play" replaces the key legend (USER FEEDBACK 2026-12-23)
+
+The pause menu no longer carries the four-row key legend or the "Veteran shortcuts" drawer under its buttons
+(`ControlsLegend` and its styles are removed). In their place is one button, **How to Play**, between Settings and
+Fullscreen: it opens the same guide a first dive shows (`HowToPlay`, touch-aware) as its own modal
+(`HowToPlayOverlay`, store overlay `'howto'`) with a **Back** button — Esc or Backspace too — that returns to the
+pause menu. The dive stays paused throughout.
+
 ## Lineup rows: a ✕ to remove a Pokémon (USER REQUEST 2026-12-23)
 
 Every filled row of "Your Lineup" on the mission brief carries a small ✕ on its top-right corner that takes that
