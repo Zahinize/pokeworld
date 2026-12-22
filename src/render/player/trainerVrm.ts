@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
 import { JOINTS, aimArm, type Joint, type TrainerPose } from '@/engine/player/trainerAnim';
 import { TRAINER_STYLES } from '@/data/trainerStyles';
@@ -53,19 +54,61 @@ const ARM: Partial<Record<Joint, [Rebase, 1 | -1]>> = {
   shoulderR: ['drop', 1], elbowR: ['conj', 1], wristR: ['conj', 1],
 };
 
+/**
+ * One mesh where the file has many that are drawn identically (performance pass, 2026-12-24). A VRoid model ships
+ * every lock of hair as its own skinned mesh — Kai's hair is 83 of them over two materials — and the skin as four;
+ * each one is a draw call, and the trainer was over half of the frame's. Skinned meshes that share a parent and
+ * placement, the skeleton and its bind, the material (and its outline pass) and the vertex layout are merged into
+ * the first of them, in the order three would have drawn them, so the triangles reach the screen exactly as before.
+ * Left alone: anything with face shapes (morph targets), anything alpha-BLENDED (its order against its neighbours
+ * is part of the picture), hidden meshes. The picture is identical — src/render/perf/trainerParity.ts proves it.
+ */
+function mergeAlikeMeshes(scene: THREE.Object3D): void {
+  const groups = new Map<string, THREE.SkinnedMesh[]>();
+  scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !m.visible || !m.parent) return;
+    const g = m.geometry, mats = Array.isArray(m.material) ? m.material : [m.material];
+    if (!g.index || Object.keys(g.morphAttributes).length > 0 || mats.some((x) => x.transparent)) return;
+    // no groups, or MToon's surface + outline passes: each group spans the whole mesh
+    const n = g.index.count;
+    if (!g.groups.every((q) => q.start === 0 && (q.count === n || q.count === Infinity))) return;
+    const layout = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return `${k}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}:${(a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute ? 'i' : ''}`; }).join(',');
+    if (layout.includes(':i')) return;
+    const key = [m.parent.uuid, m.skeleton.uuid, m.bindMode, m.bindMatrix.elements.join(','), m.matrix.elements.join(','), mats.map((x) => x.uuid).join('+'),
+      g.groups.map((q) => q.materialIndex).join('/'), m.renderOrder, m.layers.mask, layout].join('|');
+    const list = groups.get(key); if (list) list.push(m); else groups.set(key, [m]);
+  });
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.id - b.id);   // equal-depth opaque meshes of one material are drawn in id order: keep it
+    const merged = mergeGeometries(list.map((m) => m.geometry), false);
+    if (!merged || !merged.index) continue;
+    const first = list[0];
+    for (const q of first.geometry.groups) merged.addGroup(0, merged.index.count, q.materialIndex);
+    for (const m of list) { m.geometry.dispose(); if (m !== first) m.removeFromParent(); }
+    first.geometry = merged;
+  }
+}
+
 const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
 
 export const trainerModelUrl = (id: string) => `/models/trainers/${id}.vrm`;
 
-export async function loadTrainerBody(id: string): Promise<TrainerBody> {
-  const gltf = await loader.loadAsync(trainerModelUrl(id));
+/** How to load a body. `merge: false` keeps the file's own primitives apart and `url` loads another file — both exist
+ *  for the parity check (src/render/perf/trainerParity.ts), which compares a reference against a candidate. */
+export interface TrainerLoadOptions { merge?: boolean; url?: string }
+
+export async function loadTrainerBody(id: string, opts: TrainerLoadOptions = {}): Promise<TrainerBody> {
+  const gltf = await loader.loadAsync(opts.url ?? trainerModelUrl(id));
   const vrm = gltf.userData.vrm as VRM;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   vrm.scene.traverse((o) => { o.frustumCulled = false; });
   const style = TRAINER_STYLES[id];
   const styled = style ? applyTrainerStyle(vrm, style) : [];
+  if (opts.merge !== false) mergeAlikeMeshes(vrm.scene);   // after the style: it decides what is hidden
 
   const H = vrm.humanoid;
   const node = (b: VRMHumanBoneName) => H.getNormalizedBoneNode(b);

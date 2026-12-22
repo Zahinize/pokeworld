@@ -14,6 +14,7 @@ import { MoveProjectiles, MoveMotes, MoveLights, DamageNumbers } from './fx/Move
 import { CameraRig } from './player/CameraRig';
 import { WeaponView } from './player/WeaponView';
 import { TrainerAvatar } from './player/TrainerAvatar';
+import { PerfProbe, perfEnabled } from './perf/PerfProbe';
 import { ArrivalScene } from './cinematic/ArrivalScene';
 import { rebakeAllSheets, bindTextureUploader } from './pokemon/sprites';
 import { SkyWorld } from './env/Sky';
@@ -146,6 +147,7 @@ export function Scene() {
       <FrameCap fps={saver ? 30 : null} />
       <GameLoop />
       <FpsMeter />
+      {perfEnabled() && <PerfProbe />}
       <SceneLighting />
       <WaterDome />
       <Suspense fallback={null}>
