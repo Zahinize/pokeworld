@@ -2141,13 +2141,21 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
     if (primal) { lead.hp = Math.floor(lead.maxHp * 0.49); for (let i = 0; i < 5 * 60; i++) { eco.update(1 / 60, { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false }, 0); } eco.drainEvents(); if (lead.primal?.state !== 'primal') fail('pacing: the primal Kyogre never reverted'); }
     const p = { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
     const casts = new Map<string, number>(); let charges = 0;
+    // never a statue (USER REPORT 2026-12-23): the longest the boss sits still outside a telegraph or its own surge's
+    // brace, and — the fight's opening — what it has done by 30 s
+    const { COMBAT: CFG } = await import('@/data/combatConfig');
+    let still = 0, longestStill = 0, early = 0, earlyCharges = 0, firstCast = -1;
     for (let i = 0; i < 120 * 60; i++) {
       eco.update(1 / 60, p, 0);
       for (const ev of eco.drainEvents()) {
-        if (ev.type === 'cast' && ev.casterId === lead.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
-        if (ev.type === 'bossCharge' && ev.entityId === lead.id) charges++;
+        if (ev.type === 'cast' && ev.casterId === lead.id) { casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1); if (i < 30 * 60) early++; if (firstCast < 0) firstCast = i / 60; }
+        if (ev.type === 'bossCharge' && ev.entityId === lead.id) { charges++; if (i < 30 * 60) earlyCharges++; }
       }
+      const winding = (lead.state === 'charging' && lead.stateT < CFG.CHARGE_TELEGRAPH + 0.1) || lead.surgeT > 0 || lead.castAt > 0 || lead.gulpT > 0 || lead.primal?.state === 'reverting';
+      if (!winding && Math.hypot(lead.vx, lead.vy, lead.vz) < 0.3) { still++; longestStill = Math.max(longestStill, still); } else still = 0;
     }
+    if (longestStill / 60 <= 1.2 && early >= 4 && earlyCharges <= 4 && firstCast >= 0 && firstCast < 12) ok(`${primal ? 'Primal ' : ''}${lead.species.name} never stalls: longest ${(longestStill / 60).toFixed(1)} s still outside a wind-up; by 30 s ${early} moves cast (the first at ${firstCast.toFixed(1)} s) and ${earlyCharges} charges`);
+    else fail(`${primal ? 'Primal ' : ''}${lead.species.name} stalls: still ${(longestStill / 60).toFixed(1)} s, by 30 s ${early} casts and ${earlyCharges} charges, first cast at ${firstCast.toFixed(1)} s`);
     const total = [...casts.values()].reduce((a, b) => a + b, 0) + charges;
     const both = [...casts.values()].filter((n) => n >= 5).length >= 2;
     const detail = `${[...casts].map(([m, n]) => `${m} ${n}`).join(', ')}, charges ${charges}`;

@@ -672,6 +672,10 @@ export class Ecosystem {
         e.wasChasing = chasing;
         if (e.boostT > 0) { e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7); } // bubbles boil off it while it surges
         e.spdMul = e.spdBase * (e.boostT > 0 ? COMBAT.HUNTERS.CHASE_SPEED : 1);
+      } else if (e.boostT > 0 && e.isBoss && e.state === 'charging') {
+        // a boss's charge keeps its tuned speed: the behaviour clip's surge on top of it more than doubled the lunge
+        // (57 m/s against a 1 s telegraph)
+        e.boostT -= dt; e.spdMul = e.spdBase;
       } else if (e.boostT > 0) {
         // the surge of a drawn behaviour clip (IDLE_SURGE, 2026-12-19): the renderer sets boostT to the clip's length as
         // Gyarados's / Basculegion's serpent surge starts; the fish really moves at that pace — no bubble wake (USER FEEDBACK)
@@ -1807,14 +1811,34 @@ export class Ecosystem {
         const past = (e.x - focus.x) * e.wander.x + (e.y - focus.y) * e.wander.y + (e.z - focus.z) * e.wander.z;
         if (past > (e.t2 === -1 ? COMBAT.CHARGE_LANDED_PAST : COMBAT.CHARGE_OVERSHOOT)) e.stateT = COMBAT.CHARGE_TELEGRAPH + 1.3;
       } else if (e.stateT < COMBAT.CHARGE_TELEGRAPH + 1.3 + COMBAT.CHARGE_RECOVERY) {
-        // recovery: slow drift, softened defenses — the punish window (and the commander's shelter opens)
-        e.dx = e.vx * 0.2; e.dy = 0; e.dz = e.vz * 0.2; e.maxSpeed = 1;
+        // recovery: winded, defenses softened — the punish window (and the commander's shelter opens). It does not
+        // attack, but it is never a statue (USER REPORT 2026-12-23: a boss that sat dead still for four seconds after
+        // every charge read as hung): it coasts a moment, then comes about and circles its mark at an easy pace,
+        // settling back to its fighting range, ready for what comes next
+        const rt = e.stateT - (COMBAT.CHARGE_TELEGRAPH + 1.3);
+        const hx = focus.x - e.x, hz = focus.z - e.z, hd = Math.hypot(hx, hz) || 1;
+        const way = e.phase > Math.PI ? 1 : -1;                                   // each boss keeps its own way round
+        const range = 7 + e.species.size * 0.6, radial = Math.max(-1, Math.min(1, (hd - range) / 4));
+        const sp = e.species.speed * BOSS_FIGHT_SPEED_MULT * COMBAT.CHARGE_RECOVERY_PACE * Math.min(1, rt / 0.7);
+        e.dx = ((-hz / hd) * way * 0.8 + (hx / hd) * radial * 0.6) * sp;
+        e.dz = ((hx / hd) * way * 0.8 + (hz / hd) * radial * 0.6) * sp;
+        e.dy = Math.max(-sp * 0.4, Math.min(sp * 0.4, (focus.y - e.y) * 0.5));
+        e.maxSpeed = Math.max(1, sp);
         e.defStage = 0.75; e.defStageUntil = this.time + 0.5;
       } else {
         e.state = 'wander'; e.stateT = 0; e.t2 = chargeGap();
         if (legion) {
           if (e.respectN > 0) { e.respectN = 0; e.atkStage = 1; e.atkStageUntil = 0; } // the absorbed souls went into that blow
-          if (e.souls > 0) { e.souls--; e.t2 = LEGION.SOUL_RECHARGE / BOSS_ATTACK_RATE_MULT; this.events.push({ type: 'bossSoulSpent', entityId: e.id, left: e.souls }); } // a soul buys another Wave Crash
+          // a soul buys another Wave Crash — the MOVE, thrown at once as it comes out of the recovery (its cooldown is
+          // waived), with the next charge on its usual gap. It used to buy another CHARGE 0.8 s later: with two to
+          // eight souls the fight opened on half a minute of nothing but lunge, stand still, lunge — no move cast,
+          // the charge alarm every seven seconds (USER REPORT 2026-12-23: "hangs", "a nagging sound repeatedly")
+          if (e.souls > 0) {
+            e.souls--;
+            const crash = kitOf(e).findIndex((m) => m.id === 'waveCrash');
+            if (crash === 0 || crash === 1) e.mcd[crash] = 0;
+            this.events.push({ type: 'bossSoulSpent', entityId: e.id, left: e.souls });
+          }
         }
       }
       return;

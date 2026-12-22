@@ -809,10 +809,11 @@ Cap: ≤4 concurrent duels (2 companions + 2 auto-defenses); further hits queue 
 - **Souls of the Fallen.** `Ecosystem.fallen` counts every reef Pokémon KO'd on the dive (swallowed ones too).
   When the fight opens Basculegion takes `SOULS_PER_KO` 0.5 wisps per fallen, between `SOULS_MIN` 2 and
   `SOULS_MAX` 8: each is +`SOUL_HP` 4 % max HP at once, and is spent at the end of a charge for an extra Wave
-  Crash — the next charge comes `SOUL_RECHARGE` 2.5 s later instead of the usual 18 s gap. The wisps orbit it
-  (violet halos in `PokemonLayer`, one fewer per soul spent). The posse and the raids feed the boss: a quiet
-  reef means 2 wisps, a slaughtered one 8 (+32 % HP, eight chained charges). Measured: a charge every 8.9 s
-  while souls last, every 25.4 s after.
+  Crash — the move itself, thrown at once as it comes out of that charge's recovery (its cooldown is waived),
+  with the next charge on its usual gap. The wisps orbit it (violet halos in `PokemonLayer`, one fewer per soul
+  spent). The posse and the raids feed the boss: a quiet reef means 2 wisps, a slaughtered one 8 (+32 % HP,
+  eight extra Wave Crashes). *Until 2026-12-23 a soul bought another CHARGE 0.8 s later (`SOUL_RECHARGE`,
+  removed) — see "Bosses never stall" below.*
 - **Last Respects.** A companion downed in the fight is absorbed (`knockOut`, partner): its next attack —
   move or charge — hits `RESPECT_ATK` +50 % harder per soul absorbed (up to `RESPECT_MAX` 3) within
   `RESPECT_WINDOW` 30 s; the bonus rides one attack and is spent. The first three companions absorbed in a
@@ -911,6 +912,39 @@ Measured (casts + charges per 120 s, 3 seeds): Dondozo 11 + 9 → 29 + 10, Bascu
 → 61 + 8, Kyogre 57 + 10 → 57 + 10 (already fine); every boss now attacks at least every 3 s on average, and
 `npm run sim` asserts ≥ 30 attacks in two minutes for each. Hits on the trainer rose with it (the duo's from 112 to 131
 per two stationary minutes) — the per-level hit cap (36 / 40) is the lever if that is too much.
+
+### Bosses never stall — the recovery moves, and Basculegion's souls buy moves, not charges (USER REPORT 2026-12-23)
+The report: on L4 "Boss Basculegion hangs within 2 s of starting a fight" and "makes a nagging sound repeatedly".
+Nothing was frozen in the code; the fight was built to look that way, and the two causes stacked:
+1. **The recovery was a statue.** After every charge a boss spent `CHARGE_RECOVERY` 4 s with its heading set to a
+   fifth of its own velocity, which decays to nothing in under a second: four seconds dead still, for every boss.
+2. **Basculegion's souls chained charges.** Each soul bought another charge 0.8 s after the recovery, and it wears
+   two to eight of them, so the fight OPENED on charge (1 s in), statue, charge, statue… Measured live before the
+   fix: in the first 22 s it moved only during three half-second lunges, cast no move until 36.5 s, and the charge
+   alarm and crash (`Audio.alarm` + `Audio.breach`) sounded every ~7 s — the nagging sound.
+
+Fixes (`bossThink`):
+- **The recovery moves** (all bosses): still 4 s, still no attack, still softened defences — the punish window is
+  unchanged — but the boss coasts a moment, comes about and circles its mark at `CHARGE_RECOVERY_PACE` 0.5 of its
+  fighting pace, settling back to its hold range.
+- **A soul buys a Wave Crash, the move**: as the recovery ends the soul is spent, Wave Crash's cooldown is waived
+  so it is thrown at once, and the next charge keeps its usual gap. The toast always said "one extra Wave Crash".
+- **A charge keeps its tuned speed**: Basculegion's behaviour clip (`IDLE_SURGE` ×2.2) no longer multiplies a boss's
+  lunge — it had been doubling it to 57 m/s behind a 1 s telegraph whenever the clip's beat fell on a charge.
+
+Measured after (sim, 120 s, stationary trainer; `npm run sim` now asserts "never stalls" for all five fights):
+
+| Boss | Longest still outside a wind-up | Moves cast by 30 s (first at) | Charges by 30 s | Attacks in 120 s |
+|---|---|---|---|---|
+| Dondozo | 0.1 s | 4 (8.0 s) | 3 | 44 |
+| Basculegion | 0.3 s | 7 (7.6 s) | 3 | 52 (was 35 + 11 at the 12-04 measure) |
+| Wailord | 0.3 s | 11 (0.3 s) | 3 | 69 |
+| Kyogre | 0.3 s | 15 (0.3 s) | 3 | 68 |
+| Primal Kyogre | 0.0 s | 15 (5.0 s) | 2 | 74 |
+
+Live (rendered, with a party): Wave Crash at 7.3 s and 9.7 s, charges at 2, 13 and 24 s (the alarm every ~11 s),
+never still for more than 0.9 s. Honest note: Basculegion now attacks more in total, because the seconds it used to
+spend standing or re-charging are spent casting — the fight is livelier and somewhat harder on companions.
 
 ### No predator tension drone (USER RULING 2026-11-19)
 The soundscape's "predator tension" layer — a 41 Hz pulsing sub tone that swelled while a predator hunted the
