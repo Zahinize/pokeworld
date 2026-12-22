@@ -552,6 +552,7 @@ export class GameSession {
     if (!this.wantsFinale() || !eco || !store.save.trainer) return false;
     const hero = store.save.trainer.id, crew = TRAINERS.map((t) => t.id).filter((id) => id !== hero).slice(0, 2) as [string, string];
     this.ride = null; this.clearSlingAim(); this.pendingThrows.length = 0;
+    eco.cancelFerry();   // no Lapras ferry rising beside the boat: the scene belongs to the three friends
     const p = this.player;
     // the thumbs-up happens where the trainer is — brought down under the surface (they may have won from a bird's
     // back) and kept off the sand

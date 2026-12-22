@@ -547,6 +547,20 @@ export class Ecosystem {
 
   restoreHoles(holes: Hole[]) { this.holes = holes.filter((h) => h.t > 0).slice(-MAX_HOLES).map((h) => ({ ...h, by: -1 })); }
 
+  /** No Lapras ferry from here on (the finale: the scene is the trainer's celebration with their friends, USER
+   *  FEEDBACK 2026-12-22). A ferry under way is called off at once — the Lapras slips back under and wanders, its
+   *  riders are back in the sea — and it does not call again for the rest of this reef's life. */
+  cancelFerry() {
+    for (const e of this.alive) {
+      if (e.species.id === 'lapras' && e.role !== 'partner') {
+        e.t2 = Infinity;
+        if (e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark') { e.state = 'wander'; e.stateT = 0; e.target.y = e.home.y; }
+      }
+      if (e.rideK > 0 || e.aboardT > 0) { e.rideK = 0; e.aboardT = 0; e.hopT = 0; }
+    }
+    this.ctx.ferry = null;
+  }
+
   /** Capture succeeded. */
   capture(e: Entity) {
     e.state = 'caught'; e.stateT = 0; e.animT = 0;

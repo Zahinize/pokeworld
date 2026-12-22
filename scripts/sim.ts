@@ -2419,6 +2419,20 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   if (!fiveBad) ok('aboard, each friend shakes the trainer\'s hand face to face within reach; leaving, one friend faces astern and waves to the end while the other steers'); else fail(`finale: ${fiveBad}`);
   if (!lineBack && aboard > 0) ok('the six lines run in order with the trainer standing aboard'); else fail(`finale: lines back ${lineBack}, trainer aboard margin ${aboard.toFixed(2)}`);
   if (bearing > 0.995 && gain > 40 && fadeEnd < 0.02) ok(`it ends with the boat running at the island (${gain.toFixed(0)} m closer) and the picture dark, after ${FINALE.DURATION} s`); else fail(`finale end: bearing cos ${bearing.toFixed(3)}, closed ${gain.toFixed(1)} m, fade short by ${fadeEnd.toFixed(2)}`);
+  // no Lapras ferry in the finale (USER FEEDBACK 2026-12-22): on the last level's reef a ferry under way is called
+  // off when the scene starts, and none rises for as long as it plays
+  { const { Ecosystem } = await import('@/engine/world/Ecosystem');
+    const { generateEcosystem } = await import('@/engine/ecosystem/generator');
+    const { getLevel } = await import('@/data/levels');
+    const eco = new Ecosystem(generateEcosystem(getLevel(4), 11), hp);
+    const ps = { x: 0, y: -12, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false };
+    const ferrying = (e: { state: string }) => e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark';
+    const lap = eco.alive.find((e) => e.species.id === 'lapras');
+    let was = false, after = 0, called = 0;
+    if (lap) { lap.t2 = 0; for (let i = 0; i < 20 * 40 && !(was = eco.ferryActive); i++) eco.update(1 / 20, ps, 0); }
+    eco.drainEvents(); eco.cancelFerry();   // (what the ferry already said on its way up is not the finale's)
+    for (let i = 0; i < 20 * (FINALE.DURATION + 20); i++) { eco.update(1 / 20, ps, 0); for (const ev of eco.drainEvents()) if (ev.type === 'ferry' || ev.type === 'ferrySail' || ev.type === 'ferryCall') called++; if (eco.ferryActive || eco.alive.some(ferrying)) after++; }
+    if (lap && was && after === 0 && called === 0) ok('a Lapras ferry under way is called off when the finale starts, and none rises, calls or sails while it plays'); else fail(`finale ferry: lapras ${!!lap}, was up ${was}, ferry ticks after ${after}, ferry events ${called}`); }
   // every line of both scenes has its recorded clip (USER REQUEST 2026-12-22: the conversation is heard)
   { const { existsSync, statSync } = await import('node:fs');
     const { ARRIVAL_LINES, voiceClip } = await import('@/data/trainerLines');

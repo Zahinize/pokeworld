@@ -1666,6 +1666,12 @@ closed), and each arm is solved to it as two bones (`TrainerBody.armTo`, correct
 actually ended up). That holds for any pair of the three, whatever their heights; fixed arm angles left the hands
 10-25 cm apart. Measured palm to palm mid-grip: 4-8 cm, i.e. the hands wrapped around each other.
 
+**No Lapras ferry in the finale** (user feedback, 2026-12-23): the scene is the trainer's celebration with their
+friends, and Level 4 is a ferry level, so the ferry could rise beside the boat. `Ecosystem.cancelFerry()` runs when
+the finale starts: a ferry under way is called off at once (the Lapras goes back under and wanders, its riders are
+back in the sea) and it never calls again on that reef, which is thrown away when the scene ends. The arrival is
+unchanged.
+
 **The landing page's tune starts under the departure** (user request, same day): from the moment the throttle goes
 down (`setMenuMusicEarly` in `src/audio/menuMusic.ts`), so it is already playing when the landing page arrives and
 carries straight through. Like the landing page itself, it only has a tune in season and with Music on.
