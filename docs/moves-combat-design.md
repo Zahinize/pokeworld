@@ -1638,14 +1638,19 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
-## The arrival plays on a fresh Level 1 dive only (USER FEEDBACK 2026-12-23)
+## The arrival plays on every fresh Level 1 dive, and only there (USER RULINGS 2026-12-23)
 
-The trainer comes to the reef by boat once, at the start of the journey. `wantsArrival` now also requires
-`level.id === ARRIVAL_LEVEL` (1): a fresh dive on Level 2, 3 or 4 never opens with the scene, whatever the save says
-(before, it played on the first fresh dive of ANY level for a trainer who had not seen it — a veteran account's
-first dive after the feature shipped, or after "Replay arrival", could be Level 4). Still once per trainer
-(`arrivalSeenFor`), never on a resumed dive, never with reduced motion; Settings → "Replay arrival" re-arms it for
-the next fresh Level 1 dive. The two friends' models are no longer fetched for it on other levels.
+The trainer comes to the reef by boat at the start of the journey. Two rulings the same day:
+1. **Level 1 only.** `wantsArrival` requires `level.id === ARRIVAL_LEVEL` (1): a fresh dive on Level 2, 3 or 4 never
+   opens with the scene. (Before, it played on the first fresh dive of ANY level for a trainer who had not seen it —
+   on an account already past Level 1 that was a later level.)
+2. **Every fresh Level 1 dive**, not once per trainer ("Every fresh Level 1"). The save's `arrivalSeenFor`, the
+   store's `setArrivalSeen` and the Settings row "Arrival scene / Replay arrival" are gone: starting Level 1 afresh
+   is the replay. Skip (button, Esc, Enter, Space) still ends it at once.
+
+Never on a resumed dive (`GameSession.resumedDive`, set by `prepare`), never with reduced motion. The two friends'
+models are fetched only while `session.arrivalDue` holds (a fresh Level 1 dive is ready or its arrival is playing)
+and released when the dive begins.
 
 ## The finale, the boat's three riders, the grab and the see-through faint (2026-12-22)
 

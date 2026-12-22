@@ -291,6 +291,7 @@ export class GameSession {
   async prepare(levelId: number, seed?: number, resume?: CurrentRun | null): Promise<void> {
     if (this.demo) this.endDemo(); // a real dive always wins over the menu backdrop
     this.phase = 'preparing';
+    this.resumedDive = !!resume;
     this.level = getLevel(levelId);
     this.seed = seed ?? randomSeed();
     this.prepareProgress = 0;
@@ -473,13 +474,17 @@ export class GameSession {
     ];
   }
 
-  /** Whether this dive opens with the arrival scene: a fresh Level 1 dive, with a trainer whose arrival has not
-   *  played yet. Only Level 1 (USER FEEDBACK 2026-12-23): the trainer comes to the reef by boat once, at the start
-   *  of the journey — a later level's first dive never plays it, whatever the save says. */
-  wantsArrival(resumed: boolean): boolean {
+  /** This dive was prepared from a saved run (a resume), not started fresh. */
+  private resumedDive = false;
+  /** Whether this dive opens with the arrival scene: EVERY fresh Level 1 dive (USER RULINGS 2026-12-23: Level 1
+   *  only — the trainer comes to the reef by boat at the start of the journey, never on a later level — and each time
+   *  that journey is started afresh, not once per trainer). Never a resumed dive, never with reduced motion. */
+  wantsArrival(resumed = this.resumedDive): boolean {
     const save = useStore.getState().save;
-    return this.phase === 'ready' && !resumed && !this.demo && !this.arena && this.level.id === ARRIVAL_LEVEL && !!save.trainer && save.arrivalSeenFor !== save.trainer.id && !save.settings.reducedMotion;
+    return this.phase === 'ready' && !resumed && !this.demo && !this.arena && this.level.id === ARRIVAL_LEVEL && !!save.trainer && !save.settings.reducedMotion;
   }
+  /** The arrival is about to play or is playing (the renderer fetches the two friends' models while this holds). */
+  get arrivalDue(): boolean { return this.phase === 'arrival' || this.wantsArrival(); }
   /** Play the arrival: the reef lives, nothing can reach the trainer, the camera belongs to the scene. */
   startArrival() {
     const store = useStore.getState(), ps = this.gen?.playerStart;
@@ -505,7 +510,7 @@ export class GameSession {
     const store = useStore.getState();
     this.arrival = null; this.phase = 'ready';
     Audio.stopVoice();
-    store.setArrival(false); store.setArrivalSeen(a.setup.diver);
+    store.setArrival(false);
     this.start(); this.pause();
   }
   private updateArrival(dt: number) {

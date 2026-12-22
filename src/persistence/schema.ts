@@ -145,8 +145,6 @@ export interface SaveData {
   /** The partner career (folded in at dive end) and the trainer's profile card (avatar + frame), both synced. */
   career: Career;
   profile: Profile;
-  /** The trainer whose arrival scene (the boat, the goodbye, the dive) has played on this save; a new pick plays it again. */
-  arrivalSeenFor: string | null;
   /** Treasure-chest loot (L1/L2): the launcher's magazine, laser rounds, timer charges, blue hearts. Survives
    *  heart losses, resumes and later dives. */
   loot: { ballGun: Record<BallId, number> | null; laserGun: number | null; timer: number | null; blueHeart: number | null };
@@ -187,7 +185,6 @@ export function createNewSave(): SaveData {
     bossCatches: {},
     career: emptyCareer(),
     profile: defaultProfile(),
-    arrivalSeenFor: null,
     loot: { ballGun: null, laserGun: null, timer: null, blueHeart: null },
     settings: { ...DEFAULT_SETTINGS },
     stats: { totalCaught: 0, levelsCompleted: 0, ballsThrown: 0, ballCatches: 0, flawlessClears: 0, treasures: 0, runsEnded: 0 },

@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { TRAINERS } from '@/data/trainers';
-import { ARRIVAL_LEVEL, RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
+import { RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
 import { loadSpriteSheet, sheetUniforms, SHEET_GLSL, type SpriteSheet } from '../pokemon/sprites';
 import { newPose, standPose } from '@/engine/player/trainerAnim';
 import { loadTrainerBody, type TrainerBody } from '../player/trainerVrm';
@@ -54,13 +54,11 @@ function riderMaterial(sheet: SpriteSheet, h: number) {
 
 export function ArrivalScene() {
   const trainerId = useStore((s) => s.save.trainer?.id);
-  const seenFor = useStore((s) => s.save.arrivalSeenFor);
   const reduced = useStore((s) => s.save.settings.reducedMotion);
   const worldWon = useStore((s) => (s.screen === 'complete' || s.screen === 'play') && !!s.completeStats?.worldComplete);
-  // a scene is due whenever the picked trainer's arrival has not played, and once the last level is won (the
-  // finale): have the other two ready
-  // (the arrival only ever plays on Level 1, so the crew's models are not fetched for it on any other level)
-  const due = !!trainerId && !reduced && ((seenFor !== trainerId && session.level.id === ARRIVAL_LEVEL) || worldWon);
+  // a scene is due before every fresh Level 1 dive (the arrival: session.arrivalDue, read as the reef is mounted for
+  // the brief) and once the last level is won (the finale): have the other two ready
+  const due = !!trainerId && !reduced && (session.arrivalDue || worldWon);
   const crewIds = useMemo(() => (trainerId ? TRAINERS.map((t) => t.id).filter((id) => id !== trainerId).slice(0, 2) : []), [trainerId]);
   const [crew, setCrew] = useState<TrainerBody[]>([]);
   useEffect(() => {

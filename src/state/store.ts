@@ -150,7 +150,6 @@ interface AppState {
   setLastCatch(c: AppState['lastCatch']): void;
   setPaused(p: boolean): void;
   setArrival(a: { speaker: string; text: string; card?: boolean } | null | false): void;
-  setArrivalSeen(id: string | null): void;
   setOverlay(o: AppState['overlay']): void;
   setCompleteStats(s: AppState['completeStats']): void;
   setIsTouch(v: boolean): void;
@@ -310,7 +309,6 @@ export const useStore = create<AppState>((set, get) => ({
   setLastCatch(lastCatch) { set({ lastCatch }); },
   setPaused(paused) { set({ paused }); },
   setArrival(arrival) { set({ arrival }); },
-  setArrivalSeen(id) { const save = { ...get().save, arrivalSeenFor: id }; saveGame(save); set({ save }); },
   setOverlay(overlay) { set({ overlay }); },
   setCompleteStats(completeStats) { set({ completeStats }); },
   setIsTouch(isTouch) { set({ isTouch }); },
