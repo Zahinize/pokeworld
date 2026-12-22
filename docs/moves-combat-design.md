@@ -2044,3 +2044,29 @@ readout on screen so the numbers can be read on the device.
 Autosave (7.7 KB, 0.04 ms a write), `enforcePosse` (0.6 % of the simulation), move kits (not on the profile), the
 obstacle push-out (6 %; a grid would have to prove the same push order). Out of scope because they would trade looks
 or behaviour: one sprite atlas for all species, simpler trainer models, fewer Pokémon or effects on phones.
+
+### Rough trainer outlines → the render resolution rule reworked (2026-12-24)
+
+**User feedback (2026-12-24, finale screenshot):** "The outline of the trainer (its body, clothes, hair) all looks
+pixelated and rough. Previously, it was buttery smooth and gave a HD feel. I want that high-definition trainer
+design back."
+
+**Finding.** The trainers were not changed by the performance pass: the build from before it (fe6072a), run side
+by side at the same resolution, draws the same outline. What differs is the resolution. The canvas has no
+multisampling on a retina screen and renders at up to 1.5×; at 1× an ink outline one pixel wide breaks into dots,
+and every hard edge (the boat's rails too) stair-steps. `AdaptiveDpr` had walked the game down to 1× and left it
+there: it stepped down after two slow seconds whatever the cause, and climbed back only after six seconds under
+17.2 ms each — which a 60 Hz screen dropping two frames a second never reaches. A browser capping the page at
+30 fps on battery, a throttled window or the models parsing was enough. Why frames ran long on the user's Mac in
+that session is not known; none of those causes is something fewer pixels can fix.
+
+**The rule now** (`src/render/adaptiveDpr.ts`, pure, played through whole sessions in `npm run check`):
+- a second with a hitch (a frame over 100 ms) in it, or drawn while the page is hidden, is not judged;
+- a step down is a trial — if the frame time is not at least 10 % better three seconds later, it is undone and not
+  tried again for 45 s (doubling while it keeps failing);
+- back up after four comfortable seconds at 55 fps or better; a step up that had to be taken back waits 15 s
+  (doubling), so the resolution does not pump;
+- the boat scenes hold the full resolution on a computer (phones and battery saver keep adapting).
+
+Checks: a 30 fps cap costs 6 s of the first minute at 1.25× and never 1×; a pixel-bound GPU still settles lower;
+hitches and a throttled page cost nothing; after a rough patch the full resolution is back within 16 s.
