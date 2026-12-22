@@ -1250,8 +1250,20 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 @keyframes snowfall { from { background-position: 0 0, 0 0, 0 0 } to { background-position: 30px 180px, -40px 240px, 20px 300px } }
 .auth-card .text-input { background: rgba(34,40,58,.82); border-color: rgba(160,220,255,.12); }
 /* Sign in with Google (2026-12-20): the GIS button fills the host; an empty host (script blocked / offline) folds away with its divider */
-.auth-card .g-btn { display: flex; justify-content: center; min-height: 44px; color-scheme: light; }
-.auth-card .g-btn:empty, .auth-card .g-btn:empty + .or { display: none; }
+/* The Google row keeps its place from the moment a sign-in tab opens: a quiet pill while Google's script and frame
+   load, then the settled button fades in over it — never the plain button swapped for the personal one a second
+   later (USER FEEDBACK 2026-12-24). The row is hidden, not removed, on the other tabs, so the frame is not reloaded. */
+.auth-card .g-row { display: grid; gap: 10px; }
+.auth-card .g-row[hidden] { display: none; }
+.auth-card .g-btn { position: relative; display: flex; justify-content: center; align-items: center; height: 44px; color-scheme: light; }
+.auth-card .g-btn::before { content: ''; position: absolute; left: 50%; top: 2px; width: min(100%, 400px); height: 40px; transform: translateX(-50%); border-radius: 20px;
+  background: linear-gradient(100deg, #1f2023 30%, #2c2e33 50%, #1f2023 70%) 0 0 / 220% 100%; border: 1px solid rgba(255,255,255,.1); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.auth-card .g-row.loading .g-btn::before { opacity: 1; animation: gPill 1.3s linear infinite; }
+.auth-card .g-wrap { display: flex; justify-content: center; width: 100%; opacity: 0; transition: opacity .2s; }
+.auth-card .g-row.ready .g-wrap { opacity: 1; }
+.auth-card .g-row:not(.ready) .g-wrap { pointer-events: none; }
+@keyframes gPill { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .auth-card .g-row.loading .g-btn::before { animation: none; } }
 .auth-card .or { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .auth-card .or::before, .auth-card .or::after { content: ''; flex: 1; height: 1px; background: var(--line-strong); opacity: .55; }
 .auth-card .g-hello { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(34,40,58,.82); border: 1px solid rgba(160,220,255,.12); }

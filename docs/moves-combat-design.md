@@ -2070,3 +2070,17 @@ that session is not known; none of those causes is something fewer pixels can fi
 
 Checks: a 30 fps cap costs 6 s of the first minute at 1.25× and never 1×; a pixel-bound GPU still settles lower;
 hitches and a throttled page cost nothing; after a rough patch the full resolution is back within 16 s.
+
+### Google button: drawn once, shown once it has settled (2026-12-24)
+
+**User feedback (2026-12-24, screenshot):** "The Google Sign in button flickers when we click on 'Log in' and 'Sign
+up' screens. Initially, it renders as 'Sign in with Google' then, it flickers for a sec and says 'Sign in as zahin'.
+It creates bad UX."
+
+Two causes. Google's script draws a button in two goes — its own plain one at once, then the real one from its
+frame, which for a signed-in Google user is personal — and the card drew a fresh button on every tab change, so the
+swap replayed each time. Now: one button (`continue_with`) serves both forms, in a row outside the forms that is
+hidden, not removed, on the other tabs (the frame is never reloaded); the row holds its place with a quiet pill
+while Google loads; the button fades in only when the frame has been given its size, or after 4 s if the frame is
+blocked. Pointing at the Log in / Sign up tab starts fetching Google's script. The script is still not loaded for a
+visitor who never opens a sign-in tab.

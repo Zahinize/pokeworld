@@ -9,7 +9,10 @@ import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { apiLeaderboard, apiUsernameFree, type LeaderboardData } from '@/net/api';
 import { usernameProblem } from '@/data/username';
-import { googleEnabled, renderGoogleButton } from '@/net/google';
+import { googleEnabled, renderGoogleButton, loadGoogle } from '@/net/google';
+
+/** Pointing at a sign-in tab starts fetching Google's script, so the button is nearer by the time the tab opens. */
+const warmGoogle = () => { void loadGoogle(); };
 import { deriveCounts, ownAvatar } from '@/net/sync';
 import { GLOBAL_BOARDS, SPECIES_TOTAL, fmtValue } from '../screens/boards';
 import { getTrainer } from '@/data/trainers';
@@ -83,20 +86,28 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
 
   // "Sign in with Google" (USER REQUEST 2026-12-20): the official button heads both forms; a trainer already linked
   // signs straight in, a new Google user lands on the choose-a-name step below with the name Google suggested.
+  // ONE button for both forms, drawn once and kept (USER FEEDBACK 2026-12-24: "The Google Sign in button flickers
+  // when we click on Log in and Sign up … renders as Sign in with Google then flickers for a sec and says Sign in as
+  // zahin"). It used to be drawn afresh on every tab change, and Google's script draws in two goes — a plain button,
+  // then the personal one from its frame. Now the row lives outside the forms (hidden, not removed, on the other
+  // tabs), holds its place with a quiet pill while Google loads, and shows the button only once it has settled.
   const gHost = useRef<HTMLDivElement>(null);
-  const googleForm = (tab === 'login' || tab === 'signup') && !pendingGoogle && googleEnabled();
+  const googleOn = googleEnabled() && status !== 'authed';
+  const googleForm = (tab === 'login' || tab === 'signup') && !pendingGoogle && googleOn;
+  const [gState, setGState] = useState<'idle' | 'loading' | 'ready' | 'none'>('idle');
+  const onGoogle = useRef<(credential: string) => void>(() => {});
+  onGoogle.current = async (credential) => {
+    Audio.init(); Audio.uiConfirm();
+    if ((await googleSignIn(credential)) === 'done') signedIn();
+  };
+  const gStarted = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const host = gHost.current;
-    if (!googleForm || !host) return;
-    let on = true;
-    void renderGoogleButton(host, tab === 'signup' ? 'signup_with' : 'signin_with', async (credential) => {
-      if (!on) return;
-      Audio.init(); Audio.uiConfirm();
-      if ((await googleSignIn(credential)) === 'done') signedIn();
-    });
-    return () => { on = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [googleForm, tab]);
+    if (!googleForm || !host || gStarted.current === host) return;   // drawn once per host; the tabs only show and hide it
+    gStarted.current = host;
+    setGState('loading');
+    void renderGoogleButton(host, 'continue_with', (c) => onGoogle.current(c)).then((ok) => { if (gHost.current === host) setGState(ok ? 'ready' : 'none'); });
+  }, [googleForm]);
   useEffect(() => { if (pendingGoogle) { setUsername(pendingGoogle.suggest); setDisplayName(pendingGoogle.name); } }, [pendingGoogle]);
   // The trainer name is checked against the accounts while it is typed (USER REQUEST 2026-12-20): format first, then
   // a debounced lookup; the submit waits for a free name (a lookup the network lost lets the server decide).
@@ -121,7 +132,8 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
       <div className="auth-ribbon"><span className="pokeball-icon" aria-hidden /> <span>{greeting}</span></div>
       {tabs.length > 0 && (
         <div className="pill-tabs" role="tablist">
-          {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`pill ${tab === t.id ? 'on' : ''}`} onClick={() => pick(t.id)}>{t.label}</button>)}
+          {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`pill ${tab === t.id ? 'on' : ''}`} onClick={() => pick(t.id)}
+            onPointerEnter={t.id !== 'play' ? warmGoogle : undefined} onFocus={t.id !== 'play' ? warmGoogle : undefined}>{t.label}</button>)}
         </div>
       )}
 
@@ -171,9 +183,15 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
         </form>
       )}
 
+      {googleOn && (
+        <div className={`g-row ${gState}`} hidden={!googleForm || gState === 'none'}>
+          <div className="g-btn" ref={gHost} />
+          <div className="or"><span>or with a trainer name</span></div>
+        </div>
+      )}
+
       {(tab === 'login' || tab === 'signup') && !pendingGoogle && (
         <form className="auth-body" onSubmit={(e) => { void submit(e); }}>
-          {googleForm && <><div className="g-btn" ref={gHost} /><div className="or"><span>or with a trainer name</span></div></>}
           <input className={`text-input ${tab === 'signup' ? nameCheck.cls : ''}`} placeholder={tab === 'signup' ? 'Trainer name (3–20 letters, numbers, _)' : 'Trainer name'} value={username} autoFocus
             autoComplete="username" onChange={(e) => setUsername(e.target.value)} maxLength={tab === 'signup' ? 20 : undefined} aria-invalid={tab === 'signup' && (nameCheck.state === 'taken' || nameCheck.state === 'invalid')} />
           {tab === 'signup' && <NameHint check={nameCheck} />}
