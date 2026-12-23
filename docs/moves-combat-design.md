@@ -860,16 +860,34 @@ from there (Body Slam: 3.5 m), it was the biggest target in the game, and a 4 s 
   above its prey), the crash. The shock is a ring (`Ecosystem.shocks`) spreading at `SHOCK_SPEED` 22 m/s to `SHOCK_R` 30 m:
   full force within `SHOCK_FULL_DEPTH` 8 m of the surface, **nothing below `SHOCK_SAFE_DEPTH` 18 m**. At full force the
   trainer takes a charge hit, a companion `SHOCK_DMG` 25 % of its max HP and `SHOCK_STUN` 1.5 s of stun. Whoever is under the
-  falling body takes the full charge hit at any depth. Recovery `BREACH_RECOVERY` 2 s (other bosses 4 s), swimming, defences
-  softened, no attack. Under `DOUBLE_HP` 50 % it breaches twice, the second after 0.45 s and no recovery. Counter: dive.
+  falling body takes the full charge hit at any depth. Under `DOUBLE_HP` 50 % it breaches twice, the second after 0.45 s.
+  Counter: dive.
+- **The beat: a breach every 6 s, and a charge at the team after each** (USER RULING 2026-12-23, after playing it: "I loved
+  the sea surface breach animation… Keep it every 6 seconds so it does it constantly. Also, increase its charge towards the
+  companion team more."). A breach's wind-up starts every `BREACH_EVERY` 6 s, start to start (until then breach and sounding
+  took turns on a 5–8 s gap: one breach about every 20 s). What follows each crash:
+  - **the charge at the team** (new): `RUSH_AFTER` 0.7 s after the crash (defences softened for that moment) it drives straight
+    at its prey at its charge speed (`RUSH_SPEED` ×1) and through, `RUSH_PAST` 6 m past it or `RUSH_MAX` 1.3 s. It follows a
+    companion until its body reaches it; at the trainer (no companion left) it is a straight line, so they can swim out of it.
+    Every companion in its lane takes `RUSH_DMG` 30 % of its max HP and is thrown aside; the trainer in the lane a third of a
+    charge hit. The same charge is how it comes back when a gulp or a charge has carried it out of its moves' reach
+    (over 20 m from its prey with a breach or an attack due) — it no longer just swims back;
+  - every `SOUND_NTH` third crash, **the sounding** instead (below): it goes down on the breath it just took;
+  - hungry, with a herd in front of it: `BREACH_RECOVERY` 2 s softened (the window to break the ball), then **the gulp**. If
+    the ball is broken in that window it charges the team at once.
+  A breach that is due goes before a Bounce. Measured alone with the trainer: 20 breaches in 120 s, one every 6.0 s
+  (5.9–6.1 s), the pattern `BRBRBS` repeating. In a real fight (Browser pane, six dives, 22 crashes): one every 5.9 s on
+  average — 5.2–6.8 s apart as a rule, two at once under half HP, and 7.6–8.4 s when a gulp or a Bounce-and-charge-back
+  falls in between. The first crash comes about 5 s into the fight.
 - **One Breath** (Emerald: "it breathes through nostrils that it raises above the sea"; Diamond / Pearl: "it can dive to a depth
-  of almost 10,000 feet on only one breath"). The breach is its breath, so breathing never stops it; with full lungs its next
-  big attack is a **sounding**: `SOUND_FOR` 2 s as a black silhouette sliding over the sand beneath its prey (the lair
+  of almost 10,000 feet on only one breath"). The breach is its breath, so breathing never stops it; every third breach it goes
+  straight down on that breath, a **sounding**: `SOUND_FOR` 2 s as a black silhouette sliding over the sand beneath its prey (the lair
   shadow; untargetable through `shelterT`, the path Tatsugiri's shelter takes), the spot locked `RISE_WARN` 1 s ahead, then
   straight up at `RISE_SPEED` 30 m/s — its own Dive — for a charge hit on whoever is still in the column (about 6 m across).
-  The big attacks alternate, breach then sounding, on the boss's usual charge gap (5–8 s). Counter: swim out of the column.
+  (Until the 6-second beat the two alternated on the boss's usual charge gap.) Counter: swim out of the column.
 - **The Herd and the One Gulp** (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
-  FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). Every breach drives up to
+  FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). A breach — one every `HERD_EVERY` 18 s at most, so the meal is as
+  rare as it was when breaches were ~20 s apart, and never the one before a sounding — drives up to
   `HERD_MAX` 10 edible reef wilds within `HERD_R` 30 m into a ball `HERD_AHEAD` 10 m ahead of it, held `HERD_HOLD` 5 s.
   Under `GULP_HP` 60 % its recovery ends in a charge through the ball: up to `GULP_MAX` 5 swallowed for `GULP_HEAL` 6 % of
   max HP each — Dondozo's figure; 4 % until the 2026-12-23 "make it harder" pass (Dondozo's food rule; never a Wailmer), and a companion in the lane takes `GULP_BODY_DMG` 30 % and is thrown
@@ -900,7 +918,8 @@ Blastoise, Feraligatr fielded two at a time with the game's own focus fire and r
 | Basculegion | 6 of 6 | 13 s | 0.8 |
 | Wailord before (headless, same party) | 5 of 5 | 2–3 s | 0 |
 | Wailord, first tuning (hp ×3.5, gulp 4 %, Amnesia ×1.5) | 5 of 6 | 19 s | 4.5 |
-| **Wailord now ("Harder", below)** | **2 of 6** | **23 s** | **5.3** |
+| Wailord, "Harder" (below) | 2 of 6 | 23 s | 5.3 |
+| **Wailord now (the 6-second beat and the charge)** | **3 of 6** | **22 s** | **5.3** |
 | Kyogre | 0 of 6 | 27 s (the party is wiped) | 6 |
 
 **Harder (USER RULING 2026-12-23, after reading the first numbers: "Make it harder").** Three dials moved, two of them ones a
@@ -914,6 +933,13 @@ Amnesia ×2 → 3 of 10; hp ×4 → 3 of 10; hp ×4.5 → 0 of 10; Bounce every 
 real session (table above) the four lost fights left it at 17–56 % HP; Kyogre's six left it at 30–69 %, so Kyogre is
 still the harder fight. A player who breaks the ball and brings physical attackers through the Amnesia faces roughly the
 hp ×3.75 fight alone.
+
+**The 6-second beat did not change the difficulty on purpose, and barely did** (same party, same six dives: 2 of 6 → 3 of 6,
+23 s → 22 s, 5.3 lost both times; headless ten seeds 2 of 10 → 1 of 10 with 28 % of its HP left instead of 21 %, inside the
+noise of ten fights). The charge's own damage is not what moves it: `RUSH_DMG` 0.3 / 0.2 / 0.12 all gave 1 of 10. Found on the
+way: Amnesia ran out late when its 20 s ended during a leap or a sounding (the timer was only read between them) — it is read
+every frame now; and the sprite layer kept a batch on a freed texture when a dive was prepared twice with the scene mounted
+(the test recipe does that, the game's own flow remounts the scene) — a batch is rebuilt when its sheet changes.
 
 The headless version of the first tuning (`npm run sim`, ten seeds): Wailord down in 6 of 10 at 21 s with 4.6 lost,
 Kyogre in 3 of 10. Honest notes:

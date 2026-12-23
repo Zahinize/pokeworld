@@ -2179,9 +2179,9 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
     const b = eco.spawnBoss('wailord', site.x, site.z, false); eco.bossesActive = true; eco.drainEvents();
     return { eco, p, b, w: b.whale! };
   };
-  /** What counts as an attack for the CAST_EVERY rule: a move, a breach's crash, a ram, a Bounce, a gulp charge. */
+  /** What counts as an attack for the CAST_EVERY rule: a move, a breach's crash, a ram, a Bounce, a gulp charge, a charge at the team. */
   const isAttack = (ev: { type: string; casterId?: number; entityId?: number; phase?: string }, id: number) =>
-    (ev.type === 'cast' && ev.casterId === id) || (ev.entityId === id && (ev.type === 'bossBounce' || ev.type === 'bossGulpRun' || (ev.type === 'bossBreach' && ev.phase === 'splash') || (ev.type === 'bossSound' && ev.phase === 'ram')));
+    (ev.type === 'cast' && ev.casterId === id) || (ev.entityId === id && (ev.type === 'bossBounce' || ev.type === 'bossGulpRun' || ev.type === 'bossRush' || (ev.type === 'bossBreach' && ev.phase === 'splash') || (ev.type === 'bossSound' && ev.phase === 'ram')));
 
   // a. the kit and the pace: two special moves that both reach from where it circles; it out-swims Kyogre's cruise
   {
@@ -2193,29 +2193,34 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
     else fail(`whale kit/pace: ${kit.map((m) => m.id)}, reach ${reach}, cruise ${cruise} vs ${kyogre}, HP ${b.maxHp}`);
   }
 
-  // b. alone with a stationary trainer for two minutes: never longer than CAST_EVERY without an attack, the big attacks
-  //    alternate (breach, sounding, breach…), it keeps moving, and it circles rather than parks
+  // b. alone with a stationary trainer for two minutes: never longer than CAST_EVERY without an attack; a breach every
+  //    BREACH_EVERY s (USER RULING 2026-12-23: "keep it every 6 seconds so it does it constantly"), each followed by a
+  //    charge at its prey (R) or, every SOUND_NTH-th, the sounding (S); it keeps moving, and it circles rather than parks
   {
     const { eco, p, b, w } = fight(11);
-    let last = eco.time, worst = 0, attacks = 0, travelled = 0, px = b.x, pz = b.z; const bigs: string[] = []; const casts = new Map<string, number>();
+    let last = eco.time, worst = 0, attacks = 0, travelled = 0, px = b.x, pz = b.z; const bigs: string[] = []; const casts = new Map<string, number>(); const crashes: number[] = [];
     let angle = 0, pa = Math.atan2(b.z - p.z, b.x - p.x);
     for (let i = 0; i < 120 * 60; i++) {
       eco.update(1 / 60, p, 0);
       for (const ev of eco.drainEvents()) {
         if (isAttack(ev, b.id)) { attacks++; worst = Math.max(worst, eco.time - last); last = eco.time; }
         if (ev.type === 'cast' && ev.casterId === b.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
-        if (ev.type === 'bossBreach' && ev.phase === 'splash' && !ev.second) bigs.push('B');
+        if (ev.type === 'bossBreach' && ev.phase === 'splash' && !ev.second) { bigs.push('B'); crashes.push(eco.time); }
         if (ev.type === 'bossSound' && ev.phase === 'ram') bigs.push('S');
+        if (ev.type === 'bossRush' && ev.entityId === b.id) bigs.push('R');
       }
       travelled += Math.hypot(b.x - px, b.z - pz); px = b.x; pz = b.z;
       const a = Math.atan2(b.z - p.z, b.x - p.x); let da = a - pa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; angle += Math.abs(da); pa = a;
     }
     worst = Math.max(worst, eco.time - last);
-    const alt = bigs.length >= 8 && bigs.every((k, i) => k === (i % 2 === 0 ? 'B' : 'S'));
+    const seq = bigs.join(''), unit = 'BR'.repeat(W.SOUND_NTH - 1) + 'BS';
+    const alt = crashes.length >= 17 && unit.repeat(40).startsWith(seq.slice(0, seq.lastIndexOf('B'))); // (the last breach's follow-up may be past the two minutes)
+    const gaps = crashes.slice(1).map((t, i) => t - crashes[i]), mean = gaps.reduce((a, g) => a + g, 0) / gaps.length, longest = Math.max(...gaps), shortest = Math.min(...gaps);
+    const beat = Math.abs(mean - W.BREACH_EVERY) < 0.5 && longest < W.BREACH_EVERY + 1.5 && shortest > W.BREACH_EVERY - 1.5;
     const both = (casts.get('waterSpout') ?? 0) >= 10 && (casts.get('hydroPump') ?? 0) >= 10;
-    if (worst <= W.CAST_EVERY + 0.02 && alt && both && travelled / 120 > 3 && angle > Math.PI * 4 && w.mode !== undefined)
-      ok(`alone with the trainer: ${attacks} attacks in 120 s, never more than ${worst.toFixed(2)} s apart (rule ${W.CAST_EVERY} s); big attacks ${bigs.join('')}; it swam ${(travelled / 120).toFixed(1)} m/s and went ${(angle / (2 * Math.PI)).toFixed(1)} times round`);
-    else fail(`whale rhythm: worst gap ${worst.toFixed(2)} s, bigs ${bigs.join('')}, casts ${[...casts].map(([m, n]) => `${m} ${n}`)}, ${(travelled / 120).toFixed(1)} m/s, ${(angle / (2 * Math.PI)).toFixed(1)} laps`);
+    if (worst <= W.CAST_EVERY + 0.02 && alt && beat && both && travelled / 120 > 3 && angle > Math.PI * 4 && w.mode !== undefined)
+      ok(`alone with the trainer: ${attacks} attacks in 120 s, never more than ${worst.toFixed(2)} s apart (rule ${W.CAST_EVERY} s); ${crashes.length} breaches, one every ${mean.toFixed(1)} s (${shortest.toFixed(1)}–${longest.toFixed(1)} s; rule ${W.BREACH_EVERY} s), each followed by a charge or a sounding: ${seq}; it swam ${(travelled / 120).toFixed(1)} m/s and went ${(angle / (2 * Math.PI)).toFixed(1)} times round`);
+    else fail(`whale rhythm: worst gap ${worst.toFixed(2)} s, ${crashes.length} breaches every ${mean.toFixed(2)} s (${shortest.toFixed(2)}–${longest.toFixed(2)}), bigs ${seq}, casts ${[...casts].map(([m, n]) => `${m} ${n}`)}, ${(travelled / 120).toFixed(1)} m/s, ${(angle / (2 * Math.PI)).toFixed(1)} laps`);
   }
 
   // c. against a party of six fielded as the game fields it (two at a time, a reserve 2.5 s after a KO, the focus
@@ -2412,6 +2417,39 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
     if (starts === 1 && Math.abs(up - W.AMNESIA_SPDEF) < 1e-6 && armour === 1 && Math.abs(ended - W.AMNESIA_FOR) < 0.1 && Math.abs(b.cs.spDef - sp0) < 1e-6 && w.amnesia === 2)
       ok(`Amnesia under ${Math.round(W.AMNESIA_HP * 100)} % HP, once: Sp. Def ×${up.toFixed(2)} with the armour refilled, back to normal after ${ended.toFixed(1)} s`);
     else fail(`whale amnesia: starts ${starts}, ×${up}, armour ${armour}, ended ${ended}, spDef ${b.cs.spDef} vs ${sp0}, state ${w.amnesia}`);
+  }
+
+  // l. the charge at the team (USER RULING 2026-12-23: "increase its charge towards the companion team more"): after a
+  //    crash it runs its prey down — a companion takes RUSH_DMG and is thrown aside; with no team it is a straight line
+  //    at the trainer, which strikes one who stays and misses one who swims out of it
+  {
+    const run = (mode: 'companion' | 'stay' | 'aside') => {
+      const { eco, p, b, w } = fight(11, -12, 14);
+      w.bigAt = eco.time; w.herdAt = eco.time + 999;
+      const a = mode === 'companion' ? eco.addPartner('kingdra', 0) : null;
+      let rushes = 0, target = -9, after = -1, hit = 0, lost = 0, thrown = false, struck = false, crash = -1;
+      for (let i = 0; i < 12 * 60 && !(rushes === 1 && w.mode !== 'rush'); i++) {
+        w.bounceAt = eco.time + 99;
+        if (a && !struck) a.hp = a.maxHp; // (the crash and its shock are other checks' business)
+        const h0 = a ? a.hp : 0;
+        eco.update(1 / 60, p, 0);
+        if (a && !struck && w.mode === 'rush' && w.struck.includes(a.id)) { struck = true; lost = h0 - a.hp; thrown = a.kbT > 0; }
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossBreach' && ev.phase === 'splash') crash = eco.time;
+          if (ev.type === 'bossRush' && ev.entityId === b.id) {
+            rushes++; target = ev.targetId; after = eco.time - crash;
+            if (mode === 'aside') { const lx = p.x - ev.x, lz = p.z - ev.z, ll = Math.hypot(lx, lz) || 1; p.x += -lz / ll * 14; p.z += lx / ll * 14; }
+          }
+          if (ev.type === 'playerHit' && ev.moveId === 'rush') hit++;
+        }
+      }
+      return { rushes, target, wantTarget: a ? a.id : -2, after, hit, lost, want: a ? Math.round(a.maxHp * W.RUSH_DMG) : 0, thrown, struck };
+    };
+    const team = run('companion'), stay = run('stay'), aside = run('aside');
+    if (team.rushes === 1 && team.target === team.wantTarget && Math.abs(team.after - W.RUSH_AFTER) < 0.1 && team.struck && team.lost >= team.want && team.thrown
+      && stay.rushes === 1 && stay.target === -2 && stay.hit === 1 && aside.rushes === 1 && aside.hit === 0)
+      ok(`the charge at the team: ${team.after.toFixed(1)} s after the crash it ran its prey down — the companion lost ${team.lost} HP (${Math.round(W.RUSH_DMG * 100)} % is ${team.want}) and was thrown aside; alone with the trainer it charged them in a straight line, striking one who stayed (once) and missing one who swam out of it`);
+    else fail(`whale charge: team ${JSON.stringify(team)}, stay ${JSON.stringify(stay)}, aside ${JSON.stringify(aside)}`);
   }
 
   // k. too big to be held: a Whirlpool does not spin it and a long stun is cut to STUN_CAP

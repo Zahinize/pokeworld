@@ -2517,6 +2517,13 @@ export class GameSession {
           if (ev.phase === 'broken' && near(e, 90)) { Audio.bubble(3); store.pushToast({ kind: 'event', title: 'The herd scatters!', body: 'Wailord gets no meal from that one.', speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 4 }); }
           break;
         }
+        case 'bossRush': {
+          // the charge at the team: the rush of water off it; the alarm only when it is the trainer it is coming for
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.5);
+          if (near(e, 80)) { Audio.bubble(5); if (ev.targetId === -2) Audio.alarm(); }
+          break;
+        }
         case 'bossGulpRun': {
           const e = eco.byId.get(ev.entityId);
           if (near(e, 90)) { Audio.alarm(); store.pushToast({ kind: 'alert', title: 'One Gulp!', body: `Wailord charges through the ${ev.herded} Pokémon it herded — break the ball, and stay out of its lane.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 }); }

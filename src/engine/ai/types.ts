@@ -186,7 +186,7 @@ export interface Entity {
  *  gulp = the charge through the herd · sound = the untargetable shadow on the sand · rise = the ram from below ·
  *  bounce = the spring out of a crowd (scripted arc). */
 export interface WhaleState {
-  mode: 'brawl' | 'windup' | 'run' | 'air' | 'recover' | 'gulp' | 'sound' | 'rise' | 'bounce';
+  mode: 'brawl' | 'windup' | 'run' | 'air' | 'recover' | 'gulp' | 'sound' | 'rise' | 'bounce' | 'rush';
   /** Seconds in this mode, and the length of a scripted one. */
   t: number; dur: number;
   /** A scripted move: from, to, and the apex above the straight line between them. Also the breach's landing spot
@@ -195,8 +195,11 @@ export interface WhaleState {
   /** Sim time of its last attack (the CAST_EVERY rule; 0 = the fight has not opened), of its last cast (CAST_GAP), and
    *  the earliest its next big attack (breach or sounding) may start. */
   lastAtk: number; lastCast: number; bigAt: number;
-  /** It breathed on its last breach: the next big attack is a sounding. */
+  /** It goes down on the breath of its last breach: a sounding follows (every SOUND_NTH-th breach). */
   lungs: boolean;
+  /** Breaches crashed this fight (a double counts once); the herd may be gathered again at this sim time; who its
+   *  charge at the team is aimed at (an entity id, −2 the trainer). */
+  beat: number; herdAt: number; rushId: number;
   /** Breaches still to come in this chain (the double breach), and whether the one under way is the second. */
   chain: number; second: boolean;
   /** Bounce: ready again at this sim time; the HP it had when the crowd-damage window opened, and when that was. */
@@ -310,6 +313,7 @@ export type EcoEvent =
   /** gather = the splash drove `count` wilds into a ball at (x, y, z) · broken = the team scattered it. */
   | { type: 'bossHerd'; entityId: number; phase: 'gather' | 'broken'; count: number; x: number; y: number; z: number }
   | { type: 'bossGulpRun'; entityId: number; herded: number }
+  | { type: 'bossRush'; entityId: number; targetId: number; x: number; y: number; z: number; size: number }
   | { type: 'bossPod'; entityId: number; count: number; roared: number }
   | { type: 'bossProtect'; entityId: number; wailmerId: number; culpritId: number; taken: boolean }
   | { type: 'bossAmnesia'; entityId: number; phase: 'start' | 'end' }

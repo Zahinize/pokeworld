@@ -664,7 +664,7 @@ export function PokemonLayer() {
       let b = batches.current.get(sid);
       const sheet = session.sheets.get(sid);
       if (!sheet) continue;
-      if (!b || b.capacity < n) {
+      if (!b || b.capacity < n || b.sheet !== sheet) { // (a sheet released and loaded again — a boss on a second dive with this layer still mounted — is a new texture: the old batch would draw nothing)
         if (b) { g.remove(b.mesh); b.mesh.geometry.dispose(); b.mat.dispose(); }
         b = makeBatch(sheet, n + CAPACITY_PAD);
         batches.current.set(sid, b);

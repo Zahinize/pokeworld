@@ -402,14 +402,23 @@ export const LEGION = {
  * the full charge hit at any depth. BREACH_RECOVERY: its softened recovery (other bosses: COMBAT.CHARGE_RECOVERY).
  * Under DOUBLE_HP it breaches twice, the second after DOUBLE_WINDUP s and no recovery.
  *
+ * THE BEAT (USER RULING 2026-12-23, after seeing it: "I loved the sea surface breach… keep it every 6 seconds so it
+ * does it constantly. Also, increase its charge towards the companion team more."). A breach's wind-up starts every
+ * BREACH_EVERY s (start to start; it never alternates with anything now), and what follows each crash is a CHARGE AT THE
+ * TEAM: RUSH_AFTER s after the crash it drives straight through its prey at RUSH_SPEED × its charge speed (homing on a
+ * companion until it reaches it, a straight line at the trainer so they can swim out of it), on for RUSH_PAST m past it
+ * or RUSH_MAX s; every companion in its lane takes RUSH_DMG of its max HP and is thrown aside. Every SOUND_NTH-th crash
+ * is followed by the sounding instead (its charge from below), and a hungry whale with a herd in front of it gulps instead.
+ *
  * ONE BREATH (Emerald: "it breathes through nostrils that it raises above the sea"; Diamond / Pearl: "it can dive to a
- * depth of almost 10,000 feet on only one breath"). The breach IS its breath; with full lungs its next big attack is a
+ * depth of almost 10,000 feet on only one breath"). The breach IS its breath; every SOUND_NTH-th breach it goes straight down on that breath, a
  * SOUNDING: SOUND_FOR s as an untargetable shadow sliding over the sand at SOUND_SPEED beneath its prey, the spot
  * locked RISE_WARN s before it comes straight up at RISE_SPEED — its own Dive — for a charge hit on whoever is still
  * within the column.
  *
  * THE HERD AND THE ONE GULP (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
- * FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). Every breach drives the
+ * FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). A breach — one every HERD_EVERY s at most, so the
+ * meal stays as rare as it was when breaches were ~20 s apart — drives the
  * edible reef wilds within HERD_R of the splash (HERD_MAX at most) into a ball HERD_AHEAD m ahead of it, HERD_BALL_R
  * across, held HERD_HOLD s. Under GULP_HP it follows its recovery with a charge through the ball at GULP_SPEED ×
  * its charge speed: up to GULP_MAX swallowed for GULP_HEAL of max HP each; a companion in the lane takes GULP_BODY_DMG
@@ -431,11 +440,12 @@ export const FLOAT_WHALE = {
   PACE: 1.7, BURST: 2.2, AGILITY: 1.3, ORBIT_R: 10, CAST_EVERY: 3, CAST_SLACK: 0.9, CAST_GAP: 2.0, CHASE_R: 25, STUN_CAP: 0.4,
   CROWD_N: 2, CROWD_R: 9, CROWD_DMG: 0.08, CROWD_WINDOW: 3,
   BOUNCE_DIST: 15, BOUNCE_FOR: 0.8, BOUNCE_H: 4, BOUNCE_REACH: 5, BOUNCE_KB: 14, BOUNCE_DMG: 0.12, BOUNCE_PLAYER_DMG: 0.4, BOUNCE_EVERY: 8,
+  BREACH_EVERY: 6, SOUND_NTH: 3, RUSH_AFTER: 0.7, RUSH_SPEED: 1, RUSH_MAX: 1.3, RUSH_PAST: 6, RUSH_DMG: 0.3,
   BREACH_HEIGHT: [6, 9] as const, BREACH_SPAN: 10, RUN_MAX: 1.6, AIR_FOR: 1.4,
   SHOCK_SPEED: 22, SHOCK_R: 30, SHOCK_FULL_DEPTH: 8, SHOCK_SAFE_DEPTH: 18, SHOCK_DMG: 0.25, SHOCK_STUN: 1.5,
   BREACH_RECOVERY: 2, DOUBLE_HP: 0.5, DOUBLE_WINDUP: 0.45,
   SOUND_FOR: 2, SOUND_SPEED: 18, RISE_WARN: 1, RISE_SPEED: 30,
-  HERD_R: 30, HERD_MAX: 10, HERD_AHEAD: 10, HERD_BALL_R: 3, HERD_HOLD: 5, HERD_PULL: 12, HERD_BREAK_R: 4,
+  HERD_EVERY: 18, HERD_R: 30, HERD_MAX: 10, HERD_AHEAD: 10, HERD_BALL_R: 3, HERD_HOLD: 5, HERD_PULL: 12, HERD_BREAK_R: 4,
   GULP_HP: 0.6, GULP_SPEED: 0.6, GULP_MAX: 5, GULP_HEAL: 0.06, GULP_BODY_DMG: 0.3,
   POD_HP: 0.5, POD_SIZE: 2, POD_MAX: 3, POD_FROM: 34, POD_JOIN_R: 80, POD_SCREEN: 5, POD_SPREAD: 5, POD_PACE: 2.2, POD_SLAM_R: 7,
   ROAR_R: 25, ROAR_ATK: 0.8, ROAR_FOR: 10, PROTECT_ATK: 1.3, PROTECT_KO: 1.5,

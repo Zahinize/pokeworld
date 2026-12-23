@@ -1984,22 +1984,16 @@ export class Ecosystem {
   private newWhale(): WhaleState {
     return {
       mode: 'brawl', t: 0, dur: 0, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, h: 0,
-      lastAtk: 0, lastCast: 0, bigAt: 0, lungs: false, chain: 0, second: false, bounceAt: 0, hpMark: 0, markAt: 0, way: 1, focusId: -2,
+      lastAtk: 0, lastCast: 0, bigAt: 0, lungs: false, beat: 0, herdAt: 0, rushId: -1, chain: 0, second: false, bounceAt: 0, hpMark: 0, markAt: 0, way: 1, focusId: -2,
       herdUntil: 0, herdX: 0, herdY: 0, herdZ: 0, herdIds: [], herdBroken: false, fed: 0, struck: [],
       pod: false, protectMult: 0, protectId: -1, amnesia: 0, amnesiaUntil: 0, spDef0: 0,
     };
   }
 
-  private whaleMode(e: Entity, mode: WhaleState['mode']) { const w = e.whale!; w.mode = mode; w.t = 0; e.state = mode === 'windup' || mode === 'run' || mode === 'air' ? 'charging' : 'wander'; e.stateT = 0; }
+  private whaleMode(e: Entity, mode: WhaleState['mode']) { const w = e.whale!; w.mode = mode; w.t = 0; e.state = mode === 'windup' || mode === 'run' || mode === 'air' || mode === 'rush' ? 'charging' : 'wander'; e.stateT = 0; }
 
   /** The highest a swimming whale's centre goes (the reef's surface clamp). */
   private whaleTop(e: Entity): number { return -Math.max(0.8, e.species.size * 0.45); }
-
-  /** The gap to its next big attack: the boss's charge gap, as bossThink rolls it. */
-  private whaleGap(e: Entity): number {
-    const t = BOSS_TUNING[e.species.id];
-    return t.chargeEvery * (0.8 + this.rng.next() * 0.4) / BOSS_ATTACK_RATE_MULT;
-  }
 
   /** A charge-class hit on the trainer (the numbers every boss's charge uses), scaled. */
   private whaleHitPlayer(e: Entity, scale: number, moveId: string) {
@@ -2076,9 +2070,6 @@ export class Ecosystem {
       w.amnesia = 1; w.amnesiaUntil = this.time + W.AMNESIA_FOR; w.spDef0 = e.cs.spDef;
       e.cs = { ...e.cs, spDef: e.cs.spDef * W.AMNESIA_SPDEF }; e.armor.spDef = 1; e.veilT = e.veilDur = 1.2; e.hpBarT = GAME.HEALTH_BAR_TTL;
       this.events.push({ type: 'bossAmnesia', entityId: e.id, phase: 'start' });
-    } else if (w.amnesia === 1 && this.time >= w.amnesiaUntil) {
-      w.amnesia = 2; e.cs = { ...e.cs, spDef: w.spDef0 };
-      this.events.push({ type: 'bossAmnesia', entityId: e.id, phase: 'end' });
     }
     this.herdTick(e, dt);
     // ---- its prey
@@ -2108,11 +2099,22 @@ export class Ecosystem {
       if (this.rng.next() < dt / 8) w.way = -w.way; // it comes about now and then
     };
 
+    /** The charge at the team: straight at its prey, and through. */
+    const rush = () => {
+      const gx = focus.x - e.x, gy = focus.y - e.y, gz = focus.z - e.z, gl = len3(gx, gy, gz);
+      if (gl > 0.5) { w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; } else { w.x0 = hx / hd; w.y0 = 0; w.z0 = hz / hd; }
+      w.rushId = prey ? prey.id : -2; w.h = prey ? 0 : 1; // a companion is run down; the trainer gets a straight line to swim out of
+      w.x1 = focus.x; w.y1 = focus.y; w.z1 = focus.z;
+      w.struck.length = 0; w.lastAtk = this.time;
+      this.whaleMode(e, 'rush');
+      this.events.push({ type: 'bossRush', entityId: e.id, targetId: w.rushId, x: e.x, y: e.y, z: e.z, size });
+    };
+
     switch (w.mode) {
       case 'windup': {
         // the usual glow, still circling and still firing — then the run for the surface
         circle(1); e.flashT = 0.2;
-        if (this.time - w.lastCast >= W.CAST_GAP && d < 22) this.whaleCast(e, prey, d, false);
+        if (this.time - w.lastCast >= W.CAST_GAP && d < 22) this.whaleCast(e, prey, d, this.time - w.lastAtk > W.CAST_EVERY - W.CAST_SLACK); // (a wind-up that follows a charge closely must not stretch the gap)
         if (w.t >= COMBAT.CHARGE_TELEGRAPH) {
           // one more as it goes: the leap lands inside CAST_EVERY of it. Nobody in reach yet → it keeps closing a moment longer
           if (!this.whaleCast(e, prey, d, true) && this.time - w.lastAtk > 0.5 && w.t < COMBAT.CHARGE_TELEGRAPH + 1.5) return;
@@ -2139,20 +2141,44 @@ export class Ecosystem {
         return;
       }
       case 'recover': {
-        // softened and not attacking, but swimming throughout (never a statue)
+        // softened and not attacking, but swimming throughout (never a statue). A hungry whale with its herd in front of
+        // it waits out BREACH_RECOVERY and gulps; otherwise RUSH_AFTER is all the breath it takes before it charges the team
         circle(0.6);
         e.defStage = 0.75; e.defStageUntil = this.time + 0.3;
-        if (w.t >= W.BREACH_RECOVERY) {
-          w.bigAt = this.time + this.whaleGap(e);
-          if (e.hp < e.maxHp * W.GULP_HP && this.time < w.herdUntil && !w.herdBroken && w.herdIds.length > 0) {
+        const meal = e.hp < e.maxHp * W.GULP_HP && this.time < w.herdUntil && !w.herdBroken && w.herdIds.length > 0;
+        if (w.t >= (meal ? W.BREACH_RECOVERY : W.RUSH_AFTER)) {
+          if (meal) {
             // the One Gulp: straight through the ball, mouth open
             const gx = w.herdX - e.x, gy = w.herdY - e.y, gz = w.herdZ - e.z, gl = len3(gx, gy, gz) || 1;
             w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; w.x1 = w.herdX; w.y1 = w.herdY; w.z1 = w.herdZ;
             w.fed = 0; w.struck.length = 0; w.lastAtk = this.time;
             this.whaleMode(e, 'gulp');
             this.events.push({ type: 'bossGulpRun', entityId: e.id, herded: w.herdIds.length });
-          } else this.whaleMode(e, 'brawl');
+          } else rush();
         }
+        return;
+      }
+      case 'rush': {
+        const sp = charge * W.RUSH_SPEED, pr = size * 0.55 + 1.1;
+        if (w.h === 0) {
+          // still closing: it follows its prey until its body reaches it, then holds that line
+          const tg = this.byId.get(w.rushId);
+          if (tg && tg.role === 'partner' && tg.state !== 'ko' && tg.state !== 'removed') {
+            const gx = tg.x - e.x, gy = tg.y - e.y, gz = tg.z - e.z, gl = len3(gx, gy, gz);
+            if (gl > pr) { w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; w.x1 = tg.x; w.y1 = tg.y; w.z1 = tg.z; } else w.h = 1;
+          } else w.h = 1;
+        }
+        e.dx = w.x0 * sp; e.dy = w.y0 * sp; e.dz = w.z0 * sp; e.maxSpeed = sp; e.wakeT = 0.6;
+        for (const pt of this.alive) {
+          if (pt.role !== 'partner' || pt.state === 'ko' || w.struck.includes(pt.id) || len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) > pr) continue;
+          w.struck.push(pt.id);
+          this.damageAbs(pt, Math.round(pt.maxHp * W.RUSH_DMG), e.id, 'physical');
+          const side = (pt.x - e.x) * -w.z0 + (pt.z - e.z) * w.x0 >= 0 ? 1 : -1;
+          pt.kbx = -w.z0 * side * W.BOUNCE_KB; pt.kby = 2; pt.kbz = w.x0 * side * W.BOUNCE_KB; pt.kbT = 0.4;
+        }
+        if (!w.struck.includes(-2) && len3(p.x - e.x, p.y - e.y, p.z - e.z) < pr) { w.struck.push(-2); this.whaleHitPlayer(e, W.RUSH_DMG / 0.9, 'rush'); }
+        const past = (e.x - w.x1) * w.x0 + (e.y - w.y1) * w.y0 + (e.z - w.z1) * w.z0;
+        if (past > W.RUSH_PAST || w.t > W.RUSH_MAX) this.whaleMode(e, 'brawl');
         return;
       }
       case 'gulp': {
@@ -2189,7 +2215,7 @@ export class Ecosystem {
     circle(1);
     // Bounce: out of a crowd, or out from under a beating
     if (this.time - w.markAt > W.CROWD_WINDOW) { w.hpMark = e.hp; w.markAt = this.time; }
-    if (this.time >= w.bounceAt) {
+    if (this.time >= w.bounceAt && this.time < w.bigAt) { // (a breach that is due goes first: that leap takes it out of the crowd as well, and keeps the beat)
       let crowd = 0, cx = 0, cz = 0;
       const cr = W.CROWD_R + size * 0.5;
       for (const pt of this.alive) {
@@ -2223,27 +2249,34 @@ export class Ecosystem {
         return;
       }
     }
-    // the big attacks, turn about: a breach from above (its breath), then a sounding from below
-    if (this.time >= w.bigAt && e.stunT <= 0 && d < 45) {
+    // the big attacks: a breach every BREACH_EVERY s (wind-up to wind-up); every SOUND_NTH-th it goes down on that breath
+    if (e.stunT <= 0 && (w.lungs || (this.time >= w.bigAt && d < 45))) {
       if (w.lungs) {
-        // one more as it goes under: the ram comes inside CAST_EVERY of it (nobody in reach → it closes first, still firing)
-        if (this.whaleCast(e, prey, d, true) || this.time - w.lastAtk <= 0.5 || this.time - w.bigAt > 1.5) {
+        // straight under off the crash (or with one more move as it goes: the ram comes inside CAST_EVERY of its last attack)
+        if (this.time - w.lastAtk <= 0.5 || this.whaleCast(e, prey, d, true) || w.t > 1.5) {
           w.lungs = false; w.h = 0; w.struck.length = 0;
           e.shelterT = W.SOUND_FOR; // out of reach from this instant
           this.whaleMode(e, 'sound');
           this.events.push({ type: 'bossSound', entityId: e.id, phase: 'dive', x: e.x, y: e.y, z: e.z, size });
           return;
         }
+      } else if (d >= 20) {
+        // its breach is due but a gulp or a charge carried it out of its moves' reach: it charges back at the team, and breaches from there
+        if (e.castAt <= this.time && this.time - w.lastAtk > 0.6) { rush(); return; }
       } else {
         w.chain = e.hp < e.maxHp * W.DOUBLE_HP ? 1 : 0; w.second = false;
+        w.bigAt = this.time + W.BREACH_EVERY;
         this.whaleMode(e, 'windup');
         this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'windup', x: e.x, z: e.z, size, second: false });
         return;
       }
     }
     // its moves: one at least every CAST_EVERY s — a cooldown is waived before it comes to that
-    const sinceCast = this.time - w.lastCast;
-    if (w.protectMult > 0 || sinceCast >= W.CAST_GAP) this.whaleCast(e, prey, d, w.protectMult > 0 || this.time - w.lastAtk > W.CAST_EVERY - W.CAST_SLACK);
+    const sinceCast = this.time - w.lastCast, overdue = this.time - w.lastAtk > W.CAST_EVERY - W.CAST_SLACK;
+    if (w.protectMult > 0 || sinceCast >= W.CAST_GAP) {
+      // …and with the whole team out of its moves' reach (a gulp or a charge carried it off), the attack that is due is a charge back at them
+      if (!this.whaleCast(e, prey, d, w.protectMult > 0 || overdue) && overdue && e.stunT <= 0 && e.castAt <= this.time) rush();
+    }
   }
 
   /** The scripted arcs: the leap, the Bounce, the shadow on the sand and the ram from below. True while one owns the
@@ -2254,6 +2287,10 @@ export class Ecosystem {
     if (e.trap.t > 0) e.trap.t = 0;
     if (e.stunT > W.STUN_CAP) e.stunT = W.STUN_CAP;
     if (e.frozenT > W.STUN_CAP) e.frozenT = W.STUN_CAP;
+    if (w.amnesia === 1 && this.time >= w.amnesiaUntil) { // (here, not in whaleTick: it must run out on time in the air and on the sand too)
+      w.amnesia = 2; e.cs = { ...e.cs, spDef: w.spDef0 };
+      this.events.push({ type: 'bossAmnesia', entityId: e.id, phase: 'end' });
+    }
     if (w.mode !== 'air' && w.mode !== 'bounce' && w.mode !== 'sound' && w.mode !== 'rise') return false;
     const size = e.species.size, top = this.whaleTop(e);
     const px = e.x, py = e.y, pz = e.z;
@@ -2295,7 +2332,7 @@ export class Ecosystem {
           this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * BOSS_ATK_MULT), e.id, 'physical');
         }
       }
-      if (e.y >= w.y1 - 1e-3) { w.bigAt = this.time + this.whaleGap(e); this.whaleMode(e, 'brawl'); }
+      if (e.y >= w.y1 - 1e-3) this.whaleMode(e, 'brawl');
     }
     if (dt > 0) { e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.vz = (e.z - pz) / dt; }
     e.dx = e.vx; e.dy = e.vy; e.dz = e.vz;
@@ -2315,32 +2352,35 @@ export class Ecosystem {
       this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * BOSS_ATK_MULT), e.id, 'physical');
     }
     this.shocks.push(shock);
-    w.lastAtk = this.time; w.lungs = true; // it breathed as it leapt
+    const last = w.chain <= 0; // the crash that ends this breach (a double's second)
+    w.lastAtk = this.time;
+    if (last) { w.beat++; w.lungs = w.beat % W.SOUND_NTH === 0; } // it breathed as it leapt: every SOUND_NTH-th time it goes down on that breath
     this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'splash', x: e.x, z: e.z, size, second: w.second });
-    // The Herd: the splash drives the reef into a ball ahead of it
+    // The Herd: the splash drives the reef into a ball ahead of it (HERD_EVERY apart, and not on a sounding's breath)
     const hx = w.x1 - w.x0, hz = w.z1 - w.z0, hl = Math.hypot(hx, hz);
     const ax = hl > 0.5 ? hx / hl : Math.cos(e.phase * 5), az = hl > 0.5 ? hz / hl : Math.sin(e.phase * 5);
     const cands: { f: Entity; d: number }[] = [];
+    const herding = last && !w.lungs && this.time >= w.herdAt;
     for (const f of this.alive) {
-      if (!this.herdable(e, f)) continue;
+      if (!herding || !this.herdable(e, f)) continue;
       const d = Math.hypot(f.x - e.x, f.z - e.z);
       if (d < W.HERD_R) cands.push({ f, d });
     }
     cands.sort((a, b) => a.d - b.d);
-    w.herdIds = cands.slice(0, W.HERD_MAX).map((c) => c.f.id);
-    w.herdBroken = false;
-    if (w.herdIds.length) {
+    if (herding) { w.herdIds = cands.slice(0, W.HERD_MAX).map((c) => c.f.id); w.herdBroken = false; }
+    if (herding && w.herdIds.length) {
+      w.herdAt = this.time + W.HERD_EVERY;
       w.herdX = e.x + ax * W.HERD_AHEAD; w.herdZ = e.z + az * W.HERD_AHEAD;
       w.herdY = Math.max(floorY(w.herdX, w.herdZ) + 3, -Math.max(8, Math.min(16, -this.player.y)));
       w.herdUntil = this.time + W.HERD_HOLD;
       this.events.push({ type: 'bossHerd', entityId: e.id, phase: 'gather', count: w.herdIds.length, x: w.herdX, y: w.herdY, z: w.herdZ });
-    } else w.herdUntil = 0;
+    } else if (herding) w.herdUntil = 0;
     if (w.chain > 0) {
       // the double breach: straight into a second, short wind-up — no recovery between
       w.chain--;
       this.whaleMode(e, 'windup'); w.t = COMBAT.CHARGE_TELEGRAPH - W.DOUBLE_WINDUP; w.second = true;
       this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'windup', x: e.x, z: e.z, size, second: true });
-    } else this.whaleMode(e, 'recover');
+    } else this.whaleMode(e, w.lungs ? 'brawl' : 'recover'); // the sounding starts from the brawl, at once
   }
 
   /** What the splash can herd (and the whale swallow): Dondozo's food rule, and never its own kind or one in a hole. */
