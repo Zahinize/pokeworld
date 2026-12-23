@@ -2165,6 +2165,266 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
   }
 }
 
+console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23: quick, always attacking, hard to kill)');
+{
+  const { FLOAT_WHALE: W, BOSS_FIGHT_SPEED_MULT: BFS, BOSS_ATK_MULT: RAGE, COMBAT: CFG } = await import('@/data/combatConfig');
+  const { kitOf, effectiveRange } = await import('@/engine/sim/moveSystem');
+  const site = { x: 40, z: -70 };
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  /** A Wailord at the open reef with the fight on; the trainer `dist` m south of it at depth `py`. */
+  const fight = (seed: number, py = -14, dist = 16) => {
+    const gen = generateEcosystem(getLevel(4), seed), eco = new Ecosystem(gen, hp);
+    const p = P(site.x, py, site.z + dist);
+    eco.update(1 / 60, p, 0);
+    const b = eco.spawnBoss('wailord', site.x, site.z, false); eco.bossesActive = true; eco.drainEvents();
+    return { eco, p, b, w: b.whale! };
+  };
+  /** What counts as an attack for the CAST_EVERY rule: a move, a breach's crash, a ram, a Bounce, a gulp charge. */
+  const isAttack = (ev: { type: string; casterId?: number; entityId?: number; phase?: string }, id: number) =>
+    (ev.type === 'cast' && ev.casterId === id) || (ev.entityId === id && (ev.type === 'bossBounce' || ev.type === 'bossGulpRun' || (ev.type === 'bossBreach' && ev.phase === 'splash') || (ev.type === 'bossSound' && ev.phase === 'ram')));
+
+  // a. the kit and the pace: two special moves that both reach from where it circles; it out-swims Kyogre's cruise
+  {
+    const { b } = fight(11);
+    const kit = kitOf(b), reach = kit.map((m) => effectiveRange(b, m) + b.species.size * 0.5 + 0.5);
+    const cruise = b.species.speed * 1.5 * BFS * W.PACE, kyogre = getSpecies('kyogre').speed * 1.5 * BFS;
+    if (kit[0].id === 'waterSpout' && kit[1].id === 'hydroPump' && kit.every((m) => m.kind === 'damage' && m.category === 'special') && kit[1].range > getMove('bodySlamBoss').range * 3 && reach.every((r) => r >= W.ORBIT_R + 4) && cruise > kyogre && b.maxHp >= hp('wailord') * 3)
+      ok(`kit Water Spout + Hydro Pump (both special, reaching ${reach.map((r) => r.toFixed(0)).join(' / ')} m against an orbit of ${W.ORBIT_R} m); fight pace ${cruise.toFixed(2)} against Kyogre's ${kyogre.toFixed(2)}; ${b.maxHp} HP`);
+    else fail(`whale kit/pace: ${kit.map((m) => m.id)}, reach ${reach}, cruise ${cruise} vs ${kyogre}, HP ${b.maxHp}`);
+  }
+
+  // b. alone with a stationary trainer for two minutes: never longer than CAST_EVERY without an attack, the big attacks
+  //    alternate (breach, sounding, breach…), it keeps moving, and it circles rather than parks
+  {
+    const { eco, p, b, w } = fight(11);
+    let last = eco.time, worst = 0, attacks = 0, travelled = 0, px = b.x, pz = b.z; const bigs: string[] = []; const casts = new Map<string, number>();
+    let angle = 0, pa = Math.atan2(b.z - p.z, b.x - p.x);
+    for (let i = 0; i < 120 * 60; i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) {
+        if (isAttack(ev, b.id)) { attacks++; worst = Math.max(worst, eco.time - last); last = eco.time; }
+        if (ev.type === 'cast' && ev.casterId === b.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
+        if (ev.type === 'bossBreach' && ev.phase === 'splash' && !ev.second) bigs.push('B');
+        if (ev.type === 'bossSound' && ev.phase === 'ram') bigs.push('S');
+      }
+      travelled += Math.hypot(b.x - px, b.z - pz); px = b.x; pz = b.z;
+      const a = Math.atan2(b.z - p.z, b.x - p.x); let da = a - pa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; angle += Math.abs(da); pa = a;
+    }
+    worst = Math.max(worst, eco.time - last);
+    const alt = bigs.length >= 8 && bigs.every((k, i) => k === (i % 2 === 0 ? 'B' : 'S'));
+    const both = (casts.get('waterSpout') ?? 0) >= 10 && (casts.get('hydroPump') ?? 0) >= 10;
+    if (worst <= W.CAST_EVERY + 0.02 && alt && both && travelled / 120 > 3 && angle > Math.PI * 4 && w.mode !== undefined)
+      ok(`alone with the trainer: ${attacks} attacks in 120 s, never more than ${worst.toFixed(2)} s apart (rule ${W.CAST_EVERY} s); big attacks ${bigs.join('')}; it swam ${(travelled / 120).toFixed(1)} m/s and went ${(angle / (2 * Math.PI)).toFixed(1)} times round`);
+    else fail(`whale rhythm: worst gap ${worst.toFixed(2)} s, bigs ${bigs.join('')}, casts ${[...casts].map(([m, n]) => `${m} ${n}`)}, ${(travelled / 120).toFixed(1)} m/s, ${(angle / (2 * Math.PI)).toFixed(1)} laps`);
+  }
+
+  // c. against a party of six fielded as the game fields it (two at a time, a reserve 2.5 s after a KO, the focus
+  //    re-ordered every 0.6 s) and a trainer on the move: the CAST_EVERY rule still holds, and the fight is a fight
+  {
+    const PARTY = ['kingdra', 'gyarados', 'lanturn', 'starmie', 'blastoise', 'feraligatr'];
+    let worstAll = 0; const lines: string[] = []; let lostAll = 0, timeAll = 0, wins = 0; const seeds = [11, 42, 7, 3, 19];
+    for (const seed of seeds) {
+      const { eco, p, b } = fight(seed, -16, 16);
+      const bench = [...PARTY]; const active: (Entity | null)[] = [null, null]; const sendAt = [-1, -1];
+      const send = (slot: number) => { const id = bench.shift(); active[slot] = id ? eco.addPartner(id, slot) : null; };
+      send(0); send(1);
+      let last = eco.time, worst = 0, lost = 0, t = 0, focusAcc = 0, end = 'timeout';
+      for (let i = 0; i < 180 * 60; i++) {
+        t = i / 60;
+        const a = t * 0.18, nx = site.x + Math.sin(a) * 16, nz = site.z + Math.cos(a) * 16, ny = Math.max(floorY(nx, nz) + 3, -16 + Math.sin(t * 0.3) * 3);
+        p.vx = (nx - p.x) * 60; p.vy = (ny - p.y) * 60; p.vz = (nz - p.z) * 60; p.speed = Math.hypot(p.vx, p.vy, p.vz); p.x = nx; p.y = ny; p.z = nz;
+        for (let sl = 0; sl < 2; sl++) {
+          const e = active[sl];
+          if (e && (e.state === 'ko' || e.state === 'removed')) { lost++; eco.removePartner(e.id); active[sl] = null; sendAt[sl] = t + 2.5; }
+          if (!active[sl] && sendAt[sl] >= 0 && t >= sendAt[sl]) { sendAt[sl] = -1; send(sl); }
+        }
+        focusAcc += 1 / 60;
+        if (focusAcc >= 0.6) {
+          focusAcc = 0;
+          for (const e of active) {
+            if (!e || e.duelWith !== -1 || e.orderTarget !== -1 || b.shelterT > 0) continue;
+            const kit = kitOf(e), slot = ([0, 1] as const).find((k) => eco.moves.ready(e, k) && kit[k].kind === 'damage');
+            if (slot !== undefined) { e.orderTarget = b.id; e.orderMove = slot; e.nextThink = eco.time; }
+          }
+        }
+        eco.update(1 / 60, p, 0);
+        for (const ev of eco.drainEvents()) if (isAttack(ev, b.id)) { worst = Math.max(worst, eco.time - last); last = eco.time; }
+        if (b.state === 'ko' || b.state === 'removed') { end = 'Wailord down'; wins++; break; }
+        if (!active[0] && !active[1] && !bench.length) { end = 'party wiped'; break; }
+      }
+      worstAll = Math.max(worstAll, worst); lostAll += lost; timeAll += t;
+      lines.push(`seed ${seed}: ${end} at ${t.toFixed(0)} s, ${lost} companions lost, Wailord at ${Math.round(Math.max(0, b.hp) / b.maxHp * 100)} %`);
+    }
+    // before the lore (measured 2026-12-23, same party and timing): Wailord down in 2–3 s with no companion lost
+    if (worstAll <= W.CAST_EVERY + 0.02 && timeAll / seeds.length >= 12 && lostAll / seeds.length >= 2)
+      ok(`against a party of six: never more than ${worstAll.toFixed(2)} s without an attack; fights last ${(timeAll / seeds.length).toFixed(0)} s on average and cost ${(lostAll / seeds.length).toFixed(1)} companions (Wailord down in ${wins} of ${seeds.length}) — ${lines.join(' · ')}`);
+    else fail(`whale vs party: worst gap ${worstAll.toFixed(2)} s, mean ${(timeAll / seeds.length).toFixed(0)} s, ${(lostAll / seeds.length).toFixed(1)} lost — ${lines.join(' · ')}`);
+  }
+
+  // d. "when chasing prey": with two companions in reach, its prey is the wounded one
+  {
+    const { eco, p, b, w } = fight(11);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    c.hp = Math.round(c.maxHp * 0.6);
+    eco.update(1 / 60, p, 0);
+    const first = w.focusId;
+    a.hp = Math.round(a.maxHp * 0.3); c.hp = c.maxHp;
+    eco.update(1 / 60, p, 0);
+    if (first === c.id && w.focusId === a.id) ok('its prey is the most wounded companion in reach, and it changes prey as that changes');
+    else fail(`whale prey: first ${first} (want ${c.id}), then ${w.focusId} (want ${a.id})`);
+    void b;
+  }
+
+  // e. Bounce: two companions at its hide and it springs away within a moment, throwing them back
+  {
+    const { eco, p, b, w } = fight(11, -20, 30);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    a.x = b.x + 6; a.y = b.y; a.z = b.z; c.x = b.x - 6; c.y = b.y; c.z = b.z;
+    const x0 = b.x, z0 = b.z, ha = a.hp, hc = c.hp; let bounced = -1, thrown = 0;
+    for (let i = 0; i < 90 && bounced < 0; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossBounce') { bounced = i / 60; thrown = ev.thrown; } }
+    for (let i = 0; i < 60; i++) eco.update(1 / 60, p, 0);
+    const went = Math.hypot(b.x - x0, b.z - z0);
+    if (bounced >= 0 && bounced < 0.5 && thrown === 2 && went > W.BOUNCE_DIST * 0.6 && a.hp < ha && c.hp < hc && w.bounceAt > eco.time)
+      ok(`crowded by two companions it Bounced ${bounced.toFixed(2)} s later, ${went.toFixed(0)} m clear, and threw both back (ready again in ${(w.bounceAt - eco.time).toFixed(1)} s)`);
+    else fail(`whale bounce: at ${bounced}, thrown ${thrown}, went ${went.toFixed(1)} m, hp ${a.hp}/${ha} ${c.hp}/${hc}`);
+  }
+
+  // f. Breaching Shock: the ring does a companion SHOCK_DMG and stuns it near the surface, strikes the trainer there —
+  //    and does nothing at all below SHOCK_SAFE_DEPTH
+  {
+    const run = (py: number) => {
+      const { eco, p, b } = fight(11, py, 14);
+      eco.bossesActive = false; // the whale holds: only the ring is at work
+      const a = eco.addPartner('kingdra', 0);
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      a.y = py; const h0 = a.hp;
+      eco.shocks.push({ bossId: b.id, x: p.x + 10, z: p.z, t: 0, hit: new Set<number>() });
+      let trainer = 0, stun = 0;
+      for (let i = 0; i < 120; i++) { a.y = py; eco.update(1 / 60, p, 0); stun = Math.max(stun, a.stunT); for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.moveId === 'breach') trainer += ev.damage; }
+      return { lost: h0 - a.hp, frac: (h0 - a.hp) / a.maxHp, stun, trainer, left: eco.shocks.length };
+    };
+    const hi = run(-4), lo = run(-(W.SHOCK_SAFE_DEPTH + 3));
+    if (Math.abs(hi.frac - W.SHOCK_DMG) < 0.03 && hi.stun > W.SHOCK_STUN - 0.2 && hi.trainer > 0 && lo.lost <= 0 && lo.stun === 0 && lo.trainer === 0 && hi.left === 0)
+      ok(`the shock at ${4} m deep: a companion lost ${Math.round(hi.frac * 100)} % and was stunned ${hi.stun.toFixed(1)} s, the trainer took ${hi.trainer}; at ${W.SHOCK_SAFE_DEPTH + 3} m deep: nothing`);
+    else fail(`whale shock: shallow ${JSON.stringify(hi)}, deep ${JSON.stringify(lo)}`);
+  }
+
+  // g. the breach herds the reef, and under GULP_HP the gulp charge swallows the herd for its heal — unless the team
+  //    breaks the ball first
+  {
+    const run = (breakIt: boolean) => {
+      const { eco, p, b, w } = fight(11, -20, 26);
+      for (let i = 0; i < 8; i++) eco.spawn({ speciesId: 'horsea', role: 'solo', groupIndex: -1, ambient: true, zone: b.zone, pos: { x: b.x + 6 + i, y: -10, z: b.z + 8 - i } });
+      b.hp = Math.round(b.maxHp * 0.55); w.pod = true; // (the pod is another check's business)
+      w.bigAt = eco.time; w.lungs = false; w.bounceAt = eco.time + 99;
+      const partner = breakIt ? eco.addPartner('kingdra', 0) : null;
+      let herded = 0, broken = 0, runs = 0, eaten = 0, healed = 0, hungry = 0, splashAt = -1;
+      for (let i = 0; i < 14 * 60; i++) {
+        w.bounceAt = eco.time + 99; if (b.hp > b.maxHp * 0.58) b.hp = Math.round(b.maxHp * 0.55);
+        eco.update(1 / 60, p, 0);
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossHerd' && ev.phase === 'gather' && splashAt < 0) { herded = ev.count; splashAt = i; if (partner) { const f = eco.byId.get(w.herdIds[0]); if (f) eco.damageAbs(f, 1, partner.id, 'special'); } }
+          if (ev.type === 'bossHerd' && ev.phase === 'broken') broken++;
+          if (ev.type === 'bossGulpRun') runs++;
+          if (ev.type === 'bossGulp' && ev.entityId === b.id) { eaten++; healed += ev.healed; }
+          if (ev.type === 'bossHungry') hungry++;
+        }
+        if (splashAt >= 0 && i > splashAt + 7 * 60) break;
+      }
+      return { herded, broken, runs, eaten, healed, hungry, per: Math.round(b.maxHp * W.GULP_HEAL) };
+    };
+    const fed = run(false), starved = run(true);
+    if (fed.herded >= 4 && fed.runs === 1 && fed.eaten >= 2 && fed.eaten <= W.GULP_MAX && fed.healed === fed.eaten * fed.per && starved.herded >= 4 && starved.broken === 1 && starved.runs === 0 && starved.eaten === 0)
+      ok(`the splash herded ${fed.herded}; the gulp charge swallowed ${fed.eaten} for +${fed.healed} HP (${Math.round(W.GULP_HEAL * 100)} % each, ${W.GULP_MAX} at most); with one herded Pokémon struck by a companion the ball broke and it got nothing`);
+    else fail(`whale herd/gulp: fed ${JSON.stringify(fed)}, starved ${JSON.stringify(starved)}`);
+  }
+
+  // h. the sounding: an untargetable shadow on the sand, then the ram — it strikes a trainer who stays on the spot and
+  //    misses one who swims out of the column after the warning
+  {
+    const run = (dodge: boolean) => {
+      const { eco, p, b, w } = fight(11, -12, 14);
+      w.lungs = true; w.bigAt = eco.time; w.bounceAt = eco.time + 99;
+      let hidden = 0, targetable = 0, hit = 0, warned = false, minY = 0, rammed = false;
+      for (let i = 0; i < 8 * 60 && !(rammed && w.mode === 'brawl'); i++) {
+        eco.update(1 / 60, p, 0);
+        if (w.mode === 'sound') { hidden++; if (eco.moves.targetPos({ kind: 'entity', id: b.id })) targetable++; minY = Math.min(minY, b.y - floorY(b.x, b.z)); }
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossSound' && ev.phase === 'warn') { warned = true; if (dodge) p.x += 14; }
+          if (ev.type === 'bossSound' && ev.phase === 'ram') rammed = true;
+          if (ev.type === 'playerHit' && ev.moveId === 'ram') hit++;
+        }
+      }
+      return { hidden: hidden / 60, targetable, hit, warned, rammed, lungs: w.lungs };
+    };
+    const stay = run(false), away = run(true);
+    if (Math.abs(stay.hidden - W.SOUND_FOR) < 0.1 && stay.targetable === 0 && stay.warned && stay.rammed && stay.hit === 1 && away.hit === 0 && away.rammed && !stay.lungs)
+      ok(`sounding: ${stay.hidden.toFixed(1)} s as an untargetable shadow, the spot locked ${W.RISE_WARN} s ahead; the ram struck a trainer who stayed (once) and missed one who swam aside`);
+    else fail(`whale sounding: stay ${JSON.stringify(stay)}, away ${JSON.stringify(away)}`);
+  }
+
+  // i. the pod answers once at POD_HP; hurting a Wailmer buys exactly one harder move aimed at the culprit; a Wailmer
+  //    that is simply caught buys nothing; the pod never locks a duel
+  {
+    const { eco, p, b, w } = fight(11, -16, 18);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    w.bigAt = eco.time + 999; w.bounceAt = eco.time + 999;
+    b.hp = Math.round(b.maxHp * (W.POD_HP - 0.02));
+    let pods = 0, count = 0, roared = 0;
+    for (let i = 0; i < 30; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossPod') { pods++; count = ev.count; roared = ev.roared; } }
+    const softened = a.atkStage === W.ROAR_ATK || c.atkStage === W.ROAR_ATK;
+    const wailmer = [...eco.podOf.keys()].map((id) => eco.byId.get(id)!).filter(Boolean);
+    // hurt one, twice, before the whale's next move: one protect, not two stacked
+    let protects = 0, castsAfter = 0, firstStage = 0, firstTarget = -9, secondStage = 0;
+    b.mcd[0] = b.mcd[1] = 9; w.lastCast = eco.time; w.lastAtk = eco.time; // hold its fire for the moment
+    eco.damageAbs(wailmer[0], 3, a.id, 'special'); eco.damageAbs(wailmer[0], 3, a.id, 'special');
+    const duel = a.duelWith !== -1 || wailmer[0].duelWith !== -1;
+    const mult = w.protectMult, culprit = w.protectId;
+    for (const ev of eco.drainEvents()) if (ev.type === 'bossProtect') protects++;
+    for (let i = 0; i < 6 * 60 && castsAfter < 2; i++) {
+      w.bigAt = eco.time + 999; w.bounceAt = eco.time + 999;
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'cast' && ev.casterId === b.id) { castsAfter++; if (castsAfter === 1) { firstStage = b.atkStage; firstTarget = w.focusId; } else secondStage = b.atkStage; }
+      if (castsAfter === 1 && b.atkStage !== 1 && eco.time > b.atkStageUntil) b.atkStage = 1;
+    }
+    // a catch is not an attack
+    let afterCatch = 0;
+    if (wailmer[1]) { eco.capture(wailmer[1]); for (let i = 0; i < 40; i++) eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossProtect') afterCatch++; }
+    // and it happens once: back above and below the line again
+    b.hp = b.maxHp; eco.update(1 / 60, p, 0); b.hp = Math.round(b.maxHp * 0.3); for (let i = 0; i < 30; i++) { w.bigAt = eco.time + 999; eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossPod') pods++; }
+    if (pods === 1 && count >= W.POD_SIZE && count <= W.POD_MAX && softened && roared >= 1 && protects === 2 && mult === W.PROTECT_ATK && culprit === a.id && !duel && firstStage === W.PROTECT_ATK && firstTarget === a.id && secondStage !== W.PROTECT_ATK && afterCatch === 0)
+      ok(`the pod answered once at ${Math.round(W.POD_HP * 100)} % HP: ${count} Wailmer and a Noble Roar on ${roared} companions (×${W.ROAR_ATK}); two blows on a Wailmer bought ONE move at ×${W.PROTECT_ATK}, aimed at the culprit; a caught Wailmer bought none; no duel was locked`);
+    else fail(`whale pod: pods ${pods}, count ${count}, softened ${softened}, roared ${roared}, protects ${protects}, mult ${mult}, culprit ${culprit} (want ${a.id}), duel ${duel}, first ×${firstStage} at ${firstTarget}, second ×${secondStage}, afterCatch ${afterCatch}`);
+  }
+
+  // j. Amnesia: once, under AMNESIA_HP — Sp. Def × AMNESIA_SPDEF and its Sp. Def armour refilled, for AMNESIA_FOR s
+  {
+    const { eco, p, b, w } = fight(11, -16, 30);
+    w.pod = true;
+    const sp0 = b.cs.spDef; b.armor.spDef = 0.7;
+    b.hp = Math.round(b.maxHp * (W.AMNESIA_HP - 0.02));
+    let starts = 0;
+    eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossAmnesia' && ev.phase === 'start') starts++;
+    const up = b.cs.spDef / sp0, armour = b.armor.spDef;
+    let ended = -1; const t0 = eco.time;
+    for (let i = 0; i < (W.AMNESIA_FOR + 2) * 60; i++) { b.hp = Math.max(b.hp, Math.round(b.maxHp * 0.3)); eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) { if (ev.type === 'bossAmnesia' && ev.phase === 'start') starts++; if (ev.type === 'bossAmnesia' && ev.phase === 'end') ended = eco.time - t0; } }
+    if (starts === 1 && Math.abs(up - W.AMNESIA_SPDEF) < 1e-6 && armour === 1 && Math.abs(ended - W.AMNESIA_FOR) < 0.1 && Math.abs(b.cs.spDef - sp0) < 1e-6 && w.amnesia === 2)
+      ok(`Amnesia under ${Math.round(W.AMNESIA_HP * 100)} % HP, once: Sp. Def ×${up.toFixed(2)} with the armour refilled, back to normal after ${ended.toFixed(1)} s`);
+    else fail(`whale amnesia: starts ${starts}, ×${up}, armour ${armour}, ended ${ended}, spDef ${b.cs.spDef} vs ${sp0}, state ${w.amnesia}`);
+  }
+
+  // k. too big to be held: a Whirlpool does not spin it and a long stun is cut to STUN_CAP
+  {
+    const { eco, p, b } = fight(11);
+    b.stunT = 3; b.trap = { ...b.trap, t: 3, dur: 3 };
+    eco.update(1 / 60, p, 0);
+    if (b.stunT <= W.STUN_CAP && b.trap.t === 0) ok(`a 3 s stun on it is cut to ${W.STUN_CAP} s and a Whirlpool cannot hold it`);
+    else fail(`whale hold: stun ${b.stunT}, trap ${b.trap.t}`);
+  }
+  void RAGE; void CFG;
+}
+
 console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at half HP, drains the reef, surges to 65%, the Primordial Sea, whirlpools)');
 {
   const { PRIMAL, BOSS_TUNING, BOSS_ATK_MULT, WHIRLPOOL } = await import('@/data/combatConfig');

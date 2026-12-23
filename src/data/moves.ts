@@ -199,7 +199,7 @@ export const SPECIES_MOVES: Record<string, [string, string]> = {
   carvanha: ['bite', 'dive'], // learns the ambush before it evolves — in place of Screech (2026-12-02)
   sharpedo: ['crunch', 'dive'], // the ambush from below (Dive, 2026-12-02): Aqua Jet lives on with the barracuda line
   wailmer: ['bodySlam', 'brine'],
-  wailord: ['waterSpout', 'bodySlamBoss'],
+  wailord: ['waterSpout', 'hydroPump'], // Hydro Pump in place of Body Slam (USER RULING 2026-12-23: "a Sp. Atk move so its range is farther" — its own level-up move, 14 m against Body Slam's 3.5); `bodySlamBoss` stays defined for kits already saved
   feebas: ['tackle', 'flail'],
   huntail: ['crunch', 'dive'], // the deep-sea ambusher — in place of Scary Face (2026-12-02)
   gorebyss: ['whirlpool', 'amnesia'], // Whirlpool in place of Water Pulse (2026-12-02)

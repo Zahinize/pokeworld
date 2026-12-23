@@ -710,7 +710,7 @@ export function PokemonLayer() {
         shX = a * Math.sin(tt * 29 + 0.7); shY = a * Math.sin(tt * 41 + 2.1) * 0.7; shZ = a * Math.sin(tt * 53 + 4.2);
         primalGlow = (0.55 + 0.45 * Math.sin(time * 2 + e.phase * 9)) * (0.6 + 0.6 * prK);
       } else if (e.primal?.state === 'primal') primalGlow = 0.35 + 0.15 * Math.sin(time * 2 + e.phase * 9);
-      if (e.shelterT > 0) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen
+      if (e.shelterT > 0 && !e.whale) alpha = 0; // Tatsugiri inside Dondozo's mouth: unseen (a sounding Wailord is a shadow on the sand instead)
       if (e.state === 'ko') { alpha = fl?.alpha ?? 1; }
       else if (e.state === 'caught') { const k = Math.max(0, 1 - e.animT / 0.45); scale *= k; alpha = k; }
       else if (e.state === 'captureAttempt') { scale *= 0.96 + Math.sin(e.stateT * 30) * 0.03; }
@@ -749,7 +749,7 @@ export function PokemonLayer() {
         : e.species.id === 'finneon' || e.species.id === 'lumineon' ? night * 0.25 : 0);
 
       // a boss waiting in its lair is a black glowing shadow until the trainer reaches it
-      const shadow = e.isBoss && !eco.bossesActive;
+      const shadow = e.isBoss && (!eco.bossesActive || e.whale?.mode === 'sound'); // …and Wailord sounding (FLOAT_WHALE): the same silhouette, sliding over the sand
       b.data[i * INST + I_GLOW] = shadow ? 0.7 + 0.3 * Math.sin(time * 1.7 + e.phase * 5) : glow;
       b.data[i * INST + I_SIZE] = scale;
       b.data[i * INST + I_STATUS] = shadow ? 4 : fl && fl.grey > 0 ? 5 + Math.min(0.999, fl.grey) : e.stunT > 0 ? 3 : e.blindT > 0 ? 2 : e.slowT > 0 ? 1 : 0;
@@ -763,6 +763,12 @@ export function PokemonLayer() {
       const tiltTarget = (atBottom && e.species.primary !== 'passive'
         ? f * (0.5 + Math.sin(time * 2 + e.phase * 11) * 0.14)
         : 0) + surgeTilt;
+      // Wailord's leap, Bounce, gulp charge and ram (FLOAT_WHALE): the body follows its path — nose up as it climbs, down as it falls
+      let whaleTilt = 0;
+      if (e.whale && e.whale.mode !== 'brawl' && e.whale.mode !== 'windup' && e.whale.mode !== 'recover' && e.whale.mode !== 'sound') {
+        const pitch = Math.atan2(e.vy, Math.max(2, Math.hypot(e.vx, e.vz)));
+        whaleTilt = -f * Math.max(-1.25, Math.min(1.25, pitch));
+      }
       const tPrev = tiltMemo.get(e.id) ?? 0;
       const tNow = tPrev + (tiltTarget - tPrev) * 0.06;
       tiltMemo.set(e.id, tNow);
@@ -787,7 +793,7 @@ export function PokemonLayer() {
         b.data[i * INST + I_SIZE] = scale * fl.scale;
         b.data[i * INST + I_TILT] = tNow + castTilt + fl.tilt + whirl + shTilt;
       } else {
-        b.data[i * INST + I_TILT] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt;   // the drawn cast IS the release
+        b.data[i * INST + I_TILT] = tNow + (drawnCast ? 0 : castTilt) + whirl + shTilt + whaleTilt;   // the drawn cast IS the release
       }
       if ((glow > 0.05 || shadow) && haloN < halo.cap) {
         tmpM.makeTranslation(e.x + (fl?.dx ?? 0) + shX, y + (fl?.dy ?? 0) + shY, e.z + (fl?.dz ?? 0) + shZ);

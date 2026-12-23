@@ -177,7 +177,44 @@ export interface Entity {
   /** Kyogre's Primal Reversion (PRIMAL): set on the boss alone in spawnBoss, never in the spawn literal (see burrow).
    *  fated = this dive's roll came up; state none → reverting (t s left; drainT to the next drained wild; drained so
    *  far; hp0 = HP when it began, for the surge shares) → primal. */
-  primal?: { fated: boolean; state: 'none' | 'reverting' | 'primal'; t: number; drainT: number; drained: number; hp0: number };
+  primal?: { fated: boolean; state: 'none' | 'reverting' | 'primal'; t: number; drainT: number; drained: number; hp0: number };  /** Wailord's lore (FLOAT_WHALE): set on the boss alone in spawnBoss, never in the spawn literal (see burrow). */
+  whale?: WhaleState;
+}
+
+/** The Float Whale's fight (FLOAT_WHALE). `mode`: brawl = circling and casting · windup = the breach's telegraph (it
+ *  keeps circling) · run = the dash for the surface · air = the leap (scripted arc) · recover = softened, no attack ·
+ *  gulp = the charge through the herd · sound = the untargetable shadow on the sand · rise = the ram from below ·
+ *  bounce = the spring out of a crowd (scripted arc). */
+export interface WhaleState {
+  mode: 'brawl' | 'windup' | 'run' | 'air' | 'recover' | 'gulp' | 'sound' | 'rise' | 'bounce';
+  /** Seconds in this mode, and the length of a scripted one. */
+  t: number; dur: number;
+  /** A scripted move: from, to, and the apex above the straight line between them. Also the breach's landing spot
+   *  (x1, z1) and the sounding's locked spot. */
+  x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; h: number;
+  /** Sim time of its last attack (the CAST_EVERY rule; 0 = the fight has not opened), of its last cast (CAST_GAP), and
+   *  the earliest its next big attack (breach or sounding) may start. */
+  lastAtk: number; lastCast: number; bigAt: number;
+  /** It breathed on its last breach: the next big attack is a sounding. */
+  lungs: boolean;
+  /** Breaches still to come in this chain (the double breach), and whether the one under way is the second. */
+  chain: number; second: boolean;
+  /** Bounce: ready again at this sim time; the HP it had when the crowd-damage window opened, and when that was. */
+  bounceAt: number; hpMark: number; markAt: number;
+  /** Which way round it circles (+1 / −1), flipped now and then. */
+  way: number;
+  /** Its prey: an entity id, −2 the trainer. */
+  focusId: number;
+  /** The herd: held until this sim time at this spot; who is in it; broken = scattered by the team. Eaten this pass. */
+  herdUntil: number; herdX: number; herdY: number; herdZ: number; herdIds: number[]; herdBroken: boolean; fed: number;
+  /** Already struck by this gulp charge / this ram (one hit each): entity ids, −2 the trainer. */
+  struck: number[];
+  /** The pod has been called. */
+  pod: boolean;
+  /** The pod protects its own: the next move's Attack multiplier (0 = none) and the culprit it is aimed at. */
+  protectMult: number; protectId: number;
+  /** Amnesia: 0 not yet · 1 running (until `amnesiaUntil`; spDef0 = the Sp. Def to give back) · 2 spent. */
+  amnesia: 0 | 1 | 2; amnesiaUntil: number; spDef0: number;
 }
 
 export type GroupKind = 'school' | 'passive' | 'ambientSchool' | 'drifters' | 'companions' | 'pack' | 'chestGuard';
@@ -264,6 +301,18 @@ export type EcoEvent =
   | { type: 'bossSoulSpent'; entityId: number; left: number }
   | { type: 'bossRespects'; entityId: number; fallen: string; stacks: number }
   | { type: 'bossSurge'; entityId: number; phase: 'start' | 'rush' }
+  // ---- Wailord (FLOAT_WHALE lore)
+  /** windup = the telegraph · launch = it leaves the water at (x, z) · splash = it crashes down at (x, z): the shock ring starts there. */
+  | { type: 'bossBreach'; entityId: number; phase: 'windup' | 'launch' | 'splash'; x: number; z: number; size: number; second: boolean }
+  | { type: 'bossBounce'; entityId: number; x: number; y: number; z: number; size: number; thrown: number }
+  /** dive = it drops to the sand · warn = the spot is locked (x, y, z = where the ram will arrive) · ram = it comes up. */
+  | { type: 'bossSound'; entityId: number; phase: 'dive' | 'warn' | 'ram'; x: number; y: number; z: number; size: number }
+  /** gather = the splash drove `count` wilds into a ball at (x, y, z) · broken = the team scattered it. */
+  | { type: 'bossHerd'; entityId: number; phase: 'gather' | 'broken'; count: number; x: number; y: number; z: number }
+  | { type: 'bossGulpRun'; entityId: number; herded: number }
+  | { type: 'bossPod'; entityId: number; count: number; roared: number }
+  | { type: 'bossProtect'; entityId: number; wailmerId: number; culpritId: number; taken: boolean }
+  | { type: 'bossAmnesia'; entityId: number; phase: 'start' | 'end' }
   | { type: 'bossDefeated'; entityId: number; speciesId: string; how: 'ko' | 'caught'; shiny: boolean }
   /** Kyogre's Primal Reversion (PRIMAL): begin = it stops and gathers · drain = a wild's life streamed into it (victimId,
    *  where it was) · done = the true form, the Primordial Sea and the whirlpools. */

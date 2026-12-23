@@ -106,7 +106,7 @@ Legend: **★** the move it fights with now (SPECIES_MOVES, its wild kit) · **�
 | **GIANT** | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | Mantine <sub>#226</sub> | · | · | ✓ | ✓ | ✓ | ★ | · | ✓ | · | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | ✓ | · | ✓ | · | · | · | ✓ | · | · | ✓ | · | ◆ | · | · | ✓ | ★ Bubble Beam (water), ★ Agility (psychic), ◆ Air Slash (flying) · <sub>16 of 33 learnable</sub> |
 | Wailmer <sub>#320</sub> | · | · | ✓ | ★ | · | · | · | ✓ | · | ✓ | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | · | · | · | ✓ | · | · | ✓ | · | · | · | · | · | ★ Body Slam (normal), ★ Brine (water) · <sub>12 of 33 learnable</sub> |
-| Wailord <sub>#321</sub> | · | · | · | ✓ | · | · | · | ✓ | · | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | ★ | ✓ | · | ✓ | · | · | · | ✓ | · | · | ✓ | · | · | · | · | · | ★ Water Spout (water), ★ Body Slam (normal) · <sub>12 of 33 learnable</sub> |
+| Wailord <sub>#321</sub> | · | · | · | ✓ | · | · | · | ✓ | · | ★ | ✓ | · | · | · | ✓ | ✓ | ✓ | ★ | ✓ | · | ✓ | · | · | · | ✓ | · | · | ✓ | · | · | · | · | · | ★ Water Spout (water), ★ Hydro Pump (water) · <sub>12 of 33 learnable</sub> |
 | Milotic <sub>#350</sub> | · | · | ★ | ✓ | · | · | · | ✓ | · | ✓ | ✓ | ✓ | · | · | ★ | ✓ | ✓ | · | ✓ | · | ✓ | · | · | · | ✓ | · | · | ✓ | · | · | · | · | · | ★ Surf (water), ★ Aqua Ring (water) · <sub>13 of 33 learnable</sub> |
 | Kyogre <sub>#382</sub> | · | · | ✓ | ✓ | · | · | · | ✓ | · | ✓ | ✓ | ✓ | · | ★ | ✓ | · | ✓ | ✓ | ✓ | · | ✓ | · | · | · | ✓ | · | ✓ | ✓ | · | · | · | · | · | ★ Origin Pulse (water), ★ Thunder (electric) · <sub>15 of 33 learnable</sub> |
 | **SKY** | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |

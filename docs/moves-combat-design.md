@@ -152,7 +152,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Dive — D·Ph·80·8s·plunge 11m (was Screech, 2026-12-02) | — |
 | Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
-| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Hydro Pump — D·Sp·110·7s·14m · `jet` (0.4s charge). *Body Slam (melee, 3.5 m) until 2026-12-23 — replaced by USER RULING so both moves reach; see §9 "Wailord, the second wave"* | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
 | Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
@@ -831,10 +831,97 @@ Cap: ≤4 concurrent duels (2 companions + 2 auto-defenses); further hits queue 
   into the generic retaliation by every companion hit, which broke its charge mid-lunge so the charge timer
   never reset — Basculegion charged every ~7 s instead of its tuned 18 s.
 
+#### Wailord, the second wave — Pokédex lore (`FLOAT_WHALE` in combatConfig) (USER RULING 2026-12-23)
+The rulings, in the user's words: Wailord "looks like a sitting duck waiting to be killed by the L4 companion team" — "make Wailord
+agile so it attacks its moves every 3 s", "replace Body Slam with a Sp. Atk move so its range is farther", "quick and difficult
+to kill". Why it was one (measured before the change, the party and timing of the table below): it died in 2–3 s of focused
+fire with no companion lost. It was the second-slowest boss, held 12 m out and wobbled in place, only one of its two moves reached
+from there (Body Slam: 3.5 m), it was the biggest target in the game, and a 4 s recovery followed its one charge.
+- **The kit.** Water Spout (kept) + **Hydro Pump** in place of Body Slam: its own level-up move, special, 14 m (the longest
+  Water reach in the game, level with Origin Pulse). A Wailord caught from now on carries both; one caught earlier keeps the kit it
+  was caught with, so `bodySlamBoss` stays in the move table.
+- **The Float Whale** ("Float Whale Pokémon", 14.5 m and only 398 kg; Wailmer "bounces like a ball"; it learns Bounce). In the
+  fight it swims at `PACE` 1.7 × a boss's cruise (5.58 against Kyogre's 5.40) and closes at `BURST` 2.2 × its burst, turning
+  with `AGILITY` 1.3 (a reef giant: 0.22). It never holds a range: it **circles** its prey at `ORBIT_R` 10 m and casts on the
+  move (no wind-up brace). The whale thinks every frame, not at the 10 Hz think rate — its timings are real seconds.
+  - **The 3-second rule** (`CAST_EVERY` 3): never longer without an attack — a move, a breach's crash, a ram, a Bounce, a gulp
+    charge. `CAST_GAP` 2 s is the least time between two casts (so the two moves alternate); past `CAST_EVERY − CAST_SLACK`
+    (2.1 s) a cooldown is waived; a prey out of reach hands the cast to whoever of the team is in reach; a big attack starts
+    right after a cast. Measured: worst gap 2.33 s alone with the trainer, 2.72 s against a party.
+  - **Chasing prey** (Sapphire: "when chasing prey…"): its prey is the most wounded companion within `CHASE_R` 25 m.
+  - **Bounce**: with `CROWD_N` 2 companions within `CROWD_R` 9 m of its hide, or `CROWD_DMG` 8 % of its max HP lost inside
+    `CROWD_WINDOW` 3 s, it springs `BOUNCE_DIST` 15 m up and away in `BOUNCE_FOR` 0.8 s; the launch throws everyone within
+    `BOUNCE_REACH` 5 m of its hide back (`BOUNCE_DMG` 12 % of a companion's max HP). At most every `BOUNCE_EVERY` 8 s. A
+    bolt in flight misses it.
+  - **Too big to be held**: a Whirlpool cannot spin it and a stun or freeze on it is cut to `STUN_CAP` 0.4 s.
+- **Breaching Shock** (Black 2 / White 2, X, Sword: "it can sometimes knock out opponents with the shock created by breaching and
+  crashing its big body onto the water"). Its charge: the usual 1 s glow (still circling, still firing), a run for the surface
+  at charge speed, a leap `BREACH_HEIGHT` 6–9 m clear over `AIR_FOR` 1.4 s (launched `BREACH_SPAN` 10 m short of the spot
+  above its prey), the crash. The shock is a ring (`Ecosystem.shocks`) spreading at `SHOCK_SPEED` 22 m/s to `SHOCK_R` 30 m:
+  full force within `SHOCK_FULL_DEPTH` 8 m of the surface, **nothing below `SHOCK_SAFE_DEPTH` 18 m**. At full force the
+  trainer takes a charge hit, a companion `SHOCK_DMG` 25 % of its max HP and `SHOCK_STUN` 1.5 s of stun. Whoever is under the
+  falling body takes the full charge hit at any depth. Recovery `BREACH_RECOVERY` 2 s (other bosses 4 s), swimming, defences
+  softened, no attack. Under `DOUBLE_HP` 50 % it breaches twice, the second after 0.45 s and no recovery. Counter: dive.
+- **One Breath** (Emerald: "it breathes through nostrils that it raises above the sea"; Diamond / Pearl: "it can dive to a depth
+  of almost 10,000 feet on only one breath"). The breach is its breath, so breathing never stops it; with full lungs its next
+  big attack is a **sounding**: `SOUND_FOR` 2 s as a black silhouette sliding over the sand beneath its prey (the lair
+  shadow; untargetable through `shelterT`, the path Tatsugiri's shelter takes), the spot locked `RISE_WARN` 1 s ahead, then
+  straight up at `RISE_SPEED` 30 m/s — its own Dive — for a charge hit on whoever is still in the column (about 6 m across).
+  The big attacks alternate, breach then sounding, on the boss's usual charge gap (5–8 s). Counter: swim out of the column.
+- **The Herd and the One Gulp** (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
+  FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). Every breach drives up to
+  `HERD_MAX` 10 edible reef wilds within `HERD_R` 30 m into a ball `HERD_AHEAD` 10 m ahead of it, held `HERD_HOLD` 5 s.
+  Under `GULP_HP` 60 % its recovery ends in a charge through the ball: up to `GULP_MAX` 5 swallowed for `GULP_HEAL` 4 % of
+  max HP each (Dondozo's food rule; never a Wailmer), and a companion in the lane takes `GULP_BODY_DMG` 30 % and is thrown
+  aside. A fed Wailord's Water Spout is stronger (its power follows its HP share). Counter: break the ball — a companion's
+  move on a herded Pokémon, or the trainer swimming within `HERD_BREAK_R` 4 m of it — and it gets no meal and loses no time.
+- **The Pod Answers** (Sapphire: "with others in its pod"; Ultra Moon: "when a small Wailmer is attacked by Sharpedo or Dhelmise,
+  its whole pod protects it"). Once, under `POD_HP` 50 %: a **Noble Roar** (companions within `ROAR_R` 25 m hit at
+  `ROAR_ATK` ×0.8 for `ROAR_FOR` 10 s) and `POD_SIZE` 2 Wailmer from the open water, plus one reef Wailmer if any is within
+  80 m. They hold between the whale and the team, bobbing, and slam a companion that comes within `POD_SLAM_R` 7 m. A
+  companion that hurts one buys Wailord's next move at once: cooldown waived, aimed at the culprit, `PROTECT_ATK` ×1.3
+  (`PROTECT_KO` ×1.5 if the Wailmer was taken) — one move, no stacking. The pod never locks a duel. When Wailord falls they
+  calm down and swim off.
+- **Hard to kill** ("the biggest of all Pokémon"; base HP 170). `BOSS_TUNING.wailord.hp` 2 → 3.5, its defences as soft as
+  ever. **Amnesia** (level-up learnset): the first time it drops under `AMNESIA_HP` 40 % its Sp. Def armour band refills and
+  its Sp. Def is × `AMNESIA_SPDEF` 1.5 for `AMNESIA_FOR` 20 s — physical attackers are the answer for those 20 s.
+
+Drawn by `WhaleFx` (the foam ring on the swell with a pressure curtain hanging under it that is gone by 18 m, the bubble
+column and the mark on the sand, the herd's rings, the Amnesia shell) and `PokemonLayer` (the body follows its path through the
+leap, Bounce, gulp charge and ram; the sounding silhouette). Sound: the charge alarm on the wind-up and the warning, splashes
+and the breach on the crash and the ram, `Audio.nobleRoar` and `Audio.sounding`. The toasts are written but ride no channel
+(2026-11-18 notification ruling), as Basculegion's and Dondozo's are.
+
+**Measured** (2026-12-23; the real game session in the Browser pane, six dives each; party Kingdra, Gyarados, Lanturn, Starmie,
+Blastoise, Feraligatr fielded two at a time with the game's own focus fire and reserve timing; the trainer kept out of harm):
+
+| Boss | Beaten | Fight length | Companions lost |
+|---|---|---|---|
+| Basculegion | 6 of 6 | 13 s | 0.8 |
+| Wailord before (headless, same party) | 5 of 5 | 2–3 s | 0 |
+| **Wailord now** | **5 of 6** | **19 s** | **4.5** |
+| Kyogre | 0 of 6 | 27 s (the party is wiped) | 6 |
+
+The headless version of the same fight (`npm run sim`, ten seeds while tuning): Wailord down in 6 of 10 at 21 s with 4.6 lost,
+Kyogre in 3 of 10. Honest notes:
+- **The plan's "2–3 minute fight" was not reachable** and was dropped: no boss fight in the game lasts that long. Any boss move
+  lands on the 55 % per-hit clamp, so a party of six is spent in about 25 s whoever it faces — Wailord's toughness is
+  therefore tuned by how much of it is left when the party runs out (`hp` is the dial; ×4 made it as hard as Kyogre).
+- **"Catch the Wailmer instead of hitting them" does not exist on Level 4**: companion levels have no Poké Balls, and a wild
+  knocked out by the team IS the catch. The pod is a screen and a trade — hitting through it costs one answered move — not a
+  prohibition. A ball landing in the herd breaks it only where balls exist (not on Level 4); a companion's move does it here.
+- **The protect bonus is mostly a retarget**: a boss move already sits on the per-hit clamp, so ×1.3 rarely changes the number;
+  what the player feels is the waived cooldown and the whale turning on the culprit.
+- A caught Wailord fighting as a companion has none of this; it only gains Hydro Pump (new catches).
+- Checks: `npm run sim`, block "Wailord — the Float Whale" (eleven checks: kit and pace, the 3-second rule alone and against a
+  party, wounded-first prey, Bounce, the shock by depth, herd and gulp fed / broken, sounding hit / dodged, pod and protect,
+  Amnesia, unholdable). `npm run sim:hash` is unchanged on all four levels (its Level 4 run fights Basculegion).
+- Not checked: a real phone; the fight by a human hand (the numbers above are an automated party).
+
 1. **Phase 1 — Catch**: "Catch 5 Stage 2 Pokémon" (Kingdra/Gyarados-class spawns, duplicates allowed).
 2. **Phase 2 — Wailord**: a marked site far across the open water. On approach: **strong currents** (a
    radial current field pushes player, companions and fish; particle streams), wilds scatter reef-wide.
-   Defeat Wailord (×1.5 MaxHP/AtkEff).
+   Defeat Wailord (×3.5 MaxHP, ×2 AtkEff since 2026-12-23; it fights by the Float Whale lore above).
 3. **Phase 3 — Kyogre**: trench marker in the deep zone. On arrival: currents + **5-second camera shake**,
    water darkens, legendary audio. **Kyogre at ×3 MaxHP, ×3 AtkEff, ×3 DefEff/SpDefEff** — a genuine
    multi-minute, full-party fight. Defeat it.

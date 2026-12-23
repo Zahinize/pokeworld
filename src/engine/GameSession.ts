@@ -39,7 +39,7 @@ import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL, FLOAT_WHALE } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage, armorShown } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
@@ -92,6 +92,7 @@ export class GameSession {
   private flockDefendToastAt = 0;
   private orderToastAt = 0;
   private gulpToastAt = 0;
+  private whaleToastAt = 0;
   /** The trainer is inside Basculegion's surge lane and not braced (for tests and the HUD). */
   surgeSwept = false;
   private surgeCurrentWas = 0;
@@ -2432,7 +2433,14 @@ export class GameSession {
         case 'bossGulp': {
           const e = eco.byId.get(ev.entityId);
           if (e) { this.pushFx('splash', e.x, e.y, e.z, e.species.size * 0.4); this.pushNumber(`+${ev.healed}`, '#7ff0c9', e.x, e.y + e.species.size * 0.6, e.z, false); }
-          if (near(e, 80)) { Audio.bubble(3); if (this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'warn', title: `Dondozo swallows a ${getSpecies(ev.eaten).name} whole!`, body: `+${ev.healed} HP. The glutton feeds on the reef — lure or scatter the schools and it goes hungry.`, speciesId: 'dondozo', ttl: 5 }); } }
+          if (near(e, 80)) {
+            Audio.bubble(3);
+            if (this.elapsed > this.gulpToastAt) {
+              this.gulpToastAt = this.elapsed + 8;
+              const whale = ev.speciesId === 'wailord';
+              store.pushToast({ kind: 'warn', title: `${getSpecies(ev.speciesId).name} swallows a ${getSpecies(ev.eaten).name} whole!`, body: whale ? `+${ev.healed} HP — and a fed Wailord spouts harder. Break the herd before it charges through.` : `+${ev.healed} HP. The glutton feeds on the reef — lure or scatter the schools and it goes hungry.`, speciesId: ev.speciesId, ttl: 5 });
+            }
+          }
           break;
         }
         // ---- Basculegion (COMBAT LEGION lore)
@@ -2465,7 +2473,76 @@ export class GameSession {
         }
         case 'bossHungry': {
           const e = eco.byId.get(ev.entityId);
-          if (near(e, 80) && this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'event', title: 'Dondozo snaps at empty water', body: "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: 'dondozo', ttl: 5 }); }
+          if (near(e, 80) && this.elapsed > this.gulpToastAt) {
+            this.gulpToastAt = this.elapsed + 8;
+            const whale = ev.speciesId === 'wailord';
+            store.pushToast({ kind: 'event', title: whale ? 'Wailord swallows only seawater' : 'Dondozo snaps at empty water', body: whale ? 'The herd was broken — no meal, no healing.' : "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: ev.speciesId, ttl: 5 });
+          }
+          break;
+        }
+        // ---- Wailord, the Float Whale (FLOAT_WHALE lore): sound and picture; the toasts ride no channel (2026-11-18 ruling)
+        case 'bossBreach': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'windup') { if (near(e, 70)) Audio.alarm(); }
+          else if (ev.phase === 'launch') {
+            this.pushFx('splash', ev.x, GAME.SURFACE_Y, ev.z, ev.size * 0.7);
+            if (near(e, 90)) { Audio.splash(); if (!ev.second && this.elapsed > this.whaleToastAt) { this.whaleToastAt = this.elapsed + 20; store.pushToast({ kind: 'alert', title: 'Wailord breaches!', body: `The shock of the crash spreads across the surface — dive below ${FLOAT_WHALE.SHOCK_SAFE_DEPTH} m.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 }); } }
+          } else {
+            this.pushFx('splash', ev.x, GAME.SURFACE_Y, ev.z, ev.size * 1.3);
+            if (near(e, 110)) { Audio.breach(); Audio.splash(); }
+            if (near(e, 60)) this.shakeT = Math.max(this.shakeT, 0.7);
+          }
+          break;
+        }
+        case 'bossBounce': {
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.6);
+          if (near(e, 80)) { Audio.bubble(4); Audio.splash(); }
+          break;
+        }
+        case 'bossSound': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'dive') { if (near(e, 90)) Audio.sounding(); }
+          else if (ev.phase === 'warn') { if (len3(ev.x - p.x, ev.y - p.y, ev.z - p.z) < 60) Audio.alarm(); }
+          else {
+            this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.9);
+            if (near(e, 90)) Audio.breach();
+            if (near(e, 40)) this.shakeT = Math.max(this.shakeT, 0.45);
+          }
+          break;
+        }
+        case 'bossHerd': {
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx(ev.phase === 'gather' ? 'lure' : 'hit', ev.x, ev.y, ev.z, 3);
+          if (ev.phase === 'broken' && near(e, 90)) { Audio.bubble(3); store.pushToast({ kind: 'event', title: 'The herd scatters!', body: 'Wailord gets no meal from that one.', speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 4 }); }
+          break;
+        }
+        case 'bossGulpRun': {
+          const e = eco.byId.get(ev.entityId);
+          if (near(e, 90)) { Audio.alarm(); store.pushToast({ kind: 'alert', title: 'One Gulp!', body: `Wailord charges through the ${ev.herded} Pokémon it herded — break the ball, and stay out of its lane.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 }); }
+          break;
+        }
+        case 'bossPod': {
+          const e = eco.byId.get(ev.entityId);
+          if (e) { this.pushFx('lure', e.x, e.y, e.z, e.species.size); e.talkT = 1.2; }
+          Audio.nobleRoar(); Audio.playCry(getSpecies('wailord').dexId, 0.9);
+          store.pushToast({ kind: 'alert', title: 'Noble Roar — the pod answers!', body: `${ev.count} Wailmer come to its side, and your team hits ${Math.round((1 - FLOAT_WHALE.ROAR_ATK) * 100)}% softer for ${FLOAT_WHALE.ROAR_FOR} s. Hurt a Wailmer and Wailord strikes back at once.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 7 });
+          break;
+        }
+        case 'bossProtect': {
+          const e = eco.byId.get(ev.entityId);
+          if (e) e.talkT = 0.9;
+          if (near(e, 90)) Audio.playCry(getSpecies('wailord').dexId, 0.8, 0, 0.85);
+          store.pushToast({ kind: 'alert', title: 'The pod protects its own', body: ev.taken ? 'A Wailmer was taken — Wailord turns on whoever did it.' : 'A Wailmer was hurt — Wailord turns on whoever did it.', speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 });
+          break;
+        }
+        case 'bossAmnesia': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'start') {
+            if (e) this.pushFx('lure', e.x, e.y, e.z, e.species.size * 0.8);
+            if (near(e, 90)) Audio.bubble(5);
+            store.pushToast({ kind: 'alert', title: 'Wailord used Amnesia', body: `Its Sp. Def is up ${Math.round((FLOAT_WHALE.AMNESIA_SPDEF - 1) * 100)}% for ${FLOAT_WHALE.AMNESIA_FOR} s — physical moves are the answer.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 6 });
+          }
           break;
         }
         // ---- Kyogre's Primal Reversion (PRIMAL)

@@ -213,7 +213,7 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
   dondozo: { hp: 2, atk: 2, def: 1.3, spDef: 1, chargeEvery: 20, chargeSpeed: 9 },
   tatsugiri: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 26, chargeSpeed: 7 },
   basculegion: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 18, chargeSpeed: 10 },
-  wailord: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss
+  wailord: { hp: 3.5, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss; hp 2 → 3.5 (USER RULING 2026-12-23, FLOAT_WHALE: "difficult to kill" — more HP, its defences as soft as ever; tuned so a party that wins loses four or five on the way)
   kyogre: { hp: 2, atk: 2, def: 1.5, spDef: 1.5, chargeEvery: 15, chargeSpeed: 11 },
 };
 
@@ -375,6 +375,71 @@ export const LEGION = {
   SOULS_PER_KO: 0.5, SOULS_MIN: 2, SOULS_MAX: 8, SOUL_HP: 0.04,
   RESPECT_ATK: 0.5, RESPECT_MAX: 3, RESPECT_WINDOW: 30,
   SURGE_FIRST: 10, SURGE_EVERY: 22, SURGE_PUSH_FOR: 3, SURGE_LEN: 45, SURGE_WIDTH: 9, SURGE_PUSH: 16, SURGE_PARTNER_PUSH: 9, BRACE_REACH: 4.5,
+};
+
+/**
+ * Wailord, Level 4's second wave — the Float Whale (USER RULING 2026-12-23: "agile and more attacking… it looks like a
+ * sitting duck", "attacks its moves every 3 s", "quick and difficult to kill"). Built from its Pokédex and learnset:
+ *
+ * THE FLOAT WHALE (species data: 14.5 m long and only 398 kg; Wailmer "bounces like a ball"; it learns Bounce). In the
+ * fight it swims at PACE × a boss's usual cruise and closes at BURST × its burst, turning with AGILITY (a reef giant
+ * turns at 0.22), and never parks: it CIRCLES its prey at ORBIT_R, casting on the move. CAST_EVERY: it never goes
+ * longer than this without an attack (a move, a breach's splash, a ram, a Bounce, a gulp charge) — past CAST_EVERY −
+ * CAST_SLACK a cooldown is waived; CAST_GAP is the least time between two casts, so the two moves alternate instead of
+ * leaving together; when its prey is out of reach the cast goes to whoever of the team is in reach. Too big to be held:
+ * a Whirlpool cannot spin it and a stun or freeze on it is cut to STUN_CAP s. "When chasing prey" (Sapphire): its prey is the most WOUNDED companion within CHASE_R. BOUNCE: with
+ * CROWD_N companions within CROWD_R of its hide, or CROWD_DMG of its max HP lost inside CROWD_WINDOW s, it springs
+ * BOUNCE_DIST m up and away over BOUNCE_FOR s (apex BOUNCE_H); the launch throws everyone within BOUNCE_REACH of its
+ * hide back at BOUNCE_KB m/s for BOUNCE_DMG of a companion's max HP (the trainer: BOUNCE_PLAYER_DMG of a charge hit).
+ * At most once every BOUNCE_EVERY s.
+ *
+ * BREACHING SHOCK (Black 2 / White 2, X, Sword: "it can sometimes knock out opponents with the shock created by
+ * breaching and crashing its big body onto the water"). Its charge: the usual telegraph, a run for the surface, a leap
+ * BREACH_HEIGHT m clear over AIR_FOR s (launched BREACH_SPAN m short of the spot above its prey), and the crash. The
+ * shock is a ring spreading at SHOCK_SPEED to SHOCK_R: full force within SHOCK_FULL_DEPTH m of the surface, nothing
+ * below SHOCK_SAFE_DEPTH. At full force the trainer takes a charge hit, a companion SHOCK_DMG of its max HP and
+ * SHOCK_STUN s of stun; reef wilds are herded, not hurt. Anything under the falling body takes
+ * the full charge hit at any depth. BREACH_RECOVERY: its softened recovery (other bosses: COMBAT.CHARGE_RECOVERY).
+ * Under DOUBLE_HP it breaches twice, the second after DOUBLE_WINDUP s and no recovery.
+ *
+ * ONE BREATH (Emerald: "it breathes through nostrils that it raises above the sea"; Diamond / Pearl: "it can dive to a
+ * depth of almost 10,000 feet on only one breath"). The breach IS its breath; with full lungs its next big attack is a
+ * SOUNDING: SOUND_FOR s as an untargetable shadow sliding over the sand at SOUND_SPEED beneath its prey, the spot
+ * locked RISE_WARN s before it comes straight up at RISE_SPEED — its own Dive — for a charge hit on whoever is still
+ * within the column.
+ *
+ * THE HERD AND THE ONE GULP (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
+ * FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). Every breach drives the
+ * edible reef wilds within HERD_R of the splash (HERD_MAX at most) into a ball HERD_AHEAD m ahead of it, HERD_BALL_R
+ * across, held HERD_HOLD s. Under GULP_HP it follows its recovery with a charge through the ball at GULP_SPEED ×
+ * its charge speed: up to GULP_MAX swallowed for GULP_HEAL of max HP each; a companion in the lane takes GULP_BODY_DMG
+ * of its max HP and is thrown aside. Hit a herded Pokémon, land a ball in the ball, or swim within HERD_BREAK_R of it
+ * and the herd scatters — no meal.
+ *
+ * THE POD ANSWERS (Sapphire: "leaping out of the sea with others in its pod"; Ultra Moon: "when a small Wailmer is
+ * attacked by Sharpedo or Dhelmise, its whole pod protects it"). Once, under POD_HP: a Noble Roar (companions within
+ * ROAR_R hit at ROAR_ATK for ROAR_FOR s) and POD_SIZE Wailmer arrive from POD_FROM m out (reef Wailmer within POD_JOIN_R
+ * join, POD_MAX in all). They hold POD_SCREEN m off its hide toward the team, POD_SPREAD apart, at POD_PACE × their
+ * burst, and slam any companion within POD_SLAM_R. Hurt one with a companion and Wailord's next move is waived its
+ * cooldown, aimed at the culprit and thrown at PROTECT_ATK (PROTECT_KO if the Wailmer was taken) — one move, no stacking.
+ *
+ * HARD TO KILL ("the biggest of all Pokémon"; base HP 170). BOSS_TUNING.wailord.hp carries the bulk. AMNESIA (level-up
+ * learnset): the first time it drops under AMNESIA_HP its Sp. Def armour refills and its Sp. Def is × AMNESIA_SPDEF for
+ * AMNESIA_FOR s.
+ */
+export const FLOAT_WHALE = {
+  PACE: 1.7, BURST: 2.2, AGILITY: 1.3, ORBIT_R: 10, CAST_EVERY: 3, CAST_SLACK: 0.9, CAST_GAP: 2.0, CHASE_R: 25, STUN_CAP: 0.4,
+  CROWD_N: 2, CROWD_R: 9, CROWD_DMG: 0.08, CROWD_WINDOW: 3,
+  BOUNCE_DIST: 15, BOUNCE_FOR: 0.8, BOUNCE_H: 4, BOUNCE_REACH: 5, BOUNCE_KB: 14, BOUNCE_DMG: 0.12, BOUNCE_PLAYER_DMG: 0.4, BOUNCE_EVERY: 8,
+  BREACH_HEIGHT: [6, 9] as const, BREACH_SPAN: 10, RUN_MAX: 1.6, AIR_FOR: 1.4,
+  SHOCK_SPEED: 22, SHOCK_R: 30, SHOCK_FULL_DEPTH: 8, SHOCK_SAFE_DEPTH: 18, SHOCK_DMG: 0.25, SHOCK_STUN: 1.5,
+  BREACH_RECOVERY: 2, DOUBLE_HP: 0.5, DOUBLE_WINDUP: 0.45,
+  SOUND_FOR: 2, SOUND_SPEED: 18, RISE_WARN: 1, RISE_SPEED: 30,
+  HERD_R: 30, HERD_MAX: 10, HERD_AHEAD: 10, HERD_BALL_R: 3, HERD_HOLD: 5, HERD_PULL: 12, HERD_BREAK_R: 4,
+  GULP_HP: 0.6, GULP_SPEED: 0.6, GULP_MAX: 5, GULP_HEAL: 0.04, GULP_BODY_DMG: 0.3,
+  POD_HP: 0.5, POD_SIZE: 2, POD_MAX: 3, POD_FROM: 34, POD_JOIN_R: 80, POD_SCREEN: 5, POD_SPREAD: 5, POD_PACE: 2.2, POD_SLAM_R: 7,
+  ROAR_R: 25, ROAR_ATK: 0.8, ROAR_FOR: 10, PROTECT_ATK: 1.3, PROTECT_KO: 1.5,
+  AMNESIA_HP: 0.4, AMNESIA_SPDEF: 1.5, AMNESIA_FOR: 20,
 };
 
 /** Shiny bosses multiply HP/Attack again on top of BOSS_TUNING: 2× base → 3× total. */

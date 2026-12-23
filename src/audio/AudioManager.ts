@@ -280,6 +280,10 @@ class AudioManagerImpl {
   /** A bottom dweller digs into the sand (a dull scrape and a low thud); `erupt` is the burst back out — louder, sharper. */
   dig(erupt = false) { this.noiseBurst(erupt ? 0.28 : 0.35, erupt ? 0.26 : 0.16, erupt ? 700 : 380, 0.6); this.tone(erupt ? 110 : 80, 0.22, erupt ? 0.14 : 0.08, 'sine', 50); }
   lure() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.5, 0.1, 'sine', f * 0.98, 0, i * 0.25)); }
+  /** Wailord's Noble Roar (FLOAT_WHALE): a long whale call falling away, answered a beat later from further off. */
+  nobleRoar() { this.tone(150, 2.2, 0.32, 'sine', 62); this.tone(98, 2.6, 0.2, 'triangle', 46, 0, 0.25); this.tone(190, 1.6, 0.1, 'sine', 120, 0.5, 1.5); this.noiseBurst(1.8, 0.1, 300, 0.6, 0.1); }
+  /** Wailord goes under (FLOAT_WHALE, the sounding): one long breath of bubbles sinking away. */
+  sounding() { this.noiseBurst(1.1, 0.16, 500, 0.6); this.tone(120, 1.4, 0.14, 'sine', 40); }
   legendary() { this.tone(36, 4, 0.35, 'sine', 48); this.tone(54, 3.5, 0.2, 'triangle', 40, 0, 0.5); this.noiseBurst(3, 0.15, 200, 0.5); }
   /** Kyogre's Primal Reversion (PRIMAL): a sub-bass rising through the telegraph under a swelling wash of water. */
   primalReversion() { this.tone(32, 3.6, 0.4, 'sine', 64); this.tone(48, 3.2, 0.22, 'triangle', 96, 0, 0.3); this.noiseBurst(3.4, 0.2, 260, 0.5, 0.2); this.noiseBurst(1.2, 0.3, 900, 0.7, 2.6); this.tone(120, 1.4, 0.18, 'sine', 60, 0, 3.0); }
