@@ -213,7 +213,7 @@ export const BOSS_TUNING: Record<string, BossTuning> = {
   dondozo: { hp: 2, atk: 2, def: 1.3, spDef: 1, chargeEvery: 20, chargeSpeed: 9 },
   tatsugiri: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 26, chargeSpeed: 7 },
   basculegion: { hp: 2, atk: 2, def: 1, spDef: 1, chargeEvery: 18, chargeSpeed: 10 },
-  wailord: { hp: 3.5, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss; hp 2 → 3.5 (USER RULING 2026-12-23, FLOAT_WHALE: "difficult to kill" — more HP, its defences as soft as ever; tuned so a party that wins loses four or five on the way)
+  wailord: { hp: 3.75, atk: 2, def: 1, spDef: 1, chargeEvery: 20, chargeSpeed: 8 }, // 25 → 20 (2026-12-04): the least charging boss; hp 2 → 3.5 (USER RULING 2026-12-23, FLOAT_WHALE: "difficult to kill" — more HP, its defences as soft as ever; tuned so a party that wins loses four or five on the way; 3.5 → 3.75 the same day on "Make it harder", with GULP_HEAL 4 → 6 % and AMNESIA_SPDEF 1.5 → 2)
   kyogre: { hp: 2, atk: 2, def: 1.5, spDef: 1.5, chargeEvery: 15, chargeSpeed: 11 },
 };
 
@@ -436,10 +436,10 @@ export const FLOAT_WHALE = {
   BREACH_RECOVERY: 2, DOUBLE_HP: 0.5, DOUBLE_WINDUP: 0.45,
   SOUND_FOR: 2, SOUND_SPEED: 18, RISE_WARN: 1, RISE_SPEED: 30,
   HERD_R: 30, HERD_MAX: 10, HERD_AHEAD: 10, HERD_BALL_R: 3, HERD_HOLD: 5, HERD_PULL: 12, HERD_BREAK_R: 4,
-  GULP_HP: 0.6, GULP_SPEED: 0.6, GULP_MAX: 5, GULP_HEAL: 0.04, GULP_BODY_DMG: 0.3,
+  GULP_HP: 0.6, GULP_SPEED: 0.6, GULP_MAX: 5, GULP_HEAL: 0.06, GULP_BODY_DMG: 0.3,
   POD_HP: 0.5, POD_SIZE: 2, POD_MAX: 3, POD_FROM: 34, POD_JOIN_R: 80, POD_SCREEN: 5, POD_SPREAD: 5, POD_PACE: 2.2, POD_SLAM_R: 7,
   ROAR_R: 25, ROAR_ATK: 0.8, ROAR_FOR: 10, PROTECT_ATK: 1.3, PROTECT_KO: 1.5,
-  AMNESIA_HP: 0.4, AMNESIA_SPDEF: 1.5, AMNESIA_FOR: 20,
+  AMNESIA_HP: 0.4, AMNESIA_SPDEF: 2, AMNESIA_FOR: 20,
 };
 
 /** Shiny bosses multiply HP/Attack again on top of BOSS_TUNING: 2× base → 3× total. */

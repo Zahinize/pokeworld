@@ -871,8 +871,8 @@ from there (Body Slam: 3.5 m), it was the biggest target in the game, and a 4 s 
 - **The Herd and the One Gulp** (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
   FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). Every breach drives up to
   `HERD_MAX` 10 edible reef wilds within `HERD_R` 30 m into a ball `HERD_AHEAD` 10 m ahead of it, held `HERD_HOLD` 5 s.
-  Under `GULP_HP` 60 % its recovery ends in a charge through the ball: up to `GULP_MAX` 5 swallowed for `GULP_HEAL` 4 % of
-  max HP each (Dondozo's food rule; never a Wailmer), and a companion in the lane takes `GULP_BODY_DMG` 30 % and is thrown
+  Under `GULP_HP` 60 % its recovery ends in a charge through the ball: up to `GULP_MAX` 5 swallowed for `GULP_HEAL` 6 % of
+  max HP each — Dondozo's figure; 4 % until the 2026-12-23 "make it harder" pass (Dondozo's food rule; never a Wailmer), and a companion in the lane takes `GULP_BODY_DMG` 30 % and is thrown
   aside. A fed Wailord's Water Spout is stronger (its power follows its HP share). Counter: break the ball — a companion's
   move on a herded Pokémon, or the trainer swimming within `HERD_BREAK_R` 4 m of it — and it gets no meal and loses no time.
 - **The Pod Answers** (Sapphire: "with others in its pod"; Ultra Moon: "when a small Wailmer is attacked by Sharpedo or Dhelmise,
@@ -882,9 +882,9 @@ from there (Body Slam: 3.5 m), it was the biggest target in the game, and a 4 s 
   companion that hurts one buys Wailord's next move at once: cooldown waived, aimed at the culprit, `PROTECT_ATK` ×1.3
   (`PROTECT_KO` ×1.5 if the Wailmer was taken) — one move, no stacking. The pod never locks a duel. When Wailord falls they
   calm down and swim off.
-- **Hard to kill** ("the biggest of all Pokémon"; base HP 170). `BOSS_TUNING.wailord.hp` 2 → 3.5, its defences as soft as
+- **Hard to kill** ("the biggest of all Pokémon"; base HP 170). `BOSS_TUNING.wailord.hp` 2 → 3.5 → 3.75 (see "Harder" below), its defences as soft as
   ever. **Amnesia** (level-up learnset): the first time it drops under `AMNESIA_HP` 40 % its Sp. Def armour band refills and
-  its Sp. Def is × `AMNESIA_SPDEF` 1.5 for `AMNESIA_FOR` 20 s — physical attackers are the answer for those 20 s.
+  its Sp. Def is × `AMNESIA_SPDEF` 2 (the games' +2 stages; 1.5 at first) for `AMNESIA_FOR` 20 s — physical attackers are the answer for those 20 s.
 
 Drawn by `WhaleFx` (the foam ring on the swell with a pressure curtain hanging under it that is gone by 18 m, the bubble
 column and the mark on the sand, the herd's rings, the Amnesia shell) and `PokemonLayer` (the body follows its path through the
@@ -899,10 +899,23 @@ Blastoise, Feraligatr fielded two at a time with the game's own focus fire and r
 |---|---|---|---|
 | Basculegion | 6 of 6 | 13 s | 0.8 |
 | Wailord before (headless, same party) | 5 of 5 | 2–3 s | 0 |
-| **Wailord now** | **5 of 6** | **19 s** | **4.5** |
+| Wailord, first tuning (hp ×3.5, gulp 4 %, Amnesia ×1.5) | 5 of 6 | 19 s | 4.5 |
+| **Wailord now ("Harder", below)** | **2 of 6** | **23 s** | **5.3** |
 | Kyogre | 0 of 6 | 27 s (the party is wiped) | 6 |
 
-The headless version of the same fight (`npm run sim`, ten seeds while tuning): Wailord down in 6 of 10 at 21 s with 4.6 lost,
+**Harder (USER RULING 2026-12-23, after reading the first numbers: "Make it harder").** Three dials moved, two of them ones a
+player can answer:
+- `GULP_HEAL` 4 % → 6 % per swallowed Pokémon (a full gulp is now 30 % of its HP back). Answer: break the ball.
+- `AMNESIA_SPDEF` ×1.5 → ×2. Answer: physical attackers for those 20 s.
+- `BOSS_TUNING.wailord.hp` ×3.5 → ×3.75. No answer; it is simply bigger.
+Headless, ten seeds, the same automated party (which answers neither): down in 6 of 10 → 2 of 10, 21 s → 23 s, 4.6 → 5.7
+lost, 21 % of its HP left on average when the party runs out. Each dial alone: hp ×3.75 → 4 of 10; gulp 7 % → 4 of 10;
+Amnesia ×2 → 3 of 10; hp ×4 → 3 of 10; hp ×4.5 → 0 of 10; Bounce every 6 s instead of 8 → no change (left at 8). In the
+real session (table above) the four lost fights left it at 17–56 % HP; Kyogre's six left it at 30–69 %, so Kyogre is
+still the harder fight. A player who breaks the ball and brings physical attackers through the Amnesia faces roughly the
+hp ×3.75 fight alone.
+
+The headless version of the first tuning (`npm run sim`, ten seeds): Wailord down in 6 of 10 at 21 s with 4.6 lost,
 Kyogre in 3 of 10. Honest notes:
 - **The plan's "2–3 minute fight" was not reachable** and was dropped: no boss fight in the game lasts that long. Any boss move
   lands on the 55 % per-hit clamp, so a party of six is spent in about 25 s whoever it faces — Wailord's toughness is
@@ -921,7 +934,7 @@ Kyogre in 3 of 10. Honest notes:
 1. **Phase 1 — Catch**: "Catch 5 Stage 2 Pokémon" (Kingdra/Gyarados-class spawns, duplicates allowed).
 2. **Phase 2 — Wailord**: a marked site far across the open water. On approach: **strong currents** (a
    radial current field pushes player, companions and fish; particle streams), wilds scatter reef-wide.
-   Defeat Wailord (×3.5 MaxHP, ×2 AtkEff since 2026-12-23; it fights by the Float Whale lore above).
+   Defeat Wailord (×3.75 MaxHP, ×2 AtkEff since 2026-12-23; it fights by the Float Whale lore above).
 3. **Phase 3 — Kyogre**: trench marker in the deep zone. On arrival: currents + **5-second camera shake**,
    water darkens, legendary audio. **Kyogre at ×3 MaxHP, ×3 AtkEff, ×3 DefEff/SpDefEff** — a genuine
    multi-minute, full-party fight. Defeat it.
