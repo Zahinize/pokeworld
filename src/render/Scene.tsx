@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { session } from '@/engine/GameSession';
 import { dprState, stepDpr } from './adaptiveDpr';
+import { trainerContextRestored } from './player/trainerVrm';
 import { useStore } from '@/state/store';
 import { SceneLighting, WaterDome, SeaFloor, Rocks, Corals, Kelp, Particles, LightShafts, Surface, QUALITY } from './env/Environment';
 import { PokemonLayer, PokemonShadows } from './pokemon/PokemonLayer';
@@ -142,6 +143,7 @@ export function Scene() {
         gl.setClearColor('#0b3d66');
         // sprite sheets drop their CPU pixels after upload, so rebuild them if the GPU copy is lost
         gl.domElement.addEventListener('webglcontextrestored', rebakeAllSheets);
+        gl.domElement.addEventListener('webglcontextrestored', trainerContextRestored);   // the trainers' images were released after upload: reload the bodies
         bindTextureUploader((t) => gl.initTexture(t));   // push sheets to the GPU now, then drop their pixels
       }}
     >

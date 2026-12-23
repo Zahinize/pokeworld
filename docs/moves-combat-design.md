@@ -2134,3 +2134,49 @@ from `progress()` in `src/data/frames.ts`, which reads the inputs the unlock rul
 
 DEV review page: `#frames` (all eleven at every size the game draws them, and the picker at three stages).
 Not included: a celebration when a frame is earned, new frames, changed unlock difficulty.
+
+## Memory pass (2026-12-24)
+
+**User report (2026-12-24):** Chrome's tab card said "Using heavy RAM: 903 MB" — reduce it without compromising the
+game loop, Pokémon and trainer animation, moves, designs or held items. So, lossless only: memory the game holds but
+no longer uses.
+
+**The measuring stick** — `npm run mem` (`scripts/memProbe.mjs`): launches the installed Chrome with a throwaway
+profile, plays fixed checkpoints over the DevTools protocol and reads each process's physical footprint with macOS
+`footprint` (the figure the tab card shows). `--dev` measures the dev server, `--heap` adds a heap snapshot summary,
+`--landing` watches the landing page settle. Every reading is taken after a forced garbage collection.
+
+### What the tab uses (MB, fresh tab, M1 Pro)
+
+| Checkpoint | Production before | after | Dev server before | after |
+|---|---|---|---|---|
+| Landing page (8 s in) | 288 | 263 | 379 | 304 |
+| Boat arrival, three trainers | **424** | **234** | **486** | **224** |
+| Level 1, playing | 208 | 166 | 269 | 207 |
+| Level 4, boss fight, party of 6 | 224 | 221 | 283 | 230 |
+| Finale, three trainers | 288 | 223 | 313 | 259 |
+| Back on the landing page | 235 | 249 | 270 | 316 |
+| After four more dives | 287 | 162 | 333 | 293 |
+| **Peak** | **424** | **263** | **486** | **316** |
+
+Readings move ±15 MB between runs. The landing page's figure is a loading transient: 251 MB at 8 s, 185 at 30 s,
+168 at 60 s. JS heap is 38–61 MB in production and never grows across dives.
+
+**About the 903 MB.** A fresh tab never came close — 486 MB at worst on the dev server, 424 in production. The
+903 MB was read on a dev tab that had been open through a day of hot reloads, in a browser with extensions; most of
+that is not something a player's tab has. The GPU process (400–600 MB, a separate process shared by all tabs) is not
+part of the tab's figure and was not touched.
+
+### What changed
+
+1. **Trainer images leave the CPU once the GPU has them** (`trainerVrm.ts`): a body carried ~46 MB of decoded
+   images for as long as it lived — three bodies in the boat scenes. Each image is closed after its last upload;
+   images a re-tone replaced are closed at load. A restored GPU context reloads the bodies
+   (`trainerContextRestored`). Parity: 0 differing pixels in 18 shots, images kept against images released.
+2. **Sprite decode workers shut down when idle** (`sprites.ts`): 6 s after the last sheet, restarted on demand.
+3. **Model bytes** are let go 20 s after the last body built from them; **voice clips** when their scene ends.
+4. **Dev only:** a hot reload of the sprite module terminates its old worker pool instead of leaving three more
+   workers alive each time.
+
+Already in good shape and left alone: sprite sheets, cries (capped at 16), synthesised music. Not done because it
+would trade looks for memory: smaller trainer textures, fewer sprite frames, dropping the reef behind the menus.

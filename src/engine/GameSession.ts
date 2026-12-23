@@ -3,6 +3,7 @@
  * consumes events, and publishes throttled UI state to the store + sound to the audio manager.
  * React renders what the session computes; it never drives the simulation.
  */
+import { DEV_HOOKS } from '@/devHooks';
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
@@ -509,7 +510,7 @@ export class GameSession {
     const a = this.arrival; if (!a || this.phase !== 'arrival') return;
     const store = useStore.getState();
     this.arrival = null; this.phase = 'ready';
-    Audio.stopVoice();
+    Audio.releaseVoices();
     store.setArrival(false);
     this.start(); this.pause();
   }
@@ -650,7 +651,7 @@ export class GameSession {
     this.sheets.clear();
     this.ride = null;
     if (this.arrival || this.finale) { this.arrival = null; this.finale = null; useStore.getState().setArrival(false); }
-    setMenuMusicEarly(false); Audio.stopVoice();
+    setMenuMusicEarly(false); Audio.releaseVoices();
     this.phase = 'idle'; this.eco = null; this.gen = null; this.mission = null; this.sky = null; this.clearSlingAim();
     this.persistLoot();
     this.tutorial = null; useStore.getState().setHud({ tutorial: null, berries: null, chest: null });
@@ -3068,4 +3069,4 @@ function catchPhaseDoneUpTo(m: MissionState, wave: number): boolean {
 
 export const session = new GameSession();
 // E2E / tuning hook: `pw.timeOfDay = 0.72`, `pw.sky.forceNextLegendary = 'lugia'`, …
-if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pw = session;
+if (typeof window !== 'undefined' && DEV_HOOKS) (window as any).pw = session;

@@ -6,7 +6,8 @@
  * (src/engine/cinematic/arrival.ts); the diver is the reef's own TrainerAvatar, so there is no swap when the dive
  * begins. The crew's models load as soon as a dive that will open with the arrival is being prepared.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEV_HOOKS } from '@/devHooks';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
@@ -15,7 +16,7 @@ import { TRAINERS } from '@/data/trainers';
 import { RIDERS, type BoatPose } from '@/engine/cinematic/arrival';
 import { loadSpriteSheet, sheetUniforms, SHEET_GLSL, type SpriteSheet } from '../pokemon/sprites';
 import { newPose, standPose } from '@/engine/player/trainerAnim';
-import { loadTrainerBody, type TrainerBody } from '../player/trainerVrm';
+import { loadTrainerBody, subscribeTrainerEpoch, trainerEpoch, type TrainerBody } from '../player/trainerVrm';
 import { handshakePoint } from '@/engine/cinematic/finale';
 import { buildBoat } from './boat';
 
@@ -61,6 +62,7 @@ export function ArrivalScene() {
   const due = !!trainerId && !reduced && (session.arrivalDue || worldWon);
   const crewIds = useMemo(() => (trainerId ? TRAINERS.map((t) => t.id).filter((id) => id !== trainerId).slice(0, 2) : []), [trainerId]);
   const [crew, setCrew] = useState<TrainerBody[]>([]);
+  const epoch = useSyncExternalStore(subscribeTrainerEpoch, trainerEpoch);   // a restored GPU context: load the friends afresh
   useEffect(() => {
     if (!due || crewIds.length < 2) return;
     let live = true; const made: TrainerBody[] = [];
@@ -69,7 +71,7 @@ export function ArrivalScene() {
       made.push(...bodies); setCrew(bodies);
     }).catch(() => { /* no crew: the session's own wait runs out and the scene plays without them */ });
     return () => { live = false; made.forEach((b) => b.dispose()); setCrew([]); };
-  }, [due, crewIds]);
+  }, [due, crewIds, epoch]);
 
   // the three Pokémon aboard: their sheets load with the crew (the session's own sheets are only freed between dives)
   const [riders, setRiders] = useState<(THREE.ShaderMaterial | null)[]>([null, null, null]);
@@ -85,7 +87,7 @@ export function ArrivalScene() {
   }, [due]);
   const riderRefs = useRef<(THREE.Mesh | null)[]>([null, null, null]);
 
-  useEffect(() => { if (import.meta.env.DEV) (window as unknown as { pwCrew?: TrainerBody[] }).pwCrew = crew; }, [crew]);   // dev: inspect the two aboard
+  useEffect(() => { if (DEV_HOOKS) (window as unknown as { pwCrew?: TrainerBody[] }).pwCrew = crew; }, [crew]);   // dev: inspect the two aboard
   const boat = useMemo(() => buildBoat(), []);
   useEffect(() => () => boat.dispose(), [boat]);
   const poses = useMemo(() => [newPose(), newPose()], []);

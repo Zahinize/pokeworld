@@ -5,7 +5,8 @@
  * Render-only: the simulation still knows the player as a point. Hidden in first-person view, on a bird's back,
  * in the dojo and on the menu reef.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEV_HOOKS } from '@/devHooks';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
@@ -16,7 +17,7 @@ import { climbPose, divePose, kickRate, newPose, newSwimBody, standPose, swimPos
 import { BERRY_RULES } from '@/data/berries';
 import { CLIMB_STEPS, handshakePoint } from '@/engine/cinematic/finale';
 import { CHEST as CHEST_RULES } from '@/data/chest';
-import { loadTrainerBody, type TrainerBody } from './trainerVrm';
+import { loadTrainerBody, subscribeTrainerEpoch, trainerEpoch, type TrainerBody } from './trainerVrm';
 import { HandWeapon } from './WeaponView';
 
 /** Where the player point sits on the body: this far up the spine from the hips (about the chest). */
@@ -32,15 +33,16 @@ const REACH_AHEAD = 3.2, GRAB_SECONDS = 0.6;
 export function TrainerAvatar() {
   const trainerId = useStore((s) => s.save.trainer?.id) ?? TRAINERS[0].id;
   const [body, setBody] = useState<TrainerBody | null>(null);
+  const epoch = useSyncExternalStore(subscribeTrainerEpoch, trainerEpoch);   // a restored GPU context: load the body afresh
   useEffect(() => {
     let live = true, made: TrainerBody | null = null;
     void loadTrainerBody(trainerId).then((b) => {
       if (!live) { b.dispose(); return; }
       made = b; setBody(b); session.trainerBodyReady = true;
-      if (import.meta.env.DEV) { const w = window as unknown as { pwTrainerBody?: TrainerBody; pwAvatar?: unknown }; w.pwTrainerBody = b; w.pwAvatar = st.current; }   // dev: inspect the swimmer and its animation state
+      if (DEV_HOOKS) { const w = window as unknown as { pwTrainerBody?: TrainerBody; pwAvatar?: unknown }; w.pwTrainerBody = b; w.pwAvatar = st.current; }   // dev: inspect the swimmer and its animation state
     }).catch(() => { /* no model: first-person still plays */ });
     return () => { live = false; made?.dispose(); setBody(null); session.trainerBodyReady = false; };
-  }, [trainerId]);
+  }, [trainerId, epoch]);
 
   const pose = useMemo(() => newPose(), []);
   const st = useRef({ t: 0, kick: 0, speed: 0, fwd: 0, strafe: 0, rise: 0, yaw: 0, yawRate: 0, out: 0, koT: 0, gone: 0, armed: 0, primed: false, breath: 1.2, puff: 0, lastHurt: 9 });

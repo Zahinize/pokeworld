@@ -170,6 +170,9 @@ class AudioManagerImpl {
   private cutVoice() { try { this.voiceNode?.stop(); } catch { /* already over */ } this.voiceNode = null; }
   /** Silence whoever is speaking (the scene was skipped or has ended). */
   stopVoice() { this.voiceTurn++; this.cutVoice(); }
+  /** The scene is over: stop its line and let its decoded clips go (MEMORY PASS 2026-12-24 — they used to stay for
+   *  the life of the page; a later scene decodes its own again from the browser's cache). */
+  releaseVoices() { this.stopVoice(); this.voices.clear(); }
 
   // ------------------------------------------------------------------ Menu music
 

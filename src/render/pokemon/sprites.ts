@@ -152,7 +152,26 @@ const pending = new Map<number, Pending>();
 let workers: Worker[] | null = null;
 let nextId = 0, nextWorker = 0;
 
+/**
+ * The workers go home when the decoding is done (MEMORY PASS 2026-12-24). A level's sheets are decoded in one burst
+ * while it loads; after that the pool sat idle for the whole dive, each worker holding the heap that burst grew.
+ * A few seconds after the last sheet comes back the pool is shut down, and the next request (a new level, a
+ * legendary arriving) starts a fresh one. What a worker returns is the same either way.
+ */
+const WORKER_REST_MS = 6000;
+let restTimer: ReturnType<typeof setTimeout> | null = null;
+function restWorkers() {
+  if (restTimer) clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    restTimer = null;
+    if (pending.size > 0 || !workers) return;
+    for (const w of workers) w.terminate();
+    workers = null;
+  }, WORKER_REST_MS);
+}
+
 function pool(): Worker[] | null {
+  if (restTimer) { clearTimeout(restTimer); restTimer = null; }
   if (workers) return workers;
   if (typeof Worker === 'undefined') return null;
   try {
@@ -162,6 +181,7 @@ function pool(): Worker[] | null {
       w.onmessage = (ev: MessageEvent<BakeResponse>) => {
         const p = pending.get(ev.data.id); if (!p) return;
         pending.delete(ev.data.id);
+        if (pending.size === 0) restWorkers();
         if ('sheet' in ev.data) p.resolve(ev.data.sheet); else p.reject(new Error(ev.data.error));
       };
       return w;
@@ -169,6 +189,14 @@ function pool(): Worker[] | null {
   } catch { workers = null; }
   return workers;
 }
+
+// DEV: a hot reload of this module starts a new pool — the old one's workers would stay alive, three more with every
+// reload, for as long as the tab is open (MEMORY PASS 2026-12-24: part of why a long-lived dev tab grows).
+(import.meta as { hot?: { dispose(cb: () => void): void } }).hot?.dispose(() => {
+  if (restTimer) clearTimeout(restTimer);
+  for (const w of workers ?? []) w.terminate();
+  workers = null;
+});
 
 /** Decode + bake a GIF off the main thread (synchronously on it when Workers are unavailable). */
 function bakeAsync(buf: ArrayBuffer): Promise<BakedSheet> {

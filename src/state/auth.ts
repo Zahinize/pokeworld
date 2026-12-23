@@ -5,6 +5,7 @@
  * has its own on a device and the guest another (bindSave; USER RULING 2026-12-08) — and a login or re-validation
  * brings the account's cloud save down when this device has none or an older one (adoptCloudSave, 2026-12-16).
  */
+import { DEV_HOOKS } from '@/devHooks';
 import { create } from 'zustand';
 import { apiGoogleRegister, apiGoogleStart, apiLogin, apiLogout, apiMe, apiSignup, type SessionData } from '@/net/api';
 import { forgetGoogleChoice } from '@/net/google';
@@ -177,4 +178,4 @@ export const useAuth = create<AuthState>((set, get) => ({
 /** True once the player has made any auth choice (account or guest). */
 export const authChoiceMade = () => recall() !== null;
 
-if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pwAuth = useAuth; // DEV handle, like window.pw
+if (typeof window !== 'undefined' && DEV_HOOKS) (window as any).pwAuth = useAuth; // DEV handle, like window.pw

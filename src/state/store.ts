@@ -2,6 +2,7 @@
  * Global app/UI state. Gameplay simulation lives outside React (GameSession);
  * the store receives event-driven, throttled updates for the UI.
  */
+import { DEV_HOOKS } from '@/devHooks';
 import { create } from 'zustand';
 import { legacyKit } from '@/data/kits';
 import type { BallId } from '@/data/types';
@@ -342,7 +343,7 @@ export const useStore = create<AppState>((set, get) => ({
 }));
 
 export const totalBalls = (inv: Record<BallId, number>) => BALL_ORDER.reduce((n, b) => n + (inv[b] ?? 0), 0);
-if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pwUI = useStore; // DEV handle, like window.pw
+if (typeof window !== 'undefined' && DEV_HOOKS) (window as any).pwUI = useStore; // DEV handle, like window.pw
 export const ballName = (b: BallId) => BALLS[b].name;
 export const speciesName = (id: string) => SPECIES[id]?.name ?? id;
 export { STARTING_INVENTORY };

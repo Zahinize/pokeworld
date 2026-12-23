@@ -102,30 +102,121 @@ const libs = () => (libsP ??= Promise.all([import('three/examples/jsm/loaders/GL
 
 export const trainerModelUrl = (id: string) => `/models/trainers/${id}.vrm`;
 
-/** Each model file is downloaded once per page and parsed from memory after that: the picker, the reef and the boat
- *  scenes all build their own body from the same bytes. */
-const files = new Map<string, Promise<ArrayBuffer>>();
-function modelFile(url: string): Promise<ArrayBuffer> {
-  let p = files.get(url);
-  if (!p) {
-    p = fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); });
-    p.catch(() => { files.delete(url); });   // a failed download is asked for again next time
-    files.set(url, p);
-  }
-  return p;
+// ---------------------------------------------------------------------------------------------------------------
+// A body's images, off the CPU once the GPU has them (MEMORY PASS 2026-12-24)
+// ---------------------------------------------------------------------------------------------------------------
+// A trainer carries ~46 MB of decoded images (ImageBitmaps from the file, canvases for the re-toned garments). They
+// are needed until the renderer uploads them, then never again — the GPU draws from its own copy — yet three.js keeps
+// them for as long as the texture lives: 46 MB through a whole dive, three times that in the boat scenes. So each
+// image is closed the moment its last upload is done. Nothing on screen changes; the sprite sheets have long done
+// the same (sprites.ts releasePixels). What it costs: a lost GPU context can no longer be refilled from the image,
+// so a restored context reloads the bodies instead (trainerContextRestored → the components' effects).
+
+/** What makes three.js give two textures of one image separate GPU textures (WebGLTextures.getTextureCacheKey). */
+const gpuKey = (t: THREE.Texture) => [t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.anisotropy, t.internalFormat, t.format, t.type, t.generateMipmaps, t.premultiplyAlpha, t.flipY, t.unpackAlignment, t.colorSpace].join();
+function texturesOf(scene: THREE.Object3D): Set<THREE.Texture> {
+  const out = new Set<THREE.Texture>();
+  const take = (v: unknown) => { if (v && (v as THREE.Texture).isTexture) out.add(v as THREE.Texture); };
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) {
+      for (const k in mat) take((mat as unknown as Record<string, unknown>)[k]);
+      const u = (mat as THREE.ShaderMaterial).uniforms;
+      if (u) for (const k in u) take(u[k]?.value);
+    }
+  });
+  return out;
 }
+function freeImage(image: unknown): boolean {
+  if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) { image.close(); return true; }
+  if (typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement) { image.width = 1; image.height = 1; return true; }
+  return false;
+}
+/**
+ * Close every image of `scene` once the renderer has uploaded it. An image may back several textures; three.js
+ * uploads it once per distinct `gpuKey` and calls `onUpdate` on the texture that triggered each upload, so the image
+ * goes when as many uploads have been seen as there are keys. One never drawn (a hidden part) simply keeps its image.
+ */
+function releaseImagesAfterUpload(scene: THREE.Object3D): void {
+  const bySource = new Map<THREE.Source, { keys: Set<string>; seen: number; done: boolean }>();
+  const textures = texturesOf(scene);
+  for (const t of textures) {
+    let e = bySource.get(t.source);
+    if (!e) bySource.set(t.source, e = { keys: new Set(), seen: 0, done: false });
+    e.keys.add(gpuKey(t));
+  }
+  for (const t of textures) {
+    const before = t.onUpdate as unknown as ((tx: THREE.Texture) => void) | null;
+    (t as unknown as { onUpdate: (tx: THREE.Texture) => void }).onUpdate = (tx) => {
+      before?.(tx);
+      const e = bySource.get(t.source);
+      if (!e || e.done || ++e.seen < e.keys.size) return;
+      e.done = true;
+      freeImage(t.source.data);
+    };
+  }
+}
+
+/** A restored GPU context has none of the released images: every component holding a body reloads it. */
+let contextEpoch = 0;
+const epochSubs = new Set<() => void>();
+export function trainerContextRestored(): void { contextEpoch++; for (const f of epochSubs) f(); }
+export const subscribeTrainerEpoch = (f: () => void) => { epochSubs.add(f); return () => { epochSubs.delete(f); }; };
+export const trainerEpoch = () => contextEpoch;
+
+/** A model file is downloaded once however many bodies are built from it at the same moment (the picker, the reef
+ *  and the boat scenes each parse their own) — and its bytes are let go a little after the last body made from them
+ *  (MEMORY PASS 2026-12-24: 4–11 MB used to stay for the life of the page). A later load asks the browser again,
+ *  which answers from its own cache. */
+const FILE_REST_MS = 20000;
+const files = new Map<string, { bytes: Promise<ArrayBuffer>; users: number; timer: ReturnType<typeof setTimeout> | null }>();
+function holdFile(url: string): Promise<ArrayBuffer> {
+  let e = files.get(url);
+  if (!e) {
+    const bytes = fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); });
+    e = { bytes, users: 0, timer: null };
+    files.set(url, e);
+    bytes.catch(() => { if (files.get(url)?.bytes === bytes) files.delete(url); });   // a failed download is asked for again next time
+  }
+  if (e.timer) { clearTimeout(e.timer); e.timer = null; }
+  e.users++;
+  return e.bytes;
+}
+function dropFile(url: string): void {
+  const e = files.get(url);
+  if (!e || --e.users > 0) return;
+  e.users = 0;
+  if (e.timer) clearTimeout(e.timer);
+  e.timer = setTimeout(() => { if (files.get(url) === e && e.users === 0) files.delete(url); }, FILE_REST_MS);
+}
+// DEV: a hot reload of this module lets the old copy's downloaded bytes go at once
+(import.meta as { hot?: { dispose(cb: () => void): void } }).hot?.dispose(() => { for (const e of files.values()) if (e.timer) clearTimeout(e.timer); files.clear(); });
+
 /** Start a trainer's download (and the libraries') ahead of need — the mission brief does this, so the reef and the
  *  arrival scene do not start waiting for megabytes only when they are already on screen. */
-export function preloadTrainerModel(id: string): void { void libs().catch(() => {}); void modelFile(trainerModelUrl(id)).catch(() => {}); }
+export function preloadTrainerModel(id: string): void {
+  void libs().catch(() => {});
+  const url = trainerModelUrl(id);
+  void holdFile(url).catch(() => {}).finally(() => dropFile(url));   // held for FILE_REST_MS: long enough for the dive that follows the brief
+}
 
 /** How to load a body. `merge: false` keeps the file's own primitives apart and `url` loads another file (`{id}` in
  *  it is the trainer's id) — both exist
  *  for the parity check (src/render/perf/trainerParity.ts), which compares a reference against a candidate. */
-export interface TrainerLoadOptions { merge?: boolean; url?: string }
+export interface TrainerLoadOptions {
+  merge?: boolean; url?: string;
+  /** Keep the decoded images on the CPU after their upload (a tool that draws one body with several renderers). */
+  keepImages?: boolean;
+}
 
 export async function loadTrainerBody(id: string, opts: TrainerLoadOptions = {}): Promise<TrainerBody> {
-  const [{ loader, VRMUtils }, file] = await Promise.all([libs(), modelFile(opts.url ? opts.url.replace('{id}', id) : trainerModelUrl(id))]);
-  const gltf = await loader.parseAsync(file, '');
+  const fileUrl = opts.url ? opts.url.replace('{id}', id) : trainerModelUrl(id);
+  let gltf: Awaited<ReturnType<GLTFLoader['parseAsync']>>, VRMUtils: typeof VRMUtilsType;
+  try {
+    const [l, file] = await Promise.all([libs(), holdFile(fileUrl)]);
+    VRMUtils = l.VRMUtils;
+    gltf = await l.loader.parseAsync(file, '');
+  } finally { dropFile(fileUrl); }
   const vrm = gltf.userData.vrm as VRM;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
@@ -133,6 +224,13 @@ export async function loadTrainerBody(id: string, opts: TrainerLoadOptions = {})
   const style = TRAINER_STYLES[id];
   const styled = style ? applyTrainerStyle(vrm, style) : [];
   if (opts.merge !== false) mergeAlikeMeshes(vrm.scene);   // after the style: it decides what is hidden
+  // an image the style replaced with a re-toned copy is on no material any more: it goes now, not at the next GC
+  {
+    const used = new Set([...texturesOf(vrm.scene)].map((t) => t.source));
+    const all = (await gltf.parser.getDependencies('texture').catch(() => [])) as THREE.Texture[];
+    for (const t of all) if (t && !used.has(t.source)) { freeImage(t.source.data); t.dispose(); }
+  }
+  if (!opts.keepImages) releaseImagesAfterUpload(vrm.scene);
 
   const H = vrm.humanoid;
   const node = (b: VRMHumanBoneName) => H.getNormalizedBoneNode(b);

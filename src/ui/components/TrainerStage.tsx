@@ -3,17 +3,18 @@
  * picker, 2026-12-21). The picked one steps forward, turns a little from side to side and waves; a click on a
  * diver picks them. Each body is the same authored model the reef draws (src/render/player/trainerVrm.ts).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { TRAINERS } from '@/data/trainers';
-import { loadTrainerBody, type TrainerBody } from '@/render/player/trainerVrm';
+import { loadTrainerBody, subscribeTrainerEpoch, trainerEpoch, trainerContextRestored, type TrainerBody } from '@/render/player/trainerVrm';
 import { newPose, standPose } from '@/engine/player/trainerAnim';
 
 const SPACING = 0.98;
 
 function StageTrainer({ id, index, count, picked, onPick, spin }: { id: string; index: number; count: number; picked: boolean; onPick?: (id: string) => void; spin?: boolean }) {
   const [rig, setRig] = useState<TrainerBody | null>(null);
+  const epoch = useSyncExternalStore(subscribeTrainerEpoch, trainerEpoch);   // a restored GPU context: load the body afresh
   useEffect(() => {
     let live = true, made: TrainerBody | null = null;
     void loadTrainerBody(id).then((b) => {
@@ -22,7 +23,7 @@ function StageTrainer({ id, index, count, picked, onPick, spin }: { id: string; 
       if (import.meta.env.DEV) ((window as unknown as { pwTrainers?: Record<string, TrainerBody> }).pwTrainers ??= {})[id] = b;   // dev: inspect a loaded body
     });
     return () => { live = false; made?.dispose(); setRig(null); };
-  }, [id]);
+  }, [id, epoch]);
   const holder = useRef<THREE.Group>(null);
   const pose = useMemo(() => newPose(), []);
   const ease = useRef(0);
@@ -61,7 +62,7 @@ export function TrainerStage({ picked, onPick, className = 'trainer-stage', ids,
   return (
     <Canvas className={className} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       camera={{ fov: 26, near: 0.1, far: 40, position: [0, 1.02, 5.4] }}
-      onCreated={({ camera, gl }) => { camera.lookAt(0, 0.92, 0); gl.setClearColor(0x000000, 0); }}>
+      onCreated={({ camera, gl }) => { camera.lookAt(0, 0.92, 0); gl.setClearColor(0x000000, 0); gl.domElement.addEventListener('webglcontextrestored', trainerContextRestored); }}>
       <ambientLight intensity={1.25} />
       <directionalLight position={[-2.6, 4.2, 5]} intensity={2.0} />
       {list.map((id, i) => <StageTrainer key={id} id={id} index={i} count={list.length} picked={picked === id} onPick={onPick} spin={spin} />)}
