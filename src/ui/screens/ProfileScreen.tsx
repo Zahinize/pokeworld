@@ -4,7 +4,7 @@
  * reads the local save and lets you pick the avatar and frame; another trainer's comes from GET /api/profile.
  * (Profile page, USER FEEDBACK 2026-12-13; references: PokéBonk's trainer card, PokéSurvivor's profile.)
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useStore } from '@/state/store';
 import { BOSS_CATCHES_KEPT } from '@/persistence/schema';
 import { useAuth } from '@/state/auth';
@@ -15,6 +15,7 @@ import { SPECIES, SPECIES_LIST, DEX_SIZE, baseSpeciesId, isShinyToken, makeToken
 import { movesFor, getMove } from '@/data/moves';
 import { kitOfToken } from '@/data/kits';
 import { TRAINERS, getTrainer } from '@/data/trainers';
+import { FRAME_TINT } from '../components/AvatarFrame';
 import { LEVELS } from '@/data/levels';
 import { Audio } from '@/audio/AudioManager';
 import { OceanBackdrop, Panel, Avatar, Portrait, SpriteImg, Segmented, TrainerAvatar, fmtTime } from '../components/common';
@@ -175,7 +176,7 @@ export function ProfileScreen() {
                       {own && ` · Level ${save.progression.unlockedLevel} unlocked`}
                       {!own && card.inputs.completedLevels.length > 0 && ` · ${card.inputs.completedLevels.length} of ${LEVELS.length} levels cleared`}
                     </div>
-                    <div className="muted small" style={{ marginTop: 2 }}>Frame: {FRAME_RULES[card.frame].label} · {FRAME_RULES[card.frame].hint}</div>
+                    <div className="muted small" style={{ marginTop: 2 }}>Frame: <b style={{ color: 'var(--text)' }}>{FRAME_RULES[card.frame].label}</b> · {FRAME_RULES[card.frame].hint}</div>
                     {own && (
                       <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
                         <button className={`btn ghost ${picker === 'avatar' ? 'on' : ''}`} style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); setPicker(picker === 'avatar' ? 'none' : 'avatar'); }}><Ic icon={User} size={14} /> Change avatar</button>
@@ -345,20 +346,67 @@ function AvatarPicker({ save, current, onPick }: { save: ReturnType<typeof useSt
   );
 }
 
-/** Pick a frame: every ring, each unlocked by a milestone; locked ones say what it takes. */
-function FramePicker({ avatar, current, inputs, onPick }: { avatar: ProfileAvatar | null; current: FrameId; inputs: FrameInputs; onPick: (f: FrameId) => void }) {
+/** How far along a frame is: a bar in the frame's own colour with the count beside it (`7 / 10 shinies`). */
+export function FrameBar({ id, inputs, big = false }: { id: FrameId; inputs: FrameInputs; big?: boolean }) {
+  const p = FRAME_RULES[id].progress(inputs);
+  const pct = p.need > 0 ? Math.round((p.have / p.need) * 100) : 100;
+  return (
+    <div className={`frame-bar ${big ? 'big' : ''}`} style={{ '--tint': FRAME_TINT[id] } as CSSProperties}
+      role="progressbar" aria-valuemin={0} aria-valuemax={p.need} aria-valuenow={p.have} aria-label={`${FRAME_RULES[id].label}: ${p.have} of ${p.need} ${p.unit}`}>
+      <div className="fb-track"><div className="fb-fill" style={{ width: `${pct}%` }} /></div>
+      <div className="fb-num"><span>{p.have} / {p.need} <span className="dim">{p.unit}</span></span><span className="dim">{pct}%</span></div>
+    </div>
+  );
+}
+
+/**
+ * Pick a frame (REDESIGNED 2026-12-24, USER FEEDBACK): every frame is shown in full colour, locked or not, with its
+ * name, its rarity, HOW it is unlocked — always, word for word — and where the trainer stands: Equipped, Unlocked,
+ * or a progress bar toward it ("Add a progress bar for a frame so users can see progress to unlock their favourite
+ * frame"). An unlocked frame is equipped by its tile; a locked one opens a preview of the goal instead — the frame on
+ * the trainer's own avatar, the bar, and what is left in plain words. A preview equips and saves nothing.
+ */
+export function FramePicker({ avatar, current, inputs, onPick }: { avatar: ProfileAvatar | null; current: FrameId; inputs: FrameInputs; onPick: (f: FrameId) => void }) {
+  const [peek, setPeek] = useState<FrameId | null>(null);
+  const earned = FRAME_ORDER.filter((id) => frameUnlocked(id, inputs)).length;
   return (
     <div className="picker">
-      <div className="muted small" style={{ marginBottom: 10 }}>Frames are earned by milestones — the highest one you've reached names your title.</div>
-      <div className="picker-grid frames">
+      <div className="muted small" style={{ marginBottom: 10 }}>
+        <b style={{ color: 'var(--text)' }}>{earned} of {FRAME_ORDER.length} frames earned.</b> Each one is earned in play — tap a locked frame to see how close you are. The highest you have reached names your title.
+      </div>
+      {peek && (() => {
+        const r = FRAME_RULES[peek], p = r.progress(inputs);
+        return (
+          <div className="frame-peek" style={{ '--tint': FRAME_TINT[peek] } as CSSProperties} aria-live="polite">
+            <div className="fp-art"><Avatar avatar={avatar} frame={peek} size={104} /></div>
+            <div className="fp-body">
+              <div className="row wrap" style={{ gap: 8 }}><span className="fp-name">{r.label}</span><span className={`rarity ${r.rarity}`}>{r.rarity}</span></div>
+              <div><span className="dim small">How to unlock</span><div style={{ fontWeight: 700 }}>{r.hint}</div></div>
+              <FrameBar id={peek} inputs={inputs} big />
+              <div className="row between wrap" style={{ gap: 8 }}>
+                <span className="fp-left">{p.left}</span>
+                <button className="btn ghost" style={{ minHeight: 30 }} onClick={() => { Audio.uiClick(); setPeek(null); }}>Close preview</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+      <div className="frame-grid">
         {FRAME_ORDER.map((id) => {
           const ok = frameUnlocked(id, inputs);
           const r = FRAME_RULES[id];
           return (
-            <button key={id} className={`card clickable pick frame ${current === id ? 'selected' : ''} ${ok ? '' : 'locked'}`} disabled={!ok} onClick={() => { Audio.uiClick(); onPick(id); }} title={r.hint}>
-              <Avatar avatar={avatar} frame={id} size={52} />
-              <span className="n">{ok ? r.label : <><Ic icon={Lock} size={10} /> {r.label}</>}</span>
-              <span className="c">{ok ? r.title : r.hint}</span>
+            <button key={id} type="button" style={{ '--tint': FRAME_TINT[id] } as CSSProperties}
+              className={`frame-tile ${current === id ? 'selected' : ''} ${ok ? '' : 'locked'} ${peek === id ? 'peek' : ''}`}
+              aria-pressed={current === id} aria-label={`${r.label}, ${r.rarity}. ${r.hint} ${ok ? (current === id ? 'Equipped.' : 'Unlocked.') : `Locked: ${r.progress(inputs).left}.`}`}
+              onClick={() => { Audio.uiClick(); if (ok) { setPeek(null); onPick(id); } else setPeek(peek === id ? null : id); }}>
+              <span className="ft-art"><Avatar avatar={avatar} frame={id} size={84} />{!ok && <span className="ft-lock"><Ic icon={Lock} size={12} /></span>}</span>
+              <span className="ft-name">{r.label}</span>
+              <span className={`rarity ${r.rarity}`}>{r.rarity}</span>
+              <span className="ft-how">{r.hint}</span>
+              {ok
+                ? <span className={`ft-state ${current === id ? 'equipped' : ''}`}>{current === id ? '★ Equipped' : '✓ Unlocked'}</span>
+                : <FrameBar id={id} inputs={inputs} />}
             </button>
           );
         })}

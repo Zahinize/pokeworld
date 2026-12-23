@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { seasonActive } from '@/data/season';
 import { Ic, Compass, TrophyCup } from './icons';
+import { FrameArt } from './AvatarFrame';
 import { getTrainer } from '@/data/trainers';
 import type { FrameId, ProfileAvatar } from '@/data/frames';
 import { useId, useState } from 'react';
@@ -71,7 +72,8 @@ export function RankBadge({ rank, size = 15, trophy }: { rank: number; size?: nu
   );
 }
 
-/** The trainer's framed avatar: a Pokémon portrait or the trainer picture inside its frame ring (`.av-frame.<id>`).
+/** The trainer's framed avatar: a Pokémon portrait or the trainer picture inside its frame (the art is FrameArt,
+ *  AvatarFrame.tsx — drawn over the face, a fifth larger than it, in a level of detail that suits `size`).
  *  No avatar → the frame alone around a compass, so a row keeps its shape. */
 export function Avatar({ avatar, frame = 'driftwood', size = 28, className = '', title }: { avatar: ProfileAvatar | null | undefined; frame?: FrameId; size?: number; className?: string; title?: string }) {
   const inner = Math.round(size * 0.78);
@@ -79,7 +81,7 @@ export function Avatar({ avatar, frame = 'driftwood', size = 28, className = '',
   if (avatar?.kind === 'pokemon') face = <Portrait token={avatar.token} emotion={avatar.emotion} size={inner} className="av-face" />;
   else if (avatar?.kind === 'trainer') face = <TrainerAvatar trainer={getTrainer(avatar.id)} size={inner} style={{ border: 'none', boxShadow: 'none' }} />;
   else face = <span className="av-face av-empty" style={{ width: inner, height: inner }}><Ic icon={Compass} size={Math.round(inner * 0.55)} /></span>;
-  return <span className={`av av-frame ${frame} ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={!title}>{face}</span>;
+  return <span className={`av av-frame ${frame} ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={!title}>{face}<FrameArt id={frame} size={size} /></span>;
 }
 
 export function OceanBackdrop() {

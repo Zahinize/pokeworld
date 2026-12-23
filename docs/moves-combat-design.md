@@ -2096,3 +2096,41 @@ glow in its own metal, a band of light that crosses the cup every 3.6 s and a st
 rank a beat after the one above. Reduced motion keeps the metal and the glow, without the movement. The landing
 card's small top-three list keeps its small flat trophy. On a phone the rows wrap exactly as they did (6 of 30
 names on a second line at 375 px, before and after).
+
+### Avatar frames redesigned: designer art, Pokémon names, clear unlocks, progress bars (2026-12-24)
+
+**User feedback (2026-12-24, profile screenshot):** the frames "need to be designer, a bit dramatic and gorgeous so
+the users feel compelled to grind and unlock them. Give them a pokemon-related and friendly name. Be very clear on
+how these frames will be unlocked." And on the plan: "Add a progress bar for a frame so users can see progress to
+unlock their favourite frame."
+
+**Kept on purpose:** the frame ids and the unlock rules (ids are stored in saves and on the server, which re-checks
+the same rules — nobody loses a frame, no migration, no API change) and the trainer titles.
+
+| Id | Name | Rarity | How to unlock (shown word for word) | Design |
+|---|---|---|---|---|
+| driftwood | Magikarp Splash | Starter | Yours from the start. | Red-orange scales, golden crown fin, long barbels, white tail, a splash |
+| coral | Corsola Reef | Rare | Clear Level 1 — The Sunlit Shallows. | Pink coral branches with pale tips, pearls |
+| kelp | Dragalge Kelp | Rare | Clear Level 2 — The Dusk Reef. | A wreath of kelp in dusk colours, a crimson plume |
+| moonlit | Lumineon Moonlight | Rare | Clear Level 3 — The Night Reef. | Night-blue ring traced in neon, crescent moon, fin flares, stars |
+| abyss | Lanturn Deep | Epic | Clear Level 4 — The Deep Trench. | Near-black ring, the two-orb lure blazing, lights adrift |
+| flawless | Milotic Grace | Epic | Finish 5 dives without losing a lifeline. | Pearl ring, iridescent sheen, long ribbons, the tail fan |
+| gilded | Shiny Charm | Epic | Catch 10 shiny Pokémon. | Beaded gold, a crown of sparkles, a travelling light |
+| tide | Kyogre's Tide | Legendary | Catch Kyogre. | Sea blue cut with red glyph lines, a breaking wave, the great fins |
+| leviathan | Wailord's Wake | Legendary | Catch Wailord. | Navy over cream with belly grooves, a raised fluke, foam |
+| dexmaster | Pokédex Master | Mythic | Catch all 103 species. | A Poké Ball ring set with gems in a prism rim |
+| primal | Primordial Sea | Mythic | Catch a shiny Kyogre. | Deep night veined with molten gold, a crest of blades, embers |
+
+**Art** (`src/ui/components/AvatarFrame.tsx`): original ornaments drawn in SVG — motifs and colours of the Pokémon,
+no sprites or official artwork — in a canvas 30 % larger than the avatar. Three levels of detail by drawn size:
+64 px and up, every ornament and its movement; 36–63 px, every ornament, still; under 36 px (leaderboard rows, the
+partner tag), the ring and one accent, nothing moving. Reduced motion stops all of it.
+
+**Picker** (profile → Change frame): every frame in full colour, locked or not; name, rarity and the unlock
+sentence always shown; `★ Equipped` / `✓ Unlocked`, or a **progress bar** with the count (`7 / 10 shinies`,
+`62 / 103 species`, `0 / 1 Kyogre caught`). Tapping a locked frame opens a preview — the frame on the trainer's own
+avatar, the large bar and what is left (`3 more shinies to go`); it equips and saves nothing. Every figure comes
+from `progress()` in `src/data/frames.ts`, which reads the inputs the unlock rules read.
+
+DEV review page: `#frames` (all eleven at every size the game draws them, and the picker at three stages).
+Not included: a celebration when a frame is earned, new frames, changed unlock difficulty.

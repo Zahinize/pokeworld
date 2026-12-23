@@ -1217,21 +1217,64 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 .av .portrait { border-radius: 50%; box-shadow: none; background: transparent; }
 .av .trainer-avatar { --av: 100%; width: 78%; height: 78%; }
 .av .av-empty { display: grid; place-items: center; color: var(--muted); }
-.av-frame { padding: 2px; }
-.av-frame::before { content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 2px; background: var(--ring, var(--line-strong)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-.av-frame.driftwood { --ring: linear-gradient(135deg, #a98a6a, #6b5744); }
-.av-frame.coral { --ring: linear-gradient(135deg, #ff9f7a, #ff5e8a 55%, #ffb87a); }
-.av-frame.kelp { --ring: linear-gradient(135deg, #8be58a, #2f9d5c 60%, #cfe98a); }
-.av-frame.moonlit { --ring: linear-gradient(135deg, #d2bdff, #7c5cff 55%, #b7e3ff); }
-.av-frame.abyss { --ring: linear-gradient(135deg, #35d0ff, #1b3fa8 50%, #0b1d4a); box-shadow: 0 0 10px rgba(53,208,255,.45); }
-.av-frame.flawless { --ring: conic-gradient(from 0deg, #ffffff, #c9d3e0 30%, #ffffff 50%, #c9d3e0 80%, #ffffff); box-shadow: 0 0 8px rgba(255,255,255,.45); }
-.av-frame.gilded { --ring: conic-gradient(from 20deg, #ffd166, #fff4c2 25%, #e0a52e 50%, #fff4c2 75%, #ffd166); box-shadow: 0 0 10px rgba(255,209,102,.55); }
-.av-frame.tide { --ring: repeating-conic-gradient(from 0deg, #35d0ff 0 20deg, #0e6fa3 20deg 40deg); box-shadow: 0 0 8px rgba(53,208,255,.5); }
-.av-frame.leviathan { --ring: linear-gradient(135deg, #e6edf5, #6f7f94 45%, #2b3a4f 70%, #c9d3e0); }
-.av-frame.dexmaster { --ring: conic-gradient(#ff6b6b, #ffd166, #4ade80, #35d0ff, #b388ff, #ff6b6b); box-shadow: 0 0 10px rgba(179,136,255,.5); }
-.av-frame.primal { --ring: conic-gradient(from 90deg, #ff4d4d, #ffd166 30%, #ff2d55 55%, #ffb347 80%, #ff4d4d); box-shadow: 0 0 12px rgba(255,77,77,.6); animation: primal-pulse 2.4s ease-in-out infinite; }
-@keyframes primal-pulse { 0%, 100% { box-shadow: 0 0 8px rgba(255,77,77,.45); } 50% { box-shadow: 0 0 16px rgba(255,209,102,.75); } }
-@media (prefers-reduced-motion: reduce) { .av-frame.primal { animation: none; } }
+/* The frame is drawn by FrameArt (AvatarFrame.tsx) over the face: an SVG 30 % larger than the avatar, so its
+   ornaments reach past the edge. The movement below runs only on big avatars (the `.d2` level of detail) and stops
+   under reduced motion. (REDESIGNED 2026-12-24 — designer frames, USER FEEDBACK.) */
+.av .frame-art { position: absolute; left: -15%; top: -15%; width: 130%; height: 130%; overflow: visible; pointer-events: none; }
+.frame-art [class^='fa-'], .frame-art [class*=' fa-'] { transform-box: fill-box; transform-origin: center; }
+.frame-art .fa-spin { transform-box: view-box; transform-origin: 60px 60px; animation: faSpin 5s linear infinite; }
+.frame-art .fa-spin.slow { animation-duration: 26s; }
+.frame-art .fa-twinkle { animation: faTwinkle 2.8s ease-in-out infinite; }
+.frame-art .fa-twinkle.soft { animation-name: faTwinkleSoft; }
+.frame-art .fa-pulse { animation: faPulse 3s ease-in-out infinite; }
+.frame-art .fa-pulse.strong { animation-name: faPulseStrong; animation-duration: 2.6s; }
+.frame-art .fa-bob { animation: faBob 2.6s ease-in-out infinite; }
+.frame-art .fa-rise { animation: faRise 3.4s ease-in infinite; }
+.frame-art .fa-ember { animation: faEmber 3.2s ease-out infinite; }
+.frame-art .fa-sway { transform-box: view-box; transform-origin: 60px 60px; animation: faSway 5s ease-in-out infinite; }
+.frame-art .fa-sway.rev { animation-direction: reverse; }
+@keyframes faSpin { to { transform: rotate(360deg); } }
+@keyframes faTwinkle { 0%, 100% { transform: scale(.35); opacity: .35; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes faTwinkleSoft { 0%, 100% { transform: scale(.82); opacity: .8; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes faPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes faPulseStrong { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes faBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes faRise { 0% { transform: translateY(2px) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-5px) scale(1.1); opacity: 0; } }
+@keyframes faEmber { 0% { transform: translateY(1px) scale(.5); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-7px) scale(1.15); opacity: 0; } }
+@keyframes faSway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .frame-art * { animation: none !important; } }
+
+/* The frame picker (profile → Change frame): every frame in full colour, locked or not, with how it is unlocked and
+   how far along the trainer is; a locked frame opens a preview of the goal. */
+.frame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.frame-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px 12px; text-align: center; color: inherit; border-radius: 16px;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--tint) 16%, transparent), transparent 62%), rgba(255,255,255,.035); border: 1px solid var(--line); cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.frame-tile:hover, .frame-tile:focus-visible { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tint) 70%, transparent); box-shadow: 0 10px 26px color-mix(in srgb, var(--tint) 22%, transparent); outline: none; }
+.frame-tile.selected { border-color: var(--tint); box-shadow: 0 0 0 1px var(--tint), 0 10px 26px color-mix(in srgb, var(--tint) 30%, transparent); }
+.frame-tile.peek { border-color: color-mix(in srgb, var(--tint) 80%, transparent); }
+.frame-tile .ft-art { position: relative; margin: 14px 0 16px; }
+.frame-tile.locked .ft-art .av-face, .frame-tile.locked .ft-art .trainer-avatar { filter: grayscale(.85) brightness(.6); }
+.frame-tile .ft-lock { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0b1730; border: 1px solid var(--line-strong); color: var(--muted); z-index: 2; }
+.frame-tile .ft-name { font-weight: 800; font-size: 14px; line-height: 1.2; }
+.frame-tile .ft-how { font-size: 11.5px; line-height: 1.35; color: var(--muted); min-height: 2.7em; display: flex; align-items: center; justify-content: center; }
+.frame-tile .ft-state { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; color: #7be3a0; min-height: 30px; }
+.frame-tile .ft-state.equipped { color: var(--tint); }
+.rarity { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border: 1px solid currentColor; }
+.rarity.Starter { color: #b9c6d8; } .rarity.Rare { color: #5cc8ff; } .rarity.Epic { color: #c79bff; } .rarity.Legendary { color: #ffd166; }
+.rarity.Mythic { color: #ff8a8a; background: linear-gradient(100deg, rgba(255,107,107,.18), rgba(255,209,102,.18)); }
+.frame-bar { width: 100%; min-height: 30px; display: grid; gap: 3px; align-content: center; }
+.frame-bar .fb-track { position: relative; height: 8px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
+.frame-bar .fb-fill { position: absolute; inset: 0 auto 0 0; min-width: 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 65%, #fff 0%), var(--tint)); box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 70%, transparent); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.frame-bar .fb-num { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.frame-bar .fb-num .dim { font-weight: 600; }
+.frame-bar.big .fb-track { height: 12px; } .frame-bar.big .fb-num { font-size: 13px; }
+.frame-peek { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin-bottom: 14px; padding: 22px 22px 18px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--tint) 55%, transparent);
+  background: radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 60%), rgba(255,255,255,.04); }
+.frame-peek .fp-art { margin: 18px; }
+.frame-peek .fp-body { flex: 1; min-width: 220px; display: grid; gap: 8px; }
+.frame-peek .fp-name { font-size: 20px; font-weight: 800; }
+.frame-peek .fp-left { font-weight: 800; color: var(--tint); }
+@media (max-width: 560px) { .frame-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } .frame-tile { padding: 14px 6px 10px; } .frame-peek { padding: 14px; gap: 10px; } }
 
 /* leaderboard rows: rank · avatar · name · party · value; names and avatars open the trainer's card */
 .lb-name { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

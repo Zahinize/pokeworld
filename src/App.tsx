@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useStore } from '@/state/store';
 import { session } from '@/engine/GameSession';
 import { preloadSpeciesData } from '@/pokeapi/client';
@@ -52,7 +52,17 @@ function SceneCurtain() {
   return <div className={`scene-curtain ${off ? 'off' : ''}`} aria-hidden />;
 }
 
+/** DEV: #frames opens the avatar-frame gallery (the review page for the frame art) over whatever screen is up. */
+const DEV_GALLERY = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
+const FrameGallery = lazy(() => import('./ui/screens/FrameGallery').then((m) => ({ default: m.FrameGallery })));
+function useHash(): string {
+  const [hash, setHash] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+  useEffect(() => { const f = () => setHash(window.location.hash); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  return hash;
+}
+
 export default function App() {
+  const hash = useHash();
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
   const save = useStore((s) => s.save);
@@ -265,6 +275,7 @@ export default function App() {
         </div>
       )}
       {view}
+      {DEV_GALLERY && hash === '#frames' && <Suspense fallback={null}><FrameGallery /></Suspense>}
     </>
   );
 }

@@ -379,9 +379,36 @@ console.log('Frames & career');
   if (FRAMES_DEX_SIZE === DEX_SIZE) ok(`FRAMES_DEX_SIZE matches DEX_SIZE (${DEX_SIZE})`); else fail(`FRAMES_DEX_SIZE ${FRAMES_DEX_SIZE} ≠ DEX_SIZE ${DEX_SIZE}`);
   if (TRAINER_IDS.join() === TRAINERS.map((t) => t.id).join()) ok('TRAINER_IDS matches TRAINERS'); else fail(`TRAINER_IDS ${TRAINER_IDS} vs ${TRAINERS.map((t) => t.id)}`);
   if ([...PORTRAIT_EMOTIONS].sort().join() === emotions) ok('PORTRAIT_EMOTIONS matches the vendored manifest'); else fail(`emotions: ${emotions}`);
+  // the frames' names, unlock sentences, rarity and progress (REDESIGNED 2026-12-24)
+  {
+    const { FRAME_RULES, FRAME_RARITIES, frameUnlocked } = await import('@/data/frames');
+    const { LEVELS } = await import('@/data/levels');
+    const samples = [emptyFrameInputs(),
+      { completedLevels: [1, 2], kyogreCaught: 0, wailordCaught: 0, flawless: 3, shinyCaught: 7, distinctSpecies: 62, caught: [] },
+      { completedLevels: [1, 2, 3, 4], kyogreCaught: 2, wailordCaught: 1, flawless: 9, shinyCaught: 40, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] }];
+    const bad: string[] = [];
+    const labels = new Set<string>();
+    for (const id of FRAME_ORDER) {
+      const r = FRAME_RULES[id];
+      if (!r.label || labels.has(r.label)) bad.push(`${id}: name missing or repeated`); labels.add(r.label);
+      if (!r.hint.endsWith('.') || r.hint.length < 10) bad.push(`${id}: unlock sentence "${r.hint}"`);
+      if (!(FRAME_RARITIES as readonly string[]).includes(r.rarity)) bad.push(`${id}: rarity ${r.rarity}`);
+      for (const s of samples) {
+        const p = r.progress(s), done = frameUnlocked(id, s);
+        if (p.need < 1 || p.have < 0 || p.have > p.need || !p.unit) bad.push(`${id}: progress ${p.have}/${p.need} ${p.unit}`);
+        if ((p.have >= p.need) !== done) bad.push(`${id}: bar ${p.have}/${p.need} but unlocked=${done}`);
+        if ((p.left === '') !== done) bad.push(`${id}: "left" text "${p.left}" but unlocked=${done}`);
+      }
+      const m = /^Clear Level (\d) — (.+)\.$/.exec(r.hint);
+      if (m && LEVELS.find((l) => l.id === Number(m[1]))?.subtitle !== m[2]) bad.push(`${id}: "${r.hint}" does not match the level's name`);
+    }
+    const part = FRAME_RULES.gilded.progress(samples[1]), dexp = FRAME_RULES.dexmaster.progress(samples[1]);
+    if (part.have !== 7 || part.need !== 10 || part.left !== '3 more shinies to go' || dexp.left !== `${DEX_SIZE - 62} more species to go` || FRAME_RULES.flawless.progress({ ...samples[0], flawless: 4 }).left !== '1 more flawless dive to go') bad.push(`progress wording: ${part.left} / ${dexp.left}`);
+    if (bad.length) bad.forEach(fail); else ok(`all ${FRAME_ORDER.length} frames have a name, a rarity, an unlock sentence and a progress count that agrees with the unlock`);
+  }
   const none = unlockedFrames(emptyFrameInputs());
   const all = unlockedFrames({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] });
-  if (none.join() === 'driftwood' && titleFor(emptyFrameInputs()) === 'Reef Diver') ok('a fresh trainer has Driftwood and the Reef Diver title'); else fail(`fresh frames: ${none}`);
+  if (none.join() === 'driftwood' && titleFor(emptyFrameInputs()) === 'Reef Diver') ok('a fresh trainer has the starter frame (Magikarp Splash) and the Reef Diver title'); else fail(`fresh frames: ${none}`);
   if (all.length === FRAME_ORDER.length - 1 && !all.includes('leviathan') && titleFor({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] }) === 'Primal Diver') ok('every frame but Leviathan unlocks on the full inputs; the title is the highest tier'); else fail(`full frames: ${all}`);
   const roster = [{ speciesId: 'kingdra', dealt: 100, taken: 5, kills: 2, assists: 0 }, { speciesId: 'lapras', dealt: 0, taken: 0, kills: 0, assists: 0 }];
   const c1 = foldCareer(emptyCareer(), roster, { hydroPump: 3 }), c2 = foldCareer(c1, roster, { hydroPump: 3 }), c3 = foldCareer(c2, [], {});
