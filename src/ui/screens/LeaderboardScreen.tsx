@@ -59,7 +59,7 @@ function BoardRow<K extends string>({ def, r, rank, mine, onOpen }: { def: Board
       border: mine ? '1px solid rgba(53,208,255,.4)' : '1px solid transparent',
     }}>
       <div className="row lb-left" style={{ gap: 8, minWidth: 0 }}>
-        <RankBadge rank={rank} />
+        <RankBadge rank={rank} size={16} trophy={26} />
         <Avatar avatar={r.avatar ?? null} frame={r.avatar?.frame} size={28} />
         <button type="button" className="lb-name" style={{ fontWeight: mine ? 800 : 600 }} onClick={() => { Audio.uiClick(); onOpen(r.username); }} title={`${r.displayName}'s trainer card`}>
           {r.displayName}{mine ? ' (you)' : ''}

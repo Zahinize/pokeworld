@@ -135,6 +135,45 @@ class AudioManagerImpl {
   setMusicPaused(p: boolean) { this.musicPaused = p; this.music?.setVolume(p || !this.musicEnabled ? 0 : this.menuMusic ? MENU_LEVEL : MUSIC_LEVEL); }
   get bossMusicPlaying() { return !!this.music?.playing && !this.menuMusic; }
 
+  // ------------------------------------------------------------------ Voices
+
+  /** The trainers' recorded lines for the boat scenes (public/audio/voices, scripts/buildTrainerVoices.mjs):
+   *  fetched and decoded once, played straight into the master bus so the Sound setting and the volume apply. */
+  private voices = new Map<string, Promise<AudioBuffer | null>>();
+  private voiceNode: AudioBufferSourceNode | null = null;
+  private voiceTurn = 0;
+  private loadVoice(url: string): Promise<AudioBuffer | null> {
+    let p = this.voices.get(url);
+    if (!p) {
+      const ctx = this.ctx; if (!ctx) return Promise.resolve(null);
+      p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).catch(() => { this.voices.delete(url); return null; });
+      this.voices.set(url, p);
+    }
+    return p;
+  }
+  /** Have these lines ready before their scene starts (after init()). */
+  preloadVoices(urls: string[]) { for (const u of urls) void this.loadVoice(u); }
+  /** Speak a line. One voice at a time: a line still in the air is cut off by the next. A clip that is not ready
+   *  within half a second of its cue is skipped rather than spoken late over the next line. */
+  voice(url: string) {
+    const ctx = this.ctx, master = this.master; if (!ctx || !master) return;
+    const turn = ++this.voiceTurn, asked = ctx.currentTime;
+    void this.loadVoice(url).then((buf) => {
+      if (!buf || turn !== this.voiceTurn || ctx.currentTime - asked > 0.5) return;
+      this.cutVoice();
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = buf; gain.gain.value = 1.2; src.connect(gain); gain.connect(master);
+      src.onended = () => { if (this.voiceNode === src) this.voiceNode = null; };
+      src.start(); this.voiceNode = src;
+    });
+  }
+  private cutVoice() { try { this.voiceNode?.stop(); } catch { /* already over */ } this.voiceNode = null; }
+  /** Silence whoever is speaking (the scene was skipped or has ended). */
+  stopVoice() { this.voiceTurn++; this.cutVoice(); }
+  /** The scene is over: stop its line and let its decoded clips go (MEMORY PASS 2026-12-24 — they used to stay for
+   *  the life of the page; a later scene decodes its own again from the browser's cache). */
+  releaseVoices() { this.stopVoice(); this.voices.clear(); }
+
   // ------------------------------------------------------------------ Menu music
 
   /** The home screens' tune (an anime-style original, src/audio/menuThemes.ts; `?music=<id>` picks a candidate):
@@ -241,6 +280,10 @@ class AudioManagerImpl {
   /** A bottom dweller digs into the sand (a dull scrape and a low thud); `erupt` is the burst back out — louder, sharper. */
   dig(erupt = false) { this.noiseBurst(erupt ? 0.28 : 0.35, erupt ? 0.26 : 0.16, erupt ? 700 : 380, 0.6); this.tone(erupt ? 110 : 80, 0.22, erupt ? 0.14 : 0.08, 'sine', 50); }
   lure() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.5, 0.1, 'sine', f * 0.98, 0, i * 0.25)); }
+  /** Wailord's Noble Roar (FLOAT_WHALE): a long whale call falling away, answered a beat later from further off. */
+  nobleRoar() { this.tone(150, 2.2, 0.32, 'sine', 62); this.tone(98, 2.6, 0.2, 'triangle', 46, 0, 0.25); this.tone(190, 1.6, 0.1, 'sine', 120, 0.5, 1.5); this.noiseBurst(1.8, 0.1, 300, 0.6, 0.1); }
+  /** Wailord goes under (FLOAT_WHALE, the sounding): one long breath of bubbles sinking away. */
+  sounding() { this.noiseBurst(1.1, 0.16, 500, 0.6); this.tone(120, 1.4, 0.14, 'sine', 40); }
   legendary() { this.tone(36, 4, 0.35, 'sine', 48); this.tone(54, 3.5, 0.2, 'triangle', 40, 0, 0.5); this.noiseBurst(3, 0.15, 200, 0.5); }
   /** Kyogre's Primal Reversion (PRIMAL): a sub-bass rising through the telegraph under a swelling wash of water. */
   primalReversion() { this.tone(32, 3.6, 0.4, 'sine', 64); this.tone(48, 3.2, 0.22, 'triangle', 96, 0, 0.3); this.noiseBurst(3.4, 0.2, 260, 0.5, 0.2); this.noiseBurst(1.2, 0.3, 900, 0.7, 2.6); this.tone(120, 1.4, 0.18, 'sine', 60, 0, 3.0); }
@@ -450,6 +493,26 @@ class AudioManagerImpl {
       src.start(t0);
     });
   }
+  /** The arrival scene: an outboard winding down over `dur` seconds, the diver's splash, the mask snapping into place. */
+  boatEngine(dur: number) { this.tone(118, dur, 0.09, 'sawtooth', 46); this.tone(59, dur, 0.07, 'square', 30); this.noiseBurst(dur, 0.1, 420, 0.5); this.noiseBurst(dur * 0.7, 0.08, 1500, 0.7); }
+  /** The finale's thumbs-up (USER REQUEST 2026-12-22): a bright rising fanfare that lands on a held chord, with a
+   *  shimmer over the top. */
+  victory() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 0.15, 'triangle', undefined, 0, i * 0.085));
+    [1046.5, 1318.5, 1568].forEach((f) => { this.tone(f, 1.25, 0.1, 'triangle', undefined, 0, 0.36); this.tone(f / 2, 1.25, 0.06, 'sine', undefined, 0, 0.36); });
+    [2093, 2637, 3136, 4186].forEach((f, i) => this.tone(f, 0.18, 0.04, 'sine', undefined, 0, 0.5 + i * 0.07));
+    this.noiseBurst(0.9, 0.05, 6000, 0.7, 0.36);
+  }
+  /** The welcome aboard: a quick "ta-da!" as the first hand is shaken. */
+  cheer() {
+    [[659.25, 0.05], [783.99, 0.05], [987.77, 0.05]].forEach(([f, d]) => this.tone(f, 0.14, 0.13, 'triangle', undefined, 0, d));
+    [[783.99, 0.22], [1046.5, 0.22], [1318.5, 0.22]].forEach(([f, d]) => { this.tone(f, 0.8, 0.12, 'triangle', undefined, 0, d); this.tone(f * 2, 0.5, 0.03, 'sine', undefined, 0, d); });
+    this.noiseBurst(0.5, 0.04, 5200, 0.8, 0.22);
+  }
+  /** The finale: the outboard opening up as the boat pulls away. */
+  boatAway(dur: number) { this.tone(46, dur, 0.09, 'sawtooth', 124); this.tone(30, dur, 0.07, 'square', 62); this.noiseBurst(dur, 0.1, 520, 0.5); this.noiseBurst(dur * 0.8, 0.08, 1700, 0.7, 0.3); }
+  splash() { this.noiseBurst(0.9, 0.4, 900, 0.5); this.noiseBurst(0.5, 0.25, 2600, 0.8, 0.04); this.tone(90, 0.6, 0.18, 'sine', 45); }
+  maskSnap() { this.tone(1500, 0.04, 0.08, 'square', 900); this.noiseBurst(0.05, 0.12, 2400, 2); }
   playerHurt() { this.tone(110, 0.3, 0.25, 'triangle', 60); this.noiseBurst(0.2, 0.2, 350, 0.8); }
 }
 

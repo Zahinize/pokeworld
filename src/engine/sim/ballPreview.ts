@@ -206,3 +206,59 @@ export function previewDots(
   if (ended || n >= maxDots) { pts[n * 3] = px; pts[n * 3 + 1] = py; pts[n * 3 + 2] = pz; n++; }
   return { pts, n };
 }
+
+/**
+ * The throw in third-person view: the ball leaves the trainer's right hand and flies at the point the crosshair
+ * is on — `focus` metres along the aim ray, which starts at the chase camera (`aim`), not at the trainer. Shared by
+ * the engine and the trajectory preview, like computeThrow.
+ */
+export function computeThrowThird(
+  p: { x: number; y: number; z: number; yaw: number },
+  aim: { x: number; y: number; z: number },
+  dirX: number, dirY: number, dirZ: number,
+  focus: number,
+): { origin: [number, number, number]; dir: [number, number, number] } {
+  const H = GAME.THIRD.HAND;
+  const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  const ox = p.x + rx * H.right + dirX * H.fwd;
+  let oy = p.y - H.down + dirY * H.fwd;
+  const oz = p.z + rz * H.right + dirZ * H.fwd;
+  const fy = floorY(ox, oz) + 0.35;
+  if (oy < fy) oy = fy;
+  const cx = aim.x + dirX * focus - ox, cy = aim.y + dirY * focus - oy, cz = aim.z + dirZ * focus - oz;
+  const L = Math.hypot(cx, cy, cz) || 1;
+  return { origin: [ox, oy, oz], dir: [cx / L, cy / L, cz / L] };
+}
+
+/**
+ * The third-person throw, aimed for real: computeThrowThird's direction corrected so the ball's actual flight (its
+ * own integrator, the THROW_LIFT every throw gets, gravity and drag) passes through the crosshair's point at
+ * `focus` metres. Three short refinements are enough: the flight is nearly straight over a throw's range.
+ */
+export function aimThrowThird(
+  p: { x: number; y: number; z: number; yaw: number },
+  aim: { x: number; y: number; z: number },
+  dirX: number, dirY: number, dirZ: number,
+  focus: number, speed: number,
+): { origin: [number, number, number]; dir: [number, number, number] } {
+  const sol = computeThrowThird(p, aim, dirX, dirY, dirZ, focus);
+  const [ox, oy, oz] = sol.origin;
+  const ax = aim.x + dirX * focus, ay = aim.y + dirY * focus, az = aim.z + dirZ * focus;
+  const L = Math.hypot(ax - ox, ay - oy, az - oz) || 1;
+  let [dx, dy, dz] = sol.dir;
+  for (let it = 0; it < 3; it++) {
+    const { pts, n } = previewBallPath(ox, oy, oz, dx, dy + THROW_LIFT, dz, speed, { steps: Math.min(160, Math.ceil((L / speed) * 90) + 12), dt: 1 / 60 });
+    // the flight's point nearest the target (between two steps)
+    let best = Infinity, bx = ox, by = oy, bz = oz;
+    for (let k = 0; k + 1 < n; k++) {
+      const x0 = pts[k * 3], y0 = pts[k * 3 + 1], z0 = pts[k * 3 + 2], sx = pts[k * 3 + 3] - x0, sy = pts[k * 3 + 4] - y0, sz = pts[k * 3 + 5] - z0;
+      const u = Math.max(0, Math.min(1, ((ax - x0) * sx + (ay - y0) * sy + (az - z0) * sz) / (sx * sx + sy * sy + sz * sz || 1)));
+      const qx = x0 + sx * u, qy = y0 + sy * u, qz = z0 + sz * u, d2 = (ax - qx) ** 2 + (ay - qy) ** 2 + (az - qz) ** 2;
+      if (d2 < best) { best = d2; bx = qx; by = qy; bz = qz; }
+    }
+    if (best < 0.02 * 0.02) break;
+    dx += (ax - bx) / L; dy += (ay - by) / L; dz += (az - bz) / L;
+    const m = Math.hypot(dx, dy, dz) || 1; dx /= m; dy /= m; dz /= m;
+  }
+  return { origin: sol.origin, dir: [dx, dy, dz] };
+}

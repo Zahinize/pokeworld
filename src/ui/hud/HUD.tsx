@@ -1,6 +1,6 @@
 /** In-game heads-up display: mission panel, status chips, crosshair + target pointer, ball tray, lure, toasts, catch card, overlays. */
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass, Gamepad2, ArrowLeft } from '../components/icons';
 import { COMBAT } from '@/data/combatConfig';
 import { useStore } from '@/state/store';
 import { session } from '@/engine/GameSession';
@@ -326,7 +326,7 @@ function PlayerVitals() {
 }
 
 function RecoveryOverlay() {
-  const recovering = useStore((s) => s.hud.recovering);
+  const recovering = useStore((s) => Math.ceil(Math.max(0, s.hud.recovering)));   // whole seconds: it is shown as a count
   const koBy = useStore((s) => s.hud.koBy);
   if (recovering <= 0) return null;
   return (
@@ -525,21 +525,45 @@ export function HpBar({ hp, maxHp, def, spDef, className = 'q-hp', fill = 'hp' }
   );
 }
 
+/** Over the shoulder / through the trainer's eyes (V): the one control for it on a phone, a reminder of the key on desktop. */
+function ViewButton({ isTouch }: { isTouch: boolean }) {
+  const view = useStore((s) => s.save.settings.view);
+  const setSettings = useStore((s) => s.setSettings);
+  const riding = useStore((s) => s.hud.riding);
+  if (riding) return null; // on a bird's back the view is always the rider's own
+  return (
+    <button className={`icon-btn interactive ${view === 'third' ? 'on' : ''}`} title={view === 'third' ? 'Third-person view · V for first-person' : 'First-person view · V for third-person'} aria-pressed={view === 'third'}
+      onClick={() => setSettings({ view: view === 'third' ? 'first' : 'third' })}>
+      <Ic icon={User} size={16} />{!isTouch && <span className="kbd key-badge">V</span>}
+    </button>
+  );
+}
+
 function StatusChips() {
-  const hud = useStore((s) => s.hud);
+  // one selector per SHOWN value (performance pass, 2026-12-24): this used to read the whole hud object, so every
+  // push from the engine — several a second, each frame in a boss fight — re-rendered it, changed or not
+  const zoneLabel = useStore((s) => s.hud.zoneLabel);
+  const depthShown = useStore((s) => (s.hud.depth < 1 ? -1 : Math.round(s.hud.depth)));   // −1 = at the surface
+  const predatorAlert = useStore((s) => s.hud.predatorAlert);
+  const huntingSpecies = useStore((s) => s.hud.huntingSpecies);
+  const lureSeconds = useStore((s) => Math.ceil(s.hud.lureRemaining));
+  const riding = useStore((s) => s.hud.riding);
+  const rideOffered = useStore((s) => s.hud.rideAvail && s.hud.depth < 1.2);
+  const timeLabel = useStore((s) => s.hud.timeLabel);
+  const hud = { zoneLabel, predatorAlert, huntingSpecies, riding };
   const isTouch = useStore((s) => s.isTouch);
   const overlay = useStore((s) => s.setOverlay);
-  const timeLabel = session.lighting.label;
   return (
     <div className="hud-top-right">
       <div className="row" style={{ gap: 8 }}>
-        <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{hud.depth < 1 ? 'Surface' : `${Math.round(hud.depth)} m`}</span></span>
+        <span className="chip mono"><span>{timeLabel === 'Night' ? <Ic icon={Moon} size={13} /> : timeLabel === 'Evening' || timeLabel === 'Dawn' ? <Ic icon={Sunset} size={13} /> : <Ic icon={Sun} size={13} />}</span><span>{!isTouch && <><b>{timeLabel}</b> · {hud.zoneLabel} · </>}{depthShown < 0 ? 'Surface' : `${depthShown} m`}</span></span>
         <FullscreenButton variant="icon" className="interactive" hint={isTouch ? undefined : 'F'} />
+        <ViewButton isTouch={isTouch} />
         <button className="icon-btn interactive" title="Pause (Esc · P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} />{!isTouch && <span className="kbd key-badge">Esc</span>}</button>
       </div>
       {hud.predatorAlert && hud.huntingSpecies && <span className="chip alert"><Ic icon={AlertTriangle} size={13} /> <SpriteImg id={hud.huntingSpecies} size={22} /> {isTouch ? SPECIES[hud.huntingSpecies].name : `${SPECIES[hud.huntingSpecies].name} is hunting nearby`}</span>}
-      {hud.lureRemaining > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{Math.ceil(hud.lureRemaining)}s</span>}
-      {(hud.riding || (hud.rideAvail && hud.depth < 1.2)) && (
+      {lureSeconds > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{lureSeconds}s</span>}
+      {(hud.riding || rideOffered) && (
         <button className="chip ride-chip interactive" onClick={() => { Audio.uiClick(); session.toggleRide(); }}>
           {hud.riding
             ? <><SpriteImg id={hud.riding} size={22} /> Riding <b>{SPECIES[hud.riding].name}</b>{!isTouch && <span className="kbd">B</span>}</>
@@ -563,53 +587,12 @@ function RestoreBanner() {
   return <Panel className="restore-banner strong"><div className="eyebrow">Restocking Poké Balls{boosted && <span className="boost">−{CHEST.TIMER_CUT} s</span>}</div><b>{Math.floor(s / 60)}:{(s % 60).toString().padStart(2, '0')}</b><div className="muted small">Counts down while you dive</div></Panel>;
 }
 
-export function ControlsLegend({ isTouch }: { isTouch: boolean }) {
-  const K = ({ k }: { k: string }) => <span className="kbd">{k}</span>;
-  const Row = ({ keys, children }: { keys: React.ReactNode; children: React.ReactNode }) => (
-    <div className="ctl"><span className="ctl-keys">{keys}</span><span className="ctl-desc">{children}</span></div>
-  );
-  // Two things to learn: move and throw. Speed, vertical swim and ball choice are automatic;
-  // everything else lives behind "Veteran shortcuts" so the first screen stays tiny.
-  return isTouch ? (
-    <div className="controls-grid">
-      <Row keys={<b>Left stick</b>}><b>swim</b> — you swim where you look</Row>
-      <Row keys={<b>Drag anywhere</b>}>look around</Row>
-      <Row keys={<b>Poké Ball</b>}><b>drag to aim, release to throw</b> · tap = quick throw</Row>
-      <Row keys={<b>Berry bar</b>}>tap a berry to eat it — they wash onto the sea floor each lifeline</Row>
-      <Row keys={<b>Loot bar</b>}>tap to equip or use what the treasure chest gave you — the launcher and laser take the Poké Ball's place</Row>
-    </div>
-  ) : (
-    <>
-      <div className="controls-grid">
-        <Row keys={<><K k="W" /><K k="A" /><K k="S" /><K k="D" /></>}><b>swim</b> · you swim where you look</Row>
-        <Row keys={<><b>Mouse</b> · <b>Left click</b></>}>look · <b>throw ball</b></Row>
-        <Row keys={<><K k="Space" /> · <K k="Ctrl" /><span className="dim">/</span><K k="X" /></>}>swim up · down</Row>
-        <Row keys={<><K k="Esc" /> · <K k="P" /></>}>pause</Row>
-      </div>
-      <details className="vet">
-        <summary>Veteran shortcuts</summary>
-        <div className="controls-grid">
-          <Row keys={<K k="Shift" />}>sprint — speed also ramps up on its own</Row>
-          <Row keys={<><K k="1" />–<K k="4" /> · <K k="Q" /></>}>pin a ball — otherwise they pick themselves</Row>
-          <Row keys={<K k="E" />}>lure nearby Pokémon · once every 5 min</Row>
-          <Row keys={<><K k="R" /><K k="T" /><K k="Y" /><K k="U" /><K k="I" /></>}>eat a berry · held berries wait until HP drops</Row>
-          <Row keys={<><K k="G" /><K k="H" /><K k="J" /><K k="K" /></>}>chest loot · launcher · laser · restock timer · blue heart</Row>
-          <Row keys={<><K k="Tab" /> · <K k="M" /></>}>mission details · hide panel</Row>
-          <Row keys={<K k="C" />}>collection</Row>
-          {session.companionsEnabled && <Row keys={<b>Right click</b>}>quick attack — best ready companion move at your crosshair</Row>}
-          {session.companionsEnabled && <Row keys={<><K k="5" /><K k="6" /> · <K k="7" /><K k="8" /></>}>companion moves · slot 1 · slot 2</Row>}
-          {session.companionsEnabled && <Row keys={<><K k="9" /> · <K k="0" /></>}>swap companion · slot 1 · slot 2</Row>}
-        </div>
-      </details>
-    </>
-  );
-}
-
 /**
  * "How to Play" — the pre-dive guide (2026-12-16, USER FEEDBACK: the old Controls card read like a
  * cheat sheet; first-timers should learn the game in plain words). Seven short cards, every hotkey
  * shown as the same key chip the HUD uses; touch devices get the same cards with their own gestures.
- * The full key legend still lives in the pause menu (ControlsLegend) for whoever wants it.
+ * The pause menu opens the same guide from its "How to Play" button (HowToPlayOverlay); the old key legend and its
+ * "Veteran shortcuts" drawer are gone (USER FEEDBACK 2026-12-23).
  */
 export function HowToPlay({ isTouch }: { isTouch: boolean }) {
   const K = ({ k }: { k: string }) => <span className="kbd">{k}</span>;
@@ -678,7 +661,6 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
 function PauseOverlay({ onQuit }: { onQuit: () => void }) {
   const setOverlay = useStore((s) => s.setOverlay);
-  const isTouch = useStore((s) => s.isTouch);
   const resume = () => { setOverlay('none'); session.resume(); requestPointerLock(); };
   return (
     <div className="overlay">
@@ -691,12 +673,33 @@ function PauseOverlay({ onQuit }: { onQuit: () => void }) {
             <button className="btn ghost block" onClick={() => setOverlay('collection')}><Ic icon={BookOpen} size={15} /> Collection</button>
             <button className="btn ghost block" onClick={() => setOverlay('settings')}><Ic icon={Settings} size={15} /> Settings</button>
           </div>
+          <button className="btn ghost block" onClick={() => { Audio.uiClick(); setOverlay('howto'); }}><Ic icon={Gamepad2} size={15} /> How to Play</button>
           <FullscreenButton variant="block" />
           <button className="btn ghost block" onClick={onQuit}>Quit to menu · progress is saved</button>
         </div>
+      </Panel>
+    </div>
+  );
+}
 
-        <div className="hr" style={{ margin: '16px 0 12px' }} />
-        <ControlsLegend isTouch={isTouch} />
+/** "How to Play" from the pause menu (USER FEEDBACK 2026-12-23): the same guide a first dive opens with, and a Back
+ *  button (or Esc / Backspace) to the pause menu. The dive stays paused underneath. */
+function HowToPlayOverlay() {
+  const setOverlay = useStore((s) => s.setOverlay);
+  const isTouch = useStore((s) => s.isTouch);
+  const back = () => { Audio.uiClick(); setOverlay('pause'); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopPropagation(); setOverlay('pause'); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [setOverlay]);
+  return (
+    <div className="overlay controls-prompt">
+      <Panel className="panel strong">
+        <div className="eyebrow">Paused</div>
+        <h2 className="title" style={{ fontSize: 28, margin: '4px 0 12px' }}>How to Play</h2>
+        <HowToPlay isTouch={isTouch} />
+        <button className="btn ghost big block" style={{ marginTop: 14 }} onClick={back} autoFocus><Ic icon={ArrowLeft} size={16} /> Back {!isTouch && <span className="kbd">Esc</span>}</button>
       </Panel>
     </div>
   );
@@ -707,7 +710,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
   const setOverlay = useStore((s) => s.setOverlay);
   const isTouch = useStore((s) => s.isTouch);
   const hint = useStore((s) => s.hud.hint);
-  const lureRem = useStore((s) => s.hud.lureRemaining);
+  const lureOn = useStore((s) => s.hud.lureRemaining > 0);
   const paused = useStore((s) => s.paused);
   const restocking = useStore((s) => s.hud.restockLeft !== null);
   const small = () => window.innerWidth < 760 || window.innerHeight < 560;
@@ -727,7 +730,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
         <StatusChips />
         <TutorialBanner />
         <BossBar />
-        {!paused && <div className={`crosshair ${lureRem > 0 ? 'lure' : ''}`} />}
+        {!paused && <div className={`crosshair ${lureOn ? 'lure' : ''}`} />}
         {!paused && <TargetPointer />}
         <div className="hud-bottom">
           <div className="hud-bottom-col"><BallCatchControls /></div>
@@ -750,6 +753,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
       <BossIntro />
       <RecoveryOverlay />
       {overlay === 'pause' && <PauseOverlay onQuit={onQuit} />}
+      {overlay === 'howto' && <HowToPlayOverlay />}
       {overlay === 'collection' && <div className="overlay"><CollectionView embedded onClose={() => { setOverlay('pause'); }} /></div>}
       {overlay === 'settings' && <div className="overlay"><div style={{ width: 'min(100%, 600px)' }}><SettingsView embedded onClose={() => setOverlay('pause')} /></div></div>}
     </>

@@ -1269,8 +1269,12 @@ export function MoveProjectiles() {
     for (let b = 0 as 0 | 1; b <= 1; b++) {
       const mesh = meshes[b]!, L = layers[b];
       mesh.count = counts[b];
-      mesh.instanceMatrix.needsUpdate = true;
-      for (const attr of Object.values(L.attrs)) attr.needsUpdate = true;
+      // an empty layer is hidden and uploads nothing (performance pass, 2026-12-24)
+      mesh.visible = counts[b] > 0;
+      if (mesh.visible) {
+        mesh.instanceMatrix.needsUpdate = true;
+        for (const attr of Object.values(L.attrs)) attr.needsUpdate = true;
+      }
       (L.mat.uniforms.uTime as { value: number }).value = state.clock.elapsedTime;
     }
   });
@@ -1465,6 +1469,8 @@ function MoteLayer({ murky, cap }: { murky: boolean; cap: number }) {
       n++;
     }
     mesh.count = n;
+    mesh.visible = n > 0;   // nothing live: hidden, nothing uploaded
+    if (n === 0) return;
     mesh.instanceMatrix.needsUpdate = true;
     aSize.needsUpdate = aAlpha.needsUpdate = true; aColor.needsUpdate = true;
   });
@@ -1608,6 +1614,8 @@ export function DamageNumbers() {
       }
     }
     mesh.count = n;
+    mesh.visible = n > 0;   // nothing live: hidden, nothing uploaded
+    if (n === 0) return;
     mesh.instanceMatrix.needsUpdate = true;
     aGlyph.needsUpdate = aOffset.needsUpdate = aSize.needsUpdate = aAlpha.needsUpdate = true; aColor.needsUpdate = true;
   });

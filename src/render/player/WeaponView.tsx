@@ -14,25 +14,31 @@ import { useStore } from '@/state/store';
 const HAND = { right: 0.34, down: 0.26, fwd: 0.62 };
 const ORDER = 60;
 
-function std(color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) {
-  // a touch of self-light: the reef's light comes from above and the gun sits in the camera's shadow, so plain
-  // standard materials read as black silhouettes
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, emissive: color, emissiveIntensity: 0.32, ...opts });
-  m.depthTest = false; m.depthWrite = false; // always on top of the world
-  return m;
+/** The weapons' materials. `onTop` is the first-person view's: drawn over the world so nothing cuts through the gun
+ *  in the trainer's own hands; in the swimmer's hand (third person) they sit in the world like anything else. */
+function weaponMaterials(onTop: boolean) {
+  const std = (color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) => {
+    // a touch of self-light: the reef's light comes from above and the gun sits in shadow, so plain standard
+    // materials read as black silhouettes
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, emissive: color, emissiveIntensity: 0.32, ...opts });
+    if (onTop) { m.depthTest = false; m.depthWrite = false; }
+    return m;
+  };
+  return {
+    steel: std('#cdd3dd', { emissiveIntensity: 0.4 }), steelDark: std('#7b8494', { roughness: 0.7, emissiveIntensity: 0.4 }), red: std('#ee3b4b', { roughness: 0.4, emissiveIntensity: 0.4 }), white: std('#f4f4f4', { roughness: 0.4, emissiveIntensity: 0.45 }), ink: std('#2a2a3f'),
+    teal: std('#2dd4bf', { roughness: 0.45 }), tealDark: std('#0f766e', { roughness: 0.6 }), volt: std('#fde047', { emissive: '#fde047', emissiveIntensity: 0.9, roughness: 0.3 }),
+    voltBlue: std('#7dd3fc', { emissive: '#38bdf8', emissiveIntensity: 0.7 }),
+    muzzle: new THREE.MeshBasicMaterial({ color: '#fef9c3', transparent: true, opacity: 0, depthTest: !onTop, depthWrite: false, blending: THREE.AdditiveBlending }),
+  };
 }
+type WeaponMats = ReturnType<typeof weaponMaterials>;
 
 export function WeaponView() {
   const root = useRef<THREE.Group>(null);
   const launcher = useRef<THREE.Group>(null);
   const laser = useRef<THREE.Group>(null);
   const muzzle = useRef<THREE.Mesh>(null);
-  const mats = useMemo(() => ({
-    steel: std('#cdd3dd', { emissiveIntensity: 0.4 }), steelDark: std('#7b8494', { roughness: 0.7, emissiveIntensity: 0.4 }), red: std('#ee3b4b', { roughness: 0.4, emissiveIntensity: 0.4 }), white: std('#f4f4f4', { roughness: 0.4, emissiveIntensity: 0.45 }), ink: std('#2a2a3f'),
-    teal: std('#2dd4bf', { roughness: 0.45 }), tealDark: std('#0f766e', { roughness: 0.6 }), volt: std('#fde047', { emissive: '#fde047', emissiveIntensity: 0.9, roughness: 0.3 }),
-    voltBlue: std('#7dd3fc', { emissive: '#38bdf8', emissiveIntensity: 0.7 }),
-    muzzle: new THREE.MeshBasicMaterial({ color: '#fef9c3', transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }),
-  }), []);
+  const mats = useMemo(() => weaponMaterials(true), []);
   useEffect(() => () => { Object.values(mats).forEach((m) => m.dispose()); }, [mats]);
   const recoil = useRef(0);
   const lastShots = useRef(-1);
@@ -44,7 +50,7 @@ export function WeaponView() {
   useFrame((state, dt) => {
     const g = root.current; if (!g) return;
     const w = session.chest.weapon;
-    const show = w !== 'hands' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena && useStore.getState().screen === 'play';
+    const show = w !== 'hands' && session.viewMode === 'first' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena && useStore.getState().screen === 'play';
     if (!show) { g.visible = false; lastWeapon.current = w; return; }
     g.visible = true;
     if (launcher.current) launcher.current.visible = w === 'ballGun';
@@ -85,29 +91,80 @@ export function WeaponView() {
   // models point down -Z (forward)
   return (
     <group ref={root} visible={false} renderOrder={ORDER}>
+      <WeaponModels mats={mats} launcher={launcher} laser={laser} muzzle={muzzle} order={ORDER} />
+    </group>
+  );
+}
+
+/** The Ball Launcher and the Catch Laser as models (pointing down −Z): shared by the first-person view and the
+ *  swimmer's hand. */
+function WeaponModels({ mats, launcher, laser, muzzle, order }: { mats: WeaponMats; launcher: React.RefObject<THREE.Group>; laser: React.RefObject<THREE.Group>; muzzle: React.RefObject<THREE.Mesh>; order: number }) {
+  return (
+    <>
       <group ref={launcher} visible={false} scale={[0.82, 0.82, 0.82]} position={[0.02, -0.02, 0]}>
-        <mesh material={mats.steel} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, -0.2]} renderOrder={ORDER}><cylinderGeometry args={[0.03, 0.034, 0.34, 12]} /></mesh>
-        <mesh material={mats.steelDark} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, -0.36]} renderOrder={ORDER}><cylinderGeometry args={[0.04, 0.036, 0.04, 12]} /></mesh>
-        <mesh material={mats.steelDark} position={[0, 0, 0.0]} renderOrder={ORDER}><boxGeometry args={[0.09, 0.09, 0.18]} /></mesh>
-        <mesh material={mats.steelDark} position={[0, -0.09, 0.05]} rotation={[0.3, 0, 0]} renderOrder={ORDER}><boxGeometry args={[0.05, 0.14, 0.06]} /></mesh>
-        <mesh material={mats.ink} position={[0, -0.05, -0.03]} renderOrder={ORDER}><boxGeometry args={[0.02, 0.04, 0.02]} /></mesh>
+        <mesh material={mats.steel} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, -0.2]} renderOrder={order}><cylinderGeometry args={[0.03, 0.034, 0.34, 12]} /></mesh>
+        <mesh material={mats.steelDark} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, -0.36]} renderOrder={order}><cylinderGeometry args={[0.04, 0.036, 0.04, 12]} /></mesh>
+        <mesh material={mats.steelDark} position={[0, 0, 0.0]} renderOrder={order}><boxGeometry args={[0.09, 0.09, 0.18]} /></mesh>
+        <mesh material={mats.steelDark} position={[0, -0.09, 0.05]} rotation={[0.3, 0, 0]} renderOrder={order}><boxGeometry args={[0.05, 0.14, 0.06]} /></mesh>
+        <mesh material={mats.ink} position={[0, -0.05, -0.03]} renderOrder={order}><boxGeometry args={[0.02, 0.04, 0.02]} /></mesh>
         {/* the Poké Ball drum on top */}
-        <mesh material={mats.red} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={ORDER}><sphereGeometry args={[0.06, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
-        <mesh material={mats.white} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={ORDER}><sphereGeometry args={[0.06, 16, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} /></mesh>
-        <mesh material={mats.ink} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={ORDER}><torusGeometry args={[0.06, 0.008, 8, 24]} /></mesh>
+        <mesh material={mats.red} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={order}><sphereGeometry args={[0.06, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <mesh material={mats.white} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={order}><sphereGeometry args={[0.06, 16, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} /></mesh>
+        <mesh material={mats.ink} position={[0, 0.1, -0.04]} rotation={[-0.4, 0, 0]} renderOrder={order}><torusGeometry args={[0.06, 0.008, 8, 24]} /></mesh>
       </group>
       <group ref={laser} visible={false}>
-        <mesh material={mats.teal} position={[0, 0, -0.02]} renderOrder={ORDER}><boxGeometry args={[0.08, 0.07, 0.22]} /></mesh>
-        <mesh material={mats.tealDark} position={[0, 0.05, -0.02]} renderOrder={ORDER}><boxGeometry args={[0.05, 0.03, 0.1]} /></mesh>
-        <mesh material={mats.tealDark} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.22]} renderOrder={ORDER}><cylinderGeometry args={[0.025, 0.03, 0.2, 10]} /></mesh>
-        <mesh material={mats.volt} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.28]} renderOrder={ORDER}><torusGeometry args={[0.032, 0.007, 8, 20]} /></mesh>
-        <mesh material={mats.volt} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.33]} renderOrder={ORDER}><torusGeometry args={[0.026, 0.006, 8, 20]} /></mesh>
-        <mesh material={mats.volt} position={[0, 0.005, -0.34]} renderOrder={ORDER}><sphereGeometry args={[0.014, 10, 8]} /></mesh>
-        <mesh material={mats.voltBlue} position={[0.041, 0, -0.02]} renderOrder={ORDER}><boxGeometry args={[0.004, 0.03, 0.12]} /></mesh>
-        <mesh material={mats.tealDark} position={[0, -0.08, 0.04]} rotation={[0.3, 0, 0]} renderOrder={ORDER}><boxGeometry args={[0.045, 0.13, 0.055]} /></mesh>
-        <mesh material={mats.ink} position={[0, -0.045, -0.02]} renderOrder={ORDER}><boxGeometry args={[0.018, 0.035, 0.018]} /></mesh>
-        <mesh ref={muzzle} material={mats.muzzle} position={[0, 0.005, -0.36]} renderOrder={ORDER + 1}><sphereGeometry args={[1, 10, 8]} /></mesh>
+        <mesh material={mats.teal} position={[0, 0, -0.02]} renderOrder={order}><boxGeometry args={[0.08, 0.07, 0.22]} /></mesh>
+        <mesh material={mats.tealDark} position={[0, 0.05, -0.02]} renderOrder={order}><boxGeometry args={[0.05, 0.03, 0.1]} /></mesh>
+        <mesh material={mats.tealDark} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.22]} renderOrder={order}><cylinderGeometry args={[0.025, 0.03, 0.2, 10]} /></mesh>
+        <mesh material={mats.volt} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.28]} renderOrder={order}><torusGeometry args={[0.032, 0.007, 8, 20]} /></mesh>
+        <mesh material={mats.volt} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, -0.33]} renderOrder={order}><torusGeometry args={[0.026, 0.006, 8, 20]} /></mesh>
+        <mesh material={mats.volt} position={[0, 0.005, -0.34]} renderOrder={order}><sphereGeometry args={[0.014, 10, 8]} /></mesh>
+        <mesh material={mats.voltBlue} position={[0.041, 0, -0.02]} renderOrder={order}><boxGeometry args={[0.004, 0.03, 0.12]} /></mesh>
+        <mesh material={mats.tealDark} position={[0, -0.08, 0.04]} rotation={[0.3, 0, 0]} renderOrder={order}><boxGeometry args={[0.045, 0.13, 0.055]} /></mesh>
+        <mesh material={mats.ink} position={[0, -0.045, -0.02]} renderOrder={order}><boxGeometry args={[0.018, 0.035, 0.018]} /></mesh>
+        <mesh ref={muzzle} material={mats.muzzle} position={[0, 0.005, -0.36]} renderOrder={order + 1}><sphereGeometry args={[1, 10, 8]} /></mesh>
       </group>
+    </>
+  );
+}
+
+/**
+ * Third-person view: the same weapon in the swimmer's right hand (2026-12-21). It sits at the hand and points
+ * along the aim, so a shot leaves where it looks like it should; a shot kicks it, the laser's muzzle flashes.
+ */
+export function HandWeapon({ hand, shown }: { hand: THREE.Object3D; shown: () => boolean }) {
+  const root = useRef<THREE.Group>(null);
+  const launcher = useRef<THREE.Group>(null);
+  const laser = useRef<THREE.Group>(null);
+  const muzzle = useRef<THREE.Mesh>(null);
+  const mats = useMemo(() => weaponMaterials(false), []);
+  useEffect(() => () => { Object.values(mats).forEach((m) => m.dispose()); }, [mats]);
+  const st = useRef({ recoil: 0, flash: 0, shots: -1 });
+  const v = useMemo(() => ({ p: new THREE.Vector3(), e: new THREE.Euler(0, 0, 0, 'YXZ'), up: new THREE.Vector3(), fwd: new THREE.Vector3() }), []);
+  useFrame((state, dt) => {
+    const g = root.current; if (!g) return;
+    const w = session.chest.weapon;
+    const show = w !== 'hands' && shown();
+    g.visible = show;
+    if (!show) { st.current.shots = session.ballsUsed; return; }
+    if (launcher.current) launcher.current.visible = w === 'ballGun';
+    if (laser.current) laser.current.visible = w === 'laserGun';
+    const s = st.current, shots = session.ballsUsed;
+    if (s.shots >= 0 && shots > s.shots) { s.recoil = 1; if (w === 'laserGun') s.flash = 1; }
+    s.shots = shots;
+    s.recoil = Math.max(0, s.recoil - dt * 7); s.flash = Math.max(0, s.flash - dt * 9);
+    const p = session.player;
+    v.e.set(p.pitch + s.recoil * 0.14, p.yaw, 0); g.quaternion.setFromEuler(v.e);
+    v.up.set(0, 1, 0).applyQuaternion(g.quaternion); v.fwd.set(0, 0, -1).applyQuaternion(g.quaternion);
+    hand.getWorldPosition(v.p);
+    // the grip sits a hand's breadth under the barrel: lift the model so the palm closes on it
+    g.position.copy(v.p).addScaledVector(v.up, 0.085).addScaledVector(v.fwd, 0.04 - s.recoil * s.recoil * 0.07);
+    if (muzzle.current) { const k = 0.02 + s.flash * 0.09; muzzle.current.scale.set(k, k, k); mats.muzzle.opacity = s.flash; }
+    mats.volt.emissiveIntensity = 0.7 + (Math.sin(state.clock.elapsedTime * 2.3) * 0.5 + 0.5) * 0.5 + s.flash;
+  });
+  return (
+    <group ref={root} visible={false} scale={[1.2, 1.2, 1.2]}>
+      <WeaponModels mats={mats} launcher={launcher} laser={laser} muzzle={muzzle} order={0} />
     </group>
   );
 }

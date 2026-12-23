@@ -5,7 +5,7 @@
  */
 import { floeThink, floeSitY } from '../ai/floeThink';
 import { nearestFloe, floeSolid, floeBottom, type Floe } from './floes';
-import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState } from '../ai/types';
+import type { Entity, Group, EcoEvent, PlayerSnapshot, Vec3, EntityRole, EntityState, WhaleState } from '../ai/types';
 import { faintSeconds, IDLE_SURGE } from '@/data/personality';
 import { underSand, isDiving, HOLE_OPEN, type Hole } from '../ai/types';
 import type { SimContext } from '../ai/behaviors';
@@ -20,7 +20,7 @@ import { getSpecies, reefShinyAble } from '@/data/species';
 import type { BehaviorGroup, ZoneId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
 import { SKY, skyPartnerScale } from '@/data/sky';
-import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, WHIRLPOOL, PRIMAL, type BossTuning } from '@/data/combatConfig';
+import { COMBAT, BOSS_TUNING, BOSS_SHINY_MULT, BOSS_FIGHT_SPEED_MULT, BOSS_ATTACK_RATE_MULT, BOSS_ATK_MULT, COMMANDER, LEGION, WHIRLPOOL, PRIMAL, FLOAT_WHALE, type BossTuning } from '@/data/combatConfig';
 import { normalizeHp, type CombatStats } from '@/pokeapi/hp';
 import { computeDamage, wearArmor, type DamageCategory } from '../sim/combat';
 import { getMove, type MoveConfig } from '@/data/moves';
@@ -112,7 +112,8 @@ export class Ecosystem {
   objectives: MissionObjective[];
   readonly seed: number;
 
-  constructor(gen: GeneratedEcosystem, hpOf: (speciesId: string) => number) {
+  constructor(gen: GeneratedEcosystem, hpOf: (speciesId: string) => number, opts?: { touch?: boolean }) {
+    this.touch = !!opts?.touch;
     this.seed = gen.seed;
     this.rng = new RNG(gen.seed ^ 0x51ed);
     this.shinyRng = new RNG((gen.seed ^ 0x51ed) ^ REEF_SHINY_SALT);
@@ -278,7 +279,11 @@ export class Ecosystem {
       e.hunter = true; e.spdBase *= H.SPEED; e.cdRate = 1 / H.COOLDOWN;
     }
     // the level's own pace for the reef's hunters and explorers (COMBAT.WILD_PACE: L1/L2 predators ×1.5, curious ×1.3)
-    if (sp.role !== 'partner' && !sp.boss && (behavior === 'predator' || behavior === 'curious')) e.spdBase *= COMBAT.WILD_PACE[behavior][this.levelId] ?? 1;
+    if (sp.role !== 'partner' && !sp.boss && (behavior === 'predator' || behavior === 'curious')) {
+      e.spdBase *= COMBAT.WILD_PACE[behavior][this.levelId] ?? 1;
+      // phones and tablets: L1/L2 predators at half pace — the small screen needs the time (COMBAT.WILD_PACE_TOUCH, USER RULING 2026-12-21)
+      if (this.touch) e.spdBase *= COMBAT.WILD_PACE_TOUCH[behavior]?.[this.levelId] ?? 1;
+    }
     e.spdMul = e.spdBase;
     this.entities.push(e); this.alive.push(e); this.byId.set(e.id, e);
     if (sp.groupIndex >= 0) {
@@ -309,18 +314,21 @@ export class Ecosystem {
     // Wild retaliation vs the attacker (design §7) — predators fight back too when wilds strike them,
     // and a sky raider's stand-in is fair game like anything else
     const src = this.byId.get(sourceId) ?? this.externalCaster(sourceId);
+    const pod = this.podOf.size > 0 && (this.podOf.has(t.id) || (!!src && this.podOf.has(src.id))); // Wailord's pod never locks a duel: it screens and slams, and its own are avenged by the whale
+    if (pod && src?.role === 'partner' && this.podOf.has(t.id)) this.podHurt(t, src);
+    if (src?.role === 'partner' && t.role !== 'partner') this.herdHurt(t);
     if (src && (t.state as EntityState) !== 'ko' && (t.behavior !== 'giant' || sourceId <= -1000) && t.id !== this.immortalId) this.maybeRetaliate(t, sourceId); // the dojo dummy never fights back; giants answer sky raiders
     // Companions auto-defend: getting hit locks a duel with the attacker (bosses brawl, never 1v1-lock).
     // A sky raider under the reef is a duel opponent too (L3/L4): its stand-in mirrors the bird, so the
     // companion circles and fires at the bird itself until it bolts for the sky.
-    if (t.role === 'partner' && src && (this.byId.has(src.id) || this.raiderUnderReef(src)) && !src.isBoss && t.duelWith === -1 && src.duelWith === -1 && (t.state as EntityState) !== 'ko') this.startDuel(t, src);
+    if (!pod && t.role === 'partner' && src && (this.byId.has(src.id) || this.raiderUnderReef(src)) && !src.isBoss && t.duelWith === -1 && src.duelWith === -1 && (t.state as EntityState) !== 'ko') this.startDuel(t, src);
     // …and a raider that strikes a reef Pokémon right next to a companion is answered by that companion
     if (src && t.role !== 'partner' && this.raiderUnderReef(src) && src.duelWith === -1) {
       const p = this.nearestFreePartner(t.x, t.y, t.z, COMBAT.RAID_DUEL_ASSIST_R);
       if (p) this.startDuel(p, src);
     }
     // A wild that strikes a companion gets dueled right back
-    if (src?.role === 'partner' && t.role !== 'partner' && t.behavior !== 'predator' && !t.isBoss && (t.state as EntityState) !== 'ko' && (t.state as EntityState) !== 'faint' && t.duelWith === -1 && src.duelWith === -1) this.startDuel(src, t);
+    if (!pod && src?.role === 'partner' && t.role !== 'partner' && t.behavior !== 'predator' && !t.isBoss && (t.state as EntityState) !== 'ko' && (t.state as EntityState) !== 'faint' && t.duelWith === -1 && src.duelWith === -1) this.startDuel(src, t);
     // Group revenge: a guardian-less group swarms any predator that attacks a member (design §7)
     if (src && src.behavior === 'predator' && t.groupId >= 0) {
       const g = this.groups[t.groupId];
@@ -542,6 +550,20 @@ export class Ecosystem {
 
   restoreHoles(holes: Hole[]) { this.holes = holes.filter((h) => h.t > 0).slice(-MAX_HOLES).map((h) => ({ ...h, by: -1 })); }
 
+  /** No Lapras ferry from here on (the finale: the scene is the trainer's celebration with their friends, USER
+   *  FEEDBACK 2026-12-22). A ferry under way is called off at once — the Lapras slips back under and wanders, its
+   *  riders are back in the sea — and it does not call again for the rest of this reef's life. */
+  cancelFerry() {
+    for (const e of this.alive) {
+      if (e.species.id === 'lapras' && e.role !== 'partner') {
+        e.t2 = Infinity;
+        if (e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark') { e.state = 'wander'; e.stateT = 0; e.target.y = e.home.y; }
+      }
+      if (e.rideK > 0 || e.aboardT > 0) { e.rideK = 0; e.aboardT = 0; e.hopT = 0; }
+    }
+    this.ctx.ferry = null;
+  }
+
   /** Capture succeeded. */
   capture(e: Entity) {
     e.state = 'caught'; e.stateT = 0; e.animT = 0;
@@ -640,6 +662,7 @@ export class Ecosystem {
     const px = player.x, py = player.y, pz = player.z;
     for (let i = this.alive.length - 1; i >= 0; i--) {
       const e = this.alive[i];
+      if (!e) continue; // a boss that swallowed several of the reef this frame (the One Gulp) shortened the list under the cursor
       e.stateT += dt;
       // Timers
       if (e.hpBarT > 0) e.hpBarT -= dt;
@@ -653,6 +676,10 @@ export class Ecosystem {
         e.wasChasing = chasing;
         if (e.boostT > 0) { e.boostT -= dt; e.wakeT = Math.max(e.wakeT, 0.7); } // bubbles boil off it while it surges
         e.spdMul = e.spdBase * (e.boostT > 0 ? COMBAT.HUNTERS.CHASE_SPEED : 1);
+      } else if (e.boostT > 0 && e.isBoss && e.state === 'charging') {
+        // a boss's charge keeps its tuned speed: the behaviour clip's surge on top of it more than doubled the lunge
+        // (57 m/s against a 1 s telegraph)
+        e.boostT -= dt; e.spdMul = e.spdBase;
       } else if (e.boostT > 0) {
         // the surge of a drawn behaviour clip (IDLE_SURGE, 2026-12-19): the renderer sets boostT to the clip's length as
         // Gyarados's / Basculegion's serpent surge starts; the fish really moves at that pace — no bubble wake (USER FEEDBACK)
@@ -732,6 +759,7 @@ export class Ecosystem {
       if (e.state === 'caught') { e.animT += dt; if (e.animT > 0.5) this.remove(e); continue; }
       if (e.state === 'captureAttempt') { e.vx = e.vy = e.vz = 0; continue; }
       if (isDiving(e)) { e.vx = e.vy = e.vz = 0; continue; } // mid-Dive (DIVE): the MoveSystem owns its position until it bursts out
+      if (e.whale && this.bossesActive && this.whaleScripted(e, dt)) continue; // Wailord in the air, on a Bounce, sounding or rising (FLOAT_WHALE): the arc owns its position
       if (e.trap.t > 0) this.tickTrap(e, dt); // whirled: the funnel owns its position (it is stunned for the spell, so the stun branch keeps it there)
       if (e.stunT > 0) { e.vx *= 0.9; e.vy *= 0.9; e.vz *= 0.9; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; continue; }
       // Kyogre's Primal Reversion (PRIMAL) runs every frame, not at the think rate: the trigger lands on the tick it drops
@@ -740,7 +768,8 @@ export class Ecosystem {
 
       const d = len3(e.x - px, e.y - py, e.z - pz);
       e.lod = d < GAME.AI_NEAR_DIST ? 0 : d < GAME.AI_MID_DIST ? 1 : 2;
-      if (this.time >= e.nextThink) {
+      if (e.whale && this.bossesActive) this.whaleTick(e, dt); // the Float Whale fights every frame, wherever the trainer is: its timings are in real seconds
+      else if (this.time >= e.nextThink) {
         const interval = e.lod === 0 ? 1 / GAME.AI_NEAR_HZ : e.lod === 1 ? 1 / GAME.AI_MID_HZ : 1 / GAME.AI_FAR_HZ;
         const tdt = Math.max(interval, this.time - (e.nextThink - interval));
         this.think(e, Math.min(tdt, 1.0));
@@ -751,6 +780,7 @@ export class Ecosystem {
 
     this.moves.update(dt);
     this.tickVortices(dt, !!player.trapped);
+    if (this.shocks.length) this.tickShocks(dt);
 
     // Housekeeping (~every 5s)
     this.reinforceAcc += dt;
@@ -814,6 +844,7 @@ export class Ecosystem {
     if (e.state === 'floeRest' && e.retaliateTarget <= -1000) this.deckFight(e);
     if (this.ctx.floes.length && floeThink(e, this.ctx, dt)) return;
     if (e.isBoss) { this.bossThink(e, dt); return; }
+    if (this.podOf.size && this.podOf.has(e.id) && this.podThink(e)) return; // a Wailmer of Wailord's pod (FLOAT_WHALE)
     if (e.role === 'partner') { this.partnerThink(e, dt); return; }
     if (e.state === 'duel') { this.duelWildThink(e, dt); return; }
     if (e.role === 'guardian' && e.groupId >= 0) {
@@ -1123,7 +1154,7 @@ export class Ecosystem {
       if (!braced) { e.x += sg.dx * LEGION.SURGE_PARTNER_PUSH * dt; e.z += sg.dz * LEGION.SURGE_PARTNER_PUSH * dt; }
     }
     const leaping = e.state === 'leapAir';
-    const agility = e.behavior === 'giant' ? 0.22 : e.behavior === 'bottom' ? 0.7 : e.state === 'rush' || e.state === 'scatter' || e.state === 'flee' ? 1.6 : 1.0;
+    const agility = e.whale && this.bossesActive ? FLOAT_WHALE.AGILITY : this.podOf.size && this.podOf.has(e.id) ? 1 : e.behavior === 'giant' ? 0.22 : e.behavior === 'bottom' ? 0.7 : e.state === 'rush' || e.state === 'scatter' || e.state === 'flee' ? 1.6 : 1.0;
     const k = Math.min(1, agility * 3.2 * dt);
     // Nanab Berry: the wild reef swims at a fraction of its pace — the steering target AND the cap scale,
     // so a cruiser under its cap slows too (companions and the ferry Lapras keep their stride)
@@ -1135,7 +1166,7 @@ export class Ecosystem {
     if (sp > lim && !leaping) { const f = lim / sp; e.vx *= f; e.vy *= f; e.vz *= f; }
     // wind-up brace: a caster mid-charge digs in and holds its spot, so the rear-back
     // (and the aqua cannon building around a dash user) plays out in place, not mid-glide
-    if (e.castFrom >= 0 && e.castAt > this.time) { e.vx *= 0.88; e.vy *= 0.88; e.vz *= 0.88; }
+    if (e.castFrom >= 0 && e.castAt > this.time && !(e.whale && this.bossesActive)) { e.vx *= 0.88; e.vy *= 0.88; e.vz *= 0.88; } // (the Float Whale casts on the move)
     // Aqua Jet family: while the water comet wraps the body the ram is REAL — the jet IS
     // the movement, carried at full speed through the target (the cruise clamp above
     // would otherwise kill the surge the same frame it fires)
@@ -1364,6 +1395,8 @@ export class Ecosystem {
   elitePredators = false;
   /** The level being played (COMBAT.WILD_PACE is keyed by it). */
   levelId = 0;
+  /** The dive is played on a phone or tablet (COMBAT.WILD_PACE_TOUCH slows the L1/L2 predators); set by the constructor. */
+  readonly touch: boolean;
   /** The level's stage-catch objective, if any: every wild at or above this stage is a mission Pokémon (a hunter on L3/L4). */
   missionMinStage: number | null = null;
 
@@ -1390,6 +1423,7 @@ export class Ecosystem {
     e.isShiny = shiny;
     e.hp = this.applyBossTuning(e, e.cs, e.maxHp, t, shiny);
     if (speciesId === 'kyogre') e.primal = { fated: !!opts?.primal, state: 'none', t: 0, drainT: 0, drained: 0, hp0: 0 };
+    if (speciesId === 'wailord') e.whale = this.newWhale(); // the Float Whale's lore (FLOAT_WHALE)
     e.home = { x, y, z };
     e.state = 'wander'; e.stateT = 0;
     e.t2 = (3 + this.rng.next() * 2) / BOSS_ATTACK_RATE_MULT; // bosses open aggressively — first charge comes fast
@@ -1604,12 +1638,12 @@ export class Ecosystem {
   }
 
   /** Swallowed whole: the fish is gone at once (no body, no KO toast) and Dondozo heals. */
-  private swallow(boss: Entity, f: Entity) {
+  private swallow(boss: Entity, f: Entity, healFrac: number = COMMANDER.GULP_HEAL) {
     if (f.duelWith !== -1) { const p = this.byId.get(f.duelWith); if (p?.role === 'partner') this.endDuel(p, 'gone'); }
     f.hp = 0;
     this.remove(f);
     this.koTimes.push(this.time); this.fallen++; // the reef's loss all the same — pressure brings replacements faster
-    const healed = Math.round(boss.maxHp * COMMANDER.GULP_HEAL);
+    const healed = Math.round(boss.maxHp * healFrac);
     boss.hp = Math.min(boss.maxHp, boss.hp + healed);
     boss.gulpN++;
     boss.hpBarT = GAME.HEALTH_BAR_TTL;
@@ -1786,14 +1820,34 @@ export class Ecosystem {
         const past = (e.x - focus.x) * e.wander.x + (e.y - focus.y) * e.wander.y + (e.z - focus.z) * e.wander.z;
         if (past > (e.t2 === -1 ? COMBAT.CHARGE_LANDED_PAST : COMBAT.CHARGE_OVERSHOOT)) e.stateT = COMBAT.CHARGE_TELEGRAPH + 1.3;
       } else if (e.stateT < COMBAT.CHARGE_TELEGRAPH + 1.3 + COMBAT.CHARGE_RECOVERY) {
-        // recovery: slow drift, softened defenses — the punish window (and the commander's shelter opens)
-        e.dx = e.vx * 0.2; e.dy = 0; e.dz = e.vz * 0.2; e.maxSpeed = 1;
+        // recovery: winded, defenses softened — the punish window (and the commander's shelter opens). It does not
+        // attack, but it is never a statue (USER REPORT 2026-12-23: a boss that sat dead still for four seconds after
+        // every charge read as hung): it coasts a moment, then comes about and circles its mark at an easy pace,
+        // settling back to its fighting range, ready for what comes next
+        const rt = e.stateT - (COMBAT.CHARGE_TELEGRAPH + 1.3);
+        const hx = focus.x - e.x, hz = focus.z - e.z, hd = Math.hypot(hx, hz) || 1;
+        const way = e.phase > Math.PI ? 1 : -1;                                   // each boss keeps its own way round
+        const range = 7 + e.species.size * 0.6, radial = Math.max(-1, Math.min(1, (hd - range) / 4));
+        const sp = e.species.speed * BOSS_FIGHT_SPEED_MULT * COMBAT.CHARGE_RECOVERY_PACE * Math.min(1, rt / 0.7);
+        e.dx = ((-hz / hd) * way * 0.8 + (hx / hd) * radial * 0.6) * sp;
+        e.dz = ((hx / hd) * way * 0.8 + (hz / hd) * radial * 0.6) * sp;
+        e.dy = Math.max(-sp * 0.4, Math.min(sp * 0.4, (focus.y - e.y) * 0.5));
+        e.maxSpeed = Math.max(1, sp);
         e.defStage = 0.75; e.defStageUntil = this.time + 0.5;
       } else {
         e.state = 'wander'; e.stateT = 0; e.t2 = chargeGap();
         if (legion) {
           if (e.respectN > 0) { e.respectN = 0; e.atkStage = 1; e.atkStageUntil = 0; } // the absorbed souls went into that blow
-          if (e.souls > 0) { e.souls--; e.t2 = LEGION.SOUL_RECHARGE / BOSS_ATTACK_RATE_MULT; this.events.push({ type: 'bossSoulSpent', entityId: e.id, left: e.souls }); } // a soul buys another Wave Crash
+          // a soul buys another Wave Crash — the MOVE, thrown at once as it comes out of the recovery (its cooldown is
+          // waived), with the next charge on its usual gap. It used to buy another CHARGE 0.8 s later: with two to
+          // eight souls the fight opened on half a minute of nothing but lunge, stand still, lunge — no move cast,
+          // the charge alarm every seven seconds (USER REPORT 2026-12-23: "hangs", "a nagging sound repeatedly")
+          if (e.souls > 0) {
+            e.souls--;
+            const crash = kitOf(e).findIndex((m) => m.id === 'waveCrash');
+            if (crash === 0 || crash === 1) e.mcd[crash] = 0;
+            this.events.push({ type: 'bossSoulSpent', entityId: e.id, left: e.souls });
+          }
         }
       }
       return;
@@ -1915,6 +1969,568 @@ export class Ecosystem {
     if (slot !== -1 && d < 20 && this.moves.cast(e, slot, focusEnt ? { kind: 'entity', id: focusEnt.id } : { kind: 'player' }) && legion && e.respectN > 0) {
       e.respectN = 0; e.atkStageUntil = this.time + 1.5; // Last Respects rides this one move, then it is spent
     }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Wailord — the Float Whale (FLOAT_WHALE: quick, always attacking, hard to kill — USER RULING 2026-12-23)
+  // ---------------------------------------------------------------------------------------------
+
+  /** Breaching Shock rings in flight: where the whale crashed, seconds since, and who the ring has already reached
+   *  (entity ids, −2 the trainer). Read by the renderer for the ring on the swell. */
+  shocks: { bossId: number; x: number; z: number; t: number; hit: Set<number> }[] = [];
+  /** Wailord's pod: Wailmer id → the Wailord it answers to. */
+  podOf = new Map<number, number>();
+
+  private newWhale(): WhaleState {
+    return {
+      mode: 'brawl', t: 0, dur: 0, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, h: 0,
+      lastAtk: 0, lastCast: 0, bigAt: 0, lungs: false, beat: 0, herdAt: 0, rushId: -1, chain: 0, second: false, bounceAt: 0, hpMark: 0, markAt: 0, way: 1, focusId: -2,
+      herdUntil: 0, herdX: 0, herdY: 0, herdZ: 0, herdIds: [], herdBroken: false, fed: 0, struck: [],
+      pod: false, protectMult: 0, protectId: -1, amnesia: 0, amnesiaUntil: 0, spDef0: 0,
+    };
+  }
+
+  private whaleMode(e: Entity, mode: WhaleState['mode']) { const w = e.whale!; w.mode = mode; w.t = 0; e.state = mode === 'windup' || mode === 'run' || mode === 'air' || mode === 'rush' ? 'charging' : 'wander'; e.stateT = 0; }
+
+  /** The highest a swimming whale's centre goes (the reef's surface clamp). */
+  private whaleTop(e: Entity): number { return -Math.max(0.8, e.species.size * 0.45); }
+
+  /** A charge-class hit on the trainer (the numbers every boss's charge uses), scaled. */
+  private whaleHitPlayer(e: Entity, scale: number, moveId: string) {
+    const [lo, hi] = COMBAT.CHARGE_PLAYER_DAMAGE;
+    const dmg = Math.round((lo + this.rng.next() * (hi - lo)) * BOSS_ATK_MULT * scale);
+    if (dmg <= 0) return;
+    this.events.push({ type: 'playerHit', casterId: e.id, moveId, damage: dmg });
+    this.onPlayerDamage(dmg, e.id, moveId);
+  }
+
+  /** Its prey: the companion that hurt the pod; else the most wounded companion within CHASE_R ("when chasing prey");
+   *  else whoever of the team is nearest. Returns the entity, or null for the trainer. */
+  private whalePrey(e: Entity): Entity | null {
+    const w = e.whale!, W = FLOAT_WHALE, p = this.player;
+    if (w.protectId >= 0) { const c = this.byId.get(w.protectId); if (c && c.role === 'partner' && c.state !== 'ko' && c.state !== 'removed') return c; w.protectId = -1; w.protectMult = 0; }
+    let weak: Entity | null = null, weakK = 0.999, near: Entity | null = null, nearD = len3(p.x - e.x, p.y - e.y, p.z - e.z) + 4;
+    for (const pt of this.alive) {
+      if (pt.role !== 'partner' || pt.state === 'ko') continue;
+      const d = len3(pt.x - e.x, pt.y - e.y, pt.z - e.z);
+      if (d < nearD) { nearD = d; near = pt; }
+      const k = pt.hp / pt.maxHp;
+      if (d < W.CHASE_R && k < weakK) { weakK = k; weak = pt; }
+    }
+    return weak ?? near;
+  }
+
+  /** Fire a move at its prey now: the ready one, or — `waive` — the in-reach one with the least cooldown left. */
+  private whaleCast(e: Entity, prey: Entity | null, d: number, waive: boolean): boolean {
+    const w = e.whale!;
+    if (e.stunT > 0 || e.castAt > this.time) return false;
+    const kit = kitOf(e);
+    const reach = Math.max(effectiveRange(e, kit[0]), effectiveRange(e, kit[1])) + e.species.size * 0.5 + 0.5;
+    if (d > reach && w.protectMult <= 0) {
+      // its prey is out of reach: whoever of the team IS in reach takes this one, while it closes on the prey
+      const p = this.player; let bd = len3(p.x - e.x, p.y - e.y, p.z - e.z), best: Entity | null = null;
+      for (const pt of this.alive) {
+        if (pt.role !== 'partner' || pt.state === 'ko') continue;
+        const pd = len3(pt.x - e.x, pt.y - e.y, pt.z - e.z);
+        if (pd < bd) { bd = pd; best = pt; }
+      }
+      if (bd > reach) return false;
+      prey = best; d = bd;
+    }
+    let slot = this.moves.pickMove(e, d, false, true);
+    if (slot === -1 && waive) {
+      for (const i of [0, 1] as const) {
+        if (kit[i].kind !== 'damage' || d > effectiveRange(e, kit[i]) + e.species.size * 0.5 + 0.5) continue;
+        if (slot === -1 || e.mcd[i] < e.mcd[slot]) slot = i;
+      }
+      if (slot !== -1) e.mcd[slot] = 0;
+    }
+    if (slot === -1) return false;
+    if (w.protectMult > 0) { e.atkStage = w.protectMult; e.atkStageUntil = this.time + 1.5; } // The pod protects its own: this one move
+    if (!this.moves.cast(e, slot, prey ? { kind: 'entity', id: prey.id } : { kind: 'player' })) return false;
+    w.lastAtk = w.lastCast = this.time; w.protectMult = 0; w.protectId = -1;
+    return true;
+  }
+
+  /** The Float Whale's fight, every frame (the scripted arcs are whaleScripted's): sets where it wants to swim and
+   *  fires its attacks. */
+  private whaleTick(e: Entity, dt: number) {
+    const w = e.whale!, W = FLOAT_WHALE, p = this.player;
+    const t = BOSS_TUNING[e.species.id];
+    const size = e.species.size, top = this.whaleTop(e);
+    if (w.lastAtk === 0) { // the fight opens
+      w.lastAtk = this.time; w.bigAt = this.time + (3 + this.rng.next() * 2) / BOSS_ATTACK_RATE_MULT;
+      w.hpMark = e.hp; w.markAt = this.time; w.way = e.phase > Math.PI ? 1 : -1;
+      if (e.state === 'rest') { e.state = 'wander'; e.stateT = 0; }
+    }
+    w.t += dt;
+    // ---- once a fight: the pod, and Amnesia
+    if (!w.pod && e.hp <= e.maxHp * W.POD_HP) this.whalePod(e);
+    if (w.amnesia === 0 && e.hp <= e.maxHp * W.AMNESIA_HP) {
+      w.amnesia = 1; w.amnesiaUntil = this.time + W.AMNESIA_FOR; w.spDef0 = e.cs.spDef;
+      e.cs = { ...e.cs, spDef: e.cs.spDef * W.AMNESIA_SPDEF }; e.armor.spDef = 1; e.veilT = e.veilDur = 1.2; e.hpBarT = GAME.HEALTH_BAR_TTL;
+      this.events.push({ type: 'bossAmnesia', entityId: e.id, phase: 'start' });
+    }
+    this.herdTick(e, dt);
+    // ---- its prey
+    const prey = this.whalePrey(e);
+    const focus: Vec3 = prey ?? p;
+    w.focusId = prey ? prey.id : -2;
+    let hx = focus.x - e.x, hz = focus.z - e.z, hd = Math.hypot(hx, hz);
+    const d = len3(hx, focus.y - e.y, hz);
+    if (hd < 0.5) { hx = Math.cos(e.phase * 3 + w.way); hz = Math.sin(e.phase * 3 + w.way); hd = 1; } // right over (or under) its prey, as after a ram: any way out will do
+    const cruise = e.species.speed * 1.5 * BOSS_FIGHT_SPEED_MULT * W.PACE, burst = e.species.burst * BOSS_FIGHT_SPEED_MULT * W.BURST;
+    const charge = t.chargeSpeed * 1.9 * BOSS_FIGHT_SPEED_MULT;
+    const lowY = (x: number, z: number) => floorY(x, z) + size * 0.5 + 1;
+    /** Circle the prey at ORBIT_R, at `pace` × its cruise; far out of position it closes at its burst. */
+    const circle = (pace: number) => {
+      const far = hd > W.ORBIT_R + 6;
+      const sp = (far ? burst : cruise) * pace;
+      const radial = Math.max(-1, Math.min(1, (hd - W.ORBIT_R) / 4));
+      const tk = far ? 0.25 : 0.85, rk = far ? 1 : 0.6;
+      e.dx = ((-hz / hd) * w.way * tk + (hx / hd) * radial * rk) * sp;
+      e.dz = ((hx / hd) * w.way * tk + (hz / hd) * radial * rk) * sp;
+      const ty = Math.max(lowY(e.x, e.z), Math.min(top - 0.5, focus.y));
+      e.dy = Math.max(-sp * 0.6, Math.min(sp * 0.6, (ty - e.y) * 0.9));
+      e.maxSpeed = sp;
+      // stay near the lair
+      const dh = Math.hypot(e.home.x - e.x, e.home.z - e.z);
+      if (dh > 45) { e.dx += (e.home.x - e.x) * 0.05; e.dz += (e.home.z - e.z) * 0.05; }
+      if (this.rng.next() < dt / 8) w.way = -w.way; // it comes about now and then
+    };
+
+    /** The charge at the team: straight at its prey, and through. */
+    const rush = () => {
+      const gx = focus.x - e.x, gy = focus.y - e.y, gz = focus.z - e.z, gl = len3(gx, gy, gz);
+      if (gl > 0.5) { w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; } else { w.x0 = hx / hd; w.y0 = 0; w.z0 = hz / hd; }
+      w.rushId = prey ? prey.id : -2; w.h = prey ? 0 : 1; // a companion is run down; the trainer gets a straight line to swim out of
+      w.x1 = focus.x; w.y1 = focus.y; w.z1 = focus.z;
+      w.struck.length = 0; w.lastAtk = this.time;
+      this.whaleMode(e, 'rush');
+      this.events.push({ type: 'bossRush', entityId: e.id, targetId: w.rushId, x: e.x, y: e.y, z: e.z, size });
+    };
+
+    switch (w.mode) {
+      case 'windup': {
+        // the usual glow, still circling and still firing — then the run for the surface
+        circle(1); e.flashT = 0.2;
+        if (this.time - w.lastCast >= W.CAST_GAP && d < 22) this.whaleCast(e, prey, d, this.time - w.lastAtk > W.CAST_EVERY - W.CAST_SLACK); // (a wind-up that follows a charge closely must not stretch the gap)
+        if (w.t >= COMBAT.CHARGE_TELEGRAPH) {
+          // one more as it goes: the leap lands inside CAST_EVERY of it. Nobody in reach yet → it keeps closing a moment longer
+          if (!this.whaleCast(e, prey, d, true) && this.time - w.lastAtk > 0.5 && w.t < COMBAT.CHARGE_TELEGRAPH + 1.5) return;
+          // the leap lands on the spot above its prey as it leaves the water, launched BREACH_SPAN short of it
+          const span = Math.min(W.BREACH_SPAN, hd);
+          w.x1 = focus.x; w.z1 = focus.z;
+          w.x0 = focus.x - (hx / hd) * span; w.z0 = focus.z - (hz / hd) * span;
+          this.whaleMode(e, 'run');
+        }
+        return;
+      }
+      case 'run': {
+        const ax = w.x0 - e.x, az = w.z0 - e.z, ay = top + 2 - e.y, al = len3(ax, ay, az) || 1;
+        e.dx = ax / al * charge; e.dy = ay / al * charge; e.dz = az / al * charge; e.maxSpeed = charge; e.wakeT = 0.6;
+        if ((e.y > top - 0.7 && Math.hypot(ax, az) < 4) || w.t > W.RUN_MAX) {
+          let lx = w.x1 - e.x, lz = w.z1 - e.z; const ll = Math.hypot(lx, lz);
+          if (ll > 16) { lx *= 16 / ll; lz *= 16 / ll; }
+          w.x0 = e.x; w.y0 = e.y; w.z0 = e.z; w.x1 = e.x + lx; w.z1 = e.z + lz; w.y1 = top;
+          w.h = W.BREACH_HEIGHT[0] + this.rng.next() * (W.BREACH_HEIGHT[1] - W.BREACH_HEIGHT[0]) - top; // the apex above the swell, measured from the clamp
+          w.dur = W.AIR_FOR;
+          this.whaleMode(e, 'air');
+          this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'launch', x: e.x, z: e.z, size, second: w.second });
+        }
+        return;
+      }
+      case 'recover': {
+        // softened and not attacking, but swimming throughout (never a statue). A hungry whale with its herd in front of
+        // it waits out BREACH_RECOVERY and gulps; otherwise RUSH_AFTER is all the breath it takes before it charges the team
+        circle(0.6);
+        e.defStage = 0.75; e.defStageUntil = this.time + 0.3;
+        const meal = e.hp < e.maxHp * W.GULP_HP && this.time < w.herdUntil && !w.herdBroken && w.herdIds.length > 0;
+        if (w.t >= (meal ? W.BREACH_RECOVERY : W.RUSH_AFTER)) {
+          if (meal) {
+            // the One Gulp: straight through the ball, mouth open
+            const gx = w.herdX - e.x, gy = w.herdY - e.y, gz = w.herdZ - e.z, gl = len3(gx, gy, gz) || 1;
+            w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; w.x1 = w.herdX; w.y1 = w.herdY; w.z1 = w.herdZ;
+            w.fed = 0; w.struck.length = 0; w.lastAtk = this.time;
+            this.whaleMode(e, 'gulp');
+            this.events.push({ type: 'bossGulpRun', entityId: e.id, herded: w.herdIds.length });
+          } else rush();
+        }
+        return;
+      }
+      case 'rush': {
+        const sp = charge * W.RUSH_SPEED, pr = size * 0.55 + 1.1;
+        if (w.h === 0) {
+          // still closing: it follows its prey until its body reaches it, then holds that line
+          const tg = this.byId.get(w.rushId);
+          if (tg && tg.role === 'partner' && tg.state !== 'ko' && tg.state !== 'removed') {
+            const gx = tg.x - e.x, gy = tg.y - e.y, gz = tg.z - e.z, gl = len3(gx, gy, gz);
+            if (gl > pr) { w.x0 = gx / gl; w.y0 = gy / gl; w.z0 = gz / gl; w.x1 = tg.x; w.y1 = tg.y; w.z1 = tg.z; } else w.h = 1;
+          } else w.h = 1;
+        }
+        e.dx = w.x0 * sp; e.dy = w.y0 * sp; e.dz = w.z0 * sp; e.maxSpeed = sp; e.wakeT = 0.6;
+        for (const pt of this.alive) {
+          if (pt.role !== 'partner' || pt.state === 'ko' || w.struck.includes(pt.id) || len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) > pr) continue;
+          w.struck.push(pt.id);
+          this.damageAbs(pt, Math.round(pt.maxHp * W.RUSH_DMG), e.id, 'physical');
+          const side = (pt.x - e.x) * -w.z0 + (pt.z - e.z) * w.x0 >= 0 ? 1 : -1;
+          pt.kbx = -w.z0 * side * W.BOUNCE_KB; pt.kby = 2; pt.kbz = w.x0 * side * W.BOUNCE_KB; pt.kbT = 0.4;
+        }
+        if (!w.struck.includes(-2) && len3(p.x - e.x, p.y - e.y, p.z - e.z) < pr) { w.struck.push(-2); this.whaleHitPlayer(e, W.RUSH_DMG / 0.9, 'rush'); }
+        const past = (e.x - w.x1) * w.x0 + (e.y - w.y1) * w.y0 + (e.z - w.z1) * w.z0;
+        if (past > W.RUSH_PAST || w.t > W.RUSH_MAX) this.whaleMode(e, 'brawl');
+        return;
+      }
+      case 'gulp': {
+        const sp = charge * W.GULP_SPEED;
+        e.dx = w.x0 * sp; e.dy = w.y0 * sp; e.dz = w.z0 * sp; e.maxSpeed = sp; e.wakeT = 0.5;
+        const mx = e.x + w.x0 * size * 0.35, my = e.y + w.y0 * size * 0.35, mz = e.z + w.z0 * size * 0.35;
+        for (let i = w.herdIds.length - 1; i >= 0; i--) {
+          const f = this.byId.get(w.herdIds[i]);
+          if (!f || !this.edibleBy(e, f)) { w.herdIds.splice(i, 1); continue; }
+          if (w.fed < W.GULP_MAX && len3(f.x - mx, f.y - my, f.z - mz) < size * 0.45 + 1.2) { this.swallow(e, f, W.GULP_HEAL); w.fed++; w.herdIds.splice(i, 1); }
+        }
+        // anyone of the team in the lane takes the body and is thrown aside
+        const pr = size * 0.55 + 1.1;
+        for (const pt of this.alive) {
+          if (pt.role !== 'partner' || pt.state === 'ko' || w.struck.includes(pt.id) || len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) > pr) continue;
+          w.struck.push(pt.id);
+          this.damageAbs(pt, Math.round(pt.maxHp * W.GULP_BODY_DMG), e.id, 'physical');
+          const side = (pt.x - e.x) * -w.z0 + (pt.z - e.z) * w.x0 >= 0 ? 1 : -1;
+          pt.kbx = -w.z0 * side * W.BOUNCE_KB; pt.kby = 2; pt.kbz = w.x0 * side * W.BOUNCE_KB; pt.kbT = 0.4;
+        }
+        if (!w.struck.includes(-2) && len3(p.x - e.x, p.y - e.y, p.z - e.z) < pr) { w.struck.push(-2); this.whaleHitPlayer(e, W.GULP_BODY_DMG / 0.9, 'gulp'); }
+        const past = (e.x - w.x1) * w.x0 + (e.y - w.y1) * w.y0 + (e.z - w.z1) * w.z0;
+        if (past > 6 || w.t > 2.5) {
+          if (w.fed === 0) this.events.push({ type: 'bossHungry', entityId: e.id, speciesId: e.species.id });
+          w.herdUntil = 0; w.herdIds.length = 0;
+          this.whaleMode(e, 'brawl');
+        }
+        return;
+      }
+      default: break; // brawl
+    }
+
+    // ---- brawl: circle, fire, and never be pinned
+    circle(1);
+    // Bounce: out of a crowd, or out from under a beating
+    if (this.time - w.markAt > W.CROWD_WINDOW) { w.hpMark = e.hp; w.markAt = this.time; }
+    if (this.time >= w.bounceAt && this.time < w.bigAt) { // (a breach that is due goes first: that leap takes it out of the crowd as well, and keeps the beat)
+      let crowd = 0, cx = 0, cz = 0;
+      const cr = W.CROWD_R + size * 0.5;
+      for (const pt of this.alive) {
+        if (pt.role !== 'partner' || pt.state === 'ko') continue;
+        if (len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) < cr) { crowd++; cx += pt.x; cz += pt.z; }
+      }
+      const beaten = w.hpMark - e.hp >= e.maxHp * W.CROWD_DMG;
+      if (crowd >= W.CROWD_N || beaten) {
+        // away from the crowd (from its prey, if nobody is that close), kept inside its lair's leash
+        let ax = crowd ? e.x - cx / crowd : -hx, az = crowd ? e.z - cz / crowd : -hz; let al = Math.hypot(ax, az);
+        if (al < 0.5) { ax = Math.cos(e.phase * 7 + this.time); az = Math.sin(e.phase * 7 + this.time); al = 1; }
+        ax /= al; az /= al;
+        if (Math.hypot(e.x + ax * W.BOUNCE_DIST - e.home.x, e.z + az * W.BOUNCE_DIST - e.home.z) > 45) { ax = -ax; az = -az; }
+        w.x0 = e.x; w.y0 = e.y; w.z0 = e.z;
+        w.x1 = e.x + ax * W.BOUNCE_DIST; w.z1 = e.z + az * W.BOUNCE_DIST;
+        w.y1 = Math.max(lowY(w.x1, w.z1), Math.min(top, e.y + 2));
+        w.h = Math.min(W.BOUNCE_H, Math.max(0.5, top - Math.max(w.y0, w.y1))); w.dur = W.BOUNCE_FOR;
+        // the launch throws everyone at its hide back
+        const reach = size * 0.5 + W.BOUNCE_REACH; let thrown = 0;
+        for (const pt of this.alive) {
+          if (pt.role !== 'partner' || pt.state === 'ko') continue;
+          const kx = pt.x - e.x, ky = pt.y - e.y, kz = pt.z - e.z, kd = len3(kx, ky, kz) || 1;
+          if (kd > reach) continue;
+          this.damageAbs(pt, Math.round(pt.maxHp * W.BOUNCE_DMG), e.id, 'physical');
+          pt.kbx = kx / kd * W.BOUNCE_KB; pt.kby = ky / kd * W.BOUNCE_KB * 0.4; pt.kbz = kz / kd * W.BOUNCE_KB; pt.kbT = 0.5; thrown++;
+        }
+        if (len3(p.x - e.x, p.y - e.y, p.z - e.z) < reach) { this.whaleHitPlayer(e, W.BOUNCE_PLAYER_DMG, 'bounce'); thrown++; }
+        w.bounceAt = this.time + W.BOUNCE_EVERY; w.hpMark = e.hp; w.markAt = this.time; w.lastAtk = this.time;
+        this.whaleMode(e, 'bounce');
+        this.events.push({ type: 'bossBounce', entityId: e.id, x: e.x, y: e.y, z: e.z, size, thrown });
+        return;
+      }
+    }
+    // the big attacks: a breach every BREACH_EVERY s (wind-up to wind-up); every SOUND_NTH-th it goes down on that breath
+    if (e.stunT <= 0 && (w.lungs || (this.time >= w.bigAt && d < 45))) {
+      if (w.lungs) {
+        // straight under off the crash (or with one more move as it goes: the ram comes inside CAST_EVERY of its last attack)
+        if (this.time - w.lastAtk <= 0.5 || this.whaleCast(e, prey, d, true) || w.t > 1.5) {
+          w.lungs = false; w.h = 0; w.struck.length = 0;
+          e.shelterT = W.SOUND_FOR; // out of reach from this instant
+          this.whaleMode(e, 'sound');
+          this.events.push({ type: 'bossSound', entityId: e.id, phase: 'dive', x: e.x, y: e.y, z: e.z, size });
+          return;
+        }
+      } else if (d >= 20) {
+        // its breach is due but a gulp or a charge carried it out of its moves' reach: it charges back at the team, and breaches from there
+        if (e.castAt <= this.time && this.time - w.lastAtk > 0.6) { rush(); return; }
+      } else {
+        w.chain = e.hp < e.maxHp * W.DOUBLE_HP ? 1 : 0; w.second = false;
+        w.bigAt = this.time + W.BREACH_EVERY;
+        this.whaleMode(e, 'windup');
+        this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'windup', x: e.x, z: e.z, size, second: false });
+        return;
+      }
+    }
+    // its moves: one at least every CAST_EVERY s — a cooldown is waived before it comes to that
+    const sinceCast = this.time - w.lastCast, overdue = this.time - w.lastAtk > W.CAST_EVERY - W.CAST_SLACK;
+    if (w.protectMult > 0 || sinceCast >= W.CAST_GAP) {
+      // …and with the whole team out of its moves' reach (a gulp or a charge carried it off), the attack that is due is a charge back at them
+      if (!this.whaleCast(e, prey, d, w.protectMult > 0 || overdue) && overdue && e.stunT <= 0 && e.castAt <= this.time) rush();
+    }
+  }
+
+  /** The scripted arcs: the leap, the Bounce, the shadow on the sand and the ram from below. True while one owns the
+   *  whale's position this frame. */
+  private whaleScripted(e: Entity, dt: number): boolean {
+    const w = e.whale!, W = FLOAT_WHALE, p = this.player;
+    // too big to be held: a whirlpool cannot spin it, and a stun or a freeze is shrugged off inside STUN_CAP
+    if (e.trap.t > 0) e.trap.t = 0;
+    if (e.stunT > W.STUN_CAP) e.stunT = W.STUN_CAP;
+    if (e.frozenT > W.STUN_CAP) e.frozenT = W.STUN_CAP;
+    if (w.amnesia === 1 && this.time >= w.amnesiaUntil) { // (here, not in whaleTick: it must run out on time in the air and on the sand too)
+      w.amnesia = 2; e.cs = { ...e.cs, spDef: w.spDef0 };
+      this.events.push({ type: 'bossAmnesia', entityId: e.id, phase: 'end' });
+    }
+    if (w.mode !== 'air' && w.mode !== 'bounce' && w.mode !== 'sound' && w.mode !== 'rise') return false;
+    const size = e.species.size, top = this.whaleTop(e);
+    const px = e.x, py = e.y, pz = e.z;
+    w.t += dt;
+    if (w.mode === 'air' || w.mode === 'bounce') {
+      const k = Math.min(1, w.t / w.dur);
+      e.x = w.x0 + (w.x1 - w.x0) * k; e.z = w.z0 + (w.z1 - w.z0) * k;
+      e.y = w.y0 + (w.y1 - w.y0) * k + 4 * w.h * k * (1 - k);
+      if (k >= 1) { if (w.mode === 'air') this.whaleSplash(e); else this.whaleMode(e, 'brawl'); }
+    } else if (w.mode === 'sound') {
+      // an untargetable shadow sliding over the sand beneath its prey; the spot is locked RISE_WARN before it rises
+      const prey = this.whalePrey(e); const focus: Vec3 = prey ?? p;
+      const left = W.SOUND_FOR - w.t;
+      if (left <= W.RISE_WARN && w.h === 0) {
+        w.h = 1; w.x1 = focus.x; w.z1 = focus.z; w.y1 = Math.min(top, focus.y + size * 0.2);
+        this.events.push({ type: 'bossSound', entityId: e.id, phase: 'warn', x: w.x1, y: focus.y, z: w.z1, size });
+      }
+      const tx = w.h ? w.x1 : focus.x, tz = w.h ? w.z1 : focus.z;
+      const dx = tx - e.x, dz = tz - e.z, dh = Math.hypot(dx, dz);
+      const step = Math.min(dh, W.SOUND_SPEED * dt);
+      if (dh > 1e-3) { e.x += dx / dh * step; e.z += dz / dh * step; }
+      const fy = floorY(e.x, e.z) + size * 0.45;
+      e.y = Math.max(fy, e.y - W.RISE_SPEED * dt); // the plunge to the sand
+      e.shelterT = Math.max(0.02, left); // nothing reaches it (the path Tatsugiri's shelter takes)
+      if (left <= 0) {
+        e.shelterT = 0; w.struck.length = 0; w.lastAtk = this.time;
+        this.whaleMode(e, 'rise');
+        this.events.push({ type: 'bossSound', entityId: e.id, phase: 'ram', x: e.x, y: w.y1, z: e.z, size });
+      }
+    } else {
+      // the ram: straight up beneath the spot — its own Dive
+      e.y = Math.min(w.y1, e.y + W.RISE_SPEED * dt); e.wakeT = 0.6;
+      const pr = size * 0.55 + 1.1, reachY = size * 0.6;
+      if (!w.struck.includes(-2) && Math.hypot(p.x - e.x, p.z - e.z) < pr && Math.abs(p.y - e.y) < reachY) { w.struck.push(-2); this.whaleHitPlayer(e, 1, 'ram'); }
+      for (const pt of this.alive) {
+        if (pt.role !== 'partner' || pt.state === 'ko' || w.struck.includes(pt.id)) continue;
+        if (Math.hypot(pt.x - e.x, pt.z - e.z) < pr && Math.abs(pt.y - e.y) < reachY) {
+          w.struck.push(pt.id);
+          this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * BOSS_ATK_MULT), e.id, 'physical');
+        }
+      }
+      if (e.y >= w.y1 - 1e-3) this.whaleMode(e, 'brawl');
+    }
+    if (dt > 0) { e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.vz = (e.z - pz) / dt; }
+    e.dx = e.vx; e.dy = e.vy; e.dz = e.vz;
+    return true;
+  }
+
+  /** The crash: the body's own hit, the shock ring, the herd — and a breath. */
+  private whaleSplash(e: Entity) {
+    const w = e.whale!, W = FLOAT_WHALE, p = this.player, size = e.species.size;
+    const shock = { bossId: e.id, x: e.x, z: e.z, t: 0, hit: new Set<number>() };
+    // anything under the falling body takes the full charge hit, at any depth
+    const pr = size * 0.55 + 1.1;
+    if (Math.hypot(p.x - e.x, p.z - e.z) < pr) { shock.hit.add(-2); this.whaleHitPlayer(e, 1, 'breach'); }
+    for (const pt of this.alive) {
+      if (pt.role !== 'partner' || pt.state === 'ko' || Math.hypot(pt.x - e.x, pt.z - e.z) >= pr) continue;
+      shock.hit.add(pt.id);
+      this.damageAbs(pt, Math.round(pt.maxHp * 0.4 * COMBAT.CHARGE_COMPANION_MULT * BOSS_ATK_MULT), e.id, 'physical');
+    }
+    this.shocks.push(shock);
+    const last = w.chain <= 0; // the crash that ends this breach (a double's second)
+    w.lastAtk = this.time;
+    if (last) { w.beat++; w.lungs = w.beat % W.SOUND_NTH === 0; } // it breathed as it leapt: every SOUND_NTH-th time it goes down on that breath
+    this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'splash', x: e.x, z: e.z, size, second: w.second });
+    // The Herd: the splash drives the reef into a ball ahead of it (HERD_EVERY apart, and not on a sounding's breath)
+    const hx = w.x1 - w.x0, hz = w.z1 - w.z0, hl = Math.hypot(hx, hz);
+    const ax = hl > 0.5 ? hx / hl : Math.cos(e.phase * 5), az = hl > 0.5 ? hz / hl : Math.sin(e.phase * 5);
+    const cands: { f: Entity; d: number }[] = [];
+    const herding = last && !w.lungs && this.time >= w.herdAt;
+    for (const f of this.alive) {
+      if (!herding || !this.herdable(e, f)) continue;
+      const d = Math.hypot(f.x - e.x, f.z - e.z);
+      if (d < W.HERD_R) cands.push({ f, d });
+    }
+    cands.sort((a, b) => a.d - b.d);
+    if (herding) { w.herdIds = cands.slice(0, W.HERD_MAX).map((c) => c.f.id); w.herdBroken = false; }
+    if (herding && w.herdIds.length) {
+      w.herdAt = this.time + W.HERD_EVERY;
+      w.herdX = e.x + ax * W.HERD_AHEAD; w.herdZ = e.z + az * W.HERD_AHEAD;
+      w.herdY = Math.max(floorY(w.herdX, w.herdZ) + 3, -Math.max(8, Math.min(16, -this.player.y)));
+      w.herdUntil = this.time + W.HERD_HOLD;
+      this.events.push({ type: 'bossHerd', entityId: e.id, phase: 'gather', count: w.herdIds.length, x: w.herdX, y: w.herdY, z: w.herdZ });
+    } else if (herding) w.herdUntil = 0;
+    if (w.chain > 0) {
+      // the double breach: straight into a second, short wind-up — no recovery between
+      w.chain--;
+      this.whaleMode(e, 'windup'); w.t = COMBAT.CHARGE_TELEGRAPH - W.DOUBLE_WINDUP; w.second = true;
+      this.events.push({ type: 'bossBreach', entityId: e.id, phase: 'windup', x: e.x, z: e.z, size, second: true });
+    } else this.whaleMode(e, w.lungs ? 'brawl' : 'recover'); // the sounding starts from the brawl, at once
+  }
+
+  /** What the splash can herd (and the whale swallow): Dondozo's food rule, and never its own kind or one in a hole. */
+  private herdable(boss: Entity, f: Entity): boolean {
+    return this.edibleBy(boss, f) && f.species.id !== 'wailmer' && !f.chestGuard && !f.lured && !underSand(f) && !isDiving(f) && f.trap.t <= 0;
+  }
+
+  /** The herd, every frame while it holds: each one is drawn to the ball; the trainer swimming into it, or a ball
+   *  catching one of them, scatters it. */
+  private herdTick(e: Entity, dt: number) {
+    const w = e.whale!, W = FLOAT_WHALE;
+    void dt;
+    if (!w.herdIds.length) return;
+    if (this.time >= w.herdUntil && w.mode !== 'gulp') { w.herdIds.length = 0; return; }
+    if (w.herdBroken) return;
+    const p = this.player;
+    let broken = len3(p.x - w.herdX, p.y - w.herdY, p.z - w.herdZ) < W.HERD_BALL_R + W.HERD_BREAK_R;
+    for (let i = w.herdIds.length - 1; i >= 0; i--) {
+      const f = this.byId.get(w.herdIds[i]);
+      if (f && (f.state === 'captureAttempt' || f.state === 'caught')) broken = true;
+      if (!f || !this.herdable(e, f)) { w.herdIds.splice(i, 1); continue; }
+      const dx = w.herdX - f.x, dy = w.herdY - f.y, dz = w.herdZ - f.z, d = len3(dx, dy, dz) || 1;
+      if (d > W.HERD_BALL_R) { const pull = W.HERD_PULL * Math.min(1, d / 8) + 2; f.kbx = dx / d * pull; f.kby = dy / d * pull; f.kbz = dz / d * pull; f.kbT = 0.2; }
+    }
+    if (broken) this.herdBreak(e);
+  }
+
+  /** The team broke the ball: the herd scatters and the whale gets no meal. */
+  private herdBreak(e: Entity) {
+    const w = e.whale!;
+    if (w.herdBroken || !w.herdIds.length) return;
+    w.herdBroken = true;
+    for (const id of w.herdIds) {
+      const f = this.byId.get(id); if (!f) continue;
+      const dx = f.x - w.herdX, dy = f.y - w.herdY, dz = f.z - w.herdZ, d = len3(dx, dy, dz) || 1;
+      f.kbx = dx / d * 9; f.kby = dy / d * 4; f.kbz = dz / d * 9; f.kbT = 0.5;
+    }
+    this.events.push({ type: 'bossHerd', entityId: e.id, phase: 'broken', count: w.herdIds.length, x: w.herdX, y: w.herdY, z: w.herdZ });
+    w.herdIds.length = 0;
+  }
+
+  /** A companion's move landed on a reef Pokémon: if a whale has it herded, the ball is broken. */
+  private herdHurt(t: Entity) {
+    if (!this.bossesActive) return;
+    for (const b of this.alive) if (b.whale && b.whale.herdIds.length && !b.whale.herdBroken && b.whale.herdIds.includes(t.id)) this.herdBreak(b);
+  }
+
+  /** The shock rings: each spreads from its splash and strikes whoever it reaches, by how deep they are. */
+  private tickShocks(dt: number) {
+    const W = FLOAT_WHALE, p = this.player;
+    const force = (y: number) => { const depth = GAME.SURFACE_Y - y; return depth <= W.SHOCK_FULL_DEPTH ? 1 : depth >= W.SHOCK_SAFE_DEPTH ? 0 : 1 - (depth - W.SHOCK_FULL_DEPTH) / (W.SHOCK_SAFE_DEPTH - W.SHOCK_FULL_DEPTH); };
+    for (let i = this.shocks.length - 1; i >= 0; i--) {
+      const s = this.shocks[i];
+      s.t += dt;
+      const r = Math.min(W.SHOCK_R, s.t * W.SHOCK_SPEED);
+      const boss = this.byId.get(s.bossId);
+      if (boss && boss.state !== 'ko' && boss.state !== 'caught') {
+        if (!s.hit.has(-2) && Math.hypot(p.x - s.x, p.z - s.z) <= r) { s.hit.add(-2); const f = force(p.y); if (f > 0) this.whaleHitPlayer(boss, f, 'breach'); }
+        for (const pt of this.alive) {
+          if (pt.role !== 'partner' || pt.state === 'ko' || s.hit.has(pt.id) || Math.hypot(pt.x - s.x, pt.z - s.z) > r) continue;
+          s.hit.add(pt.id);
+          const f = force(pt.y);
+          if (f <= 0) continue;
+          this.damageAbs(pt, Math.round(pt.maxHp * W.SHOCK_DMG * f), boss.id, 'physical');
+          if ((pt.state as EntityState) !== 'ko') pt.stunT = Math.max(pt.stunT, W.SHOCK_STUN * f); // "knocks out opponents with the shock"
+        }
+      }
+      if (s.t * W.SHOCK_SPEED >= W.SHOCK_R + 4) this.shocks.splice(i, 1);
+    }
+  }
+
+  /** The Pod Answers: a Noble Roar, and Wailmer from the open water. */
+  private whalePod(e: Entity) {
+    const w = e.whale!, W = FLOAT_WHALE, p = this.player;
+    w.pod = true;
+    let roared = 0;
+    for (const pt of this.alive) {
+      if (pt.role !== 'partner' || pt.state === 'ko' || len3(pt.x - e.x, pt.y - e.y, pt.z - e.z) > W.ROAR_R) continue;
+      pt.atkStage = W.ROAR_ATK; pt.atkStageUntil = this.time + W.ROAR_FOR; roared++; // Noble Roar lowers Attack and Sp. Atk
+    }
+    let n = 0;
+    // a Wailmer already living in the reef answers too
+    for (const f of this.alive) {
+      if (n >= W.POD_MAX - W.POD_SIZE) break;
+      if (f.species.id !== 'wailmer' || f.role === 'partner' || f.state === 'ko' || f.state === 'caught' || f.state === 'captureAttempt' || f.state === 'faint' || this.podOf.has(f.id)) continue;
+      if (len3(f.x - e.x, f.y - e.y, f.z - e.z) > W.POD_JOIN_R) continue;
+      this.podOf.set(f.id, e.id); f.nextThink = this.time; n++;
+    }
+    // …and the rest come in from the blue, on the far side from the trainer
+    let ax = e.x - p.x, az = e.z - p.z; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+    for (let i = 0; i < W.POD_SIZE; i++) {
+      const a = (i - (W.POD_SIZE - 1) / 2) * 0.7, c = Math.cos(a), sn = Math.sin(a);
+      let x = e.x + (ax * c - az * sn) * W.POD_FROM, z = e.z + (ax * sn + az * c) * W.POD_FROM;
+      const rr = Math.hypot(x, z), lim = GAME.WORLD_RADIUS - 12; if (rr > lim) { x *= lim / rr; z *= lim / rr; }
+      const y = Math.max(floorY(x, z) + 3, Math.min(-3, e.y));
+      const m = this.spawn({ speciesId: 'wailmer', role: 'solo', groupIndex: -1, ambient: true, zone: zoneAtSafe(x, z), pos: { x, y, z } });
+      m.kitOverride = fixedKitIds('wailmer', false); // the pod fights with its own two moves (Body Slam, Brine)
+      this.podOf.set(m.id, e.id); n++;
+    }
+    this.events.push({ type: 'bossPod', entityId: e.id, count: n, roared });
+  }
+
+  /** A Wailmer of the pod: it holds between its Wailord and the team, bobbing like the ball it is, and slams any
+   *  companion that comes within reach. False once its Wailord is gone — it calms down and swims off. */
+  private podThink(m: Entity): boolean {
+    const W = FLOAT_WHALE, p = this.player;
+    const boss = this.byId.get(this.podOf.get(m.id)!);
+    if (!boss || !this.bossesActive || boss.state === 'ko' || boss.state === 'caught' || boss.state === 'removed') { this.podOf.delete(m.id); m.state = 'wander'; m.stateT = 0; return false; }
+    // the team's middle
+    let cx = p.x, cy = p.y, cz = p.z, n = 1; let near: Entity | null = null, nd = W.POD_SLAM_R;
+    for (const pt of this.alive) {
+      if (pt.role !== 'partner' || pt.state === 'ko') continue;
+      cx += pt.x; cy += pt.y; cz += pt.z; n++;
+      const d = len3(pt.x - m.x, pt.y - m.y, pt.z - m.z);
+      if (d < nd) { nd = d; near = pt; }
+    }
+    cx /= n; cy /= n; cz /= n;
+    const sp = m.species.burst * W.POD_PACE;
+    m.state = 'wander';
+    if (near) {
+      // it bounces into them
+      const d = nd || 1;
+      m.dx = (near.x - m.x) / d * sp; m.dy = (near.y - m.y) / d * sp; m.dz = (near.z - m.z) / d * sp; m.maxSpeed = sp;
+      const slot = this.moves.pickMove(m, nd, false, true);
+      if (slot !== -1) this.moves.cast(m, slot, { kind: 'entity', id: near.id });
+      return true;
+    }
+    // its place in the screen: off the whale's hide toward the team, the pod spread across it
+    let k = 0, total = 0;
+    for (const [id, b] of this.podOf) { if (b !== boss.id) continue; if (id < m.id) k++; total++; }
+    let dx = cx - boss.x, dz = cz - boss.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const out = boss.species.size * 0.5 + W.POD_SCREEN, lat = (k - (total - 1) / 2) * W.POD_SPREAD;
+    const tx = boss.x + dx * out - dz * lat, tz = boss.z + dz * out + dx * lat;
+    const ty = Math.max(floorY(tx, tz) + m.species.size, Math.min(-2, (boss.y + cy) * 0.5 + Math.sin(this.time * 3 + m.phase * 6) * 1.5));
+    const d = len3(tx - m.x, ty - m.y, tz - m.z) || 1;
+    const v = sp * Math.min(1, d / 3);
+    m.dx = (tx - m.x) / d * v; m.dy = (ty - m.y) / d * v; m.dz = (tz - m.z) / d * v; m.maxSpeed = sp;
+    return true;
+  }
+
+  /** The pod protects its own (Ultra Moon): a companion hurt a Wailmer of the pod — its Wailord's next move comes at
+   *  once, aimed at the culprit, harder. One move; it does not stack. */
+  private podHurt(m: Entity, culprit: Entity) {
+    const boss = this.byId.get(this.podOf.get(m.id)!);
+    const w = boss?.whale;
+    if (!boss || !w || !this.bossesActive) return;
+    const taken = m.hp <= 0 || m.state === 'caught'; // a KO by the team is a catch
+    w.protectMult = Math.max(w.protectMult, taken ? FLOAT_WHALE.PROTECT_KO : FLOAT_WHALE.PROTECT_ATK);
+    w.protectId = culprit.id;
+    this.events.push({ type: 'bossProtect', entityId: boss.id, wailmerId: m.id, culpritId: culprit.id, taken });
   }
 
   /** Reef Pokémon KO'd on this dive (swallowed ones included) — Basculegion wears their souls. */

@@ -113,8 +113,11 @@ export function Balls() {
       n++;
     }
     mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.visible = n > 0;   // no ball in flight: hidden, nothing uploaded (performance pass, 2026-12-24)
+    if (n > 0) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
     mat.uniforms.uLight.value = 0.5 + session.lighting.ambient * 0.8;
 
     // FX rings
@@ -134,8 +137,11 @@ export function Balls() {
       k++;
     }
     fm.count = k;
-    fm.instanceMatrix.needsUpdate = true;
-    fx.aSize.needsUpdate = fx.aAlpha.needsUpdate = fx.aKind.needsUpdate = true;
+    fm.visible = k > 0;
+    if (k > 0) {
+      fm.instanceMatrix.needsUpdate = true;
+      fx.aSize.needsUpdate = fx.aAlpha.needsUpdate = fx.aKind.needsUpdate = true;
+    }
     void state;
   });
 

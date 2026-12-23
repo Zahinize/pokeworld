@@ -3,6 +3,8 @@ import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { session } from '@/engine/GameSession';
+import { dprState, stepDpr } from './adaptiveDpr';
+import { trainerContextRestored } from './player/trainerVrm';
 import { useStore } from '@/state/store';
 import { SceneLighting, WaterDome, SeaFloor, Rocks, Corals, Kelp, Particles, LightShafts, Surface, QUALITY } from './env/Environment';
 import { PokemonLayer, PokemonShadows } from './pokemon/PokemonLayer';
@@ -13,6 +15,9 @@ import { Balls } from './balls/Balls';
 import { MoveProjectiles, MoveMotes, MoveLights, DamageNumbers } from './fx/MoveFx';
 import { CameraRig } from './player/CameraRig';
 import { WeaponView } from './player/WeaponView';
+import { TrainerAvatar } from './player/TrainerAvatar';
+import { PerfProbe, perfEnabled } from './perf/PerfProbe';
+import { ArrivalScene } from './cinematic/ArrivalScene';
 import { rebakeAllSheets, bindTextureUploader } from './pokemon/sprites';
 import { SkyWorld } from './env/Sky';
 import { SkyLifeLayer } from './sky/SkyLifeLayer';
@@ -21,6 +26,7 @@ import { BerryLayer } from './env/BerryLayer';
 import { BurrowLayer } from './env/BurrowLayer';
 import { WhirlpoolFx } from './fx/WhirlpoolFx';
 import { DiveFx } from './fx/DiveFx';
+import { WhaleFx } from './fx/WhaleFx';
 import { ChestLayer } from './env/ChestLayer';
 import { LaserFx } from './fx/LaserFx';
 import { ThrowArc } from './fx/ThrowArc';
@@ -61,28 +67,28 @@ export const DPR_MAX = 1.5;
 export { resolveQuality } from './power';
 /** Resolution steps AdaptiveDpr walks down and back up. */
 const DPR_STEPS = [1, 1.25, DPR_MAX];
-/** Frame times that mark a struggling / comfortable renderer (averaged over a second). */
-const SLOW_FRAME = 1 / 45, FAST_FRAME = 1 / 58;
 
 /**
- * Walks the render resolution down a step after two slow seconds and back up after six comfortable
- * ones — so a hot or throttled GPU (or a battery one) sheds pixels instead of frames. Safari has no
- * battery API, so this is the one adaptation every browser gets.
+ * Sheds pixels when — and only when — that buys frames, and gives them back as soon as it can: the rule is
+ * `stepDpr` (adaptiveDpr.ts, reworked 2026-12-24 after the trainers' outlines were reported rough — the game had
+ * been left at 1× on a retina screen). The boat scenes, close-ups of the three trainers, hold the full resolution
+ * on a computer.
  */
-function AdaptiveDpr({ max }: { max: number }) {
+function AdaptiveDpr({ max, holdCine }: { max: number; holdCine: boolean }) {
   const setDpr = useThree((s) => s.setDpr);
-  const r = useRef({ acc: 0, n: 0, slow: 0, fast: 0, cur: max });
-  useEffect(() => { r.current.cur = max; r.current.slow = r.current.fast = 0; setDpr(max); }, [max, setDpr]);
+  const r = useRef(dprState(max));
+  const steps = useMemo(() => DPR_STEPS.filter((d) => d <= max), [max]);
+  useEffect(() => { r.current = dprState(max); setDpr(max); }, [max, setDpr]);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    // DEV: pwDpr() reads the state; pwDpr(1) sets a resolution for a look (the rule moves it again)
+    (window as unknown as { pwDpr?: unknown }).pwDpr = (v?: number) => { if (v) { r.current.cur = v; setDpr(v); } return { ...r.current }; };
+  }, [setDpr]);
   useFrame((_, dt) => {
-    const s = r.current;
-    s.acc += Math.min(dt, 0.1); s.n++;
-    if (s.acc < 1) return;
-    const avg = s.acc / s.n; s.acc = 0; s.n = 0;
-    if (avg > SLOW_FRAME) { s.slow++; s.fast = 0; } else if (avg < FAST_FRAME) { s.fast++; s.slow = 0; } else { s.slow = 0; s.fast = 0; }
-    const steps = DPR_STEPS.filter((d) => d <= max);
-    let i = steps.indexOf(s.cur); if (i < 0) i = steps.length - 1;
-    if (s.slow >= 2 && i > 0) { i--; s.slow = 0; } else if (s.fast >= 6 && i < steps.length - 1) { i++; s.fast = 0; } else return;
-    s.cur = steps[i]; setDpr(s.cur);
+    const s = r.current, was = s.cur;
+    const hold = holdCine && (session.phase === 'arrival' || session.phase === 'finale');
+    const now = stepDpr(s, dt, steps, { hold, hidden: typeof document !== 'undefined' && document.hidden });
+    if (now !== was) setDpr(now);
   });
   return null;
 }
@@ -119,6 +125,8 @@ export function Scene() {
   // where it costs a quarter of what it did on a retina framebuffer at 2×.
   const dprMax = saver ? 1 : DPR_MAX;
   const msaa = !isTouch && !saver && (typeof window === 'undefined' || window.devicePixelRatio <= 1);
+  // the boat scenes are close-ups of the trainers: on a computer they are drawn at full resolution, whatever the frame time
+  const cineHold = !isTouch && !saver;
   useEffect(() => () => bindTextureUploader(null), []);   // the renderer dies with this component
   return (
     <Canvas
@@ -136,14 +144,16 @@ export function Scene() {
         gl.setClearColor('#0b3d66');
         // sprite sheets drop their CPU pixels after upload, so rebuild them if the GPU copy is lost
         gl.domElement.addEventListener('webglcontextrestored', rebakeAllSheets);
+        gl.domElement.addEventListener('webglcontextrestored', trainerContextRestored);   // the trainers' images were released after upload: reload the bodies
         bindTextureUploader((t) => gl.initTexture(t));   // push sheets to the GPU now, then drop their pixels
       }}
     >
       <RendererSetup />
-      <AdaptiveDpr max={dprMax} />
+      <AdaptiveDpr max={dprMax} holdCine={cineHold} />
       <FrameCap fps={saver ? 30 : null} />
       <GameLoop />
       <FpsMeter />
+      {perfEnabled() && <PerfProbe />}
       <SceneLighting />
       <WaterDome />
       <Suspense fallback={null}>
@@ -168,6 +178,7 @@ export function Scene() {
         <BurrowLayer />
         <WhirlpoolFx />
         <DiveFx />
+        <WhaleFx />
         <ChestLayer />
         <GiftLayer />
         <FloeLayer />
@@ -188,6 +199,8 @@ export function Scene() {
       </Suspense>
       <CameraRig />
       <WeaponView />
+      <TrainerAvatar />
+      <ArrivalScene />
     </Canvas>
   );
 }

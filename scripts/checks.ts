@@ -379,14 +379,78 @@ console.log('Frames & career');
   if (FRAMES_DEX_SIZE === DEX_SIZE) ok(`FRAMES_DEX_SIZE matches DEX_SIZE (${DEX_SIZE})`); else fail(`FRAMES_DEX_SIZE ${FRAMES_DEX_SIZE} ≠ DEX_SIZE ${DEX_SIZE}`);
   if (TRAINER_IDS.join() === TRAINERS.map((t) => t.id).join()) ok('TRAINER_IDS matches TRAINERS'); else fail(`TRAINER_IDS ${TRAINER_IDS} vs ${TRAINERS.map((t) => t.id)}`);
   if ([...PORTRAIT_EMOTIONS].sort().join() === emotions) ok('PORTRAIT_EMOTIONS matches the vendored manifest'); else fail(`emotions: ${emotions}`);
+  // the frames' names, unlock sentences, rarity and progress (REDESIGNED 2026-12-24)
+  {
+    const { FRAME_RULES, FRAME_RARITIES, frameUnlocked } = await import('@/data/frames');
+    const { LEVELS } = await import('@/data/levels');
+    const samples = [emptyFrameInputs(),
+      { completedLevels: [1, 2], kyogreCaught: 0, wailordCaught: 0, flawless: 3, shinyCaught: 7, distinctSpecies: 62, caught: [] },
+      { completedLevels: [1, 2, 3, 4], kyogreCaught: 2, wailordCaught: 1, flawless: 9, shinyCaught: 40, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] }];
+    const bad: string[] = [];
+    const labels = new Set<string>();
+    for (const id of FRAME_ORDER) {
+      const r = FRAME_RULES[id];
+      if (!r.label || labels.has(r.label)) bad.push(`${id}: name missing or repeated`); labels.add(r.label);
+      if (!r.hint.endsWith('.') || r.hint.length < 10) bad.push(`${id}: unlock sentence "${r.hint}"`);
+      if (!(FRAME_RARITIES as readonly string[]).includes(r.rarity)) bad.push(`${id}: rarity ${r.rarity}`);
+      for (const s of samples) {
+        const p = r.progress(s), done = frameUnlocked(id, s);
+        if (p.need < 1 || p.have < 0 || p.have > p.need || !p.unit) bad.push(`${id}: progress ${p.have}/${p.need} ${p.unit}`);
+        if ((p.have >= p.need) !== done) bad.push(`${id}: bar ${p.have}/${p.need} but unlocked=${done}`);
+        if ((p.left === '') !== done) bad.push(`${id}: "left" text "${p.left}" but unlocked=${done}`);
+      }
+      const m = /^Clear Level (\d) — (.+)\.$/.exec(r.hint);
+      if (m && LEVELS.find((l) => l.id === Number(m[1]))?.subtitle !== m[2]) bad.push(`${id}: "${r.hint}" does not match the level's name`);
+    }
+    const part = FRAME_RULES.gilded.progress(samples[1]), dexp = FRAME_RULES.dexmaster.progress(samples[1]);
+    if (part.have !== 7 || part.need !== 10 || part.left !== '3 more shinies to go' || dexp.left !== `${DEX_SIZE - 62} more species to go` || FRAME_RULES.flawless.progress({ ...samples[0], flawless: 4 }).left !== '1 more flawless dive to go') bad.push(`progress wording: ${part.left} / ${dexp.left}`);
+    if (bad.length) bad.forEach(fail); else ok(`all ${FRAME_ORDER.length} frames have a name, a rarity, an unlock sentence and a progress count that agrees with the unlock`);
+  }
   const none = unlockedFrames(emptyFrameInputs());
   const all = unlockedFrames({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] });
-  if (none.join() === 'driftwood' && titleFor(emptyFrameInputs()) === 'Reef Diver') ok('a fresh trainer has Driftwood and the Reef Diver title'); else fail(`fresh frames: ${none}`);
+  if (none.join() === 'driftwood' && titleFor(emptyFrameInputs()) === 'Reef Diver') ok('a fresh trainer has the starter frame (Magikarp Splash) and the Reef Diver title'); else fail(`fresh frames: ${none}`);
   if (all.length === FRAME_ORDER.length - 1 && !all.includes('leviathan') && titleFor({ completedLevels: [1, 2, 3, 4], kyogreCaught: 1, wailordCaught: 0, flawless: 5, shinyCaught: 10, distinctSpecies: DEX_SIZE, caught: ['kyogre__shiny'] }) === 'Primal Diver') ok('every frame but Leviathan unlocks on the full inputs; the title is the highest tier'); else fail(`full frames: ${all}`);
   const roster = [{ speciesId: 'kingdra', dealt: 100, taken: 5, kills: 2, assists: 0 }, { speciesId: 'lapras', dealt: 0, taken: 0, kills: 0, assists: 0 }];
   const c1 = foldCareer(emptyCareer(), roster, { hydroPump: 3 }), c2 = foldCareer(c1, roster, { hydroPump: 3 }), c3 = foldCareer(c2, [], {});
   const folded = JSON.stringify(c2.partners.kingdra) === '{"dealt":200,"taken":10,"kos":4,"dives":2}' && c2.partners.lapras.dives === 2 && c2.damageDealt === 200 && c2.kos === 4 && c2.moves.hydroPump === 6 && JSON.stringify(c3) === JSON.stringify(c2) && c1.partners.kingdra.dives === 1;
   if (folded) ok('foldCareer accumulates per token, totals and casts; an empty dive changes nothing'); else fail(`foldCareer: ${JSON.stringify(c2)}`);
+}
+
+// Render resolution (USER FEEDBACK 2026-12-24: the trainers' outlines went rough — the game had been left at 1×):
+// whole sessions played through the rule, frame by frame.
+{
+  console.log('Adaptive resolution');
+  const { dprState, stepDpr } = await import('@/render/adaptiveDpr');
+  const STEPS = [1, 1.25, 1.5];
+  /** Play `seconds` where a frame at resolution d takes frameTime(d, t); returns the resolutions seen each second. */
+  const play = (s: ReturnType<typeof dprState>, seconds: number, frameTime: (d: number, t: number) => number, opts: { hidden?: boolean; hold?: boolean } = {}) => {
+    const seen: number[] = []; let t = 0, next = 1;
+    while (t < seconds) { const dt = frameTime(s.cur, t); stepDpr(s, dt, STEPS, opts); t += dt; if (t >= next) { seen.push(s.cur); next++; } }
+    return seen;
+  };
+  // a browser capping the page at 30 fps (battery): fewer pixels buy nothing, so the full resolution comes back and stays
+  { const s = dprState(1.5); const seen = play(s, 600, () => 1 / 30);
+    const low = seen.filter((d) => d < 1.5).length, firstMinute = seen.slice(0, 60).filter((d) => d < 1.5).length;
+    if (s.cur === 1.5 && firstMinute <= 7 && low <= 20 && Math.min(...seen) >= 1.25) ok(`a 30 fps cap: short trials at 1.25× only — ${firstMinute} s of the first minute, ${low} s of ten minutes — and full resolution otherwise`); else fail(`30 fps cap ends at ${s.cur}×, ${firstMinute} s / ${low} s below full, lowest ${Math.min(...seen)}`); }
+  // a GPU whose frame time follows the pixel count: shedding pixels pays, so it settles lower and does not pump
+  { const s = dprState(1.5); const seen = play(s, 240, (d) => 0.030 * (d * d) / 2.25);
+    const moves = seen.filter((d, k) => k > 0 && d !== seen[k - 1]).length;
+    if (s.cur < 1.5 && moves <= 8) ok(`a pixel-bound GPU settles at ${s.cur}× (${moves} changes in four minutes)`); else fail(`pixel-bound GPU: ends ${s.cur}×, ${moves} changes`); }
+  // loading hitches (frames of 150 ms among smooth ones) never cost resolution
+  { const s = dprState(1.5); let k = 0; const seen = play(s, 20, () => (k++ % 20 === 0 ? 0.15 : 1 / 60));
+    if (seen.every((d) => d === 1.5)) ok('seconds with a hitch in them are not judged'); else fail(`hitches dropped the resolution to ${Math.min(...seen)}`); }
+  // a hidden or throttled page (one frame a second) is not judged either
+  { const s = dprState(1.5); const a = play(s, 30, () => 1), b = play(s, 30, () => 1 / 10, { hidden: true });
+    if ([...a, ...b].every((d) => d === 1.5)) ok('a throttled or hidden page keeps its resolution'); else fail('a throttled page lost resolution'); }
+  // a rough patch (25 fps for 20 s, pixel-bound), then smooth: back at full resolution within half a minute
+  { const s = dprState(1.5); play(s, 20, (d) => 0.040 * (d * d) / 2.25); const lowest = s.cur; const seen = play(s, 30, () => 1 / 60); const back = seen.indexOf(1.5);
+    if (lowest < 1.5 && back >= 0 && back < 30) ok(`after a rough patch (down to ${lowest}×) the full resolution is back ${back + 1} s into smooth running`); else fail(`recovery: lowest ${lowest}, back at ${back}`); }
+  // a 60 Hz screen dropping two frames a second still recovers (the old rule wanted 58 fps and never did)
+  { const s = dprState(1.5); s.cur = 1; let k = 0; const seen = play(s, 30, () => (k++ % 30 === 0 ? 2 / 60 : 1 / 60));
+    if (s.cur === 1.5) ok(`58 fps is comfortable: 1× climbs back to 1.5× in ${seen.indexOf(1.5) + 1} s`); else fail(`58 fps stuck at ${s.cur}×`); }
+  // the boat scenes hold the full resolution, and bring it back at once
+  { const s = dprState(1.5); s.cur = 1; play(s, 1, () => 1 / 20, { hold: true });
+    if (s.cur === 1.5) ok('the boat scenes hold full resolution'); else fail('hold did not restore the resolution'); }
 }
 
 if (failures) { console.error(`\n${failures} check(s) FAILED`); process.exit(1); }

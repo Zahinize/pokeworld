@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
 import { useStore } from '@/state/store';
 import { GAME } from '@/data/gameConfig';
-import { previewDots, computeThrow, slingDir } from '@/engine/sim/ballPreview';
+import { previewDots, slingDir } from '@/engine/sim/ballPreview';
 
 const MAX_DOTS = 80;
 
@@ -37,8 +37,8 @@ export function ThrowArc() {
     // unarmed = what a tap would do (full power, straight ahead); armed = the live drag
     const [dx, dy, dz] = aim.armed ? slingDir(p, aim) : p.forward();
     const power = aim.armed && session.throwSpeedMul === 1 ? aim.power : 1; // the launcher always fires flat out
-    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = computeThrow(p, dx, dy, dz, true, session.handOffsets());
-    const { pts, n } = previewDots(ox, oy, oz, tdx, tdy, tdz, GAME.THROW_SPEED * power * session.throwSpeedMul, {
+    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = session.throwSolution(dx, dy, dz, GAME.THROW_SPEED * power * session.throwSpeedMul * session.viewThrowMul);
+    const { pts, n } = previewDots(ox, oy, oz, tdx, tdy, tdz, GAME.THROW_SPEED * power * session.throwSpeedMul * session.viewThrowMul, {
       obstacles: session.eco?.obstacles,
       eye: [camera.position.x, camera.position.y, camera.position.z], // screen-even gaps: dense out of the hand
     });

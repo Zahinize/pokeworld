@@ -40,6 +40,10 @@ export class PlayerController {
     this.sustainT = 0; this.autoSprint = false; this.maxCur = GAME.SWIM_SPEED; this.rideSpeed = null;
   }
 
+  /** How far above the waterline the player point may rise when not riding (the session lowers it in third person,
+   *  where the point is the visible trainer's chest: SKY.SURFACE_MAX_THIRD_Y). */
+  surfaceMaxY: number = SKY.SURFACE_MAX_Y;
+
   update(dt: number, input: InputState, obstacles: Obstacle[]) {
     dt = Math.min(dt, 0.05);
     // Look
@@ -97,7 +101,7 @@ export class PlayerController {
       if (this.y > SKY.BUOYANCY_BAND_Y) this.vy -= (this.y - SKY.BUOYANCY_BAND_Y) * SKY.BUOYANCY_K * dt;
       // near the surface the wetsuit floats: bob at the waterline hands-free (a held dive key still wins)
       else if (this.y > SKY.FLOAT_ZONE_Y && input.up >= 0) this.vy += (SKY.BUOYANCY_BAND_Y - this.y) * SKY.FLOAT_K * dt;
-      if (this.y > SKY.SURFACE_MAX_Y) { this.y = SKY.SURFACE_MAX_Y; if (this.vy > 0) this.vy = 0; }
+      if (this.y > this.surfaceMaxY) { this.y = this.surfaceMaxY; if (this.vy > 0) this.vy = 0; }
     }
     const r = Math.hypot(this.x, this.z);
     if (r > GAME.PLAYER_BOUNDS_RADIUS) { const f = GAME.PLAYER_BOUNDS_RADIUS / r; this.x *= f; this.z *= f; }

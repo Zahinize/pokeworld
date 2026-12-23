@@ -10,6 +10,8 @@ import { useStore } from '@/state/store';
 import { BALL_ORDER } from '@/data/balls';
 import { BERRY_CODES } from '@/data/berries';
 import { LOOT_CODES } from '@/data/chest';
+import { GAME } from '@/data/gameConfig';
+import { chaseCamera, chaseSide, type ChaseOut } from '@/engine/player/chaseCamera';
 
 export let canvasElement: HTMLCanvasElement | null = null;
 export function requestPointerLock() {
@@ -22,6 +24,7 @@ export function CameraRig() {
   const keys = useRef(new Set<string>());
   const shift = useRef(false);
   const euler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
+  const chase = useRef<ChaseOut>({ x: 0, y: 0, z: 0, dist: GAME.THIRD.MIN_DIST });
 
   useEffect(() => {
     canvasElement = gl.domElement;
@@ -59,6 +62,8 @@ export function CameraRig() {
       }
       if (e.code === 'KeyQ' && !session.companionsEnabled) session.cycleBall(1);
       if (e.code === 'KeyB') session.toggleRide();
+      // V: over the shoulder / through the trainer's eyes (the ride stable, above, owns V while it is open)
+      if (e.code === 'KeyV' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena) { const st = store(); st.setSettings({ view: st.save.settings.view === 'third' ? 'first' : 'third' }); }
       if (e.code === 'Space' || e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
     };
     const onKeyUp = (e: KeyboardEvent) => { keys.current.delete(e.code); shift.current = e.shiftKey && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight'; };
@@ -99,7 +104,7 @@ export function CameraRig() {
     };
   }, [gl]);
 
-  useFrame((state) => {
+  useFrame((state, frameDt) => {
     // Keyboard → input (touch overlay writes its own values; only override when keys are down)
     const k = keys.current;
     if (!useStore.getState().isTouch) {
@@ -109,23 +114,50 @@ export function CameraRig() {
       inp.up = (k.has('Space') ? 1 : 0) - (k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyX') ? 1 : 0);
       inp.sprint = shift.current || k.has('ShiftLeft') || k.has('ShiftRight');
     }
+    // a boat scene (the arrival, the finale) owns the camera until it hands over
+    const cine = session.cine;
+    if (cine) {
+      const c = cine.frame.cam, pc = camera as THREE.PerspectiveCamera;
+      camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz);
+      if (Math.abs(pc.fov - c.fov) > 0.01) { pc.fov = c.fov; pc.updateProjectionMatrix(); }
+      session.camFov = pc.fov; session.camAspect = pc.aspect; session.camYaw = session.player.yaw;
+      session.viewMode = useStore.getState().save.settings.view === 'third' ? 'third' : 'first';
+      chase.current.dist = GAME.THIRD.DIST;   // the dive's camera starts where the scene leaves it
+      return;
+    }
     const p = session.player;
     const sway = p.sway();
     const reduced = useStore.getState().save.settings.reducedMotion;
     const shake = session.shakeT > 0 && !reduced ? Math.min(1, session.shakeT / 1.5) * 0.22 : 0;
     const st = state.clock.elapsedTime;
-    camera.position.set(
-      p.x + (shake ? Math.sin(st * 37) * shake : 0),
-      p.y + (reduced ? 0 : sway.dy) + (shake ? Math.cos(st * 41) * shake : 0),
-      p.z + (shake ? Math.sin(st * 29 + 1.7) * shake : 0),
-    );
-    euler.current.set(p.pitch, p.yaw, reduced ? 0 : sway.roll);
+    // third person: a real dive, swimming (riding a bird, the dojo and the menu reef keep the first-person camera)
+    const third = useStore.getState().save.settings.view === 'third' && !session.demo && !session.arena && !session.ride
+      && (session.phase === 'playing' || session.phase === 'paused' || session.phase === 'completing');
+    session.viewMode = third ? 'third' : 'first';
+    const sx = shake ? Math.sin(st * 37) * shake : 0, sy = shake ? Math.cos(st * 41) * shake : 0, sz = shake ? Math.sin(st * 29 + 1.7) * shake : 0;
+    if (third) {
+      const c = chase.current;
+      chaseCamera(c, p, session.eco?.obstacles ?? [], c.dist, Math.min(0.05, frameDt), chaseSide((camera as THREE.PerspectiveCamera).aspect, useStore.getState().isTouch));
+      // at the surface the camera stays above the water with the trainer: looking UP used to swing it down under the
+      // swell, where the sky shows through the surface and the swimmer seemed to hang in the air (USER FEEDBACK 2026-12-24)
+      { const u = Math.max(0, Math.min(1, (p.y + 0.9) / 0.7)), surf = u * u * (3 - 2 * u); if (surf > 0 && c.y < GAME.THIRD.SURFACE_CAM_Y) c.y += (GAME.THIRD.SURFACE_CAM_Y - c.y) * surf; }
+      camera.position.set(c.x + sx, c.y + sy, c.z + sz);
+      euler.current.set(p.pitch, p.yaw, 0);
+      session.aimOrigin.x = c.x; session.aimOrigin.y = c.y; session.aimOrigin.z = c.z;
+      session.aimNear = c.dist + GAME.THIRD.NEAR;
+    } else {
+      chase.current.dist = GAME.THIRD.MIN_DIST;   // the next switch to third person eases out from the trainer
+      camera.position.set(p.x + sx, p.y + (reduced ? 0 : sway.dy) + sy, p.z + sz);
+      euler.current.set(p.pitch, p.yaw, reduced ? 0 : sway.roll);
+      session.aimOrigin.x = p.x; session.aimOrigin.y = p.y; session.aimOrigin.z = p.z;
+      session.aimNear = 0.5;
+    }
     camera.quaternion.setFromEuler(euler.current);
     // live projection for the touch throw's hand placement (portrait vs landscape)
     const pc = camera as THREE.PerspectiveCamera;
     session.camFov = pc.fov; session.camAspect = pc.aspect;
     const cam = camera as THREE.PerspectiveCamera;
-    const targetFov = 70 + Math.min(8, p.speed * 0.6);
+    const targetFov = (third ? GAME.THIRD.FOV : 70) + Math.min(8, p.speed * 0.6);
     if (Math.abs(cam.fov - targetFov) > 0.05) { cam.fov += (targetFov - cam.fov) * Math.min(1, state.clock.getDelta() * 60 * 0.06 + 0.04); cam.updateProjectionMatrix(); }
     session.camYaw = p.yaw;
   });

@@ -106,7 +106,9 @@ export interface TrainerConfig {
   accent: string;
   /** Emoji/initials fallback avatar. */
   avatar: string;
-  /** Official artwork (full body), served from public/sprites/trainers. */
+  /** The reef species that rides the boat with this trainer (a species id with a shipped sprite sheet). */
+  buddy: string;
+  /** Portrait (a square bust rendered from the trainer's own 3D model), served from public/sprites/trainers. */
   image: string;
   /** Face crop for circular avatars: rendered image height as a multiple of the avatar size, and offsets (×size). */
   face: { scale: number; x: number; y: number };

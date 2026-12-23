@@ -48,6 +48,8 @@ export function BurrowLayer() {
       }
     }
     mesh.count = n;
+    mesh.visible = n > 0;   // nobody burrowing: hidden, nothing uploaded (performance pass, 2026-12-24)
+    if (n === 0) return;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });

@@ -1,5 +1,5 @@
 import { useStore } from '@/state/store';
-import { Ic, Waves, Crown, Sparkles, Trophy, Home } from '../components/icons';
+import { Ic, Waves, Crown, Sparkles, Trophy } from '../components/icons';
 import { getLevel, LEVELS } from '@/data/levels';
 import { Panel, fmtTime, SpriteImg } from '../components/common';
 import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
@@ -28,7 +28,7 @@ export function RosterReport({ roster, title = "Your Party's Battle Report" }: {
 }
 import { Audio } from '@/audio/AudioManager';
 
-export function LevelComplete({ onContinue, onReplay, onMenu }: { onContinue: () => void; onReplay: () => void; onMenu: () => void }) {
+export function LevelComplete({ onContinue, onReplay, onMenu, onFinale }: { onContinue: () => void; onReplay: () => void; onMenu: () => void; onFinale: () => void }) {
   const stats = useStore((s) => s.completeStats);
   if (!stats) return null;
   const level = getLevel(stats.levelId);
@@ -51,7 +51,7 @@ export function LevelComplete({ onContinue, onReplay, onMenu }: { onContinue: ()
           {stats.roster && <RosterReport roster={stats.roster} />}
           <p style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: 'var(--aqua)', margin: '16px 0 20px' }}>A new world is coming soon…</p>
           <div className="row" style={{ gap: 10 }}>
-            <button className="btn primary block" onClick={() => { Audio.uiConfirm(); onMenu(); }}><Ic icon={Home} size={15} /> Back to Menu</button>
+            <button className="btn primary block" onClick={() => { Audio.uiConfirm(); onFinale(); }}><Ic icon={Waves} size={15} /> Continue</button>
             <button className="btn ghost block" onClick={() => { Audio.uiClick(); onReplay(); }}>↻ Replay Level 4</button>
           </div>
         </Panel>

@@ -1,9 +1,26 @@
 import { ZONE_LIST } from './zones';
 
 /** Cheap 2D value noise — deterministic, used by both simulation and rendering. */
-function hash2(x: number, y: number): number {
+function hash2raw(x: number, y: number): number {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
   return s - Math.floor(s);
+}
+/** The lattice values, remembered (performance pass, 2026-12-24). `hash2` is only ever asked for whole-number points
+ *  (see noise2), and the floor height asks for 28 of them per call, thousands of times a second — measured at 30 %
+ *  of the whole simulation's time, nearly all of it `Math.sin`. The values stored are the very doubles the formula
+ *  gives, so every height is bit for bit what it was; points outside the table are computed as before. */
+const LATTICE = 512, LATTICE_HALF = 256;
+let lattice: Float64Array | null = null;
+function hash2(x: number, y: number): number {
+  const ix = x + LATTICE_HALF, iy = y + LATTICE_HALF;
+  if (ix >= 0 && ix < LATTICE && iy >= 0 && iy < LATTICE) {
+    const t = (lattice ??= new Float64Array(LATTICE * LATTICE).fill(NaN));
+    const k = ix * LATTICE + iy;
+    let v = t[k];
+    if (v !== v) { v = hash2raw(x, y); t[k] = v; }   // NaN marks a point not yet asked for
+    return v;
+  }
+  return hash2raw(x, y);
 }
 function smooth(t: number) { return t * t * (3 - 2 * t); }
 export function noise2(x: number, y: number): number {

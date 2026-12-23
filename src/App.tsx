@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useStore } from '@/state/store';
 import { session } from '@/engine/GameSession';
 import { preloadSpeciesData } from '@/pokeapi/client';
@@ -24,11 +24,13 @@ import { SettingsScreen } from './ui/screens/SettingsScreen';
 import { ArenaScreen } from './ui/screens/ArenaScreen';
 import { Scene } from './render/Scene';
 import { HUD, ControlsPrompt, RotateGate } from './ui/hud/HUD';
+import { ArrivalOverlay } from './ui/hud/ArrivalOverlay';
 import { TouchControls } from './ui/controls/TouchControls';
 import { requestPointerLock } from './render/player/CameraRig';
 import { Audio } from './audio/AudioManager';
 import type { CurrentRun } from './persistence';
 import { LEVELS } from './data/levels';
+import { TRAINERS } from './data/trainers';
 
 /**
  * Masks the reef's first frames (shader compile, texture upload) behind a deep-sea fade,
@@ -50,7 +52,17 @@ function SceneCurtain() {
   return <div className={`scene-curtain ${off ? 'off' : ''}`} aria-hidden />;
 }
 
+/** DEV: #frames opens the avatar-frame gallery (the review page for the frame art) over whatever screen is up. */
+const DEV_GALLERY = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
+const FrameGallery = lazy(() => import('./ui/screens/FrameGallery').then((m) => ({ default: m.FrameGallery })));
+function useHash(): string {
+  const [hash, setHash] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+  useEffect(() => { const f = () => setHash(window.location.hash); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  return hash;
+}
+
 export default function App() {
+  const hash = useHash();
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
   const save = useStore((s) => s.save);
@@ -63,6 +75,7 @@ export default function App() {
   const [brief, setBrief] = useState<{ levelId: number; seed?: number; resume?: CurrentRun | null }>({ levelId: 1 });
   const [dived, setDived] = useState(false);
   const demoLive = useStore((s) => s.demoLive);
+  const arrival = useStore((s) => s.arrival) !== false;   // the boat scene before a trainer's first dive is playing
   const reducedMotion = save.settings.reducedMotion;
   // The reef canvas mounts as soon as the brief's prepare() finishes (hidden behind the
   // brief screen). That gives the "Enter Reef" click a live canvas to point-lock
@@ -105,6 +118,28 @@ export default function App() {
     tryEnter();
     window.addEventListener('hashchange', tryEnter);
     return () => window.removeEventListener('hashchange', tryEnter);
+  }, [screen]);
+
+  // The finale on its own (DEV): #finale prepares the last level and plays the Sea World's closing scene straight
+  // away — for watching it without clearing Level 4 first. Nothing is saved; it ends on the landing page.
+  useEffect(() => {
+    if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
+    const tryPlay = () => {
+      if (window.location.hash !== '#finale') return;
+      const st = useStore.getState();
+      if (st.screen === 'loading' || st.screen === 'arena' || st.screen === 'play' || st.screen === 'brief') return;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      session.endDemo(); session.end();
+      if (!st.save.trainer) st.selectTrainer(TRAINERS[0].id);
+      void session.prepare(LEVELS[LEVELS.length - 1].id).then(() => {
+        if (!session.previewFinale()) return;
+        st.setCompleteStats({ levelId: session.level.id, total: 0, caught: 0, timeSec: 0, ballsUsed: 0, worldComplete: true });
+        st.setOverlay('none'); st.setScreen('play');
+      });
+    };
+    tryPlay();
+    window.addEventListener('hashchange', tryPlay);
+    return () => window.removeEventListener('hashchange', tryPlay);
   }, [screen]);
 
   // Attract mode: the live reef behind the menu. It loads once, keeps simulating only
@@ -162,13 +197,23 @@ export default function App() {
     if (useStore.getState().save.settings.controlsSeen) requestPointerLock();
     setScreen('play');
     setOverlay('none');
+    // A trainer's first dive opens with the arrival scene (the boat, the goodbye, the dive in); when it ends the
+    // session starts and pauses itself, exactly as below.
+    if (session.wantsArrival(!!brief.resume)) { session.startArrival(); setDived(false); return; }
     // Veterans dive straight in (ControlsPrompt auto-skips); first-timers read "How to Play".
     session.start(); session.pause(); setDived(false);
-  }, [setScreen, setOverlay]);
+  }, [setScreen, setOverlay, brief.resume]);
 
   const dive = useCallback(() => { setDived(true); session.resume(); requestPointerLock(); }, []);
 
   const quitToMenu = useCallback(() => { session.end(); setOverlay('none'); setScreen('menu'); }, [setScreen, setOverlay]);
+  // The Sea World is complete: the finale plays over the reef the last level was won in (the thumbs-up, the swim up,
+  // the boat, the island ahead) and ends on the landing page; where it cannot play, the landing page comes at once.
+  const sailOn = useCallback(() => {
+    setOverlay('none');
+    if (session.startFinale()) { setScreen('play'); return; }
+    session.end(); setScreen('start');
+  }, [setScreen, setOverlay]);
 
   const view = (() => {
     switch (screen) {
@@ -191,10 +236,11 @@ export default function App() {
       case 'defeat':
         return (
           <>
-            {screen === 'play' && <SceneCurtain />}
-            {screen === 'play' && <HUD onQuit={quitToMenu} />}
-            {screen === 'play' && isTouch && !paused && <TouchControls />}
-            {screen === 'play' && !dived && <ControlsPrompt onDive={dive} isTouch={isTouch} />}
+            {screen === 'play' && !arrival && <SceneCurtain />}
+            {screen === 'play' && arrival && <ArrivalOverlay />}
+            {screen === 'play' && !arrival && <HUD onQuit={quitToMenu} />}
+            {screen === 'play' && !arrival && isTouch && !paused && <TouchControls />}
+            {screen === 'play' && !arrival && !dived && <ControlsPrompt onDive={dive} isTouch={isTouch} />}
             {screen === 'play' && <RotateGate />}
             {screen === 'defeat' && (
               <DefeatScreen onRestart={() => goBrief(brief.levelId)} onLevels={() => { session.end(); setScreen('levels'); }} />
@@ -204,6 +250,7 @@ export default function App() {
                 onContinue={() => { const next = brief.levelId + 1; if (LEVELS.some((l) => l.id === next && l.status === 'playable')) goBrief(next); else { session.end(); setScreen('levels'); } }}
                 onReplay={() => goBrief(brief.levelId)}
                 onMenu={quitToMenu}
+                onFinale={sailOn}
               />
             )}
           </>
@@ -228,6 +275,7 @@ export default function App() {
         </div>
       )}
       {view}
+      {DEV_GALLERY && hash === '#frames' && <Suspense fallback={null}><FrameGallery /></Suspense>}
     </>
   );
 }

@@ -106,6 +106,8 @@ export interface Settings {
   controlsSeen: boolean;
   /** First-run tutorial finished (or skipped). Settings can reset it for a replay. */
   tutorialDone: boolean;
+  /** How a dive is seen: over the trainer's shoulder, or through their eyes (USER RULING 2026-12-21: third-person is the default). */
+  view: 'third' | 'first';
 }
 
 /** One partner's lifetime tallies (profile page). */
@@ -164,7 +166,7 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   // New trainers see the reef at its best — 'auto' stays available as an explicit downgrade path.
-  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'off', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false,
+  audioEnabled: true, volume: 0.8, musicEnabled: true, ambience: 'deep-sea', sensitivity: 1, invertY: false, quality: 'high', batterySaver: 'off', showHints: true, reducedMotion: false, missionCollapsed: false, controlsSeen: false, tutorialDone: false, view: 'third',
 };
 
 export function createNewSave(): SaveData {

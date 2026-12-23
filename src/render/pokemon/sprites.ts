@@ -55,10 +55,13 @@ export const SHEET_GLSL = /* glsl */ `
 uniform sampler2D uMap, uLut;
 uniform vec2 uMapSize;
 uniform float uLutRows, uIndexMode;
-vec4 sheetLut(vec2 tc) {
+float sheetIndex(vec2 tc) {
   vec4 s = texture2D(uMap, tc);
   float i = floor(s.r * 255.0 + 0.5);
   if (uIndexMode > 1.5) i += floor(s.g * 255.0 + 0.5) * 256.0;
+  return i;
+}
+vec4 sheetColor(float i) {
   float row = floor(i / 256.0);
   return texture2D(uLut, vec2((i - row * 256.0 + 0.5) / 256.0, (row + 0.5) / uLutRows));
 }
@@ -68,7 +71,11 @@ vec4 sampleSheet(vec2 uv) {
   vec2 f = fract(p);
   vec2 b = (floor(p) + 0.5) / uMapSize;
   vec2 d = 1.0 / uMapSize;
-  vec4 c00 = sheetLut(b), c10 = sheetLut(b + vec2(d.x, 0.0)), c01 = sheetLut(b + vec2(0.0, d.y)), c11 = sheetLut(b + d);
+  float i00 = sheetIndex(b), i10 = sheetIndex(b + vec2(d.x, 0.0)), i01 = sheetIndex(b + vec2(0.0, d.y)), i11 = sheetIndex(b + d);
+  // all four texels are index 0, the transparent one (colour table entry 0 is 0,0,0,0): the blend is exactly zero,
+  // so the four colour look-ups are skipped — most of a sprite's quad is this (performance pass, 2026-12-24)
+  if (i00 + i10 + i01 + i11 < 0.5) return vec4(0.0);
+  vec4 c00 = sheetColor(i00), c10 = sheetColor(i10), c01 = sheetColor(i01), c11 = sheetColor(i11);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 `;
@@ -145,7 +152,26 @@ const pending = new Map<number, Pending>();
 let workers: Worker[] | null = null;
 let nextId = 0, nextWorker = 0;
 
+/**
+ * The workers go home when the decoding is done (MEMORY PASS 2026-12-24). A level's sheets are decoded in one burst
+ * while it loads; after that the pool sat idle for the whole dive, each worker holding the heap that burst grew.
+ * A few seconds after the last sheet comes back the pool is shut down, and the next request (a new level, a
+ * legendary arriving) starts a fresh one. What a worker returns is the same either way.
+ */
+const WORKER_REST_MS = 6000;
+let restTimer: ReturnType<typeof setTimeout> | null = null;
+function restWorkers() {
+  if (restTimer) clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    restTimer = null;
+    if (pending.size > 0 || !workers) return;
+    for (const w of workers) w.terminate();
+    workers = null;
+  }, WORKER_REST_MS);
+}
+
 function pool(): Worker[] | null {
+  if (restTimer) { clearTimeout(restTimer); restTimer = null; }
   if (workers) return workers;
   if (typeof Worker === 'undefined') return null;
   try {
@@ -155,6 +181,7 @@ function pool(): Worker[] | null {
       w.onmessage = (ev: MessageEvent<BakeResponse>) => {
         const p = pending.get(ev.data.id); if (!p) return;
         pending.delete(ev.data.id);
+        if (pending.size === 0) restWorkers();
         if ('sheet' in ev.data) p.resolve(ev.data.sheet); else p.reject(new Error(ev.data.error));
       };
       return w;
@@ -162,6 +189,14 @@ function pool(): Worker[] | null {
   } catch { workers = null; }
   return workers;
 }
+
+// DEV: a hot reload of this module starts a new pool — the old one's workers would stay alive, three more with every
+// reload, for as long as the tab is open (MEMORY PASS 2026-12-24: part of why a long-lived dev tab grows).
+(import.meta as { hot?: { dispose(cb: () => void): void } }).hot?.dispose(() => {
+  if (restTimer) clearTimeout(restTimer);
+  for (const w of workers ?? []) w.terminate();
+  workers = null;
+});
 
 /** Decode + bake a GIF off the main thread (synchronously on it when Workers are unavailable). */
 function bakeAsync(buf: ArrayBuffer): Promise<BakedSheet> {

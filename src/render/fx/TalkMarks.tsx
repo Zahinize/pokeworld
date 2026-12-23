@@ -80,6 +80,8 @@ export function TalkMarks() {
       n++;
     }
     mesh.count = n;
+    mesh.visible = n > 0;   // no mark showing: hidden, nothing uploaded (performance pass, 2026-12-24)
+    if (n === 0) return;
     mesh.instanceMatrix.needsUpdate = true;
     aSize.needsUpdate = aFade.needsUpdate = aFlip.needsUpdate = true;
   });

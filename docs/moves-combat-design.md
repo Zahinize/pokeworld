@@ -152,7 +152,7 @@ Legend: **D** damage / **U** utility · **Ph** physical / **Sp** special · powe
 | Carvanha | Bite — D·Ph·60·3s·melee · fang snap | Dive — D·Ph·80·8s·plunge 11m (was Screech, 2026-12-02) | — |
 | Sharpedo | Crunch — D·Ph·80·5s·melee · heavy fang crush | Dive — D·Ph·80·8s·plunge 11m · vanishes into a pool, bursts up from below (was Aqua Jet, 2026-12-02) | — |
 | Wailmer | Body Slam — D·Ph·85·7s·melee · mass drop (20% stun 1s) | Brine — D·Sp·65·5s·10m · salt surge | — |
-| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Body Slam — D·Ph·85·5s·melee · mass drop (20% stun 1.5s) | — |
+| Wailord | Water Spout — D·Sp·150×HP·7s·12m · `spout` from the blowhole, rains on the target (0.5s charge, §Water Spout) | Hydro Pump — D·Sp·110·7s·14m · `jet` (0.4s charge). *Body Slam (melee, 3.5 m) until 2026-12-23 — replaced by USER RULING so both moves reach; see §9 "Wailord, the second wave"* | — |
 | Feebas | Tackle — D·Ph·40·3s·melee · bump | Flail — D·Ph·55·5s·melee · thrash | — |
 | Huntail | Crunch — D·Ph·80·5s·melee · fang crush | Dive — D·Ph·80·8s·plunge 11m (was Scary Face, 2026-12-02) | — |
 | Gorebyss | Water Pulse — D·Sp·60·5s·11m · pulsing ring | Amnesia — U·7s·self · shimmer → defUp 50%/6s | Psychic — D·Sp·90·7s |
@@ -675,6 +675,14 @@ against the trainer's 5.5 / 9.5; a Starmie bursts at 9.6 m/s. Side effect, accep
 more fish — the sim's reef-wide predator move hits on L1 rose from under 220 to ~255 per 5 min, so its budget cap is
 now 300 (schools are reinforced on KO pressure, so the reef stays populated).
 
+**Phones and tablets: L1/L2 predators at half pace (USER RULING 2026-12-21).** On a small screen the trainer could not
+tell which predator was closing in before it had reached and killed them. `COMBAT.WILD_PACE_TOUCH` (predator ×0.5 on
+L1 and L2) multiplies on top of `WILD_PACE` at spawn when the dive runs on a touch device (the UI store's `isTouch`,
+which App.tsx sets from `(pointer: coarse)` / touch points; the real dive passes it to the Ecosystem as the
+constructor's `{ touch }` option, the menu demo and the dojo do not). So a phone's L1 Sharpedo cruises at ×0.75 of its
+base instead of ×1.5 — half the desktop pace, cruise, burst and hunt alike. Curious explorers, bosses, companions and
+L3/L4 are unchanged, and desktop keeps the 2026-11-22 pace. Sim check "touch pace" asserts the ×0.5 / ×1 ratios.
+
 ### Attract mode is peaceful · fewer bubbles on touch (USER RULINGS 2026-11-22)
 The homepage reef (`startDemo`) sets `Ecosystem.peaceful` and `SkyLife.peaceful`: no proximity hostility, no
 retaliation at the camera, no chest guard or swarm, no dives at the camera — predators still hunt fish and
@@ -801,10 +809,11 @@ Cap: ≤4 concurrent duels (2 companions + 2 auto-defenses); further hits queue 
 - **Souls of the Fallen.** `Ecosystem.fallen` counts every reef Pokémon KO'd on the dive (swallowed ones too).
   When the fight opens Basculegion takes `SOULS_PER_KO` 0.5 wisps per fallen, between `SOULS_MIN` 2 and
   `SOULS_MAX` 8: each is +`SOUL_HP` 4 % max HP at once, and is spent at the end of a charge for an extra Wave
-  Crash — the next charge comes `SOUL_RECHARGE` 2.5 s later instead of the usual 18 s gap. The wisps orbit it
-  (violet halos in `PokemonLayer`, one fewer per soul spent). The posse and the raids feed the boss: a quiet
-  reef means 2 wisps, a slaughtered one 8 (+32 % HP, eight chained charges). Measured: a charge every 8.9 s
-  while souls last, every 25.4 s after.
+  Crash — the move itself, thrown at once as it comes out of that charge's recovery (its cooldown is waived),
+  with the next charge on its usual gap. The wisps orbit it (violet halos in `PokemonLayer`, one fewer per soul
+  spent). The posse and the raids feed the boss: a quiet reef means 2 wisps, a slaughtered one 8 (+32 % HP,
+  eight extra Wave Crashes). *Until 2026-12-23 a soul bought another CHARGE 0.8 s later (`SOUL_RECHARGE`,
+  removed) — see "Bosses never stall" below.*
 - **Last Respects.** A companion downed in the fight is absorbed (`knockOut`, partner): its next attack —
   move or charge — hits `RESPECT_ATK` +50 % harder per soul absorbed (up to `RESPECT_MAX` 3) within
   `RESPECT_WINDOW` 30 s; the bonus rides one attack and is spent. The first three companions absorbed in a
@@ -822,10 +831,136 @@ Cap: ≤4 concurrent duels (2 companions + 2 auto-defenses); further hits queue 
   into the generic retaliation by every companion hit, which broke its charge mid-lunge so the charge timer
   never reset — Basculegion charged every ~7 s instead of its tuned 18 s.
 
+#### Wailord, the second wave — Pokédex lore (`FLOAT_WHALE` in combatConfig) (USER RULING 2026-12-23)
+The rulings, in the user's words: Wailord "looks like a sitting duck waiting to be killed by the L4 companion team" — "make Wailord
+agile so it attacks its moves every 3 s", "replace Body Slam with a Sp. Atk move so its range is farther", "quick and difficult
+to kill". Why it was one (measured before the change, the party and timing of the table below): it died in 2–3 s of focused
+fire with no companion lost. It was the second-slowest boss, held 12 m out and wobbled in place, only one of its two moves reached
+from there (Body Slam: 3.5 m), it was the biggest target in the game, and a 4 s recovery followed its one charge.
+- **The kit.** Water Spout (kept) + **Hydro Pump** in place of Body Slam: its own level-up move, special, 14 m (the longest
+  Water reach in the game, level with Origin Pulse). A Wailord caught from now on carries both; one caught earlier keeps the kit it
+  was caught with, so `bodySlamBoss` stays in the move table.
+- **The Float Whale** ("Float Whale Pokémon", 14.5 m and only 398 kg; Wailmer "bounces like a ball"; it learns Bounce). In the
+  fight it swims at `PACE` 1.7 × a boss's cruise (5.58 against Kyogre's 5.40) and closes at `BURST` 2.2 × its burst, turning
+  with `AGILITY` 1.3 (a reef giant: 0.22). It never holds a range: it **circles** its prey at `ORBIT_R` 10 m and casts on the
+  move (no wind-up brace). The whale thinks every frame, not at the 10 Hz think rate — its timings are real seconds.
+  - **The 3-second rule** (`CAST_EVERY` 3): never longer without an attack — a move, a breach's crash, a ram, a Bounce, a gulp
+    charge. `CAST_GAP` 2 s is the least time between two casts (so the two moves alternate); past `CAST_EVERY − CAST_SLACK`
+    (2.1 s) a cooldown is waived; a prey out of reach hands the cast to whoever of the team is in reach; a big attack starts
+    right after a cast. Measured: worst gap 2.33 s alone with the trainer, 2.72 s against a party.
+  - **Chasing prey** (Sapphire: "when chasing prey…"): its prey is the most wounded companion within `CHASE_R` 25 m.
+  - **Bounce**: with `CROWD_N` 2 companions within `CROWD_R` 9 m of its hide, or `CROWD_DMG` 8 % of its max HP lost inside
+    `CROWD_WINDOW` 3 s, it springs `BOUNCE_DIST` 15 m up and away in `BOUNCE_FOR` 0.8 s; the launch throws everyone within
+    `BOUNCE_REACH` 5 m of its hide back (`BOUNCE_DMG` 12 % of a companion's max HP). At most every `BOUNCE_EVERY` 8 s. A
+    bolt in flight misses it.
+  - **Too big to be held**: a Whirlpool cannot spin it and a stun or freeze on it is cut to `STUN_CAP` 0.4 s.
+- **Breaching Shock** (Black 2 / White 2, X, Sword: "it can sometimes knock out opponents with the shock created by breaching and
+  crashing its big body onto the water"). Its charge: the usual 1 s glow (still circling, still firing), a run for the surface
+  at charge speed, a leap `BREACH_HEIGHT` 6–9 m clear over `AIR_FOR` 1.4 s (launched `BREACH_SPAN` 10 m short of the spot
+  above its prey), the crash. The shock is a ring (`Ecosystem.shocks`) spreading at `SHOCK_SPEED` 22 m/s to `SHOCK_R` 30 m:
+  full force within `SHOCK_FULL_DEPTH` 8 m of the surface, **nothing below `SHOCK_SAFE_DEPTH` 18 m**. At full force the
+  trainer takes a charge hit, a companion `SHOCK_DMG` 25 % of its max HP and `SHOCK_STUN` 1.5 s of stun. Whoever is under the
+  falling body takes the full charge hit at any depth. Under `DOUBLE_HP` 50 % it breaches twice, the second after 0.45 s.
+  Counter: dive.
+- **The beat: a breach every 6 s, and a charge at the team after each** (USER RULING 2026-12-23, after playing it: "I loved
+  the sea surface breach animation… Keep it every 6 seconds so it does it constantly. Also, increase its charge towards the
+  companion team more."). A breach's wind-up starts every `BREACH_EVERY` 6 s, start to start (until then breach and sounding
+  took turns on a 5–8 s gap: one breach about every 20 s). What follows each crash:
+  - **the charge at the team** (new): `RUSH_AFTER` 0.7 s after the crash (defences softened for that moment) it drives straight
+    at its prey at its charge speed (`RUSH_SPEED` ×1) and through, `RUSH_PAST` 6 m past it or `RUSH_MAX` 1.3 s. It follows a
+    companion until its body reaches it; at the trainer (no companion left) it is a straight line, so they can swim out of it.
+    Every companion in its lane takes `RUSH_DMG` 30 % of its max HP and is thrown aside; the trainer in the lane a third of a
+    charge hit. The same charge is how it comes back when a gulp or a charge has carried it out of its moves' reach
+    (over 20 m from its prey with a breach or an attack due) — it no longer just swims back;
+  - every `SOUND_NTH` third crash, **the sounding** instead (below): it goes down on the breath it just took;
+  - hungry, with a herd in front of it: `BREACH_RECOVERY` 2 s softened (the window to break the ball), then **the gulp**. If
+    the ball is broken in that window it charges the team at once.
+  A breach that is due goes before a Bounce. Measured alone with the trainer: 20 breaches in 120 s, one every 6.0 s
+  (5.9–6.1 s), the pattern `BRBRBS` repeating. In a real fight (Browser pane, six dives, 22 crashes): one every 5.9 s on
+  average — 5.2–6.8 s apart as a rule, two at once under half HP, and 7.6–8.4 s when a gulp or a Bounce-and-charge-back
+  falls in between. The first crash comes about 5 s into the fight.
+- **One Breath** (Emerald: "it breathes through nostrils that it raises above the sea"; Diamond / Pearl: "it can dive to a depth
+  of almost 10,000 feet on only one breath"). The breach is its breath, so breathing never stops it; every third breach it goes
+  straight down on that breath, a **sounding**: `SOUND_FOR` 2 s as a black silhouette sliding over the sand beneath its prey (the lair
+  shadow; untargetable through `shelterT`, the path Tatsugiri's shelter takes), the spot locked `RISE_WARN` 1 s ahead, then
+  straight up at `RISE_SPEED` 30 m/s — its own Dive — for a charge hit on whoever is still in the column (about 6 m across).
+  (Until the 6-second beat the two alternated on the boss's usual charge gap.) Counter: swim out of the column.
+- **The Herd and the One Gulp** (Sapphire: "it herds them by leaping out of the water and making a humongous splash";
+  FireRed / LeafGreen: "it herds prey in a pack then swallows the massive school in one gulp"). A breach — one every `HERD_EVERY` 18 s at most, so the meal is as
+  rare as it was when breaches were ~20 s apart, and never the one before a sounding — drives up to
+  `HERD_MAX` 10 edible reef wilds within `HERD_R` 30 m into a ball `HERD_AHEAD` 10 m ahead of it, held `HERD_HOLD` 5 s.
+  Under `GULP_HP` 60 % its recovery ends in a charge through the ball: up to `GULP_MAX` 5 swallowed for `GULP_HEAL` 6 % of
+  max HP each — Dondozo's figure; 4 % until the 2026-12-23 "make it harder" pass (Dondozo's food rule; never a Wailmer), and a companion in the lane takes `GULP_BODY_DMG` 30 % and is thrown
+  aside. A fed Wailord's Water Spout is stronger (its power follows its HP share). Counter: break the ball — a companion's
+  move on a herded Pokémon, or the trainer swimming within `HERD_BREAK_R` 4 m of it — and it gets no meal and loses no time.
+- **The Pod Answers** (Sapphire: "with others in its pod"; Ultra Moon: "when a small Wailmer is attacked by Sharpedo or Dhelmise,
+  its whole pod protects it"). Once, under `POD_HP` 50 %: a **Noble Roar** (companions within `ROAR_R` 25 m hit at
+  `ROAR_ATK` ×0.8 for `ROAR_FOR` 10 s) and `POD_SIZE` 2 Wailmer from the open water, plus one reef Wailmer if any is within
+  80 m. They hold between the whale and the team, bobbing, and slam a companion that comes within `POD_SLAM_R` 7 m. A
+  companion that hurts one buys Wailord's next move at once: cooldown waived, aimed at the culprit, `PROTECT_ATK` ×1.3
+  (`PROTECT_KO` ×1.5 if the Wailmer was taken) — one move, no stacking. The pod never locks a duel. When Wailord falls they
+  calm down and swim off.
+- **Hard to kill** ("the biggest of all Pokémon"; base HP 170). `BOSS_TUNING.wailord.hp` 2 → 3.5 → 3.75 (see "Harder" below), its defences as soft as
+  ever. **Amnesia** (level-up learnset): the first time it drops under `AMNESIA_HP` 40 % its Sp. Def armour band refills and
+  its Sp. Def is × `AMNESIA_SPDEF` 2 (the games' +2 stages; 1.5 at first) for `AMNESIA_FOR` 20 s — physical attackers are the answer for those 20 s.
+
+Drawn by `WhaleFx` (the foam ring on the swell with a pressure curtain hanging under it that is gone by 18 m, the bubble
+column and the mark on the sand, the herd's rings, the Amnesia shell) and `PokemonLayer` (the body follows its path through the
+leap, Bounce, gulp charge and ram; the sounding silhouette). Sound: the charge alarm on the wind-up and the warning, splashes
+and the breach on the crash and the ram, `Audio.nobleRoar` and `Audio.sounding`. The toasts are written but ride no channel
+(2026-11-18 notification ruling), as Basculegion's and Dondozo's are.
+
+**Measured** (2026-12-23; the real game session in the Browser pane, six dives each; party Kingdra, Gyarados, Lanturn, Starmie,
+Blastoise, Feraligatr fielded two at a time with the game's own focus fire and reserve timing; the trainer kept out of harm):
+
+| Boss | Beaten | Fight length | Companions lost |
+|---|---|---|---|
+| Basculegion | 6 of 6 | 13 s | 0.8 |
+| Wailord before (headless, same party) | 5 of 5 | 2–3 s | 0 |
+| Wailord, first tuning (hp ×3.5, gulp 4 %, Amnesia ×1.5) | 5 of 6 | 19 s | 4.5 |
+| Wailord, "Harder" (below) | 2 of 6 | 23 s | 5.3 |
+| **Wailord now (the 6-second beat and the charge)** | **3 of 6** | **22 s** | **5.3** |
+| Kyogre | 0 of 6 | 27 s (the party is wiped) | 6 |
+
+**Harder (USER RULING 2026-12-23, after reading the first numbers: "Make it harder").** Three dials moved, two of them ones a
+player can answer:
+- `GULP_HEAL` 4 % → 6 % per swallowed Pokémon (a full gulp is now 30 % of its HP back). Answer: break the ball.
+- `AMNESIA_SPDEF` ×1.5 → ×2. Answer: physical attackers for those 20 s.
+- `BOSS_TUNING.wailord.hp` ×3.5 → ×3.75. No answer; it is simply bigger.
+Headless, ten seeds, the same automated party (which answers neither): down in 6 of 10 → 2 of 10, 21 s → 23 s, 4.6 → 5.7
+lost, 21 % of its HP left on average when the party runs out. Each dial alone: hp ×3.75 → 4 of 10; gulp 7 % → 4 of 10;
+Amnesia ×2 → 3 of 10; hp ×4 → 3 of 10; hp ×4.5 → 0 of 10; Bounce every 6 s instead of 8 → no change (left at 8). In the
+real session (table above) the four lost fights left it at 17–56 % HP; Kyogre's six left it at 30–69 %, so Kyogre is
+still the harder fight. A player who breaks the ball and brings physical attackers through the Amnesia faces roughly the
+hp ×3.75 fight alone.
+
+**The 6-second beat did not change the difficulty on purpose, and barely did** (same party, same six dives: 2 of 6 → 3 of 6,
+23 s → 22 s, 5.3 lost both times; headless ten seeds 2 of 10 → 1 of 10 with 28 % of its HP left instead of 21 %, inside the
+noise of ten fights). The charge's own damage is not what moves it: `RUSH_DMG` 0.3 / 0.2 / 0.12 all gave 1 of 10. Found on the
+way: Amnesia ran out late when its 20 s ended during a leap or a sounding (the timer was only read between them) — it is read
+every frame now; and the sprite layer kept a batch on a freed texture when a dive was prepared twice with the scene mounted
+(the test recipe does that, the game's own flow remounts the scene) — a batch is rebuilt when its sheet changes.
+
+The headless version of the first tuning (`npm run sim`, ten seeds): Wailord down in 6 of 10 at 21 s with 4.6 lost,
+Kyogre in 3 of 10. Honest notes:
+- **The plan's "2–3 minute fight" was not reachable** and was dropped: no boss fight in the game lasts that long. Any boss move
+  lands on the 55 % per-hit clamp, so a party of six is spent in about 25 s whoever it faces — Wailord's toughness is
+  therefore tuned by how much of it is left when the party runs out (`hp` is the dial; ×4 made it as hard as Kyogre).
+- **"Catch the Wailmer instead of hitting them" does not exist on Level 4**: companion levels have no Poké Balls, and a wild
+  knocked out by the team IS the catch. The pod is a screen and a trade — hitting through it costs one answered move — not a
+  prohibition. A ball landing in the herd breaks it only where balls exist (not on Level 4); a companion's move does it here.
+- **The protect bonus is mostly a retarget**: a boss move already sits on the per-hit clamp, so ×1.3 rarely changes the number;
+  what the player feels is the waived cooldown and the whale turning on the culprit.
+- A caught Wailord fighting as a companion has none of this; it only gains Hydro Pump (new catches).
+- Checks: `npm run sim`, block "Wailord — the Float Whale" (eleven checks: kit and pace, the 3-second rule alone and against a
+  party, wounded-first prey, Bounce, the shock by depth, herd and gulp fed / broken, sounding hit / dodged, pod and protect,
+  Amnesia, unholdable). `npm run sim:hash` is unchanged on all four levels (its Level 4 run fights Basculegion).
+- Not checked: a real phone; the fight by a human hand (the numbers above are an automated party).
+
 1. **Phase 1 — Catch**: "Catch 5 Stage 2 Pokémon" (Kingdra/Gyarados-class spawns, duplicates allowed).
 2. **Phase 2 — Wailord**: a marked site far across the open water. On approach: **strong currents** (a
    radial current field pushes player, companions and fish; particle streams), wilds scatter reef-wide.
-   Defeat Wailord (×1.5 MaxHP/AtkEff).
+   Defeat Wailord (×3.75 MaxHP, ×2 AtkEff since 2026-12-23; it fights by the Float Whale lore above).
 3. **Phase 3 — Kyogre**: trench marker in the deep zone. On arrival: currents + **5-second camera shake**,
    water darkens, legendary audio. **Kyogre at ×3 MaxHP, ×3 AtkEff, ×3 DefEff/SpDefEff** — a genuine
    multi-minute, full-party fight. Defeat it.
@@ -903,6 +1038,39 @@ Measured (casts + charges per 120 s, 3 seeds): Dondozo 11 + 9 → 29 + 10, Bascu
 → 61 + 8, Kyogre 57 + 10 → 57 + 10 (already fine); every boss now attacks at least every 3 s on average, and
 `npm run sim` asserts ≥ 30 attacks in two minutes for each. Hits on the trainer rose with it (the duo's from 112 to 131
 per two stationary minutes) — the per-level hit cap (36 / 40) is the lever if that is too much.
+
+### Bosses never stall — the recovery moves, and Basculegion's souls buy moves, not charges (USER REPORT 2026-12-23)
+The report: on L4 "Boss Basculegion hangs within 2 s of starting a fight" and "makes a nagging sound repeatedly".
+Nothing was frozen in the code; the fight was built to look that way, and the two causes stacked:
+1. **The recovery was a statue.** After every charge a boss spent `CHARGE_RECOVERY` 4 s with its heading set to a
+   fifth of its own velocity, which decays to nothing in under a second: four seconds dead still, for every boss.
+2. **Basculegion's souls chained charges.** Each soul bought another charge 0.8 s after the recovery, and it wears
+   two to eight of them, so the fight OPENED on charge (1 s in), statue, charge, statue… Measured live before the
+   fix: in the first 22 s it moved only during three half-second lunges, cast no move until 36.5 s, and the charge
+   alarm and crash (`Audio.alarm` + `Audio.breach`) sounded every ~7 s — the nagging sound.
+
+Fixes (`bossThink`):
+- **The recovery moves** (all bosses): still 4 s, still no attack, still softened defences — the punish window is
+  unchanged — but the boss coasts a moment, comes about and circles its mark at `CHARGE_RECOVERY_PACE` 0.5 of its
+  fighting pace, settling back to its hold range.
+- **A soul buys a Wave Crash, the move**: as the recovery ends the soul is spent, Wave Crash's cooldown is waived
+  so it is thrown at once, and the next charge keeps its usual gap. The toast always said "one extra Wave Crash".
+- **A charge keeps its tuned speed**: Basculegion's behaviour clip (`IDLE_SURGE` ×2.2) no longer multiplies a boss's
+  lunge — it had been doubling it to 57 m/s behind a 1 s telegraph whenever the clip's beat fell on a charge.
+
+Measured after (sim, 120 s, stationary trainer; `npm run sim` now asserts "never stalls" for all five fights):
+
+| Boss | Longest still outside a wind-up | Moves cast by 30 s (first at) | Charges by 30 s | Attacks in 120 s |
+|---|---|---|---|---|
+| Dondozo | 0.1 s | 4 (8.0 s) | 3 | 44 |
+| Basculegion | 0.3 s | 7 (7.6 s) | 3 | 52 (was 35 + 11 at the 12-04 measure) |
+| Wailord | 0.3 s | 11 (0.3 s) | 3 | 69 |
+| Kyogre | 0.3 s | 15 (0.3 s) | 3 | 68 |
+| Primal Kyogre | 0.0 s | 15 (5.0 s) | 2 | 74 |
+
+Live (rendered, with a party): Wave Crash at 7.3 s and 9.7 s, charges at 2, 13 and 24 s (the alarm every ~11 s),
+never still for more than 0.9 s. Honest note: Basculegion now attacks more in total, because the seconds it used to
+spend standing or re-charging are spent casting — the fight is livelier and somewhat harder on companions.
 
 ### No predator tension drone (USER RULING 2026-11-19)
 The soundscape's "predator tension" layer — a 41 Hz pulsing sub tone that swelled while a predator hunted the
@@ -1596,6 +1764,249 @@ not two fields, per the V8 literal rule):
   bands at 0.72–0.92 and 0.08–0.28). The HUD snapshots (`party.active[].def/spDef`, `bossBar.def/spDef`) carry the shown
   fractions.
 
+## Third person: the trainer swims AT the surface, never above it (USER FEEDBACK 2026-12-24)
+
+The report: at the surface the third-person trainer could be lifted "a couple feet" above the sea and kept swimming
+there. Cause: the player point may rise `SKY.SURFACE_MAX_Y` 1.1 m over the waterline — a first-person allowance, so
+the EYES can come up over the swell — and in third person that point is the visible trainer's chest, so a held
+swim-up (or swimming forward while looking up) carried the whole body into the air.
+- **The cap** (`PlayerController.surfaceMaxY`, set by the session each tick): third person, not riding →
+  `SKY.SURFACE_MAX_THIRD_Y` 0.1 m; first person keeps 1.1 m. Measured: a held swim-up tops out at 0.10 m in third
+  person (was 1.10), the float rests at −0.01 m; first person unchanged. No rule depends on the point being above
+  the waterline (every surface test is "shallower than N metres").
+- **Flat on the water** (`TrainerAvatar`): within a metre of the surface an UPWARD look no longer tips the body up
+  out of the water; a downward look still does (that is the dive). Swimming: head +0.2 m, feet at the waterline.
+- **The camera stays above the water with them** (`CameraRig`, `GAME.THIRD.SURFACE_CAM_Y` 0.45 m): looking up used
+  to swing the chase camera down under the swell, where the sky shows through the surface and the swimmer seemed
+  to hang in the air even when they were in the water.
+
+## The arrival plays on every fresh Level 1 dive, and only there (USER RULINGS 2026-12-23)
+
+The trainer comes to the reef by boat at the start of the journey. Two rulings the same day:
+1. **Level 1 only.** `wantsArrival` requires `level.id === ARRIVAL_LEVEL` (1): a fresh dive on Level 2, 3 or 4 never
+   opens with the scene. (Before, it played on the first fresh dive of ANY level for a trainer who had not seen it —
+   on an account already past Level 1 that was a later level.)
+2. **Every fresh Level 1 dive**, not once per trainer ("Every fresh Level 1"). The save's `arrivalSeenFor`, the
+   store's `setArrivalSeen` and the Settings row "Arrival scene / Replay arrival" are gone: starting Level 1 afresh
+   is the replay. Skip (button, Esc, Enter, Space) still ends it at once.
+
+Never on a resumed dive (`GameSession.resumedDive`, set by `prepare`), never with reduced motion. The two friends'
+models are fetched only while `session.arrivalDue` holds (a fresh Level 1 dive is ready or its arrival is playing)
+and released when the dive begins.
+
+## The finale, the boat's three riders, the grab and the see-through faint (2026-12-22)
+
+User requests, 2026-12-22.
+
+**The finale** (`src/engine/cinematic/finale.ts`, drawn by `src/render/cinematic/ArrivalScene.tsx`). The Sea World
+Complete panel's main button is now **Continue**: it plays a 41.1 s closing scene over the reef Level 4 was won in and
+then goes to the landing page (`start`). Six shots, each given time to be read, as in the arrival:
+
+| From (s) | Shot | What happens |
+|---|---|---|
+| 0 | Reef | The trainer hangs in the water facing the camera and gives a thumbs-up, then kicks for the surface |
+| 4.8 | Ascent | Up through the blue, shot from beside and a little above (from below, the sky shows through the surface and the trainer seems to fly) |
+| 7.6 | Surface | The head breaks the surface; regulator out, mask up, a wave; the friends' boat races in and berths alongside |
+| 13.4 | Climb | A few strokes to the hull, hands on the gunwale, the haul over the side (`climbPose`), the boat heeling toward them |
+| 16.8 | Deck | Each friend steps in and shakes the trainer's hand (17.5, 18.9), then six lines per trainer (`FINALE_LINES`, from 19.9): both friends congratulate them on the Sea World, then the banter — a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World |
+| 36.1 | Departure | The throttle goes down at 36.5 and the boat runs for the forested plateau island (`SKY.ISLANDS[1]`): the trainer points ahead, one friend steers, the other faces the camera astern and waves goodbye to the end; title card "Next stop: Forest World" at 37.9, fade from 39.8 |
+
+- The same machinery as the arrival: a pure timeline returning an `ArrivalFrame`, session phase `finale`
+  (`session.finale`, `startFinale`, `finishFinale`, `skipCine`), and `session.cine` = whichever boat scene is playing,
+  which the renderer, the camera and the swimmer all read. Skip (button, Esc, Enter, Space) ends it at once.
+- It plays every time Level 4 is cleared and Continue is pressed; with reduced motion on, Continue goes straight to
+  the landing page. "Replay Level 4" is unchanged. Nothing is saved by the scene; a finished run is never written
+  back while it plays.
+- The thumbs-up spot is the trainer's own position, brought under the surface (they may have won from a bird's
+  back) and kept off the sand; the camera takes the first of eight directions whose spot is in open water.
+- Dev: `#finale` prepares Level 4 and plays the scene on its own, saving nothing.
+
+**Three Pokémon ride the boat** in both scenes (`RIDERS` in `arrival.ts`): a shiny Totodile and a shiny Starmie (a
+shiny Staryu at first; swapped the same day at the user's request) on the stern bench, a Psyduck on the foredeck. They are the game's own sprite sheets on camera-facing quads, and they hop
+when a line is spoken, at a splash and when the engine starts.
+
+**The conversation is spoken** (user request, same day): three distinct young voices, one per trainer, in both boat
+scenes. Every line in `src/data/trainerLines.ts` (the one script both scenes, the sim and the builder read) is a
+recorded clip under `public/audio/voices/<scene>-<trainer>-<n>.m4a` — 27 clips, about 570 KB — played by
+`Audio.voice()` as its caption appears and cut by `Audio.stopVoice()` on a skip.
+
+| Trainer | Kokoro voice | Pace | Pitch |
+|---|---|---|---|
+| Kai | `am_puck` | 0.92 | ×1.07 |
+| Marin | `af_heart` | 0.92 | ×1.05 |
+| Juno | `af_bella` | 0.95 | ×1.10 |
+
+- Made by `scripts/buildTrainerVoices.mjs` with Kokoro-82M through `kokoro-js` (model, voices and runner all
+  Apache 2.0, so the clips may ship). The library is not a dependency of the game: it is installed outside the
+  project and found through `KOKORO_DIR`. macOS's own `say` voices were ruled out: their licence forbids publishing.
+- A voice is made younger by speaking slower and playing back faster by the pitch factor: same pace, higher voice.
+- The finale's line slots went from 2.2 s to 2.7 s so the longest line (2.41 s) is finished before the next
+  begins; the arrival's 2.0 s slots already fit (longest 1.81 s).
+- Changing a line means re-running the builder; the sim fails if any line lacks its clip.
+
+**Later the same day (user feedback):** the thumbs-up has its own fanfare (`Audio.victory`); the two congratulation
+lines were added ahead of the banter; under way one friend turns right round to the camera and waves until the fade.
+
+**The welcome aboard is a handshake** (first built as high-fives; the user asked for handshakes, then for hands that
+really meet). Each friend steps right up to the trainer just before their turn (`GREET`; the one from the helm
+waits a couple of steps off at `WAIT`) and shakes their hand for 0.8 s, with a "ta-da" on the first
+(`Audio.cheer`). The two right hands truly clasp: both bodies aim their palm at one shared point
+(`handshakePoint` in `finale.ts` — midway between the two, a little above the waist, pumping once the grip has
+closed), and each arm is solved to it as two bones (`TrainerBody.armTo`, corrected frame to frame by where the palm
+actually ended up). That holds for any pair of the three, whatever their heights; fixed arm angles left the hands
+10-25 cm apart. Measured palm to palm mid-grip: 4-8 cm, i.e. the hands wrapped around each other.
+
+**A boarding ladder and a proper helm on the boat** (user feedback, 2026-12-23; in both scenes, which share
+`buildBoat`). The ladder hangs on the starboard quarter where the trainer comes aboard (`LADDER` in `arrival.ts`,
+read by the boat's builder and the finale's climb): two steel rails hooked over the gunwale with a handhold above
+it, six teak treads from just under the rail down into the water. The finale's climb is now up those treads —
+a pull on the rails, three and a half steps hand over hand, a leg swung over the gunwale (`climbPose`,
+`CLIMB_STEPS`) — in place of the haul over the bare side. In the arrival the diver steps up between the handrails
+to dive. The helm went from a console with a bare ring to a steering station: a raked instrument panel (three
+dials with needles, a chart screen, switches), a compass, a throttle with a red knob, a framed windscreen, and a
+wooden-rimmed wheel with three spokes, grips and a hub on its column. The helm seat became a leaning post and the
+one who steers stands between it and the wheel (the old spot stood them inside the wheel).
+
+**No Lapras ferry in the finale** (user feedback, 2026-12-23): the scene is the trainer's celebration with their
+friends, and Level 4 is a ferry level, so the ferry could rise beside the boat. `Ecosystem.cancelFerry()` runs when
+the finale starts: a ferry under way is called off at once (the Lapras goes back under and wanders, its riders are
+back in the sea) and it never calls again on that reef, which is thrown away when the scene ends. The arrival is
+unchanged.
+
+**The landing page's tune starts under the departure** (user request, same day): from the moment the throttle goes
+down (`setMenuMusicEarly` in `src/audio/menuMusic.ts`), so it is already playing when the landing page arrives and
+carries straight through. Like the landing page itself, it only has a tune in season and with Music on.
+
+**The grab** (`reachOut` in `TrainerAvatar.tsx`, `reach` in `swimPose`). From 3.2 m beyond the pick-up distance, the
+hand on the item's side goes out for a berry, a dropped held item or the open chest's loot — open, the trunk and the
+eyes following; when the item is taken the fingers shut and the arm draws back to the chest (0.6 s). The left hand
+is used while the right holds a weapon. The models' fingers are now posed (`curlL/R`, `thumbL/R` on a pose).
+
+**The faint fades instead of shrinking.** After the 2.4 s faint the whole figure (body, hair, clothes, gear) turns
+see-through over 1.1 s (`TrainerBody.setOpacity`), the way a fainted wild does; the ink outlines are dropped at once
+so they do not darken the fading body.
+
+**The dive mask** stood 12 mm off the eyes' own surface, which put its frame inside the brow and cheeks of all three
+models (only the corners showed from the front). It now stands 36 mm off, with a deeper skirt.
+
+## The trainers: three original characters on authored anime models (2026-12-21)
+
+The start of the third-person trainer feature (plan approved 2026-12-21). The trainer becomes a body in the water, so
+the roster became PokeWorld's own: **Kai**, **Marin** and **Juno** — original characters with their own names, looks
+and outfits (USER RULINGS 2026-12-21: code-built bodies were rejected twice as not good enough; the trainers must be
+authored 3D models; the designs were approved the same day).
+
+- **Models.** `public/models/trainers/<id>.vrm`, loaded with `@pixiv/three-vrm` (`src/render/player/trainerVrm.ts`):
+  toon shading with outlines, hair physics, facial expressions and a standard humanoid skeleton come from the file.
+  The bases are VRoid's CC0 sample avatars (each file's VRM meta says `licenseName: CC0`, commercial use allowed):
+  Sakurada Fumiriya → kai, Sendagaya Shino → marin, Sendagaya Shibu → juno. `scripts/buildTrainerModels.mjs` re-packs
+  the 15–19 MB bases (kept in the git-ignored `data/models-src/`) with web-sized textures: ~7 MB each.
+- **Style.** `src/data/trainerStyles.ts` gives each trainer its identity on the base, applied at load
+  (`trainerStyle.ts`): hair, brows and skin through the toon materials' colour factors; the iris and the garments
+  re-toned on a canvas, which keeps every painted fold and changes only the colours; Kai's trousers are cut to shorts
+  through the texture's alpha; a per-trainer height scale so the friends stand eye to eye.
+- **Poses.** `src/engine/player/trainerAnim.ts` is pure: a pose is Euler angles per joint for limbs that hang at
+  rest. The loader re-bases the arms from the VRM's T-pose. `standPose` (breathing, weight shift, a wave) is the first.
+- **Picker.** `TrainerStage.tsx` is a live line-up: the picked trainer steps forward and waves. Phones and tablets load
+  only the picked model. Cards and profile avatars use portraits rendered from the same models by the dev page
+  `#portraits`, which posts PNGs to a dev-only Vite endpoint.
+- **Saved ids.** The picker's old ids map forward (`ash → kai`, `misty → marin`) in `migrateSave` and in the shared
+  `parseAvatar`, so no save or profile card breaks; the API check covers it.
+
+### Third-person view (2026-12-21, the feature's second milestone)
+
+A dive is seen over the trainer's shoulder by default (USER RULING 2026-12-21); `V`, the HUD's view button and
+Settings → View switch to first-person, which is the old code path untouched. The simulation is unchanged: the player
+is still a point with a look direction, so predators, catching and combat know nothing of the view.
+
+- **Camera** (`src/engine/player/chaseCamera.ts`, pure; dials in `GAME.THIRD`): 3.9 m behind the trainer along their
+  own look direction, 0.95 m above and 0.42 m to the right (a third of that on a portrait screen). It keeps the
+  trainer's exact yaw and pitch. A walk outward from the trainer finds how far it may sit before sand or rock; it snaps
+  in at once and eases back out at 5 m/s. Riding a sky legendary, the dojo and the menu reef stay first-person.
+- **Aiming.** The crosshair stays screen-centre, so aim rays now start at the camera (`session.aimOrigin`) and skip
+  everything up to the trainer (`aimNear`): the crosshair's wild, the sky target, the auto-ball pick and the laser all
+  read those. `session.throwSolution()` is the one place a throw's origin and direction come from, for the engine and
+  the arc preview alike: in third person the ball leaves the trainer's right hand and converges on the crosshair's
+  point (`computeThrowThird`), at the aimed wild's distance or 18 m over open water.
+- **Body** (`src/render/player/TrainerAvatar.tsx`): the picked trainer's model placed on the player each frame.
+  `swimPose` hangs upright and sculls when still, tips forward and flutter-kicks under way (the kick's phase is
+  integrated, so a change of pace never makes the legs jump), reaches ahead at a sprint, banks into turns, whips the
+  right arm through on a throw, points the team at a quarry, curls at a hit and goes limp while knocked out.
+- **Sim checks** ("third-person view"): the camera stays out of sand and rock over 4,000 poses and eases out in 0.6 s;
+  a hand throw lands as close to the crosshair's point as a first-person throw at 4, 12 and 25 m; the pose never snaps.
+- **Dive gear** (`src/render/player/trainerGear.ts`, 2026-12-21): a low-volume mask with its strap, a regulator, a
+  compact tank on a back plate and a pair of fins, built from a few toon-shaded shapes with an ink hull and hung on
+  the model's own bones (head, upper chest, feet), sized from the model's measurements (eye spacing, shoulder width,
+  foot length). Colours per trainer in `TrainerStyle.gear`. The pose decides it: off in the picker, on in the water
+  with the mask down and the regulator in; `maskDown` 0 tips the mask back onto the forehead (for the boat).
+- **Body language, second pass** (USER REQUEST 2026-12-21: feel the blow, faint when knocked out, throw like a
+  person). All in `swimPose`, with whole-body asks returned in `SwimBody` (tilt, bank, a knock back and aside, a sink,
+  a turn) for `TrainerAvatar` to apply to the body while the player point stays put:
+  - *Throw.* The ball still leaves at once, so the body is caught at the release — turned through side-on, the
+    throwing arm long and above the head (seen from behind, a throw reads by the arm coming over the top), the other
+    arm tucked to the chest, a stride — then follows through: the arm sweeps down across the body, the chest keeps
+    turning and bows over the front leg, the back leg swings through; 0.75 s in all.
+  - *Hit.* The body is knocked back and away from the blow's side (the side alternates), the trunk folds and twists,
+    the head whips then tucks, the arms fly out then guard, the knees come up, the face winces (`pose.pain` → the
+    model's sad expression, eyes shut); two thirds of a second.
+  - *Faint.* After the blow the body goes slack over a second and a half and settles onto its back — head lolling,
+    arms drifting up, knees loose — sinking half a metre and turning slowly until the trainer comes round.
+  - For the trunk, +x bends BACK: the first pass had the swimmer's chin tucked to the chest; it now lifts to look ahead.
+- **Third pass on the swimmer** (USER FEEDBACK 2026-12-21, five points):
+  - *Breathing.* Every ~3 s a string of bubbles leaves the regulator and rises, wobbling, to the surface
+    (`TrainerAvatar`: a 48-bubble instanced pool, `breathe`); a blow knocks a few out at once.
+  - *A wound-up throw.* In third person a hand throw is held for `GAME.THIRD.WINDUP` (0.16 s) before the ball leaves
+    (`GameSession.pendingThrows` → `releaseThrows`, aimed where the crosshair is at the release, a slingshot's offset
+    kept). The pose has the whole motion: the body coils away, the hand goes up and back behind the head with the
+    elbow bent, the other arm points at the target; then the whip through the release and the follow-through. First
+    person and the launcher are instant as before.
+  - *Strokes that match the direction.* Swimming ahead is a front crawl (each arm reaches past the head, pulls under
+    the body, recovers over the top with the elbow high; the trunk rolls with it). Backing away (`SwimInput.fwd`
+    negative) the body leans back and both hands sweep forward together, pushing the water ahead.
+  - *Throws as good as first person's.* The ball flies `THROW_SPEED` 1.3× faster in third person, and
+    `aimThrowThird` solves the launch direction against the ball's real flight (lift, gravity, drag) so it passes
+    through the crosshair's point; the distance it converges at is the aimed wild's, else that of the wild nearest
+    the ray within `ASSIST` radians, else `FOCUS` (28 m). Sim: it passes nearer that point than a first-person throw
+    at 4, 12 and 25 m (0.21 / 0.22 / 0.02 m against 0.35 / 0.39 / 1.52 m).
+  - *The faint ends.* After 2.4 s of the faint the body shrinks away in a burst of bubbles and stays gone until the
+    trainer comes round, when it grows back in a third of a second.
+- **Weapons in hand.** The Ball Launcher and the Catch Laser are the first-person view's own models (`WeaponModels`
+  in `WeaponView.tsx`, with world-depth materials) held in the swimmer's right hand (`HandWeapon`): placed at the
+  palm, pointed along the aim, kicked by a shot, the laser's muzzle flashing. The arm holds them out ahead and to the
+  side so the chase camera sees them past the swimmer's back.
+- **Touch.** The aiming arc leaves the trainer's hand through `throwSolution`. On a wide touch screen the camera sits
+  2.3× further to the side (`chaseSide`), so the trainer stands left of the ball counter instead of under it.
+
+### The arrival scene (2026-12-21, the feature's fourth milestone)
+
+Before a trainer's first dive, 18.6 seconds of story (9.6 s at first; USER FEEDBACK 2026-12-21: unhurried, a second
+between its parts — the boat sits for a beat, the three are seen together before anyone speaks, each line stays two
+seconds, a beat before the diver gets ready, a hold under water): the three friends race in on a speedboat, trade a line each, and
+the one who dives pulls the mask down, steps onto the gunwale and goes over the side; the camera follows them under and
+becomes the dive's own camera. Everything in it is PokeWorld's own: the trio, the boat, the lines.
+
+- **Timeline** (`src/engine/cinematic/arrival.ts`, pure): `arrivalAt(frame, t, setup)` gives the whole picture at time
+  t — the boat (a 78 m run-in easing to a stop, bow up while it planes, a swing broadside, a rock when the diver
+  leaves it), the diver (aft deck → gunwale → an arc through the air → down to `playerStart`, turning onto the dive's
+  heading), the two aboard (they turn to the diver, talk, wave), the camera's three shots (low on the water for the
+  run-in; off the starboard beam for the lines; wide for the jump, through the surface, then eased into the dive's
+  camera) and which of the three lines is on screen. The lines (`ARRIVAL_LINES`) are per diver: a friend, the diver,
+  the other friend.
+- **Session**: a new phase `'arrival'`. The reef and the sky keep living with the trainer out of everyone's reach;
+  the HUD stays away; `CameraRig` hands the camera to the frame. It ends by starting and pausing the dive exactly as
+  a normal entry does, so the controls prompt (or a veteran's instant dive) follows. The scene waits up to 8 s for
+  the crew's models, then plays regardless.
+- **Picture** (`src/render/cinematic/`): `boat.ts` is an original runabout lofted from six hull sections, flat-shaded
+  with an ink hull; `ArrivalScene.tsx` places it, the two friends, the wake (the boat's own past positions, spreading
+  and fading) and the splash (a ring and a crown of droplets). The diver is the reef's own `TrainerAvatar`, so there
+  is no swap of bodies when the dive begins; on deck they wear the gear with the mask on the forehead.
+- **When it plays**: on a fresh dive whose trainer has not had it (`save.arrivalSeenFor`, part of the cloud save),
+  never on a resumed dive, never with reduced motion. Skip button, or Esc / Enter / Space. Settings → Arrival scene
+  → Replay. Picking another trainer plays theirs.
+- **Sound**: an outboard winding down, the mask's snap, the splash (three small synth calls in `AudioManager`).
+- **Sim checks** ("arrival scene"): every trainer has three short lines with the right speakers; the boat, the crew
+  and the diver move without a jump; the scene ends exactly on the dive's start and its camera.
+
 ## Battery saver defaults to OFF (2026-12-20)
 
 USER RULING 2026-12-20: "Keep 'Battery Saver' option OFF in Settings UI." `DEFAULT_SETTINGS.batterySaver` is now `'off'`; `migrateSave` reads a stored `'auto'` (the shipped default, never a deliberate pick) as `'off'` and keeps an explicit `'on'`; the Settings segment lists Off · On · Auto, Off first. Auto (saver when discharging at or under 30 %) stays available as a choice.
@@ -1610,6 +2021,28 @@ USER FEEDBACK 2026-12-20 (annotated brief): "The Pokémon moves get different ev
 - **Everywhere reads the stored kit** (`kits.kitOfToken`): the brief's cards (one card per individual, a muted № beside the name when a species has several; the saved party keeps `#k` picks), `GameSession.setParty` / `swapPartner` → `Ecosystem.addPartner(…, kit)`, the HUD (via `kitOf`), the Collection detail ("Moves caught", each pair with its count) and the profile's partner career. A companion's HUD/battle token is its party token (`GameSession.partnerTokens`), so two Gyarados are two rows.
 - **Legacy entries** (caught before 2026-12-20, no kits): `migrateSave` gives each ONE kit for life from `kits.legacyKit` — a deterministic companion-form roll from the token alone, so every device and the cloud agree — and writes it into the entry; `recordCatch` does the same for a catch that arrives without a kit. The save carries `kits` to the cloud verbatim (the server stores the whole save).
 - **Harness**: `addPartner` without a kit (the sim, the dojo) still rolls on the dive seed (`companionKitFor`) or pins the fixed kit (`rollKits = false`).
+
+## Pause menu: "How to Play" replaces the key legend (USER FEEDBACK 2026-12-23)
+
+The pause menu no longer carries the four-row key legend or the "Veteran shortcuts" drawer under its buttons
+(`ControlsLegend` and its styles are removed). In their place is one button, **How to Play**, between Settings and
+Fullscreen: it opens the same guide a first dive shows (`HowToPlay`, touch-aware) as its own modal
+(`HowToPlayOverlay`, store overlay `'howto'`) with a **Back** button — Esc or Backspace too — that returns to the
+pause menu. The dive stays paused throughout.
+
+## Lineup rows: a ✕ to remove a Pokémon (USER REQUEST 2026-12-23)
+
+Every filled row of "Your Lineup" on the mission brief carries a small ✕ on its top-right corner that takes that
+Pokémon out of the party (the same `toggleParty` the roster cell uses). It is absolutely positioned, hanging off
+the corner, so the row's layout is untouched; its pointer-down never starts the row's drag, and it hides while a
+row is being dragged. The two-column phone lineups get 7 px of right padding so the right column's ✕ is not clipped
+by the column's scroll edge. Empty slots have none.
+
+*Same day, USER REPORT: the lineup column had grown a horizontal scrollbar.* The ✕ hung 6 px past the rows' right
+edge and its invisible touch area 6 px further, both outside the scrolling column's width. Fixed: the lineup has
+7 px of right padding in every layout (the ✕ hangs into it), the touch area grows up, down and inward only, and
+the column (`.brief-left`) scrolls down only (`overflow: hidden auto`). Measured `scrollWidth === clientWidth` at
+1440, 1024, 900 and 740 px wide.
 
 ## Party screen polish: banded stat bars, roster search, Tip tags, bosses first (2026-12-20)
 
@@ -1678,3 +2111,198 @@ A day of over-built drafts for four species (a shell-withdraw volley, a barrel r
 **Drednaw — REMOVED** (USER RULING 2026-12-19: "remove Drednaw's animation as well, you didn't do a good job"). For the record: a 2-px head jab (invisible), a ±12° head rotation (tore the shape at the horn and the near leg, which stand in front of the head), a vertical head toss (opened a band under the chin), a parts-free 23-px lunge over the live loop (read subtle), and a staged 48-px pounce with a held coil, an arc and speed lines — all dropped. Drednaw keeps its untouched Showdown loop. Lesson: a still-bodied or slide-only motion on a wide, low, breathing sprite does not read as behaviour; do not retry Drednaw without a new idea.
 
 Wiring: IDLE_CLIP + DOJO_SHINY for the two; SHINY_REST_FRAME blastoise 71, feraligatr 34. Checks: `npm run typecheck`, `npm run check`, `npm run sim` pass; `clipCheck` 9 0/0, 160 0/0 (normal + shiny); dojo zooms of both as shinies at 4.8 m front-on. Eleven species now have a drawn clip; 26 predators/guardians left.
+
+## Performance pass (2026-12-24)
+
+**Brief (user, 2026-12-24):** measure the whole game, find the bottlenecks that make it smoother and faster when
+fixed — without compromising the game design, Pokémon moves, animations, lore behaviour, the third-person trainers
+or the game loop. Asked where it feels slow: *phones and tablets, loading and the first dive*.
+
+**Rule of the pass: lossless only.** Same geometry, textures, materials, shader output, AI, timings and RNG order.
+Two proofs stay in the repo: `pwPerf.trainerParity()` (pixel diff of every trainer, old against new) and
+`npm run sim:hash` (a fingerprint of eight fixed-seed runs that must not move).
+
+### Measured (Chrome, M1 Pro, High quality, 1536×1152 canvas)
+
+| Scene | Draw calls before | after | HUD store writes/s before | after |
+|---|---|---|---|---|
+| Level 1, third person | 218-220 | 136-139 | 9-16 | 8 |
+| Level 1, first person | 100-102 | 96 | — | 9 |
+| Level 4, roaming | 195 | 109 | 9-16 | 9 |
+| Level 4, boss fight, party of 6 | 210-211 | 113-130 | 47-76 | 8-17 |
+
+| | before | after |
+|---|---|---|
+| Trainer alone (Kai / Marin / Juno), draw calls with gear | 121 / 88 / 86 | 40 / 42 / 42 |
+| Trainer files (Kai / Marin / Juno) | 7.6 / 6.8 / 7.5 MB | 4.06 / 3.37 / 3.78 MB |
+| All three (the arrival needs them) | 21.9 MB | 11.2 MB |
+| First JavaScript download | includes the VRM libraries | 205 kB (52 kB gzipped) of them load on demand |
+| Simulation, eight fixed-seed runs (node profile) | 5932 ms | 4377 ms |
+
+JS time per frame on this Mac went from roughly 2-4.6 ms to 1.2-1.9 ms; the Browser pane's timing is noisy, so the
+draw-call, byte and profile figures above are the ones to trust. **Not measured: a real phone.** `?perf=1` puts a
+readout on screen so the numbers can be read on the device.
+
+### What changed
+
+1. **Trainer** (`trainerVrm.mergeAlikeMeshes`): a VRoid model is ~100 skinned meshes, most of them hair strands drawn
+   identically. Meshes sharing parent, skeleton, material and layout become one. Parity: 0 differing pixels in most
+   shots, 1-23 isolated pixels (≤ 0.005 %) on hair-strand seams in the rest — three.js already ordered those strands
+   by view, so the seam winner was never fixed.
+2. **Loading** (`scripts/buildTrainerModels.mjs`): only the face shapes of the three expressions the game drives
+   (blink, joy, sorrow) are kept; textures are lossless WebP where the decoded pixels match the PNG byte for byte
+   (all 90 did). Parity against the old files: 0 differing pixels in all 18 shots. Each file is downloaded once per
+   page; the mission brief starts the download (and the two friends' before a fresh Level 1 dive); `/models` and
+   `/audio` are cached by the host.
+3. **HUD**: `setHud` writes only fields whose value changed; the status chips select the values they show.
+4. **Render churn**: a Pokémon batch's eight per-instance attributes are one interleaved buffer uploaded for the
+   instances in use; empty batches and empty effect pools (move effects, health bars, talk marks, balls, confetti,
+   burrows) are hidden and upload nothing.
+5. **Engine**: the floor height was 44 % of all simulation time (28 `Math.sin` per call). The noise lattice values
+   are remembered — the same doubles, so heights are bit for bit the same. The neighbour grid reuses its buckets and
+   only walks occupied cells.
+6. **Pixels**: the water dome and the sea surface each computed the underwater AND the open-air look for every
+   pixel; now only the side in view (both inside the blend band at the waterline). The sprite shader skips its four
+   colour look-ups where all four texels are the transparent index.
+
+### Measured and left alone
+
+Autosave (7.7 KB, 0.04 ms a write), `enforcePosse` (0.6 % of the simulation), move kits (not on the profile), the
+obstacle push-out (6 %; a grid would have to prove the same push order). Out of scope because they would trade looks
+or behaviour: one sprite atlas for all species, simpler trainer models, fewer Pokémon or effects on phones.
+
+### Rough trainer outlines → the render resolution rule reworked (2026-12-24)
+
+**User feedback (2026-12-24, finale screenshot):** "The outline of the trainer (its body, clothes, hair) all looks
+pixelated and rough. Previously, it was buttery smooth and gave a HD feel. I want that high-definition trainer
+design back."
+
+**Finding.** The trainers were not changed by the performance pass: the build from before it (fe6072a), run side
+by side at the same resolution, draws the same outline. What differs is the resolution. The canvas has no
+multisampling on a retina screen and renders at up to 1.5×; at 1× an ink outline one pixel wide breaks into dots,
+and every hard edge (the boat's rails too) stair-steps. `AdaptiveDpr` had walked the game down to 1× and left it
+there: it stepped down after two slow seconds whatever the cause, and climbed back only after six seconds under
+17.2 ms each — which a 60 Hz screen dropping two frames a second never reaches. A browser capping the page at
+30 fps on battery, a throttled window or the models parsing was enough. Why frames ran long on the user's Mac in
+that session is not known; none of those causes is something fewer pixels can fix.
+
+**The rule now** (`src/render/adaptiveDpr.ts`, pure, played through whole sessions in `npm run check`):
+- a second with a hitch (a frame over 100 ms) in it, or drawn while the page is hidden, is not judged;
+- a step down is a trial — if the frame time is not at least 10 % better three seconds later, it is undone and not
+  tried again for 45 s (doubling while it keeps failing);
+- back up after four comfortable seconds at 55 fps or better; a step up that had to be taken back waits 15 s
+  (doubling), so the resolution does not pump;
+- the boat scenes hold the full resolution on a computer (phones and battery saver keep adapting).
+
+Checks: a 30 fps cap costs 6 s of the first minute at 1.25× and never 1×; a pixel-bound GPU still settles lower;
+hitches and a throttled page cost nothing; after a rough patch the full resolution is back within 16 s.
+
+### Google button: drawn once, shown once it has settled (2026-12-24)
+
+**User feedback (2026-12-24, screenshot):** "The Google Sign in button flickers when we click on 'Log in' and 'Sign
+up' screens. Initially, it renders as 'Sign in with Google' then, it flickers for a sec and says 'Sign in as zahin'.
+It creates bad UX."
+
+Two causes. Google's script draws a button in two goes — its own plain one at once, then the real one from its
+frame, which for a signed-in Google user is personal — and the card drew a fresh button on every tab change, so the
+swap replayed each time. Now: one button (`continue_with`) serves both forms, in a row outside the forms that is
+hidden, not removed, on the other tabs (the frame is never reloaded); the row holds its place with a quiet pill
+while Google loads; the button fades in only when the frame has been given its size, or after 4 s if the frame is
+blocked. Pointing at the Log in / Sign up tab starts fetching Google's script. The script is still not loaded for a
+visitor who never opens a sign-in tab.
+
+### Leaderboard: bigger, polished podium trophies (2026-12-24)
+
+**User request (2026-12-24):** "On Leaderboard page, for every stat card, make the trophies bigger and shiny so
+they are highlighted!"
+
+The top three of every board on the leaderboard page (the six cards and the full-board view) now carry
+`ShinyTrophy` (`common.tsx`): the same cup shape at 26 px (was 15), in a gold / silver / bronze metal gradient with a
+glow in its own metal, a band of light that crosses the cup every 3.6 s and a star that twinkles on its rim — each
+rank a beat after the one above. Reduced motion keeps the metal and the glow, without the movement. The landing
+card's small top-three list keeps its small flat trophy. On a phone the rows wrap exactly as they did (6 of 30
+names on a second line at 375 px, before and after).
+
+### Avatar frames redesigned: designer art, Pokémon names, clear unlocks, progress bars (2026-12-24)
+
+**User feedback (2026-12-24, profile screenshot):** the frames "need to be designer, a bit dramatic and gorgeous so
+the users feel compelled to grind and unlock them. Give them a pokemon-related and friendly name. Be very clear on
+how these frames will be unlocked." And on the plan: "Add a progress bar for a frame so users can see progress to
+unlock their favourite frame."
+
+**Kept on purpose:** the frame ids and the unlock rules (ids are stored in saves and on the server, which re-checks
+the same rules — nobody loses a frame, no migration, no API change) and the trainer titles.
+
+| Id | Name | Rarity | How to unlock (shown word for word) | Design |
+|---|---|---|---|---|
+| driftwood | Magikarp Splash | Starter | Yours from the start. | Red-orange scales, golden crown fin, long barbels, white tail, a splash |
+| coral | Corsola Reef | Rare | Clear Level 1 — The Sunlit Shallows. | Pink coral branches with pale tips, pearls |
+| kelp | Dragalge Kelp | Rare | Clear Level 2 — The Dusk Reef. | A wreath of kelp in dusk colours, a crimson plume |
+| moonlit | Lumineon Moonlight | Rare | Clear Level 3 — The Night Reef. | Night-blue ring traced in neon, crescent moon, fin flares, stars |
+| abyss | Lanturn Deep | Epic | Clear Level 4 — The Deep Trench. | Near-black ring, the two-orb lure blazing, lights adrift |
+| flawless | Milotic Grace | Epic | Finish 5 dives without losing a lifeline. | Pearl ring, iridescent sheen, long ribbons, the tail fan |
+| gilded | Shiny Charm | Epic | Catch 10 shiny Pokémon. | Beaded gold, a crown of sparkles, a travelling light |
+| tide | Kyogre's Tide | Legendary | Catch Kyogre. | Sea blue cut with red glyph lines, a breaking wave, the great fins |
+| leviathan | Wailord's Wake | Legendary | Catch Wailord. | Navy over cream with belly grooves, a raised fluke, foam |
+| dexmaster | Pokédex Master | Mythic | Catch all 103 species. | A Poké Ball ring set with gems in a prism rim |
+| primal | Primordial Sea | Mythic | Catch a shiny Kyogre. | Deep night veined with molten gold, a crest of blades, embers |
+
+**Art** (`src/ui/components/AvatarFrame.tsx`): original ornaments drawn in SVG — motifs and colours of the Pokémon,
+no sprites or official artwork — in a canvas 30 % larger than the avatar. Three levels of detail by drawn size:
+64 px and up, every ornament and its movement; 36–63 px, every ornament, still; under 36 px (leaderboard rows, the
+partner tag), the ring and one accent, nothing moving. Reduced motion stops all of it.
+
+**Picker** (profile → Change frame): every frame in full colour, locked or not; name, rarity and the unlock
+sentence always shown; `★ Equipped` / `✓ Unlocked`, or a **progress bar** with the count (`7 / 10 shinies`,
+`62 / 103 species`, `0 / 1 Kyogre caught`). Tapping a locked frame opens a preview — the frame on the trainer's own
+avatar, the large bar and what is left (`3 more shinies to go`); it equips and saves nothing. Every figure comes
+from `progress()` in `src/data/frames.ts`, which reads the inputs the unlock rules read.
+
+DEV review page: `#frames` (all eleven at every size the game draws them, and the picker at three stages).
+Not included: a celebration when a frame is earned, new frames, changed unlock difficulty.
+
+## Memory pass (2026-12-24)
+
+**User report (2026-12-24):** Chrome's tab card said "Using heavy RAM: 903 MB" — reduce it without compromising the
+game loop, Pokémon and trainer animation, moves, designs or held items. So, lossless only: memory the game holds but
+no longer uses.
+
+**The measuring stick** — `npm run mem` (`scripts/memProbe.mjs`): launches the installed Chrome with a throwaway
+profile, plays fixed checkpoints over the DevTools protocol and reads each process's physical footprint with macOS
+`footprint` (the figure the tab card shows). `--dev` measures the dev server, `--heap` adds a heap snapshot summary,
+`--landing` watches the landing page settle. Every reading is taken after a forced garbage collection.
+
+### What the tab uses (MB, fresh tab, M1 Pro)
+
+| Checkpoint | Production before | after | Dev server before | after |
+|---|---|---|---|---|
+| Landing page (8 s in) | 288 | 263 | 379 | 304 |
+| Boat arrival, three trainers | **424** | **234** | **486** | **224** |
+| Level 1, playing | 208 | 166 | 269 | 207 |
+| Level 4, boss fight, party of 6 | 224 | 221 | 283 | 230 |
+| Finale, three trainers | 288 | 223 | 313 | 259 |
+| Back on the landing page | 235 | 249 | 270 | 316 |
+| After four more dives | 287 | 162 | 333 | 293 |
+| **Peak** | **424** | **263** | **486** | **316** |
+
+Readings move ±15 MB between runs. The landing page's figure is a loading transient: 251 MB at 8 s, 185 at 30 s,
+168 at 60 s. JS heap is 38–61 MB in production and never grows across dives.
+
+**About the 903 MB.** A fresh tab never came close — 486 MB at worst on the dev server, 424 in production. The
+903 MB was read on a dev tab that had been open through a day of hot reloads, in a browser with extensions; most of
+that is not something a player's tab has. The GPU process (400–600 MB, a separate process shared by all tabs) is not
+part of the tab's figure and was not touched.
+
+### What changed
+
+1. **Trainer images leave the CPU once the GPU has them** (`trainerVrm.ts`): a body carried ~46 MB of decoded
+   images for as long as it lived — three bodies in the boat scenes. Each image is closed after its last upload;
+   images a re-tone replaced are closed at load. A restored GPU context reloads the bodies
+   (`trainerContextRestored`). Parity: 0 differing pixels in 18 shots, images kept against images released.
+2. **Sprite decode workers shut down when idle** (`sprites.ts`): 6 s after the last sheet, restarted on demand.
+3. **Model bytes** are let go 20 s after the last body built from them; **voice clips** when their scene ends.
+4. **Dev only:** a hot reload of the sprite module terminates its old worker pool instead of leaving three more
+   workers alive each time.
+
+Already in good shape and left alone: sprite sheets, cries (capped at 16), synthesised music. Not done because it
+would trade looks for memory: smaller trainer textures, fewer sprite frames, dropping the reef behind the menus.

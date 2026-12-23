@@ -12,15 +12,20 @@ const MENU_SCREENS = new Set<Screen>(['start', 'login', 'worlds', 'menu', 'level
 let armed = false;
 let unlocked = false; // a user gesture has happened on this page, so the AudioContext may run
 
+/** The finale's last shot (the boat leaving for the Forest World) brings the landing page's tune in early, under
+ *  the picture, so it is already playing when the landing page arrives (USER REQUEST 2026-12-22). */
+let early = false;
+export function setMenuMusicEarly(on: boolean) { if (early === on) return; early = on; syncMenuMusic(); }
+
 /** Is there a tune to play right now, and is this a screen that plays it? */
 export function menuMusicWanted(): boolean {
   const s = useStore.getState();
-  return seasonActive() && s.save.settings.audioEnabled && s.save.settings.musicEnabled && MENU_SCREENS.has(s.screen);
+  return seasonActive() && s.save.settings.audioEnabled && s.save.settings.musicEnabled && (early || MENU_SCREENS.has(s.screen));
 }
 
 /** Start or stop the tune to match the current screen and settings. Safe to call often. */
 export function syncMenuMusic() {
-  if (menuMusicWanted()) { if (unlocked) { Audio.init(); Audio.startMenuMusic(); } }
+  if (menuMusicWanted()) { if (unlocked && !Audio.menuMusicPlaying) { Audio.init(); Audio.startMenuMusic(); } }
   else Audio.stopMenuMusic(0.4);
 }
 

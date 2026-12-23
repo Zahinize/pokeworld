@@ -137,7 +137,7 @@ const p2 = await call('/api/stats', { body: {
   bossCatches: { kyogre: [{ party: ['kingdra'], at: 1_700_000_400_000 }, { party: ['lapras'], at: 1_700_000_300_000 }], wailord: [{ party: ['kingdra'], at: 1_700_000_500_000 }] },
   caught: ['kingdra'],
   career: { damageDealt: 100, kos: 50, dives: 1, partners: [{ t: 'kingdra', dealt: 3500, kos: 1, dives: 1 }, { t: 'lapras', dealt: 10, kos: 0, dives: 1 }], moves: [{ m: 'hydroPump', n: 5 }, { m: 'iceBeam', n: 9 }] },
-  profile: { avatar: { kind: 'trainer', id: 'misty' }, frame: 'kelp' },
+  profile: { avatar: { kind: 'trainer', id: 'misty' }, frame: 'kelp' }, // a pre-2026-12-21 id: the server maps it onto the new trio
 }, cookie: li.cookie });
 const st = p2.json.stats;
 expect(st.totalCaught === 30 && st.shinyCaught === 2 && st.kyogreCaught === 1, 'max-merge: counters never regress');
@@ -153,7 +153,7 @@ expect(st.bossCatches.kyogre.map((c: { at: number }) => c.at).join() === '170000
   expect(c.damageDealt === 5000 && c.kos === 50 && c.dives === 3, 'career totals max-merge');
   expect(p.length === 3 && p[0].t === 'kingdra' && p[0].dealt === 3500 && p[0].kos === 25 && p[0].dives === 3 && p[2].t === 'lapras', 'career partners: max per field per token, union, ranked by damage');
   expect(c.moves.length === 2 && c.moves[0].m === 'hydroPump' && c.moves[0].n === 120 && c.moves[1].n === 9, 'career moves: max per move, ranked');
-  expect(st.profile.frame === 'kelp' && st.profile.avatar.kind === 'trainer' && st.profile.avatar.id === 'misty', 'profile: an unlocked frame (L2 cleared) is kept; the latest valid card replaces the old');
+  expect(st.profile.frame === 'kelp' && st.profile.avatar.kind === 'trainer' && st.profile.avatar.id === 'marin', 'profile: an unlocked frame (L2 cleared) is kept; the latest valid card replaces the old; a legacy trainer id maps onto the new trio');
   expect(st.caught.length === 8, 'caught list: union, never shrinks');
 }
 expect(JSON.stringify(Object.keys(st.levels).sort()) === '["1","2","3"]' && st.levels['3'].bestHaul === 1 && st.levels['3'].flawless === 0, 'level keys union, missing fields default to 0');

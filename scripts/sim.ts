@@ -2141,13 +2141,21 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
     if (primal) { lead.hp = Math.floor(lead.maxHp * 0.49); for (let i = 0; i < 5 * 60; i++) { eco.update(1 / 60, { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false }, 0); } eco.drainEvents(); if (lead.primal?.state !== 'primal') fail('pacing: the primal Kyogre never reverted'); }
     const p = { x: 0, y: lead.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
     const casts = new Map<string, number>(); let charges = 0;
+    // never a statue (USER REPORT 2026-12-23): the longest the boss sits still outside a telegraph or its own surge's
+    // brace, and — the fight's opening — what it has done by 30 s
+    const { COMBAT: CFG } = await import('@/data/combatConfig');
+    let still = 0, longestStill = 0, early = 0, earlyCharges = 0, firstCast = -1;
     for (let i = 0; i < 120 * 60; i++) {
       eco.update(1 / 60, p, 0);
       for (const ev of eco.drainEvents()) {
-        if (ev.type === 'cast' && ev.casterId === lead.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
-        if (ev.type === 'bossCharge' && ev.entityId === lead.id) charges++;
+        if (ev.type === 'cast' && ev.casterId === lead.id) { casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1); if (i < 30 * 60) early++; if (firstCast < 0) firstCast = i / 60; }
+        if (ev.type === 'bossCharge' && ev.entityId === lead.id) { charges++; if (i < 30 * 60) earlyCharges++; }
       }
+      const winding = (lead.state === 'charging' && lead.stateT < CFG.CHARGE_TELEGRAPH + 0.1) || lead.surgeT > 0 || lead.castAt > 0 || lead.gulpT > 0 || lead.primal?.state === 'reverting';
+      if (!winding && Math.hypot(lead.vx, lead.vy, lead.vz) < 0.3) { still++; longestStill = Math.max(longestStill, still); } else still = 0;
     }
+    if (longestStill / 60 <= 1.2 && early >= 4 && earlyCharges <= 4 && firstCast >= 0 && firstCast < 12) ok(`${primal ? 'Primal ' : ''}${lead.species.name} never stalls: longest ${(longestStill / 60).toFixed(1)} s still outside a wind-up; by 30 s ${early} moves cast (the first at ${firstCast.toFixed(1)} s) and ${earlyCharges} charges`);
+    else fail(`${primal ? 'Primal ' : ''}${lead.species.name} stalls: still ${(longestStill / 60).toFixed(1)} s, by 30 s ${early} casts and ${earlyCharges} charges, first cast at ${firstCast.toFixed(1)} s`);
     const total = [...casts.values()].reduce((a, b) => a + b, 0) + charges;
     const both = [...casts.values()].filter((n) => n >= 5).length >= 2;
     const detail = `${[...casts].map(([m, n]) => `${m} ${n}`).join(', ')}, charges ${charges}`;
@@ -2155,6 +2163,304 @@ console.log('\nBoss pacing (USER RULING 2026-12-04: the lunge ends where it land
     if (total >= 30 && both) ok(`${who}: ${total} attacks in 120 s (${detail})`);
     else fail(`${who} pacing: ${total} attacks in 120 s, both moves used: ${both} (${detail})`);
   }
+}
+
+console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23: quick, always attacking, hard to kill)');
+{
+  const { FLOAT_WHALE: W, BOSS_FIGHT_SPEED_MULT: BFS, BOSS_ATK_MULT: RAGE, COMBAT: CFG } = await import('@/data/combatConfig');
+  const { kitOf, effectiveRange } = await import('@/engine/sim/moveSystem');
+  const site = { x: 40, z: -70 };
+  const P = (x: number, y: number, z: number) => ({ x, y, z, vx: 0, vy: 0, vz: 0, speed: 0, lureActive: false, huntable: true });
+  /** A Wailord at the open reef with the fight on; the trainer `dist` m south of it at depth `py`. */
+  const fight = (seed: number, py = -14, dist = 16) => {
+    const gen = generateEcosystem(getLevel(4), seed), eco = new Ecosystem(gen, hp);
+    const p = P(site.x, py, site.z + dist);
+    eco.update(1 / 60, p, 0);
+    const b = eco.spawnBoss('wailord', site.x, site.z, false); eco.bossesActive = true; eco.drainEvents();
+    return { eco, p, b, w: b.whale! };
+  };
+  /** What counts as an attack for the CAST_EVERY rule: a move, a breach's crash, a ram, a Bounce, a gulp charge, a charge at the team. */
+  const isAttack = (ev: { type: string; casterId?: number; entityId?: number; phase?: string }, id: number) =>
+    (ev.type === 'cast' && ev.casterId === id) || (ev.entityId === id && (ev.type === 'bossBounce' || ev.type === 'bossGulpRun' || ev.type === 'bossRush' || (ev.type === 'bossBreach' && ev.phase === 'splash') || (ev.type === 'bossSound' && ev.phase === 'ram')));
+
+  // a. the kit and the pace: two special moves that both reach from where it circles; it out-swims Kyogre's cruise
+  {
+    const { b } = fight(11);
+    const kit = kitOf(b), reach = kit.map((m) => effectiveRange(b, m) + b.species.size * 0.5 + 0.5);
+    const cruise = b.species.speed * 1.5 * BFS * W.PACE, kyogre = getSpecies('kyogre').speed * 1.5 * BFS;
+    if (kit[0].id === 'waterSpout' && kit[1].id === 'hydroPump' && kit.every((m) => m.kind === 'damage' && m.category === 'special') && kit[1].range > getMove('bodySlamBoss').range * 3 && reach.every((r) => r >= W.ORBIT_R + 4) && cruise > kyogre && b.maxHp >= hp('wailord') * 3)
+      ok(`kit Water Spout + Hydro Pump (both special, reaching ${reach.map((r) => r.toFixed(0)).join(' / ')} m against an orbit of ${W.ORBIT_R} m); fight pace ${cruise.toFixed(2)} against Kyogre's ${kyogre.toFixed(2)}; ${b.maxHp} HP`);
+    else fail(`whale kit/pace: ${kit.map((m) => m.id)}, reach ${reach}, cruise ${cruise} vs ${kyogre}, HP ${b.maxHp}`);
+  }
+
+  // b. alone with a stationary trainer for two minutes: never longer than CAST_EVERY without an attack; a breach every
+  //    BREACH_EVERY s (USER RULING 2026-12-23: "keep it every 6 seconds so it does it constantly"), each followed by a
+  //    charge at its prey (R) or, every SOUND_NTH-th, the sounding (S); it keeps moving, and it circles rather than parks
+  {
+    const { eco, p, b, w } = fight(11);
+    let last = eco.time, worst = 0, attacks = 0, travelled = 0, px = b.x, pz = b.z; const bigs: string[] = []; const casts = new Map<string, number>(); const crashes: number[] = [];
+    let angle = 0, pa = Math.atan2(b.z - p.z, b.x - p.x);
+    for (let i = 0; i < 120 * 60; i++) {
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) {
+        if (isAttack(ev, b.id)) { attacks++; worst = Math.max(worst, eco.time - last); last = eco.time; }
+        if (ev.type === 'cast' && ev.casterId === b.id) casts.set(ev.moveId, (casts.get(ev.moveId) ?? 0) + 1);
+        if (ev.type === 'bossBreach' && ev.phase === 'splash' && !ev.second) { bigs.push('B'); crashes.push(eco.time); }
+        if (ev.type === 'bossSound' && ev.phase === 'ram') bigs.push('S');
+        if (ev.type === 'bossRush' && ev.entityId === b.id) bigs.push('R');
+      }
+      travelled += Math.hypot(b.x - px, b.z - pz); px = b.x; pz = b.z;
+      const a = Math.atan2(b.z - p.z, b.x - p.x); let da = a - pa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; angle += Math.abs(da); pa = a;
+    }
+    worst = Math.max(worst, eco.time - last);
+    const seq = bigs.join(''), unit = 'BR'.repeat(W.SOUND_NTH - 1) + 'BS';
+    const alt = crashes.length >= 17 && unit.repeat(40).startsWith(seq.slice(0, seq.lastIndexOf('B'))); // (the last breach's follow-up may be past the two minutes)
+    const gaps = crashes.slice(1).map((t, i) => t - crashes[i]), mean = gaps.reduce((a, g) => a + g, 0) / gaps.length, longest = Math.max(...gaps), shortest = Math.min(...gaps);
+    const beat = Math.abs(mean - W.BREACH_EVERY) < 0.5 && longest < W.BREACH_EVERY + 1.5 && shortest > W.BREACH_EVERY - 1.5;
+    const both = (casts.get('waterSpout') ?? 0) >= 10 && (casts.get('hydroPump') ?? 0) >= 10;
+    if (worst <= W.CAST_EVERY + 0.02 && alt && beat && both && travelled / 120 > 3 && angle > Math.PI * 4 && w.mode !== undefined)
+      ok(`alone with the trainer: ${attacks} attacks in 120 s, never more than ${worst.toFixed(2)} s apart (rule ${W.CAST_EVERY} s); ${crashes.length} breaches, one every ${mean.toFixed(1)} s (${shortest.toFixed(1)}–${longest.toFixed(1)} s; rule ${W.BREACH_EVERY} s), each followed by a charge or a sounding: ${seq}; it swam ${(travelled / 120).toFixed(1)} m/s and went ${(angle / (2 * Math.PI)).toFixed(1)} times round`);
+    else fail(`whale rhythm: worst gap ${worst.toFixed(2)} s, ${crashes.length} breaches every ${mean.toFixed(2)} s (${shortest.toFixed(2)}–${longest.toFixed(2)}), bigs ${seq}, casts ${[...casts].map(([m, n]) => `${m} ${n}`)}, ${(travelled / 120).toFixed(1)} m/s, ${(angle / (2 * Math.PI)).toFixed(1)} laps`);
+  }
+
+  // c. against a party of six fielded as the game fields it (two at a time, a reserve 2.5 s after a KO, the focus
+  //    re-ordered every 0.6 s) and a trainer on the move: the CAST_EVERY rule still holds, and the fight is a fight
+  {
+    const PARTY = ['kingdra', 'gyarados', 'lanturn', 'starmie', 'blastoise', 'feraligatr'];
+    let worstAll = 0; const lines: string[] = []; let lostAll = 0, timeAll = 0, wins = 0; const seeds = [11, 42, 7, 3, 19];
+    for (const seed of seeds) {
+      const { eco, p, b } = fight(seed, -16, 16);
+      const bench = [...PARTY]; const active: (Entity | null)[] = [null, null]; const sendAt = [-1, -1];
+      const send = (slot: number) => { const id = bench.shift(); active[slot] = id ? eco.addPartner(id, slot) : null; };
+      send(0); send(1);
+      let last = eco.time, worst = 0, lost = 0, t = 0, focusAcc = 0, end = 'timeout';
+      for (let i = 0; i < 180 * 60; i++) {
+        t = i / 60;
+        const a = t * 0.18, nx = site.x + Math.sin(a) * 16, nz = site.z + Math.cos(a) * 16, ny = Math.max(floorY(nx, nz) + 3, -16 + Math.sin(t * 0.3) * 3);
+        p.vx = (nx - p.x) * 60; p.vy = (ny - p.y) * 60; p.vz = (nz - p.z) * 60; p.speed = Math.hypot(p.vx, p.vy, p.vz); p.x = nx; p.y = ny; p.z = nz;
+        for (let sl = 0; sl < 2; sl++) {
+          const e = active[sl];
+          if (e && (e.state === 'ko' || e.state === 'removed')) { lost++; eco.removePartner(e.id); active[sl] = null; sendAt[sl] = t + 2.5; }
+          if (!active[sl] && sendAt[sl] >= 0 && t >= sendAt[sl]) { sendAt[sl] = -1; send(sl); }
+        }
+        focusAcc += 1 / 60;
+        if (focusAcc >= 0.6) {
+          focusAcc = 0;
+          for (const e of active) {
+            if (!e || e.duelWith !== -1 || e.orderTarget !== -1 || b.shelterT > 0) continue;
+            const kit = kitOf(e), slot = ([0, 1] as const).find((k) => eco.moves.ready(e, k) && kit[k].kind === 'damage');
+            if (slot !== undefined) { e.orderTarget = b.id; e.orderMove = slot; e.nextThink = eco.time; }
+          }
+        }
+        eco.update(1 / 60, p, 0);
+        for (const ev of eco.drainEvents()) if (isAttack(ev, b.id)) { worst = Math.max(worst, eco.time - last); last = eco.time; }
+        if (b.state === 'ko' || b.state === 'removed') { end = 'Wailord down'; wins++; break; }
+        if (!active[0] && !active[1] && !bench.length) { end = 'party wiped'; break; }
+      }
+      worstAll = Math.max(worstAll, worst); lostAll += lost; timeAll += t;
+      lines.push(`seed ${seed}: ${end} at ${t.toFixed(0)} s, ${lost} companions lost, Wailord at ${Math.round(Math.max(0, b.hp) / b.maxHp * 100)} %`);
+    }
+    // before the lore (measured 2026-12-23, same party and timing): Wailord down in 2–3 s with no companion lost
+    if (worstAll <= W.CAST_EVERY + 0.02 && timeAll / seeds.length >= 12 && lostAll / seeds.length >= 2)
+      ok(`against a party of six: never more than ${worstAll.toFixed(2)} s without an attack; fights last ${(timeAll / seeds.length).toFixed(0)} s on average and cost ${(lostAll / seeds.length).toFixed(1)} companions (Wailord down in ${wins} of ${seeds.length}) — ${lines.join(' · ')}`);
+    else fail(`whale vs party: worst gap ${worstAll.toFixed(2)} s, mean ${(timeAll / seeds.length).toFixed(0)} s, ${(lostAll / seeds.length).toFixed(1)} lost — ${lines.join(' · ')}`);
+  }
+
+  // d. "when chasing prey": with two companions in reach, its prey is the wounded one
+  {
+    const { eco, p, b, w } = fight(11);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    c.hp = Math.round(c.maxHp * 0.6);
+    eco.update(1 / 60, p, 0);
+    const first = w.focusId;
+    a.hp = Math.round(a.maxHp * 0.3); c.hp = c.maxHp;
+    eco.update(1 / 60, p, 0);
+    if (first === c.id && w.focusId === a.id) ok('its prey is the most wounded companion in reach, and it changes prey as that changes');
+    else fail(`whale prey: first ${first} (want ${c.id}), then ${w.focusId} (want ${a.id})`);
+    void b;
+  }
+
+  // e. Bounce: two companions at its hide and it springs away within a moment, throwing them back
+  {
+    const { eco, p, b, w } = fight(11, -20, 30);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    a.x = b.x + 6; a.y = b.y; a.z = b.z; c.x = b.x - 6; c.y = b.y; c.z = b.z;
+    const x0 = b.x, z0 = b.z, ha = a.hp, hc = c.hp; let bounced = -1, thrown = 0;
+    for (let i = 0; i < 90 && bounced < 0; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossBounce') { bounced = i / 60; thrown = ev.thrown; } }
+    for (let i = 0; i < 60; i++) eco.update(1 / 60, p, 0);
+    const went = Math.hypot(b.x - x0, b.z - z0);
+    if (bounced >= 0 && bounced < 0.5 && thrown === 2 && went > W.BOUNCE_DIST * 0.6 && a.hp < ha && c.hp < hc && w.bounceAt > eco.time)
+      ok(`crowded by two companions it Bounced ${bounced.toFixed(2)} s later, ${went.toFixed(0)} m clear, and threw both back (ready again in ${(w.bounceAt - eco.time).toFixed(1)} s)`);
+    else fail(`whale bounce: at ${bounced}, thrown ${thrown}, went ${went.toFixed(1)} m, hp ${a.hp}/${ha} ${c.hp}/${hc}`);
+  }
+
+  // f. Breaching Shock: the ring does a companion SHOCK_DMG and stuns it near the surface, strikes the trainer there —
+  //    and does nothing at all below SHOCK_SAFE_DEPTH
+  {
+    const run = (py: number) => {
+      const { eco, p, b } = fight(11, py, 14);
+      eco.bossesActive = false; // the whale holds: only the ring is at work
+      const a = eco.addPartner('kingdra', 0);
+      for (let i = 0; i < 30; i++) eco.update(1 / 60, p, 0); eco.drainEvents();
+      a.y = py; const h0 = a.hp;
+      eco.shocks.push({ bossId: b.id, x: p.x + 10, z: p.z, t: 0, hit: new Set<number>() });
+      let trainer = 0, stun = 0;
+      for (let i = 0; i < 120; i++) { a.y = py; eco.update(1 / 60, p, 0); stun = Math.max(stun, a.stunT); for (const ev of eco.drainEvents()) if (ev.type === 'playerHit' && ev.moveId === 'breach') trainer += ev.damage; }
+      return { lost: h0 - a.hp, frac: (h0 - a.hp) / a.maxHp, stun, trainer, left: eco.shocks.length };
+    };
+    const hi = run(-4), lo = run(-(W.SHOCK_SAFE_DEPTH + 3));
+    if (Math.abs(hi.frac - W.SHOCK_DMG) < 0.03 && hi.stun > W.SHOCK_STUN - 0.2 && hi.trainer > 0 && lo.lost <= 0 && lo.stun === 0 && lo.trainer === 0 && hi.left === 0)
+      ok(`the shock at ${4} m deep: a companion lost ${Math.round(hi.frac * 100)} % and was stunned ${hi.stun.toFixed(1)} s, the trainer took ${hi.trainer}; at ${W.SHOCK_SAFE_DEPTH + 3} m deep: nothing`);
+    else fail(`whale shock: shallow ${JSON.stringify(hi)}, deep ${JSON.stringify(lo)}`);
+  }
+
+  // g. the breach herds the reef, and under GULP_HP the gulp charge swallows the herd for its heal — unless the team
+  //    breaks the ball first
+  {
+    const run = (breakIt: boolean) => {
+      const { eco, p, b, w } = fight(11, -20, 26);
+      for (let i = 0; i < 8; i++) eco.spawn({ speciesId: 'horsea', role: 'solo', groupIndex: -1, ambient: true, zone: b.zone, pos: { x: b.x + 6 + i, y: -10, z: b.z + 8 - i } });
+      b.hp = Math.round(b.maxHp * 0.55); w.pod = true; // (the pod is another check's business)
+      w.bigAt = eco.time; w.lungs = false; w.bounceAt = eco.time + 99;
+      const partner = breakIt ? eco.addPartner('kingdra', 0) : null;
+      let herded = 0, broken = 0, runs = 0, eaten = 0, healed = 0, hungry = 0, splashAt = -1;
+      for (let i = 0; i < 14 * 60; i++) {
+        w.bounceAt = eco.time + 99; if (b.hp > b.maxHp * 0.58) b.hp = Math.round(b.maxHp * 0.55);
+        eco.update(1 / 60, p, 0);
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossHerd' && ev.phase === 'gather' && splashAt < 0) { herded = ev.count; splashAt = i; if (partner) { const f = eco.byId.get(w.herdIds[0]); if (f) eco.damageAbs(f, 1, partner.id, 'special'); } }
+          if (ev.type === 'bossHerd' && ev.phase === 'broken') broken++;
+          if (ev.type === 'bossGulpRun') runs++;
+          if (ev.type === 'bossGulp' && ev.entityId === b.id) { eaten++; healed += ev.healed; }
+          if (ev.type === 'bossHungry') hungry++;
+        }
+        if (splashAt >= 0 && i > splashAt + 7 * 60) break;
+      }
+      return { herded, broken, runs, eaten, healed, hungry, per: Math.round(b.maxHp * W.GULP_HEAL) };
+    };
+    const fed = run(false), starved = run(true);
+    if (fed.herded >= 4 && fed.runs === 1 && fed.eaten >= 2 && fed.eaten <= W.GULP_MAX && fed.healed === fed.eaten * fed.per && starved.herded >= 4 && starved.broken === 1 && starved.runs === 0 && starved.eaten === 0)
+      ok(`the splash herded ${fed.herded}; the gulp charge swallowed ${fed.eaten} for +${fed.healed} HP (${Math.round(W.GULP_HEAL * 100)} % each, ${W.GULP_MAX} at most); with one herded Pokémon struck by a companion the ball broke and it got nothing`);
+    else fail(`whale herd/gulp: fed ${JSON.stringify(fed)}, starved ${JSON.stringify(starved)}`);
+  }
+
+  // h. the sounding: an untargetable shadow on the sand, then the ram — it strikes a trainer who stays on the spot and
+  //    misses one who swims out of the column after the warning
+  {
+    const run = (dodge: boolean) => {
+      const { eco, p, b, w } = fight(11, -12, 14);
+      w.lungs = true; w.bigAt = eco.time; w.bounceAt = eco.time + 99;
+      let hidden = 0, targetable = 0, hit = 0, warned = false, minY = 0, rammed = false;
+      for (let i = 0; i < 8 * 60 && !(rammed && w.mode === 'brawl'); i++) {
+        eco.update(1 / 60, p, 0);
+        if (w.mode === 'sound') { hidden++; if (eco.moves.targetPos({ kind: 'entity', id: b.id })) targetable++; minY = Math.min(minY, b.y - floorY(b.x, b.z)); }
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossSound' && ev.phase === 'warn') { warned = true; if (dodge) p.x += 14; }
+          if (ev.type === 'bossSound' && ev.phase === 'ram') rammed = true;
+          if (ev.type === 'playerHit' && ev.moveId === 'ram') hit++;
+        }
+      }
+      return { hidden: hidden / 60, targetable, hit, warned, rammed, lungs: w.lungs };
+    };
+    const stay = run(false), away = run(true);
+    if (Math.abs(stay.hidden - W.SOUND_FOR) < 0.1 && stay.targetable === 0 && stay.warned && stay.rammed && stay.hit === 1 && away.hit === 0 && away.rammed && !stay.lungs)
+      ok(`sounding: ${stay.hidden.toFixed(1)} s as an untargetable shadow, the spot locked ${W.RISE_WARN} s ahead; the ram struck a trainer who stayed (once) and missed one who swam aside`);
+    else fail(`whale sounding: stay ${JSON.stringify(stay)}, away ${JSON.stringify(away)}`);
+  }
+
+  // i. the pod answers once at POD_HP; hurting a Wailmer buys exactly one harder move aimed at the culprit; a Wailmer
+  //    that is simply caught buys nothing; the pod never locks a duel
+  {
+    const { eco, p, b, w } = fight(11, -16, 18);
+    const a = eco.addPartner('kingdra', 0), c = eco.addPartner('gyarados', 1);
+    eco.update(1 / 60, p, 0); eco.drainEvents();
+    w.bigAt = eco.time + 999; w.bounceAt = eco.time + 999;
+    b.hp = Math.round(b.maxHp * (W.POD_HP - 0.02));
+    let pods = 0, count = 0, roared = 0;
+    for (let i = 0; i < 30; i++) { eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossPod') { pods++; count = ev.count; roared = ev.roared; } }
+    const softened = a.atkStage === W.ROAR_ATK || c.atkStage === W.ROAR_ATK;
+    const wailmer = [...eco.podOf.keys()].map((id) => eco.byId.get(id)!).filter(Boolean);
+    // hurt one, twice, before the whale's next move: one protect, not two stacked
+    let protects = 0, castsAfter = 0, firstStage = 0, firstTarget = -9, secondStage = 0;
+    b.mcd[0] = b.mcd[1] = 9; w.lastCast = eco.time; w.lastAtk = eco.time; // hold its fire for the moment
+    eco.damageAbs(wailmer[0], 3, a.id, 'special'); eco.damageAbs(wailmer[0], 3, a.id, 'special');
+    const duel = a.duelWith !== -1 || wailmer[0].duelWith !== -1;
+    const mult = w.protectMult, culprit = w.protectId;
+    for (const ev of eco.drainEvents()) if (ev.type === 'bossProtect') protects++;
+    for (let i = 0; i < 6 * 60 && castsAfter < 2; i++) {
+      w.bigAt = eco.time + 999; w.bounceAt = eco.time + 999;
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'cast' && ev.casterId === b.id) { castsAfter++; if (castsAfter === 1) { firstStage = b.atkStage; firstTarget = w.focusId; } else secondStage = b.atkStage; }
+      if (castsAfter === 1 && b.atkStage !== 1 && eco.time > b.atkStageUntil) b.atkStage = 1;
+    }
+    // a catch is not an attack
+    let afterCatch = 0;
+    if (wailmer[1]) { eco.capture(wailmer[1]); for (let i = 0; i < 40; i++) eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossProtect') afterCatch++; }
+    // and it happens once: back above and below the line again
+    b.hp = b.maxHp; eco.update(1 / 60, p, 0); b.hp = Math.round(b.maxHp * 0.3); for (let i = 0; i < 30; i++) { w.bigAt = eco.time + 999; eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossPod') pods++; }
+    if (pods === 1 && count >= W.POD_SIZE && count <= W.POD_MAX && softened && roared >= 1 && protects === 2 && mult === W.PROTECT_ATK && culprit === a.id && !duel && firstStage === W.PROTECT_ATK && firstTarget === a.id && secondStage !== W.PROTECT_ATK && afterCatch === 0)
+      ok(`the pod answered once at ${Math.round(W.POD_HP * 100)} % HP: ${count} Wailmer and a Noble Roar on ${roared} companions (×${W.ROAR_ATK}); two blows on a Wailmer bought ONE move at ×${W.PROTECT_ATK}, aimed at the culprit; a caught Wailmer bought none; no duel was locked`);
+    else fail(`whale pod: pods ${pods}, count ${count}, softened ${softened}, roared ${roared}, protects ${protects}, mult ${mult}, culprit ${culprit} (want ${a.id}), duel ${duel}, first ×${firstStage} at ${firstTarget}, second ×${secondStage}, afterCatch ${afterCatch}`);
+  }
+
+  // j. Amnesia: once, under AMNESIA_HP — Sp. Def × AMNESIA_SPDEF and its Sp. Def armour refilled, for AMNESIA_FOR s
+  {
+    const { eco, p, b, w } = fight(11, -16, 30);
+    w.pod = true;
+    const sp0 = b.cs.spDef; b.armor.spDef = 0.7;
+    b.hp = Math.round(b.maxHp * (W.AMNESIA_HP - 0.02));
+    let starts = 0;
+    eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) if (ev.type === 'bossAmnesia' && ev.phase === 'start') starts++;
+    const up = b.cs.spDef / sp0, armour = b.armor.spDef;
+    let ended = -1; const t0 = eco.time;
+    for (let i = 0; i < (W.AMNESIA_FOR + 2) * 60; i++) { b.hp = Math.max(b.hp, Math.round(b.maxHp * 0.3)); eco.update(1 / 60, p, 0); for (const ev of eco.drainEvents()) { if (ev.type === 'bossAmnesia' && ev.phase === 'start') starts++; if (ev.type === 'bossAmnesia' && ev.phase === 'end') ended = eco.time - t0; } }
+    if (starts === 1 && Math.abs(up - W.AMNESIA_SPDEF) < 1e-6 && armour === 1 && Math.abs(ended - W.AMNESIA_FOR) < 0.1 && Math.abs(b.cs.spDef - sp0) < 1e-6 && w.amnesia === 2)
+      ok(`Amnesia under ${Math.round(W.AMNESIA_HP * 100)} % HP, once: Sp. Def ×${up.toFixed(2)} with the armour refilled, back to normal after ${ended.toFixed(1)} s`);
+    else fail(`whale amnesia: starts ${starts}, ×${up}, armour ${armour}, ended ${ended}, spDef ${b.cs.spDef} vs ${sp0}, state ${w.amnesia}`);
+  }
+
+  // l. the charge at the team (USER RULING 2026-12-23: "increase its charge towards the companion team more"): after a
+  //    crash it runs its prey down — a companion takes RUSH_DMG and is thrown aside; with no team it is a straight line
+  //    at the trainer, which strikes one who stays and misses one who swims out of it
+  {
+    const run = (mode: 'companion' | 'stay' | 'aside') => {
+      const { eco, p, b, w } = fight(11, -12, 14);
+      w.bigAt = eco.time; w.herdAt = eco.time + 999;
+      const a = mode === 'companion' ? eco.addPartner('kingdra', 0) : null;
+      let rushes = 0, target = -9, after = -1, hit = 0, lost = 0, thrown = false, struck = false, crash = -1;
+      for (let i = 0; i < 12 * 60 && !(rushes === 1 && w.mode !== 'rush'); i++) {
+        w.bounceAt = eco.time + 99;
+        if (a && !struck) a.hp = a.maxHp; // (the crash and its shock are other checks' business)
+        const h0 = a ? a.hp : 0;
+        eco.update(1 / 60, p, 0);
+        if (a && !struck && w.mode === 'rush' && w.struck.includes(a.id)) { struck = true; lost = h0 - a.hp; thrown = a.kbT > 0; }
+        for (const ev of eco.drainEvents()) {
+          if (ev.type === 'bossBreach' && ev.phase === 'splash') crash = eco.time;
+          if (ev.type === 'bossRush' && ev.entityId === b.id) {
+            rushes++; target = ev.targetId; after = eco.time - crash;
+            if (mode === 'aside') { const lx = p.x - ev.x, lz = p.z - ev.z, ll = Math.hypot(lx, lz) || 1; p.x += -lz / ll * 14; p.z += lx / ll * 14; }
+          }
+          if (ev.type === 'playerHit' && ev.moveId === 'rush') hit++;
+        }
+      }
+      return { rushes, target, wantTarget: a ? a.id : -2, after, hit, lost, want: a ? Math.round(a.maxHp * W.RUSH_DMG) : 0, thrown, struck };
+    };
+    const team = run('companion'), stay = run('stay'), aside = run('aside');
+    if (team.rushes === 1 && team.target === team.wantTarget && Math.abs(team.after - W.RUSH_AFTER) < 0.1 && team.struck && team.lost >= team.want && team.thrown
+      && stay.rushes === 1 && stay.target === -2 && stay.hit === 1 && aside.rushes === 1 && aside.hit === 0)
+      ok(`the charge at the team: ${team.after.toFixed(1)} s after the crash it ran its prey down — the companion lost ${team.lost} HP (${Math.round(W.RUSH_DMG * 100)} % is ${team.want}) and was thrown aside; alone with the trainer it charged them in a straight line, striking one who stayed (once) and missing one who swam out of it`);
+    else fail(`whale charge: team ${JSON.stringify(team)}, stay ${JSON.stringify(stay)}, aside ${JSON.stringify(aside)}`);
+  }
+
+  // k. too big to be held: a Whirlpool does not spin it and a long stun is cut to STUN_CAP
+  {
+    const { eco, p, b } = fight(11);
+    b.stunT = 3; b.trap = { ...b.trap, t: 3, dur: 3 };
+    eco.update(1 / 60, p, 0);
+    if (b.stunT <= W.STUN_CAP && b.trap.t === 0) ok(`a 3 s stun on it is cut to ${W.STUN_CAP} s and a Whirlpool cannot hold it`);
+    else fail(`whale hold: stun ${b.stunT}, trap ${b.trap.t}`);
+  }
+  void RAGE; void CFG;
 }
 
 console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at half HP, drains the reef, surges to 65%, the Primordial Sea, whirlpools)');
@@ -2230,6 +2536,221 @@ console.log('\nPrimal Reversion (USER DECISIONS 2026-12-04: half of L4 dives, at
   const p2 = { x: 0, y: k2.y, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: true, lureActive: false };
   for (let i = 0; i < 120 * 60 && k2.state !== 'ko'; i++) { eco2.update(1 / 60, p2, 0); }
   if (k2.primal?.state === 'none' && !eco2.primordialSea && k2.scaleMul === 1) ok('an un-fated Kyogre at 10% HP never reverts'); else fail(`un-fated: ${JSON.stringify(k2.primal)}`);
+}
+
+// phones and tablets: L1/L2 wild predators at half pace (COMBAT.WILD_PACE_TOUCH, USER RULING 2026-12-21); desktop, bosses,
+// partners and the curious explorers unchanged; L3/L4 unchanged
+{
+  console.log('\ntouch pace');
+  for (const levelId of [1, 2, 3]) {
+    const gen = generateEcosystem(getLevel(levelId), 7);
+    const desk = new Ecosystem(gen, hp), phone = new Ecosystem(gen, hp, { touch: true });
+    const ratio = (f: (e: Entity) => boolean) => {
+      const a = desk.alive.filter(f), b = phone.alive.filter(f);
+      if (a.length !== b.length || a.length === 0) return NaN;
+      return b.reduce((s, e) => s + e.spdBase, 0) / a.reduce((s, e) => s + e.spdBase, 0);
+    };
+    const pred = ratio((e) => e.behavior === 'predator' && e.role !== 'partner' && !e.isBoss);
+    const cur = ratio((e) => e.behavior === 'curious');
+    const want = levelId <= 2 ? 0.5 : 1;
+    if (Math.abs(pred - want) < 1e-6) ok(`L${levelId}: touch predators swim at ×${want} of the desktop pace`); else fail(`L${levelId} touch predator pace ×${pred.toFixed(3)} (want ${want})`);
+    if (Number.isNaN(cur) || Math.abs(cur - 1) < 1e-6) ok(`L${levelId}: curious explorers unchanged on touch`); else fail(`L${levelId} touch curious pace ×${cur.toFixed(3)}`);
+  }
+}
+
+// third-person view (2026-12-21): the chase camera never sits in sand or rock and eases back out; a throw from the
+// trainer's hand still passes through what the crosshair is on; the swim pose never snaps
+{
+  console.log('\nthird-person view');
+  const { chaseCamera } = await import('@/engine/player/chaseCamera');
+  const { computeThrow, aimThrowThird, previewBallPath, THROW_LIFT } = await import('@/engine/sim/ballPreview');
+  const { swimPose, newPose } = await import('@/engine/player/trainerAnim');
+  const { GAME } = await import('@/data/gameConfig');
+  const T = GAME.THIRD;
+  const gen = generateEcosystem(getLevel(1), 5), rng = new RNG(99);
+  let buried = 0, inRock = 0, n = 0;
+  const out = { x: 0, y: 0, z: 0, dist: 0 };
+  for (let i = 0; i < 4000; i++) {
+    // half the poses hug the sand or a rock, where the camera has to give way
+    const o = gen.obstacles[Math.floor(rng.next() * gen.obstacles.length)];
+    const near = i % 2 === 0 && o;
+    const x = near ? o.x + rng.range(-1, 1) * (o.r + 2) : rng.range(-60, 60), z = near ? o.z + rng.range(-1, 1) * (o.r + 2) : rng.range(-60, 60);
+    const y = Math.max(floorY(x, z) + 1.2, near ? o.y + rng.range(-1, 1) * (o.r + 2) : floorY(x, z) + 1.2 + rng.range(0, 6));
+    chaseCamera(out, { x, y, z, yaw: rng.range(-Math.PI, Math.PI), pitch: rng.range(-1.3, 1.3) }, gen.obstacles, T.DIST, 1 / 60); n++;
+    if (out.y < floorY(out.x, out.z) + T.PAD - 1e-6) buried++;
+    if (out.dist > T.MIN_DIST + 1e-6 && gen.obstacles.some((ob) => Math.hypot(out.x - ob.x, out.y - ob.y, out.z - ob.z) < ob.r)) inRock++;
+  }
+  if (buried === 0 && inRock === 0) ok(`the chase camera stays out of sand and rock over ${n} poses`); else fail(`chase camera: ${buried} under the sand, ${inRock} inside a rock of ${n}`);
+  { // open water: from right behind the trainer it eases out to the full distance, never past it
+    const p = { x: 0, y: -6, z: 0, yaw: 0.4, pitch: -0.1 }; let d: number = T.MIN_DIST, steps = 0, mono = true;
+    while (d < T.DIST - 1e-3 && steps < 600) { chaseCamera(out, p, [], d, 1 / 60); if (out.dist < d - 1e-9) mono = false; d = out.dist; steps++; }
+    if (mono && d <= T.DIST + 1e-9 && steps / 60 < (T.DIST - T.MIN_DIST) / T.EASE_OUT + 0.2) ok(`it eases out to ${T.DIST} m in ${(steps / 60).toFixed(2)} s`); else fail(`ease-out: d ${d}, ${steps} steps, monotonic ${mono}`);
+  }
+  { // a throw from the hand flies through the point the crosshair is on
+    const p = { x: 3, y: -8, z: -2, yaw: 0.7, pitch: -0.2 };
+    chaseCamera(out, p, [], T.DIST, 1 / 60);
+    const cp = Math.cos(p.pitch), f: [number, number, number] = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp];
+    // the ball drops in flight in either view, so the yardstick is the first-person throw at the same range
+    const missOf = (o: [number, number, number], d: [number, number, number], ax: number, ay: number, az: number, mul = 1) => {
+      const { pts, n: m } = previewBallPath(o[0], o[1], o[2], d[0], d[1] + THROW_LIFT, d[2], GAME.THROW_SPEED * mul, { steps: 120, dt: 1 / 60, obstacles: [] });
+      let miss = Infinity;
+      for (let k = 0; k < m; k++) miss = Math.min(miss, Math.hypot(pts[k * 3] - ax, pts[k * 3 + 1] - ay, pts[k * 3 + 2] - az));
+      return miss;
+    };
+    let worst = -Infinity; const rows: string[] = [];
+    for (const range of [4, 12, 25]) {
+      const third = aimThrowThird(p, out, f[0], f[1], f[2], T.DIST + range, GAME.THROW_SPEED * T.THROW_SPEED);
+      const m3 = missOf(third.origin, third.dir, out.x + f[0] * (T.DIST + range), out.y + f[1] * (T.DIST + range), out.z + f[2] * (T.DIST + range), T.THROW_SPEED);
+      const first = computeThrow(p, f[0], f[1], f[2], false);
+      const m1 = missOf(first.origin, first.dir, p.x + f[0] * range, p.y + f[1] * range, p.z + f[2] * range);
+      worst = Math.max(worst, m3 - m1); rows.push(`${range} m: ${m3.toFixed(2)} vs ${m1.toFixed(2)}`);
+    }
+    if (worst < 0 && rows.length === 3) ok(`a throw from the hand passes through the crosshair's point, nearer than a first-person throw (${rows.join(', ')})`); else fail(`third-person throw is ${worst.toFixed(2)} m worse than first-person (${rows.join(', ')})`);
+  }
+  { // the swim pose is continuous in speed, and where the throw blends back into the stroke
+    const a = newPose(), b = newPose(), body = { tilt: 0, roll: 0, pushBack: 0, pushSide: 0, sink: 0, turn: 0 };
+    const base = { t: 3.3, kick: 1.9, strafe: 0.2, rise: 0.1, yawRate: 0.4, throwT: 9, hurtT: 9, orderT: 9, out: 0 };
+    let jump = 0, tiltJump = 0, lastTilt = swimPose(a, { ...base, speed: 0 }, body).tilt;
+    for (let sp = 0.01; sp <= 1.8; sp += 0.01) {
+      const tl = swimPose(b, { ...base, speed: sp }, body).tilt;
+      for (let k = 0; k < a.rot.length; k++) jump = Math.max(jump, Math.abs(a.rot[k] - b.rot[k]));
+      tiltJump = Math.max(tiltJump, Math.abs(tl - lastTilt)); lastTilt = tl; a.rot.set(b.rot);
+    }
+    let blend = 0;
+    for (const key of ['throwT', 'orderT', 'hurtT'] as const) for (let u = 0.0; u < 1.0; u += 0.004) {
+      swimPose(a, { ...base, speed: 0.8, [key]: u }, body); swimPose(b, { ...base, speed: 0.8, [key]: u + 0.004 }, body);
+      for (let k = 0; k < a.rot.length; k++) blend = Math.max(blend, Math.abs(a.rot[k] - b.rot[k]));
+    }
+    // per 1 % of cruise speed: the arms' reach at a sprint is the steepest honest change (2.6 rad over 0.6 of cruise)
+    if (jump < 0.09 && tiltJump < 0.03 && blend < 0.2) ok(`the swim pose never snaps (speed step ${jump.toFixed(3)} rad, tilt ${tiltJump.toFixed(3)}, gesture blend ${blend.toFixed(3)})`); else fail(`swim pose snaps: speed ${jump.toFixed(3)}, tilt ${tiltJump.toFixed(3)}, blend ${blend.toFixed(3)}`);
+  }
+}
+
+// the arrival scene (2026-12-21): one continuous piece of motion from the boat's run-in to the dive's first frame,
+// ending exactly where the dive begins; every trainer has three lines and speaks the middle one themselves
+{
+  console.log('\narrival scene');
+  const { ARRIVAL, ARRIVAL_LINES, arrivalAt, newArrivalFrame } = await import('@/engine/cinematic/arrival');
+  const { TRAINERS } = await import('@/data/trainers');
+  const ids = TRAINERS.map((t) => t.id);
+  const linesOk = ids.every((id) => { const L = ARRIVAL_LINES[id]; return !!L && L.length === 3 && L.every(([who, text]) => ids.includes(who) && text.length > 0 && text.length <= 40) && L[1][0] === id && L[0][0] !== id && L[2][0] !== id; });
+  if (linesOk) ok(`every trainer has three short lines: a friend, the diver, the other friend`); else fail('arrival lines: a trainer is missing lines, or a line is too long or spoken by the wrong one');
+  let worstBoat = 0, worstDiver = 0, worstCrew = 0, lineBack = false, endMiss = 0, camMiss = 0;
+  for (const [k, diver] of ids.entries()) {
+    const setup = { ps: { x: 12 + k * 7, y: -14, z: -9 + k * 5 }, yaw0: 0.8 + k * 1.9, diver, crew: ids.filter((x) => x !== diver).slice(0, 2) as [string, string], end: { x: 9 + k * 7, y: -13.2, z: -6 + k * 5 } };
+    const f = newArrivalFrame(); let last = { bx: 0, bz: 0, dx: 0, dy: 0, dz: 0, cx: [0, 0], cz: [0, 0], line: -1 }, first = true;
+    for (let t = 0; t <= ARRIVAL.DURATION + 1e-9; t += 1 / 60) {
+      arrivalAt(f, t, setup);
+      // standing, the diver's point is their feet; free, their chest: compare chest to chest
+      const chestY = f.diver.free ? f.diver.y : f.diver.y + 1.1;
+      if (!first) {
+        worstBoat = Math.max(worstBoat, Math.hypot(f.boat.x - last.bx, f.boat.z - last.bz) - (f.boat.speed + 3) / 60);
+        worstDiver = Math.max(worstDiver, Math.hypot(f.diver.x - last.dx, chestY - last.dy, f.diver.z - last.dz) - (f.boat.speed + 3) / 60);
+        for (let i = 0; i < 2; i++) worstCrew = Math.max(worstCrew, Math.hypot(f.crew[i].x - last.cx[i], f.crew[i].z - last.cz[i]) - (f.boat.speed + 3) / 60);
+        if (f.line >= 0 && f.line < last.line) lineBack = true;
+      }
+      last = { bx: f.boat.x, bz: f.boat.z, dx: f.diver.x, dy: chestY, dz: f.diver.z, cx: [f.crew[0].x, f.crew[1].x], cz: [f.crew[0].z, f.crew[1].z], line: Math.max(last.line, f.line) }; first = false;
+    }
+    arrivalAt(f, ARRIVAL.DURATION, setup);
+    endMiss = Math.max(endMiss, Math.hypot(f.diver.x - setup.ps.x, f.diver.y - setup.ps.y, f.diver.z - setup.ps.z));
+    camMiss = Math.max(camMiss, Math.hypot(f.cam.x - setup.end.x, f.cam.y - setup.end.y, f.cam.z - setup.end.z));
+  }
+  if (worstBoat < 0.05 && worstCrew < 0.05) ok('the boat and the two aboard move without a jump'); else fail(`arrival: boat step ${worstBoat.toFixed(3)} m, crew ${worstCrew.toFixed(3)} m over their speed`);
+  if (worstDiver < 0.45) ok(`the diver's path is continuous from the deck to the dive (worst step ${worstDiver.toFixed(2)} m over the boat's speed)`); else fail(`arrival: the diver jumps ${worstDiver.toFixed(2)} m in one frame`);
+  if (!lineBack && endMiss < 1e-6 && camMiss < 1e-6) ok(`the scene ends on the dive's start and its camera after ${ARRIVAL.DURATION} s`); else fail(`arrival end: diver ${endMiss.toFixed(4)} m, camera ${camMiss.toFixed(4)} m off, lines back ${lineBack}`);
+}
+
+// the finale (2026-12-22): the Sea World complete — a thumbs-up, the swim up, the boat, four lines, the island ahead.
+// Inside each shot nothing jumps (the cuts are the only breaks), the boat ends up running at the island, and the
+// arrival's three riders are aboard in both scenes
+{
+  console.log('\nfinale scene');
+  const { FINALE, FINALE_LINES, finaleAt, finaleBoatAt } = await import('@/engine/cinematic/finale');
+  const { ARRIVAL, RIDERS, arrivalAt, newArrivalFrame } = await import('@/engine/cinematic/arrival');
+  const { TRAINERS } = await import('@/data/trainers');
+  const { SPECIES } = await import('@/data/species');
+  const ids = TRAINERS.map((t) => t.id);
+  const linesOk = ids.every((id) => { const L = FINALE_LINES[id]; return !!L && L.length === 6 && L.every(([who, text]) => ids.includes(who) && text.length > 0 && text.length <= 40)
+    && L[0][0] !== id && L[1][0] !== id && L[0][0] !== L[1][0] && /Sea World|conquered/.test(L[0][1] + L[1][1])
+    && L[3][0] === id && L[5][0] === id && L[2][0] !== id && L[4][0] !== id && L[2][0] !== L[4][0] && /Sea World/.test(L[3][1]) && /Forest World/.test(L[5][1]); });
+  if (linesOk) ok('every trainer has six short lines: both friends congratulate them, then a friend asks, the trainer claims the Sea World, the other friend asks what is next, the trainer names the Forest World'); else fail('finale lines: a trainer is missing lines, a line is too long, spoken by the wrong one, or does not name the worlds');
+  const ridersOk = RIDERS.length === 3 && RIDERS.every((r) => !!SPECIES[r.species]) && RIDERS.filter((r) => r.shiny).map((r) => r.species).sort().join() === 'starmie,totodile' && RIDERS.some((r) => r.species === 'psyduck' && !r.shiny);
+  if (ridersOk) ok('three Pokémon ride the boat: a shiny Starmie, a shiny Totodile and a Psyduck'); else fail('boat riders: expected shiny Starmie, shiny Totodile and Psyduck');
+  const cuts = [FINALE.ASCENT_SHOT, FINALE.SURFACE_SHOT];
+  let worstBoat = 0, worstHero = 0, worstRider = 0, worstCam = 0, lineBack = false, bearing = 9, gain = Infinity, fadeEnd = 0, aboard = 9, fiveBad = '';
+  for (const [k, hero] of ids.entries()) {
+    const sx = 12 + k * 9, sz = -20 + k * 6;
+    const setup = { ps: { x: sx, y: -16 - k * 4, z: sz }, yaw0: 0.4 + k * 2.1, hero, crew: ids.filter((x) => x !== hero).slice(0, 2) as [string, string], sx, sz, island: { x: -200 + k * 60, z: 224 - k * 40 } };
+    const f = newArrivalFrame(); let last: { bx: number; bz: number; hx: number; hy: number; hz: number; rx: number; rz: number; cx: number; cy: number; cz: number; line: number; t: number } | null = null;
+    const shots = [FINALE.ASCENT_SHOT, FINALE.SURFACE_SHOT, FINALE.CLIMB_SHOT, FINALE.DECK_SHOT, FINALE.DEPART_SHOT];
+    for (let t = 0; t <= FINALE.DURATION + 1e-9; t += 1 / 60) {
+      finaleAt(f, t, setup);
+      const d = f.diver, hy = d.free ? d.y : d.y + 1.1;
+      if (last) {
+        const allow = (f.boat.speed + 3.5) / 60;
+        worstBoat = Math.max(worstBoat, Math.hypot(f.boat.x - last.bx, f.boat.z - last.bz) - allow);
+        worstRider = Math.max(worstRider, Math.hypot(f.riders[0].x - last.rx, f.riders[0].z - last.rz) - allow);
+        // the trainer: continuous except across the two cuts that move them (reef → near the surface → afloat)
+        if (!cuts.some((c) => last!.t < c && t >= c)) worstHero = Math.max(worstHero, Math.hypot(d.x - last.hx, hy - last.hy, d.z - last.hz) - allow);
+        // the camera: continuous inside every shot
+        if (!shots.some((c) => last!.t < c && t >= c)) worstCam = Math.max(worstCam, Math.hypot(f.cam.x - last.cx, f.cam.y - last.cy, f.cam.z - last.cz) - (f.boat.speed + 4) / 60);
+        if (f.line >= 0 && f.line < last.line) lineBack = true;
+      }
+      last = { bx: f.boat.x, bz: f.boat.z, hx: d.x, hy, hz: d.z, rx: f.riders[0].x, rz: f.riders[0].z, cx: f.cam.x, cy: f.cam.y, cz: f.cam.z, line: Math.max(last?.line ?? -1, f.line), t };
+    }
+    // on deck through the talk: the trainer stands within the cockpit
+    // the handshakes: mid-grip, the trainer and that friend both have a hand out, facing one another within reach
+    for (let i = 0; i < 2; i++) {
+      finaleAt(f, FINALE.SHAKE[i] + FINALE.GRIP / 2, setup);
+      const c = f.crew[i], gap = Math.hypot(c.x - f.diver.x, c.z - f.diver.z);
+      const facing = Math.cos(Math.atan2(-(c.x - f.diver.x), -(c.z - f.diver.z)) - f.diver.yaw), back = Math.cos(Math.atan2(-(f.diver.x - c.x), -(f.diver.z - c.z)) - c.yaw);
+      if (f.diver.shake < 0.95 || c.shake < 0.95 || gap < 0.9 || gap > 1.45 || facing < 0.9 || back < 0.9) fiveBad = `handshake ${i}: hands ${f.diver.shake.toFixed(2)}/${c.shake.toFixed(2)}, gap ${gap.toFixed(2)} m, facing ${facing.toFixed(2)}/${back.toFixed(2)}`;
+    }
+    // leaving: one friend faces astern (toward the camera) and waves to the very end
+    finaleAt(f, FINALE.FADE, setup);
+    if (f.crew[0].wave < 0.95 || Math.cos(f.crew[0].yaw - f.boat.yaw) > -0.95 || Math.cos(f.crew[1].yaw - f.boat.yaw) < 0.95) fiveBad ||= `goodbye: wave ${f.crew[0].wave.toFixed(2)}, facing ${Math.cos(f.crew[0].yaw - f.boat.yaw).toFixed(2)}, helm ${Math.cos(f.crew[1].yaw - f.boat.yaw).toFixed(2)}`;
+    finaleAt(f, FINALE.LINES[1], setup);
+    aboard = Math.min(aboard, f.diver.free ? -1 : 1.4 - Math.hypot(f.diver.x - f.boat.x, f.diver.z - f.boat.z));
+    // at the end the boat is running at the island and has closed on it
+    const b0 = finaleBoatAt({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0 }, FINALE.AWAY, setup), d0 = Math.hypot(setup.island.x - b0.x, setup.island.z - b0.z);
+    finaleAt(f, FINALE.DURATION, setup);
+    const want = Math.atan2(-(setup.island.x - f.boat.x), -(setup.island.z - f.boat.z));
+    bearing = Math.min(bearing, Math.cos(want - f.boat.yaw));
+    gain = Math.min(gain, d0 - Math.hypot(setup.island.x - f.boat.x, setup.island.z - f.boat.z));
+    fadeEnd = Math.max(fadeEnd, 1 - f.fade);
+  }
+  if (worstBoat < 0.05 && worstRider < 0.3) ok('the boat and its riders move without a jump, in and away'); else fail(`finale: boat step ${worstBoat.toFixed(3)} m, rider ${worstRider.toFixed(3)} m over the boat's speed`);
+  if (worstHero < 0.45) ok(`the trainer's path is continuous inside every shot — up to the surface, to the hull, over the side (worst step ${worstHero.toFixed(2)} m)`); else fail(`finale: the trainer jumps ${worstHero.toFixed(2)} m in one frame`);
+  if (worstCam < 0.35) ok('the camera never jumps inside a shot'); else fail(`finale: the camera jumps ${worstCam.toFixed(2)} m inside a shot`);
+  if (!fiveBad) ok('aboard, each friend shakes the trainer\'s hand face to face within reach; leaving, one friend faces astern and waves to the end while the other steers'); else fail(`finale: ${fiveBad}`);
+  if (!lineBack && aboard > 0) ok('the six lines run in order with the trainer standing aboard'); else fail(`finale: lines back ${lineBack}, trainer aboard margin ${aboard.toFixed(2)}`);
+  if (bearing > 0.995 && gain > 40 && fadeEnd < 0.02) ok(`it ends with the boat running at the island (${gain.toFixed(0)} m closer) and the picture dark, after ${FINALE.DURATION} s`); else fail(`finale end: bearing cos ${bearing.toFixed(3)}, closed ${gain.toFixed(1)} m, fade short by ${fadeEnd.toFixed(2)}`);
+  // no Lapras ferry in the finale (USER FEEDBACK 2026-12-22): on the last level's reef a ferry under way is called
+  // off when the scene starts, and none rises for as long as it plays
+  { const { Ecosystem } = await import('@/engine/world/Ecosystem');
+    const { generateEcosystem } = await import('@/engine/ecosystem/generator');
+    const { getLevel } = await import('@/data/levels');
+    const eco = new Ecosystem(generateEcosystem(getLevel(4), 11), hp);
+    const ps = { x: 0, y: -12, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false };
+    const ferrying = (e: { state: string }) => e.state === 'ferryRise' || e.state === 'ferry' || e.state === 'ferryVoyage' || e.state === 'ferryDisembark';
+    const lap = eco.alive.find((e) => e.species.id === 'lapras');
+    let was = false, after = 0, called = 0;
+    if (lap) { lap.t2 = 0; for (let i = 0; i < 20 * 40 && !(was = eco.ferryActive); i++) eco.update(1 / 20, ps, 0); }
+    eco.drainEvents(); eco.cancelFerry();   // (what the ferry already said on its way up is not the finale's)
+    for (let i = 0; i < 20 * (FINALE.DURATION + 20); i++) { eco.update(1 / 20, ps, 0); for (const ev of eco.drainEvents()) if (ev.type === 'ferry' || ev.type === 'ferrySail' || ev.type === 'ferryCall') called++; if (eco.ferryActive || eco.alive.some(ferrying)) after++; }
+    if (lap && was && after === 0 && called === 0) ok('a Lapras ferry under way is called off when the finale starts, and none rises, calls or sails while it plays'); else fail(`finale ferry: lapras ${!!lap}, was up ${was}, ferry ticks after ${after}, ferry events ${called}`); }
+  // every line of both scenes has its recorded clip (USER REQUEST 2026-12-22: the conversation is heard)
+  { const { existsSync, statSync } = await import('node:fs');
+    const { ARRIVAL_LINES, voiceClip } = await import('@/data/trainerLines');
+    const missing: string[] = [];
+    for (const [scene, table] of [['arrival', ARRIVAL_LINES], ['finale', FINALE_LINES]] as const)
+      for (const id of ids) table[id].forEach((_, n) => { const f = `public${voiceClip(scene, id, n)}`; if (!existsSync(f) || statSync(f).size < 4000) missing.push(f); });
+    if (!missing.length) ok('every line of the arrival and the finale has its recorded voice clip (27)'); else fail(`voice clips missing: ${missing.join(', ')}`); }
+  // the arrival carries the same three riders, on the boat throughout
+  { const f = newArrivalFrame(); let far = 0;
+    const setup = { ps: { x: 12, y: -14, z: -9 }, yaw0: 0.8, diver: ids[0], crew: ids.slice(1, 3) as [string, string], end: { x: 9, y: -13.2, z: -6 } };
+    for (let t = 0; t <= ARRIVAL.DURATION; t += 0.25) { arrivalAt(f, t, setup); for (const r of f.riders) far = Math.max(far, Math.hypot(r.x - f.boat.x, r.z - f.boat.z)); }
+    if (far < 3.4) ok('the three riders stay aboard through the arrival'); else fail(`arrival riders: one is ${far.toFixed(1)} m from the boat`); }
 }
 
 if (failures) { console.error(`\n${failures} sim check(s) FAILED`); process.exit(1); }

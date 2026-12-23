@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { seasonActive } from '@/data/season';
 import { Ic, Compass, TrophyCup } from './icons';
+import { FrameArt } from './AvatarFrame';
 import { getTrainer } from '@/data/trainers';
 import type { FrameId, ProfileAvatar } from '@/data/frames';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
 import { PORTRAITS } from '@/data/portraitManifest';
 import type { TrainerConfig } from '@/data/types';
@@ -13,19 +14,66 @@ import type { BallId } from '@/data/types';
 /** Gold, silver, bronze — the leaderboard's top three, on the boards and the landing card alike. */
 export const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
 
+/** The podium trophy's metals: light, body, shade and glow — a vertical metal gradient with a bright band near the top. */
+const TROPHY_METAL = [
+  { hi: '#fff6c9', mid: '#ffd166', lo: '#c98a0c', rim: '#fff1a8', glow: 'rgba(255, 200, 70, .75)' },    // gold
+  { hi: '#ffffff', mid: '#cfd9e6', lo: '#7f8ea3', rim: '#f4f8fd', glow: 'rgba(200, 220, 245, .65)' },   // silver
+  { hi: '#ffe1c2', mid: '#d99a66', lo: '#8f5326', rim: '#f6c9a0', glow: 'rgba(235, 150, 90, .65)' },    // bronze
+];
+const TROPHY_CUP = 'M6.2 3.2h11.6c.5 0 .9.4.85.9l-.5 5.1c-.3 3.1-2.3 5.3-5.15 5.9V17h2.1c.5 0 .9.4.9.9v.6H8v-.6c0-.5.4-.9.9-.9H11v-1.9C8.15 14.5 6.15 12.3 5.85 9.2l-.5-5.1c-.05-.5.35-.9.85-.9z';
+const TROPHY_HANDLES = 'M5.2 5.5H2.6a.9.9 0 0 0-.9.95c.2 3.1 1.9 5.3 4.6 6.1l-.6-2.2C4.5 9.7 3.8 8.5 3.6 7.1h1.9zM18.8 5.5h2.6a.9.9 0 0 1 .9.95c-.2 3.1-1.9 5.3-4.6 6.1l.6-2.2c1.2-.65 1.9-1.85 2.1-3.25h-1.9z';
+const TROPHY_PLINTH = 'M6.6 19.2h10.8c.55 0 1 .45 1 1v.9H5.6v-.9c0-.55.45-1 1-1z';
+
+/**
+ * The podium trophy, polished (USER REQUEST 2026-12-24: "make the trophies bigger and shiny so they are
+ * highlighted"): the TrophyCup shape in a metal gradient, a glow in its own metal, a band of light that sweeps
+ * across the cup every few seconds and a small star that twinkles on its rim. The sweep and the twinkle are CSS
+ * (`.shiny-trophy`), offset by rank so a card's three trophies never flash together; reduced motion keeps the metal
+ * and the glow and drops the movement.
+ */
+export function ShinyTrophy({ rank, size = 26 }: { rank: number; size?: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const m = TROPHY_METAL[Math.min(2, Math.max(0, rank - 1))];
+  return (
+    <svg className={`shiny-trophy t${rank}`} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" aria-hidden
+      style={{ flexShrink: 0, overflow: 'visible', filter: `drop-shadow(0 0 ${Math.max(2, size * 0.16)}px ${m.glow}) drop-shadow(0 1px 1px rgba(0,0,0,.5))` }}>
+      <defs>
+        <linearGradient id={`${id}m`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={m.hi} /><stop offset=".3" stopColor={m.mid} /><stop offset=".62" stopColor={m.lo} /><stop offset=".8" stopColor={m.mid} /><stop offset="1" stopColor={m.lo} />
+        </linearGradient>
+        <linearGradient id={`${id}s`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".95" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id={`${id}c`}><path d={TROPHY_CUP} /><path d={TROPHY_HANDLES} /><path d={TROPHY_PLINTH} /></clipPath>
+      </defs>
+      <path d={TROPHY_HANDLES} fill={`url(#${id}m)`} />
+      <path d={TROPHY_CUP} fill={`url(#${id}m)`} stroke={m.rim} strokeWidth=".45" strokeOpacity=".7" />
+      <path d={TROPHY_PLINTH} fill={`url(#${id}m)`} />
+      {/* the standing highlight down the cup's left side */}
+      <path d="M8.1 4.9h1.6l.5 5.2c.1 1.1.5 2 1.1 2.7-1.5-.5-2.5-1.8-2.7-3.6z" fill="#fff" fillOpacity=".55" />
+      {/* the sweep of light, kept inside the trophy's outline */}
+      <g clipPath={`url(#${id}c)`}><rect className="sheen" x="-9" y="-2" width="7" height="28" fill={`url(#${id}s)`} transform="skewX(-18)" /></g>
+      {/* the twinkle on the rim */}
+      <path className="glint" d="M18.6 0.6l.75 2.15 2.15.75-2.15.75-.75 2.15-.75-2.15-2.15-.75 2.15-.75z" fill="#fff" />
+    </svg>
+  );
+}
+
 /** A row's place on a board: the podium trophy in its metal plus the number for 1–3, a dim number for the rest
- *  (every row is numbered — boards run to 15 and beyond, USER FEEDBACK 2026-12-13). */
-export function RankBadge({ rank, size = 15 }: { rank: number; size?: number }) {
+ *  (every row is numbered — boards run to 15 and beyond, USER FEEDBACK 2026-12-13). `trophy` (a size in px) asks for
+ *  the big polished trophy the leaderboard page shows; without it the small flat one (the landing card). */
+export function RankBadge({ rank, size = 15, trophy }: { rank: number; size?: number; trophy?: number }) {
   const i = rank - 1;
   return (
-    <span className={`rank-badge ${i < 3 ? `podium p${rank}` : ''}`} style={{ fontSize: size - 2 }}>
-      {i < 3 && <Ic icon={TrophyCup} size={size} color={MEDAL_COLORS[i]} />}
+    <span className={`rank-badge ${i < 3 ? `podium p${rank}` : ''} ${trophy ? 'big' : ''}`} style={{ fontSize: size - 2, minWidth: trophy ? trophy + 14 : undefined }}>
+      {i < 3 && (trophy ? <ShinyTrophy rank={rank} size={trophy} /> : <Ic icon={TrophyCup} size={size} color={MEDAL_COLORS[i]} />)}
       <span className="rank-n">{rank}</span>
     </span>
   );
 }
 
-/** The trainer's framed avatar: a Pokémon portrait or the trainer picture inside its frame ring (`.av-frame.<id>`).
+/** The trainer's framed avatar: a Pokémon portrait or the trainer picture inside its frame (the art is FrameArt,
+ *  AvatarFrame.tsx — drawn over the face, a fifth larger than it, in a level of detail that suits `size`).
  *  No avatar → the frame alone around a compass, so a row keeps its shape. */
 export function Avatar({ avatar, frame = 'driftwood', size = 28, className = '', title }: { avatar: ProfileAvatar | null | undefined; frame?: FrameId; size?: number; className?: string; title?: string }) {
   const inner = Math.round(size * 0.78);
@@ -33,7 +81,7 @@ export function Avatar({ avatar, frame = 'driftwood', size = 28, className = '',
   if (avatar?.kind === 'pokemon') face = <Portrait token={avatar.token} emotion={avatar.emotion} size={inner} className="av-face" />;
   else if (avatar?.kind === 'trainer') face = <TrainerAvatar trainer={getTrainer(avatar.id)} size={inner} style={{ border: 'none', boxShadow: 'none' }} />;
   else face = <span className="av-face av-empty" style={{ width: inner, height: inner }}><Ic icon={Compass} size={Math.round(inner * 0.55)} /></span>;
-  return <span className={`av av-frame ${frame} ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={!title}>{face}</span>;
+  return <span className={`av av-frame ${frame} ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={!title}>{face}<FrameArt id={frame} size={size} /></span>;
 }
 
 export function OceanBackdrop() {

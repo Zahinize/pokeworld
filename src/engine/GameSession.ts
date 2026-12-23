@@ -3,6 +3,7 @@
  * consumes events, and publishes throttled UI state to the store + sound to the audio manager.
  * React renders what the session computes; it never drives the simulation.
  */
+import { DEV_HOOKS } from '@/devHooks';
 import { FESTIVAL } from '@/data/festival';
 import { placeFloes, floeSolid, type Floe } from './world/floes';
 import { getLevel, isFinalLevel, type LevelConfig, type BossPhase } from '@/data/levels';
@@ -10,7 +11,13 @@ import { faintSeconds, IDLE_CLIP, CAST_CLIP, DOJO_SHINY } from '@/data/personali
 import { generateEcosystem, type GeneratedEcosystem } from './ecosystem/generator';
 import { Ecosystem } from './world/Ecosystem';
 import { BallSystem } from './sim/balls';
-import { computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
+import { aimThrowThird, computeThrow, previewBallPath, slingDir, THROW_LIFT } from './sim/ballPreview';
+import { ARRIVAL, ARRIVAL_LEVEL, ARRIVAL_LINES, arrivalAt, boatAt, newArrivalFrame, type ArrivalFrame, type ArrivalSetup, type BoatPose } from './cinematic/arrival';
+import { setMenuMusicEarly } from '@/audio/menuMusic';
+import { voiceClip } from '@/data/trainerLines';
+import { FINALE, FINALE_CARD, FINALE_LINES, finaleAt, finaleBoatAt, type FinaleSetup } from './cinematic/finale';
+import { chaseCamera, chaseSide } from './player/chaseCamera';
+import { TRAINERS } from '@/data/trainers';
 import { pickBall } from './sim/autoBall';
 import { createTutorial, advanceTutorial, type TutorialState, type TutorialObs } from './sim/tutorial';
 import { buildDemoPath, demoPose, buildArcLUT, arcT, buildHeroShot, heroPose, mixPose, type DemoPath, type HeroShot } from './sim/demoPath';
@@ -32,7 +39,7 @@ import { Audio, type WhaleSource } from '@/audio/AudioManager';
 import { BALL_ORDER, STARTING_INVENTORY } from '@/data/balls';
 import type { BallId } from '@/data/types';
 import { GAME } from '@/data/gameConfig';
-import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL } from '@/data/combatConfig';
+import { COMBAT, COMMANDER, LEGION, WHIRLPOOL, DIVE, PRIMAL, FLOAT_WHALE } from '@/data/combatConfig';
 import { kitOf, effectiveRange, stagesOf } from './sim/moveSystem';
 import { computeDamage, armorShown } from './sim/combat';
 import { getMove, isSupportive, movesFor } from '@/data/moves';
@@ -56,7 +63,7 @@ function releasePointer() {
   try { if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.(); } catch { /* ignore */ }
 }
 
-export type SessionPhase = 'idle' | 'preparing' | 'ready' | 'playing' | 'paused' | 'completing' | 'complete' | 'defeated';
+export type SessionPhase = 'idle' | 'preparing' | 'ready' | 'arrival' | 'playing' | 'paused' | 'completing' | 'complete' | 'finale' | 'defeated';
 
 export interface FxEvent { type: 'catch' | 'escape' | 'hit' | 'ko' | 'lure' | 'splash' | 'laser'; x: number; y: number; z: number; t: number; size: number; color?: string; /** laser: where the beam ends. */ to?: { x: number; y: number; z: number } }
 
@@ -85,6 +92,7 @@ export class GameSession {
   private flockDefendToastAt = 0;
   private orderToastAt = 0;
   private gulpToastAt = 0;
+  private whaleToastAt = 0;
   /** The trainer is inside Basculegion's surge lane and not braced (for tests and the HUD). */
   surgeSwept = false;
   private surgeCurrentWas = 0;
@@ -248,6 +256,26 @@ export class GameSession {
   private listeners = new Set<() => void>();
   /** Camera-facing info for the renderer (set by camera rig). */
   camYaw = 0;
+  /** How this dive is being seen right now (CameraRig writes it each frame from the setting; riding, the dojo and
+   *  the menu reef are always first-person). */
+  viewMode: 'first' | 'third' = 'first';
+  /** Where aim rays start: the trainer's eyes, or the chase camera in third-person view (CameraRig writes it). */
+  aimOrigin = { x: 0, y: 0, z: 0 };
+  /** Aim rays ignore anything nearer than this along the ray: in third person, everything up to the trainer. */
+  aimNear = 0.5;
+  /** The arrival scene while it plays (the boat, the goodbye, the dive in): its setup, its clock and this frame's
+   *  picture (src/engine/cinematic/arrival.ts). `ready` waits on the renderer having the crew's models. */
+  arrival: { kind: 'arrival'; t: number; wait: number; ready: boolean; setup: ArrivalSetup; frame: ArrivalFrame; line: number; cue: number; boatAt(out: BoatPose, t: number): BoatPose } | null = null;
+  /** The finale while it plays (the Sea World complete: the thumbs-up, the swim up, the boat, the island ahead —
+   *  src/engine/cinematic/finale.ts). The same shape as the arrival, so one renderer draws both. */
+  finale: { kind: 'finale'; t: number; wait: number; ready: boolean; setup: FinaleSetup; frame: ArrivalFrame; line: number; cue: number; boatAt(out: BoatPose, t: number): BoatPose } | null = null;
+  /** The boat scene on screen right now, whichever it is. */
+  get cine() { return this.phase === 'arrival' ? this.arrival : this.phase === 'finale' ? this.finale : null; }
+  /** The renderer has the picked trainer's body loaded (the arrival waits for it). */
+  trainerBodyReady = false;
+  /** The trainer's body language for the renderer: seconds since the last throw or shot, hit taken and order given
+   *  (large = long ago). */
+  trainerFx = { throwT: 9, hurtT: 9, orderT: 9, hurtSide: 1 };
   /** Visual effects queue consumed by the renderer. */
   fx: FxEvent[] = [];
   private pushFx(type: FxEvent['type'], x: number, y: number, z: number, size = 1, color?: string, to?: FxEvent['to']) { this.fx.push({ type, x, y, z, t: 0, size, color, to }); if (this.fx.length > 24) this.fx.shift(); }
@@ -265,6 +293,7 @@ export class GameSession {
   async prepare(levelId: number, seed?: number, resume?: CurrentRun | null): Promise<void> {
     if (this.demo) this.endDemo(); // a real dive always wins over the menu backdrop
     this.phase = 'preparing';
+    this.resumedDive = !!resume;
     this.level = getLevel(levelId);
     this.seed = seed ?? randomSeed();
     this.prepareProgress = 0;
@@ -300,7 +329,7 @@ export class GameSession {
     for (const f of SKY.FLOCKS) if (f.shiny && !this.sheets.has(sheetKey(f.speciesId, 'shiny'))) loadSpriteSheet(f.speciesId, 'shiny').then((sh) => this.sheets.set(sheetKey(f.speciesId, 'shiny'), sh));
     // Cramorant floats with its catch in its beak: the Gulping form sheet
     if (!this.sheets.has(sheetKey('cramorant', 'gulping'))) loadSpriteSheet('cramorant', 'gulping').then((sh) => this.sheets.set(sheetKey('cramorant', 'gulping'), sh));
-    this.eco = new Ecosystem(this.gen, maxHpOf);
+    this.eco = new Ecosystem(this.gen, maxHpOf, { touch: useStore.getState().isTouch }); // phones/tablets: slower L1/L2 predators
     this.floes = this.eco.floes = this.festive ? placeFloes(this.gen, new RNG((this.seed ^ 0xf10e) >>> 0)) : [];
     this.playerTrap = null;
     this.eco.onPlayerTrap = (casterId, _moveId, dmg) => this.trapPlayer(casterId, dmg);
@@ -447,8 +476,162 @@ export class GameSession {
     ];
   }
 
+  /** This dive was prepared from a saved run (a resume), not started fresh. */
+  private resumedDive = false;
+  /** Whether this dive opens with the arrival scene: EVERY fresh Level 1 dive (USER RULINGS 2026-12-23: Level 1
+   *  only — the trainer comes to the reef by boat at the start of the journey, never on a later level — and each time
+   *  that journey is started afresh, not once per trainer). Never a resumed dive, never with reduced motion. */
+  wantsArrival(resumed = this.resumedDive): boolean {
+    const save = useStore.getState().save;
+    return this.phase === 'ready' && !resumed && !this.demo && !this.arena && this.level.id === ARRIVAL_LEVEL && !!save.trainer && !save.settings.reducedMotion;
+  }
+  /** The arrival is about to play or is playing (the renderer fetches the two friends' models while this holds). */
+  get arrivalDue(): boolean { return this.phase === 'arrival' || this.wantsArrival(); }
+  /** Play the arrival: the reef lives, nothing can reach the trainer, the camera belongs to the scene. */
+  startArrival() {
+    const store = useStore.getState(), ps = this.gen?.playerStart;
+    if (this.phase !== 'ready' || !ps || !store.save.trainer) { this.start(); this.pause(); return; }
+    const diver = store.save.trainer.id, crew = TRAINERS.map((t) => t.id).filter((id) => id !== diver).slice(0, 2) as [string, string];
+    const yaw0 = this.player.yaw;
+    // where the dive's own camera will be: the chase camera's spot, or the trainer's eyes
+    const end = { x: ps.x, y: ps.y, z: ps.z, dist: 0 };
+    if (store.save.settings.view === 'third') chaseCamera(end, { x: ps.x, y: ps.y, z: ps.z, yaw: yaw0, pitch: 0 }, this.eco?.obstacles ?? [], GAME.THIRD.DIST, 1 / 60, chaseSide(this.camAspect, store.isTouch));
+    const setup: ArrivalSetup = { ps: { x: ps.x, y: ps.y, z: ps.z }, yaw0, diver, crew, end };
+    this.arrival = { kind: 'arrival', t: 0, wait: 0, ready: false, setup, frame: arrivalAt(newArrivalFrame(), 0, setup), line: -1, cue: 0, boatAt: (o, t) => boatAt(o, t, setup) };
+    this.phase = 'arrival';
+    store.setArrival(null);
+    Audio.init(); Audio.startAmbience();
+    Audio.preloadVoices([0, 1, 2].map((i) => voiceClip('arrival', diver, i)));
+    this.emit();
+  }
+  /** The renderer has the crew aboard: the scene may run. */
+  arrivalReady() { if (this.arrival) this.arrival.ready = true; if (this.finale) this.finale.ready = true; }
+  /** Skip to the end of the arrival (or reach it): the dive begins, paused for the controls prompt like any other. */
+  finishArrival() {
+    const a = this.arrival; if (!a || this.phase !== 'arrival') return;
+    const store = useStore.getState();
+    this.arrival = null; this.phase = 'ready';
+    Audio.releaseVoices();
+    store.setArrival(false);
+    this.start(); this.pause();
+  }
+  private updateArrival(dt: number) {
+    const a = this.arrival, eco = this.eco; if (!a || !eco) return;
+    dt = Math.min(dt, 0.05);
+    this.input.lookDX = 0; this.input.lookDY = 0;
+    // the world keeps living: light, the reef, the sky — with the trainer out of everyone's reach
+    this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
+    lightingAt(this.timeOfDay, this.lighting);
+    const p = this.player;
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false }, this.lighting.nightness);
+    this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    eco.drainEvents();
+    // the crew's models are a few megabytes: wait for them a while, then play regardless
+    if (!a.ready || !this.trainerBodyReady) { a.wait += dt; if (a.wait < 8) return; a.ready = true; }
+    const A = ARRIVAL;
+    if (a.cue === 0) { Audio.boatEngine(A.STOP); a.cue = 1; }
+    a.t += dt;
+    if (a.cue === 1 && a.t >= A.MASK) { Audio.maskSnap(); a.cue = 2; }
+    if (a.cue === 2 && a.t >= A.SPLASH) { Audio.splash(); Audio.bubble(3); a.cue = 3; }
+    arrivalAt(a.frame, a.t, a.setup);
+    if (a.frame.line !== a.line) {
+      a.line = a.frame.line;
+      const ln = a.line >= 0 ? (ARRIVAL_LINES[a.setup.diver] ?? ARRIVAL_LINES.kai)[a.line] : null;
+      useStore.getState().setArrival(ln ? { speaker: ln[0], text: ln[1] } : null);
+      if (ln) Audio.voice(voiceClip('arrival', a.setup.diver, a.line));     // the line is heard as well as read
+    }
+    if (a.t >= A.DURATION) this.finishArrival();
+  }
+
+  /** Whether the finale can play: the last level has just been cleared and its reef is still here. */
+  wantsFinale(): boolean {
+    const st = useStore.getState();
+    return this.phase === 'complete' && !!this.eco && !this.demo && !this.arena && isFinalLevel(this.level.id) && !!st.save.trainer && !st.save.settings.reducedMotion;
+  }
+  /** DEV (the #finale page): play the finale on a freshly prepared last level, without clearing it first. */
+  previewFinale(): boolean {
+    if (this.phase !== 'ready' || !isFinalLevel(this.level.id)) return false;
+    this.phase = 'complete';
+    if (this.startFinale()) return true;
+    this.phase = 'ready'; return false;
+  }
+  /** Play the finale (USER REQUEST 2026-12-22), from where the trainer is when the world is won. */
+  startFinale() {
+    const store = useStore.getState(), eco = this.eco;
+    if (!this.wantsFinale() || !eco || !store.save.trainer) return false;
+    const hero = store.save.trainer.id, crew = TRAINERS.map((t) => t.id).filter((id) => id !== hero).slice(0, 2) as [string, string];
+    this.ride = null; this.clearSlingAim(); this.pendingThrows.length = 0;
+    eco.cancelFerry();   // no Lapras ferry rising beside the boat: the scene belongs to the three friends
+    const p = this.player;
+    // the thumbs-up happens where the trainer is — brought down under the surface (they may have won from a bird's
+    // back) and kept off the sand
+    const x = p.x, z = p.z, y = Math.max(floorY(x, z) + 2.2, Math.min(p.y, -5));
+    // the camera stands in front of them: the first of a few directions whose spot is in open water
+    let yaw0 = p.yaw + Math.PI;
+    for (const off of [Math.PI, 2.4, -2.4, 1.6, -1.6, 0.8, -0.8, 0]) {
+      const yw = p.yaw + off, cx = x - Math.sin(yw) * 3.5 + Math.cos(yw) * 0.6, cz = z - Math.cos(yw) * 3.5 - Math.sin(yw) * 0.6, cy = y + 0.22;
+      if (cy < floorY(cx, cz) + 0.6) continue;
+      if (eco.obstacles.some((o) => Math.hypot(o.x - cx, o.y - cy, o.z - cz) < o.r + 0.5 || Math.hypot(o.x - (x + cx) / 2, o.y - cy, o.z - (z + cz) / 2) < o.r + 0.3)) continue;
+      yaw0 = yw; break;
+    }
+    const isl = SKY.ISLANDS[1];   // the broad forested plateau
+    const setup: FinaleSetup = { ps: { x, y, z }, yaw0, hero, crew, sx: x, sz: z, island: { x: Math.cos(isl.angle) * isl.r, z: Math.sin(isl.angle) * isl.r } };
+    this.finale = { kind: 'finale', t: 0, wait: 0, ready: false, setup, frame: finaleAt(newArrivalFrame(), 0, setup), line: -1, cue: 0, boatAt: (o, t) => finaleBoatAt(o, t, setup) };
+    this.phase = 'finale';
+    store.setArrival(null);
+    Audio.init(); Audio.startAmbience();
+    Audio.preloadVoices((FINALE_LINES[hero] ?? []).map((_, i) => voiceClip('finale', hero, i)));
+    this.emit();
+    return true;
+  }
+  /** The finale is over (or skipped): the reef is given back and the game returns to the landing page. */
+  finishFinale() {
+    if (!this.finale || this.phase !== 'finale') return;
+    this.finale = null;
+    // the landing page first, so its tune (already playing since the boat left) carries straight through
+    const store = useStore.getState();
+    store.setArrival(false); store.setOverlay('none'); store.setScreen('start');
+    this.end();
+    setMenuMusicEarly(false);
+  }
+  /** Leave whichever boat scene is playing. */
+  skipCine() { if (this.phase === 'finale') this.finishFinale(); else this.finishArrival(); }
+  private updateFinale(dt: number) {
+    const a = this.finale, eco = this.eco; if (!a || !eco) return;
+    dt = Math.min(dt, 0.05);
+    this.input.lookDX = 0; this.input.lookDY = 0;
+    this.timeOfDay = (this.timeOfDay + dt / (this.level.dayCycleMinutes * 60)) % 1;
+    lightingAt(this.timeOfDay, this.lighting);
+    const p = this.player;
+    eco.update(dt, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, speed: 0, huntable: false, lureActive: false }, this.lighting.nightness);
+    this.sky?.update(dt, this.lighting, this.timeOfDay, p.x, p.z);
+    eco.drainEvents();
+    if (!a.ready || !this.trainerBodyReady) { a.wait += dt; if (a.wait < 8) return; a.ready = true; }
+    const F = FINALE;
+    a.t += dt;
+    if (a.cue === 0 && a.t >= F.THUMB + 0.15) { Audio.victory(); a.cue = 1; }
+    if (a.cue === 1 && a.t >= F.KICK) { Audio.bubble(3); a.cue = 2; }
+    if (a.cue === 2 && a.t >= F.BREACH) { Audio.splash(); a.cue = 3; }
+    if (a.cue === 3 && a.t >= F.RUN_AT) { Audio.boatEngine(F.STOP - F.RUN_AT); a.cue = 4; }
+    if (a.cue === 4 && a.t >= F.MASK_UP) { Audio.maskSnap(); a.cue = 5; }
+    if (a.cue === 5 && a.t >= F.HAUL + 0.3) { Audio.splash(); a.cue = 6; }
+    if (a.cue === 6 && a.t >= F.SHAKE[0]) { Audio.cheer(); a.cue = 8; }
+    if (a.cue === 8 && a.t >= F.AWAY) { Audio.boatAway(F.DURATION - F.AWAY); setMenuMusicEarly(true); a.cue = 9; }
+    finaleAt(a.frame, a.t, a.setup);
+    const card = a.t >= F.CARD;
+    const line = card ? 99 : a.frame.line;
+    if (line !== a.line) {
+      a.line = line;
+      const ln = line >= 0 && line < 99 ? (FINALE_LINES[a.setup.hero] ?? FINALE_LINES.kai)[line] : null;
+      useStore.getState().setArrival(card ? { speaker: '', text: FINALE_CARD, card: true } : ln ? { speaker: ln[0], text: ln[1] } : null);
+      if (ln && !card) Audio.voice(voiceClip('finale', a.setup.hero, line));
+    }
+    if (a.t >= F.DURATION) this.finishFinale();
+  }
+
   start() {
     if (this.phase !== 'ready' && this.phase !== 'paused') return;
+    this.pendingThrows.length = 0;
     this.phase = 'playing';
     Audio.init(); Audio.startAmbience();
     this.persistRun();
@@ -468,6 +651,8 @@ export class GameSession {
     disposeSheetsExcept(new Set());   // leaving the reef: give back every sheet
     this.sheets.clear();
     this.ride = null;
+    if (this.arrival || this.finale) { this.arrival = null; this.finale = null; useStore.getState().setArrival(false); }
+    setMenuMusicEarly(false); Audio.releaseVoices();
     this.phase = 'idle'; this.eco = null; this.gen = null; this.mission = null; this.sky = null; this.clearSlingAim();
     this.persistLoot();
     this.tutorial = null; useStore.getState().setHud({ tutorial: null, berries: null, chest: null });
@@ -855,6 +1040,24 @@ export class GameSession {
   /** The launcher throws faster and connects wider: the slingshot preview and lock-on follow these. */
   get throwSpeedMul(): number { return this.chest.weapon === 'ballGun' ? CHEST.GUN.SPEED_MUL : 1; }
   get throwHitMul(): number { return this.chest.weapon === 'ballGun' ? CHEST.GUN.HIT_MUL : 1; }
+  /** Third-person throws fly faster (GAME.THIRD.THROW_SPEED): the engine and both previews multiply by this. */
+  get viewThrowMul(): number { return this.viewMode === 'third' ? GAME.THIRD.THROW_SPEED : 1; }
+  /** Hand throws wound up but not yet released (third person): the ball leaves when `t` runs out, aimed then. */
+  private pendingThrows: { t: number; type: BallId; dyaw: number; dpitch: number; speed: number }[] = [];
+  private releaseThrows(dt: number) {
+    for (let i = this.pendingThrows.length - 1; i >= 0; i--) {
+      const th = this.pendingThrows[i];
+      th.t -= dt;
+      if (th.t > 0) continue;
+      this.pendingThrows.splice(i, 1);
+      // where the crosshair is now, plus whatever the throw was offset by when it began (a slingshot's drag)
+      const p = this.player, lim = Math.PI / 2 - 0.05;
+      const yaw = p.yaw + th.dyaw, pitch = Math.max(-lim, Math.min(lim, p.pitch + th.dpitch)), cp = Math.cos(pitch);
+      const { origin: [ox, oy, oz], dir: [dx, dy, dz] } = this.throwSolution(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, th.speed);
+      this.balls.throw(th.type, ox, oy, oz, dx, dy + THROW_LIFT, dz, th.speed, 1);
+      Audio.throwBall();
+    }
+  }
 
   /** Throw the selected ball along the look direction — from the bag, or from the Ball Launcher's own magazine
    *  (which never touches the bag and never starts the restock). Returns false if nothing could be thrown. */
@@ -887,9 +1090,17 @@ export class GameSession {
     this.ballsUsed++;
     const p = this.player;
     // touch throws fly out of the on-screen Poké Ball (low-right) and converge onto the aim ray
-    const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = computeThrow(p, dirX, dirY, dirZ, store.isTouch, store.isTouch ? this.handOffsets() : undefined);
-    this.balls.throw(type, ox, oy, oz, tdx, tdy + THROW_LIFT, tdz, speed, launcher ? CHEST.GUN.HIT_MUL : 1);
-    if (launcher) Audio.launcher(); else Audio.throwBall();
+    this.trainerFx.throwT = 0;
+    speed *= this.viewThrowMul;
+    if (this.viewMode === 'third' && !launcher) {
+      // a hand throw seen from behind: the arm winds up first, and the ball leaves the hand when it comes through
+      const dyaw = Math.atan2(-dirX, -dirZ) - p.yaw, dpitch = Math.asin(Math.max(-1, Math.min(1, dirY))) - p.pitch;
+      this.pendingThrows.push({ t: GAME.THIRD.WINDUP, type, dyaw: Math.atan2(Math.sin(dyaw), Math.cos(dyaw)), dpitch, speed });
+    } else {
+      const { origin: [ox, oy, oz], dir: [tdx, tdy, tdz] } = this.throwSolution(dirX, dirY, dirZ, speed);
+      this.balls.throw(type, ox, oy, oz, tdx, tdy + THROW_LIFT, tdz, speed, launcher ? CHEST.GUN.HIT_MUL : 1);
+      if (launcher) Audio.launcher(); else Audio.throwBall();
+    }
     if (store.hud.ballMode === 'pinned') store.setHud({ ballMode: 'auto' }); // a pin lasts one throw
     if (this.tutorial) { if (dirY > 0.3) this.tutObs.threwSky = true; else this.tutObs.threwWater = true; }
     if (this.hintStep === 0) { this.hintStep = 1; this.hintTimer = 0; }
@@ -934,7 +1145,8 @@ export class GameSession {
     if (!this.playing || !eco || this.recoveringT > 0 || !this.catchingAllowed) return false;
     if (!this.chest.consumeLaser()) { this.handleChestEvents(); return false; }
     const store = useStore.getState();
-    const { origin: [ox0, oy0, oz0], dir: [dx, dy, dz] } = computeThrow(this.player, dirX, dirY, dirZ, store.isTouch, store.isTouch ? this.handOffsets() : undefined);
+    const { origin: [ox0, oy0, oz0], dir: [dx, dy, dz] } = this.throwSolution(dirX, dirY, dirZ);
+    this.trainerFx.throwT = 0;
     // the bolt leaves the muzzle of the laser the trainer is holding (WeaponView), a little past the hand
     const ox = ox0 + dx * 0.45, oy = oy0 + dy * 0.45 - 0.02, oz = oz0 + dz * 0.45;
     const hit = this.laserTarget(ox, oy, oz, dx, dy, dz);
@@ -1538,6 +1750,7 @@ export class GameSession {
     const eco = this.eco;
     const target = this.attackTarget(forgiving) ?? this.aimedSkyTarget();
     if (!target) return false;
+    this.trainerFx.orderT = 0;
     // companion levels: the click marks the team's quarry — they fight it until it drops
     if (this.companionsEnabled && !this.catchingAllowed) this.focusTargetId = target.id;
     const air = target.id <= -1000 ? SKY.COMPANION_AIR_REACH_BONUS : 0; // a bird: moves carry further into open air
@@ -1616,14 +1829,14 @@ export class GameSession {
    *  with distance: birds are small and far. */
   private aimedSkyTarget(maxDist = 110): Entity | null {
     if (!this.companionsEnabled || !this.sky || !this.skyCombat) return null;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
+    const [fx, fy, fz] = this.player.forward();
     let best: SkyBird | null = null, bestT = maxDist;
     for (const b of this.sky.birds) {
       if ((b.state !== 'flying' && b.state !== 'swimming' && b.state !== 'attacking' && b.state !== 'diving' && b.state !== 'rampage') || b.fade < 0.5) continue;
       const dx = b.x - p.x, dy = b.y + b.vis * 0.45 - p.y, dz = b.z - p.z;
       const t = dx * fx + dy * fy + dz * fz;
-      if (t < 0.5 || t > bestT) continue;
+      if (t < this.aimNear || t > bestT) continue;
       const px = dx - fx * t, py = dy - fy * t, pz = dz - fz * t;
       const r = b.r + 0.6 + t * 0.06;
       if (px * px + py * py + pz * pz <= r * r) { best = b; bestT = t; }
@@ -1633,20 +1846,53 @@ export class GameSession {
 
   /** First wild Pokémon intersecting the camera ray (within maxDist). */
   private aimedEntity(maxDist: number): Entity | null {
+    const [fx, fy, fz] = this.player.forward();
+    return this.rayEntity(fx, fy, fz, maxDist);
+  }
+  /** First wild along the aim ray in direction `f` (from aimOrigin, past aimNear); `rayT` is then its distance. */
+  private rayT = 0;
+  private rayEntity(fx: number, fy: number, fz: number, maxDist: number): Entity | null {
     const eco = this.eco!;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
     let best: Entity | null = null, bestT = maxDist;
     for (const e of eco.alive) {
       if (e.role === 'partner' || e.state === 'ko' || e.state === 'caught' || e.state === 'removed') continue;
       const dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z;
       const t = dx * fx + dy * fy + dz * fz;
-      if (t < 0.5 || t > bestT) continue;
+      if (t < this.aimNear || t > bestT) continue;
       const px = dx - fx * t, py = dy - fy * t, pz = dz - fz * t;
       const r = e.species.size * 0.5 + 0.45;
       if (px * px + py * py + pz * pz <= r * r) { best = e; bestT = t; }
     }
+    this.rayT = bestT;
     return best;
+  }
+
+  /** Where a throw or a shot along `dir` starts and which way it really flies. First person: off the shoulder (or
+   *  out of the on-screen ball on touch). Third person: out of the trainer's hand, converging on what the crosshair
+   *  is on — the aimed wild's distance, else GAME.THIRD.FOCUS. The engine and the arc preview both ask here. */
+  throwSolution(dirX: number, dirY: number, dirZ: number, speed: number = GAME.THROW_SPEED * this.throwSpeedMul * this.viewThrowMul): { origin: [number, number, number]; dir: [number, number, number] } {
+    const touch = useStore.getState().isTouch;
+    if (this.viewMode !== 'third') return computeThrow(this.player, dirX, dirY, dirZ, touch, touch ? this.handOffsets() : undefined);
+    return aimThrowThird(this.player, this.aimOrigin, dirX, dirY, dirZ, this.aimFocus(dirX, dirY, dirZ), speed);
+  }
+  /** How far along the aim ray a third-person throw converges: the wild the ray is on; else the wild nearest the
+   *  ray within GAME.THIRD.ASSIST radians (a near miss of the crosshair is thrown at that wild's range, not at open
+   *  water's); else GAME.THIRD.FOCUS. */
+  private aimFocus(fx: number, fy: number, fz: number): number {
+    const eco = this.eco; if (!eco) return GAME.THIRD.FOCUS;
+    if (this.rayEntity(fx, fy, fz, 70)) return Math.max(this.aimNear + 1, this.rayT);
+    const p = this.aimOrigin; let bestA: number = GAME.THIRD.ASSIST, bestT = -1;
+    for (const e of eco.alive) {
+      if (e.role === 'partner' || e.state === 'ko' || e.state === 'caught' || e.state === 'removed') continue;
+      const dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z;
+      const t = dx * fx + dy * fy + dz * fz;
+      if (t < this.aimNear + 1 || t > 70) continue;
+      const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - t * t));
+      const a = Math.atan2(Math.max(0, off - e.species.size * 0.5), t);
+      if (a < bestA) { bestA = a; bestT = t; }
+    }
+    return bestT > 0 ? bestT : GAME.THIRD.FOCUS;
   }
 
   private syncPartyHud() {
@@ -1685,10 +1931,14 @@ export class GameSession {
 
   update(dt: number) {
     if (this.demo) { this.updateDemo(dt); return; }
+    if (this.phase === 'arrival') { this.updateArrival(dt); return; }
+    if (this.phase === 'finale') { this.updateFinale(dt); return; }
     if (this.phase !== 'playing' && this.phase !== 'completing') { this.input.lookDX = 0; this.input.lookDY = 0; return; }
     const eco = this.eco!;
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
+    { const f = this.trainerFx; f.throwT += dt; f.hurtT += dt; f.orderT += dt; }
+    if (this.pendingThrows.length) this.releaseThrows(dt);
     this.ensureSheets(dt);
     // Player HP: recovery countdown, post-respawn calm, regen
     if (this.recoveringT > 0) {
@@ -1721,6 +1971,8 @@ export class GameSession {
       if (tr.next <= 0 && tr.t > 0) { tr.next += WHIRLPOOL.TURN_SECONDS; this.applyPlayerDamage(tr.dmg, { name: tr.by, sky: false }); }
       if (tr.t <= 0 || this.recoveringT > 0) this.playerTrap = null;
     }
+    // third person: the trainer's body is at the player point, so it stays at the waterline instead of rising over it
+    this.player.surfaceMaxY = this.viewMode === 'third' && !this.ride ? SKY.SURFACE_MAX_THIRD_Y : SKY.SURFACE_MAX_Y;
     this.player.update(dt, swim, eco.obstacles);
     if (this.floes.length) { // the festival's slabs are solid for the trainer too: round them or under them
       const p = this.player, fix = floeSolid(this.floes, p.x, p.y, p.z, 0.6);
@@ -1873,13 +2125,13 @@ export class GameSession {
     const p = this.player;
     const [adx, ady, adz] = aim.armed ? slingDir(p, aim) : p.forward();
     const power = aim.armed && this.throwSpeedMul === 1 ? aim.power : 1; // the launcher always fires flat out
-    const { origin, dir } = computeThrow(p, adx, ady, adz, true, this.handOffsets());
+    const { origin, dir } = this.throwSolution(adx, ady, adz);
     if (this.chest.weapon === 'laserGun') { // the laser is a straight line: hot when its ray crosses a wild
       const hotL = !!this.laserTarget(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2]);
       if (hotL !== store.hud.slingHot) store.setHud({ slingHot: hotL });
       return;
     }
-    const { pts, n } = previewBallPath(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], GAME.THROW_SPEED * power * this.throwSpeedMul, { steps: 64, dt: 1 / 30, obstacles: eco.obstacles });
+    const { pts, n } = previewBallPath(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], GAME.THROW_SPEED * power * this.throwSpeedMul * this.viewThrowMul, { steps: 64, dt: 1 / 30, obstacles: eco.obstacles });
     let hot = false;
     for (let i = 0; i < n && !hot; i++) {
       const x = pts[i * 3], y = pts[i * 3 + 1], z = pts[i * 3 + 2];
@@ -1900,13 +2152,13 @@ export class GameSession {
     const store = useStore.getState();
     const eco = this.eco;
     if (!eco) return;
-    const p = this.player;
-    const [fx, fy, fz] = p.forward();
+    const p = this.aimOrigin;
+    const [fx, fy, fz] = this.player.forward();
     let best: ReturnType<typeof getSpecies> | null = null, bestDot = 0.92;
     const consider = (x: number, y: number, z: number, speciesId: string) => {
       const dx = x - p.x, dy = y - p.y, dz = z - p.z;
       const d = Math.hypot(dx, dy, dz);
-      if (d < 1.5 || d > 60) return;
+      if (d < this.aimNear + 1 || d > 60) return;
       const dot = (dx * fx + dy * fy + dz * fz) / d;
       if (dot > bestDot) { bestDot = dot; best = getSpecies(speciesId); }
     };
@@ -1963,7 +2215,7 @@ export class GameSession {
           break;
         }
         case 'playerHit': {
-          Audio.playerHurt();
+          Audio.playerHurt(); this.trainerFx.hurtT = 0; this.trainerFx.hurtSide = this.trainerFx.hurtSide > 0 ? -1 : 1;
           const p2 = this.player; const [fx2, fy2, fz2] = p2.forward(); // the damage number itself is pushed by applyPlayerDamage, post-cap
           this.pushFx('hit', p2.x + fx2 * 1.5, p2.y + fy2 * 1.5, p2.z + fz2 * 1.5, 1);
           break;
@@ -2181,7 +2433,14 @@ export class GameSession {
         case 'bossGulp': {
           const e = eco.byId.get(ev.entityId);
           if (e) { this.pushFx('splash', e.x, e.y, e.z, e.species.size * 0.4); this.pushNumber(`+${ev.healed}`, '#7ff0c9', e.x, e.y + e.species.size * 0.6, e.z, false); }
-          if (near(e, 80)) { Audio.bubble(3); if (this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'warn', title: `Dondozo swallows a ${getSpecies(ev.eaten).name} whole!`, body: `+${ev.healed} HP. The glutton feeds on the reef — lure or scatter the schools and it goes hungry.`, speciesId: 'dondozo', ttl: 5 }); } }
+          if (near(e, 80)) {
+            Audio.bubble(3);
+            if (this.elapsed > this.gulpToastAt) {
+              this.gulpToastAt = this.elapsed + 8;
+              const whale = ev.speciesId === 'wailord';
+              store.pushToast({ kind: 'warn', title: `${getSpecies(ev.speciesId).name} swallows a ${getSpecies(ev.eaten).name} whole!`, body: whale ? `+${ev.healed} HP — and a fed Wailord spouts harder. Break the herd before it charges through.` : `+${ev.healed} HP. The glutton feeds on the reef — lure or scatter the schools and it goes hungry.`, speciesId: ev.speciesId, ttl: 5 });
+            }
+          }
           break;
         }
         // ---- Basculegion (COMBAT LEGION lore)
@@ -2214,7 +2473,83 @@ export class GameSession {
         }
         case 'bossHungry': {
           const e = eco.byId.get(ev.entityId);
-          if (near(e, 80) && this.elapsed > this.gulpToastAt) { this.gulpToastAt = this.elapsed + 8; store.pushToast({ kind: 'event', title: 'Dondozo snaps at empty water', body: "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: 'dondozo', ttl: 5 }); }
+          if (near(e, 80) && this.elapsed > this.gulpToastAt) {
+            this.gulpToastAt = this.elapsed + 8;
+            const whale = ev.speciesId === 'wailord';
+            store.pushToast({ kind: 'event', title: whale ? 'Wailord swallows only seawater' : 'Dondozo snaps at empty water', body: whale ? 'The herd was broken — no meal, no healing.' : "Nothing within reach to swallow — it's hungry, and it can't heal.", speciesId: ev.speciesId, ttl: 5 });
+          }
+          break;
+        }
+        // ---- Wailord, the Float Whale (FLOAT_WHALE lore): sound and picture; the toasts ride no channel (2026-11-18 ruling)
+        case 'bossBreach': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'windup') { if (near(e, 70)) Audio.alarm(); }
+          else if (ev.phase === 'launch') {
+            this.pushFx('splash', ev.x, GAME.SURFACE_Y, ev.z, ev.size * 0.7);
+            if (near(e, 90)) { Audio.splash(); if (!ev.second && this.elapsed > this.whaleToastAt) { this.whaleToastAt = this.elapsed + 20; store.pushToast({ kind: 'alert', title: 'Wailord breaches!', body: `The shock of the crash spreads across the surface — dive below ${FLOAT_WHALE.SHOCK_SAFE_DEPTH} m.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 }); } }
+          } else {
+            this.pushFx('splash', ev.x, GAME.SURFACE_Y, ev.z, ev.size * 1.3);
+            if (near(e, 110)) { Audio.breach(); Audio.splash(); }
+            if (near(e, 60)) this.shakeT = Math.max(this.shakeT, 0.7);
+          }
+          break;
+        }
+        case 'bossBounce': {
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.6);
+          if (near(e, 80)) { Audio.bubble(4); Audio.splash(); }
+          break;
+        }
+        case 'bossSound': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'dive') { if (near(e, 90)) Audio.sounding(); }
+          else if (ev.phase === 'warn') { if (len3(ev.x - p.x, ev.y - p.y, ev.z - p.z) < 60) Audio.alarm(); }
+          else {
+            this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.9);
+            if (near(e, 90)) Audio.breach();
+            if (near(e, 40)) this.shakeT = Math.max(this.shakeT, 0.45);
+          }
+          break;
+        }
+        case 'bossHerd': {
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx(ev.phase === 'gather' ? 'lure' : 'hit', ev.x, ev.y, ev.z, 3);
+          if (ev.phase === 'broken' && near(e, 90)) { Audio.bubble(3); store.pushToast({ kind: 'event', title: 'The herd scatters!', body: 'Wailord gets no meal from that one.', speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 4 }); }
+          break;
+        }
+        case 'bossRush': {
+          // the charge at the team: the rush of water off it; the alarm only when it is the trainer it is coming for
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.5);
+          if (near(e, 80)) { Audio.bubble(5); if (ev.targetId === -2) Audio.alarm(); }
+          break;
+        }
+        case 'bossGulpRun': {
+          const e = eco.byId.get(ev.entityId);
+          if (near(e, 90)) { Audio.alarm(); store.pushToast({ kind: 'alert', title: 'One Gulp!', body: `Wailord charges through the ${ev.herded} Pokémon it herded — break the ball, and stay out of its lane.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 }); }
+          break;
+        }
+        case 'bossPod': {
+          const e = eco.byId.get(ev.entityId);
+          if (e) { this.pushFx('lure', e.x, e.y, e.z, e.species.size); e.talkT = 1.2; }
+          Audio.nobleRoar(); Audio.playCry(getSpecies('wailord').dexId, 0.9);
+          store.pushToast({ kind: 'alert', title: 'Noble Roar — the pod answers!', body: `${ev.count} Wailmer come to its side, and your team hits ${Math.round((1 - FLOAT_WHALE.ROAR_ATK) * 100)}% softer for ${FLOAT_WHALE.ROAR_FOR} s. Hurt a Wailmer and Wailord strikes back at once.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 7 });
+          break;
+        }
+        case 'bossProtect': {
+          const e = eco.byId.get(ev.entityId);
+          if (e) e.talkT = 0.9;
+          if (near(e, 90)) Audio.playCry(getSpecies('wailord').dexId, 0.8, 0, 0.85);
+          store.pushToast({ kind: 'alert', title: 'The pod protects its own', body: ev.taken ? 'A Wailmer was taken — Wailord turns on whoever did it.' : 'A Wailmer was hurt — Wailord turns on whoever did it.', speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 5 });
+          break;
+        }
+        case 'bossAmnesia': {
+          const e = eco.byId.get(ev.entityId);
+          if (ev.phase === 'start') {
+            if (e) this.pushFx('lure', e.x, e.y, e.z, e.species.size * 0.8);
+            if (near(e, 90)) Audio.bubble(5);
+            store.pushToast({ kind: 'alert', title: 'Wailord used Amnesia', body: `Its Sp. Def is up ${Math.round((FLOAT_WHALE.AMNESIA_SPDEF - 1) * 100)}% for ${FLOAT_WHALE.AMNESIA_FOR} s — physical moves are the answer.`, speciesId: 'wailord', shiny: !!e?.isShiny, ttl: 6 });
+          }
           break;
         }
         // ---- Kyogre's Primal Reversion (PRIMAL)
@@ -2670,7 +3005,7 @@ export class GameSession {
 
   private persistRun() {
     // 'defeated' too: a wipe has already cleared the run, and neither the tab-hidden flush nor the autosave may write it back
-    if (!this.mission || this.phase === 'complete' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
+    if (!this.mission || this.phase === 'complete' || this.phase === 'finale' || this.phase === 'defeated' || this.phase === 'idle' || this.phase === 'preparing') return;
     const store = useStore.getState();
     if (this.restockLeft !== store.save.restoration.secondsLeft) store.setRestoration(this.restockLeft);
     store.setCurrentRun({
@@ -2755,7 +3090,7 @@ export class GameSession {
       playerHp: Math.round(this.playerHp), recovering: Math.max(0, this.recoveringT),
       lureRemaining: eco.lureRemaining, lureCooldown: this.lureCooldown,
       predatorAlert: !!hunting, huntingSpecies: hunting ? hunting.species.id : null,
-      timeOfDay: this.timeOfDay, zoneLabel: zone.label, depth: -p.y, atRisk, nearestTarget: nearest,
+      timeOfDay: this.timeOfDay, timeLabel: this.lighting.label, zoneLabel: zone.label, depth: -p.y, atRisk, nearestTarget: nearest,
       catchMode: this.catchingAllowed,
       riding: this.ride, rideAvail: this.rideOptions.length > 0,
       // diving closes the stable — the call only works from the open air
@@ -2818,4 +3153,4 @@ function catchPhaseDoneUpTo(m: MissionState, wave: number): boolean {
 
 export const session = new GameSession();
 // E2E / tuning hook: `pw.timeOfDay = 0.72`, `pw.sky.forceNextLegendary = 'lugia'`, …
-if (typeof window !== 'undefined' && (import.meta as any).env?.DEV) (window as any).pw = session;
+if (typeof window !== 'undefined' && DEV_HOOKS) (window as any).pw = session;
