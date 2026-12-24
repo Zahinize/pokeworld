@@ -2306,3 +2306,73 @@ part of the tab's figure and was not touched.
 
 Already in good shape and left alone: sprite sheets, cries (capped at 16), synthesised music. Not done because it
 would trade looks for memory: smaller trainer textures, fewer sprite frames, dropping the reef behind the menus.
+
+## The giants' jaw bites — Wailord, Kyogre, Primal Kyogre (2026-12-24)
+
+**Brief (user, 2026-12-24):** idle animations for Wailord and Kyogre at the quality of the other clip species; then, on
+seeing the plan under way: "Make their idle animation intimidating. Give them a nasty jaw bite as part of their idle
+animation." Two decisions by question: the bite also plays **when they charge**, and **Primal Kyogre gets its own cut**.
+
+### The sprites first (the 2026-12-19 rule)
+
+| | Wailord `321.gif` | Kyogre `382.gif` | Primal `primal/382.gif` |
+|---|---|---|---|
+| Canvas, loop | 146×81, 119 f, 3.57 s | 234×55, 75 f, 2.25 s | 230×64, 69 f, 2.07 s |
+| View | three-quarter, snout at the left | three-quarter, snout at the left, fins spread | the same |
+| Mouth | the blue/white line, ~110 px, corner beside the eye [102,48] | the red lip over the white chin, corner behind the eye [131,37] | a glowing cyan lip, corner [127,41] |
+| Body motion in the loop | 1 px | the head PITCHES: the lip rises 7–8 px, the chin grows 16 → 21 rows | the lip rises 10 px |
+| Room under the jaw | none | none | 9 rows |
+| Shiny rest frame | 111 | 43 | 18 (`SHINY_REST_FRAME['kyogre:primal']`) |
+
+- No jaw can drop below the canvas (the game anchors the bottom row), so the gape is made **upward**: the body rears on a
+  top-padded canvas (`pad` [4,17] / [3,10] / [3,4]).
+- Kyogre's fins must keep beating: both Kyogre rigs are **loop mode** at the loop's own 30 ms, one whole loop long.
+- Kyogre's head pitches, so a rigid jaw polygon re-aimed by the tracker is a pixel off on some frames and splits the lip.
+  `partsRig.mjs` gained **`lip`** on a part: the part's top edge is snapped, per column and per frame, to the row after
+  the lowest lip-coloured pixel within ±search rows. The jaw polygon is then simply "everything under the lip between the
+  snout and the mouth corner". It also gained a **`recolor`** paint (an exact colour swapped over the whole frame — the eye's
+  yellow is used by no other pixel, so the flare needs no tracking). Carvanha's, Feraligatr's and Barraskewda's rigs recut
+  byte-identical after the change.
+
+### The three clips (each with a shiny cut)
+
+- **Wailord — The Maw** (`art/rigs/wailord-maw.json`, 45 f × 40 ms = 1.8 s, cut from frame 0). Two parts split along the
+  lip by spans (per column, the first pale pixel from row 30 down): the whole upper body, and the white pleated jaw.
+  A glare (a dark brow slash, the eye red) for 0.24 s; the cave opens over 0.68 s (upper body +11°, jaw −5°, the whale
+  rearing 6 px: about 28 px of gape at the snout); a dark maw with a saw of cream fangs on both jaws (2 px at the base, up
+  to 6 long, every fourth column); held 0.32 s trembling; SNAPS shut past rest in three frames with a 3 px lunge; recoils.
+  The first cut (8.5° / −3.5°, a one-pixel comb every second column) read as a barcode and was widened.
+- **Kyogre — The Sea Basin's bite** (`art/rigs/kyogre-bite.json`, 75 f × 30 ms = 2.25 s). The eye goes white-hot; the chin
+  swings 15° off the lip while the body rears 9 px — a blood-red mouth with white fangs above and below; a shuddering
+  hold; snap with a 2 px lunge; open to 70 %; snap harder (3 px); the jaw eases back and the last frames are the plain loop.
+- **Primal Kyogre** (`art/rigs/kyogre-primal-bite.json`, 69 f × 30 ms = 2.07 s). The same on the Primal sheet, 17°. A
+  gold-lit mouth with dark fangs was cut first and read as a checkered belt; the shipped cut is a **dark mouth whose fangs
+  and lips glow gold**. No eye flare (the eye shares its colours with the markings).
+
+`clipCheck` (now with a form folder and the loop-mode handover figure): Wailord first / last against the rest pose 0 / 0 px
+(normal and shiny); Kyogre and Primal first frame 0 px against rest, last frame 0 px against the loop frame before rest
+(normal and shiny).
+
+### When it plays (`PokemonLayer.pickClip`, `CHARGE_BITE` in personality.ts)
+
+- The idle beat, every 5–6 s, booked for the loop's next pass through its rest frame like every other clip.
+- On a charge, cut in at once, one bite per cue: Wailord as it lands from a breach (its `recover` beat — so the jaws are
+  open through the charge at the team and snap about 0.6 s into it), on a `rush` that starts with no clip playing, and as a
+  `gulp` charge starts; a boss of the usual charge `CHARGE_BITE_LEAD` 0.5 s before its lunge launches (the telegraph's white
+  flash hides the first half second; the gape is wide a third of a second into the lunge).
+- Never while Wailord runs for the surface, is in the air, in a Bounce or sounding; in its fight a beat clip starts only if
+  it is over before the next run. Never while a boss is its lair silhouette or reverting.
+- Primal Kyogre's clip is its own variant (`primalidle` / `primalshinyidle`, `/sprites/pokemon/idle/primal/`), chosen while
+  `e.primal.state === 'primal'`; `loopSheet` / `loopRest` follow the form. The clip sheet is requested from the start of a
+  fated dive. Picture only: `npm run sim` and the fingerprint are unchanged.
+
+### Checked, and not
+
+- Gates: typecheck, check, sim, `sim:hash` identical on all four levels.
+- Browser pane, Level 4: Wailord's Maw on the crash cue at 9 m and at 29 m; Kyogre's bite in its lunge; a shiny Primal
+  Kyogre playing its own cut (clip length 2.07 s); a shiny Kyogre's idle-beat clip booked 1.1 s ahead for its rest frame and
+  played; no clip booked as the lair silhouette, in the air, or while sounding (a beat forced due in each). Console clean.
+- Known look: in a charge a boss already glows toward white (the charge's existing glow), so the mouth's colours are paler
+  there than on the idle beat.
+- Not checked: the Move Dojo (companions there show their backs, so the clip only plays facing the trainer), a caught
+  Wailord or Kyogre as a companion, first person, a real phone, the memory figure after a boss dive (`npm run mem`).

@@ -1014,7 +1014,7 @@ export class GameSession {
     this.sheetTick -= dt;
     if (this.sheetTick > 0) return;
     this.sheetTick = 1;
-    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike') => {
+    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike' | 'primalidle' | 'primalshinyidle') => {
       const key = sheetKey(id, variant);
       if (this.sheets.has(key) || !SPECIES[id]) return;
       loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
@@ -1024,6 +1024,7 @@ export class GameSession {
       // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one — a shiny's
       // are cut from its shiny sheet
       if (IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'shinyidle' : 'idle');
+      if (e.primal?.fated && IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'primalshinyidle' : 'primalidle'); // a fated Kyogre: its Primal form's own cut, ready before it reverts
       if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, e.isShiny ? 'shinystrike' : 'strike');
     }
     if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }

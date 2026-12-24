@@ -19,6 +19,10 @@
  *                                             // (every coordinate below stays in the SOURCE frame's pixels)
  *     "parts": [ { "name": "head", "rect": [x0, y0, x1, y1] | "poly": [[x,y]...] | "spans": [[y, x0, x1]...],
  *                  "pivot": [px, py], "under": true, "backfill": { "color": "#hex", "rect": [x0, y0, x1, y1] } }, ... ],
+ *       // "lip": { "colors": ["@x,y" | "#hex", ...], "search": 3 } (2026-12-24, Kyogre's bite): the part's TOP edge is snapped,
+ *       // per column and per frame, to the sprite's own lip — the part begins on the row after the lowest pixel of one of
+ *       // those colours within ±search rows of the polygon's top there. A loop whose head pitches (not just bobs) leaves a
+ *       // re-aimed rigid polygon a pixel off on some frames, which would split the lip line between the two parts
  *       // spans: the part's exact pixels row by row (traced from a hex dump) · backfill (2026-12-19): paints the static
  *       // layer with `color` wherever this part was cut from it (within rect, if given) — the body that was hidden behind
  *       // the part, so moving the part shows a flank, not a hole (Poliwrath's far glove over its shoulder)
@@ -26,7 +30,9 @@
  *                  "maxGap": 4, "teeth": { "color": "#fbf1b2", "every": 3, "len": 2, "width": 1, "fit": true }, "plug": 6 } ],   // plug: fill bounded holes ±n rows; teeth: fangs `len` long, `width` wide at the base, `fit` shortens them to a narrow gap
  *     "paints": { "smile": [[x, y, "#hex"], ...], "glare": { "part": "head", "pixels": [[x, y, "@sx,sy"], ...] } },
  *                                              //   a { part, pixels } paint rides on that part in loop mode; a pose's
- *                                              //   "paint" may be one name or a list
+ *                                              //   "paint" may be one name or a list; a { recolor: [["@x,y" | "#from", "#to"], ...] }
+ *                                              //   paint swaps exact colours over the whole frame (an eye colour no other
+ *                                              //   pixel shares needs no tracking at all: Kyogre's eye flare, 2026-12-24)
  *     "frames": [ { "head": { "rot": deg, "dx": 0, "dy": 0 }, "jaw": {...}, "shift": [dx, dy], "paint": "smile" }, ... ] }
  * A paint recolours base pixels for that frame before the parts are cut out of it, so it rides on whichever part owns
  * them (a smile drawn on the head turns with the head).
@@ -87,7 +93,7 @@ for (const part of rig.parts) {
 for (const fl of rig.fills ?? []) { if (fl.cols) fl.cols = [fl.cols[0] + PL, fl.cols[1] + PL]; if (fl.rows) fl.rows = [fl.rows[0] + PT, fl.rows[1] + PT]; }
 for (const k of Object.keys(rig.paints ?? {})) {
   const pt = rig.paints[k], off = ([x, y, c]) => [x + PL, y + PT, c];
-  rig.paints[k] = Array.isArray(pt) ? pt.map(off) : { ...pt, pixels: pt.pixels.map(off) };
+  rig.paints[k] = Array.isArray(pt) ? pt.map(off) : pt.recolor ? pt : { ...pt, pixels: pt.pixels.map(off) };
 }
 
 // ---------- the cut ----------
@@ -135,6 +141,21 @@ function cutOwner(img, parts) {
       const inside = part.rect ? x >= part.rect[0] && y >= part.rect[1] && x <= part.rect[2] && y <= part.rect[3]
         : part.spans ? part.spans.some(([sy, x0, x1]) => sy === y && x >= x0 && x <= x1) : inPoly(part.poly, x + 0.5, y + 0.5);
       if (inside) own[y * W + x] = p;
+    }
+    if (part.lip && part.lipCols) {
+      // the top edge snapped to the sprite's own lip, column by column (see "lip" above)
+      const N = part.lip.search ?? 3;
+      const isLip = (x, y) => { const i = (y * W + x) * 4; return img[i + 3] && part.lipCols.some((c) => c[0] === img[i] && c[1] === img[i + 1] && c[2] === img[i + 2]); };
+      for (let x = 0; x < W; x++) {
+        let t = -1; for (let y = 0; y < H; y++) if (inPoly(part.poly, x + 0.5, y + 0.5)) { t = y; break; }
+        if (t < 0) continue;
+        let r = -1; for (let y = Math.min(H - 1, t + N); y >= Math.max(0, t - N); y--) if (isLip(x, y)) { r = y; break; }
+        if (r < 0) continue;
+        for (let y = Math.max(0, t - N); y <= Math.min(H - 1, t + N); y++) {
+          const k = y * W + x; if (!img[k * 4 + 3]) continue;
+          if (y <= r) { if (own[k] === p) own[k] = -1; } else if (own[k] < 0) own[k] = p;
+        }
+      }
     }
   }
   return own;
@@ -191,6 +212,7 @@ function trackedParts(k) {
 /** "#hex", or "@x,y" for the sprite's own colour at that source pixel (a shiny recolours itself; the palette stays ≤ 256). */
 const hex = (s) => s[0] === '@' ? (() => { const [sx, sy] = s.slice(1).split(',').map(Number); const i = ((sy + PT) * W + sx + PL) * 4; return [base0[i], base0[i + 1], base0[i + 2]]; })()
   : [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+for (const part of rig.parts) if (part.lip) part.lipCols = part.lip.colors.map(hex);   // "@x,y" samples the RIG frame, so a shiny variant snaps to its own lip colours
 const put = (img, x, y, r, g, b) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; img[i] = r; img[i + 1] = g; img[i + 2] = b; img[i + 3] = 255; };
 function renderPart(img, p, pose, shift) {
   const part = curParts[p], th = ((pose?.rot ?? 0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
@@ -221,7 +243,12 @@ function renderFrame(fr, fi) {
   const paintNames = fr.paint ? (Array.isArray(fr.paint) ? fr.paint : [fr.paint]) : [];
   if (paintNames.length) {
     for (const name of paintNames) {
-      const pt = rig.paints[name], pixels = Array.isArray(pt) ? pt : pt.pixels;
+      const pt = rig.paints[name];
+      if (!Array.isArray(pt) && pt.recolor) {
+        for (const [from, to] of pt.recolor) { const a = hex(from), b = hex(to); for (let i = 0; i < W * H * 4; i += 4) if (base[i + 3] && base[i] === a[0] && base[i + 1] === a[1] && base[i + 2] === a[2]) { base[i] = b[0]; base[i + 1] = b[1]; base[i + 2] = b[2]; } }
+        continue;
+      }
+      const pixels = Array.isArray(pt) ? pt : pt.pixels;
       const T = !Array.isArray(pt) && pt.part && loopMode ? register(((rig.frame ?? 0) + fi) % allFrames.length) : null;
       const cs = T ? Math.cos(T.th) : 1, sn = T ? Math.sin(T.th) : 0;
       for (const [x, y, color] of pixels) {
