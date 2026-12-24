@@ -2376,3 +2376,20 @@ animation." Two decisions by question: the bite also plays **when they charge**,
   there than on the idle beat.
 - Not checked: the Move Dojo (companions there show their backs, so the clip only plays facing the trainer), a caught
   Wailord or Kyogre as a companion, first person, a real phone, the memory figure after a boss dive (`npm run mem`).
+
+### Fins and tail move through the bite (USER REQUEST 2026-12-24: "Move Wailord and Kyogre's fin and tail during the idle animation. This will make their animation more lively.")
+
+- **Wailord.** Its clip is cut from one frame, so the flukes and the pectoral fins were frozen onto the upper body. They are
+  parts of their own now, drawn under the body and carried by its turn (a child pose: the body's rotation about its hinge
+  taken to the child's own pivot, plus the child's swing): the **tail flukes** (exact rows, pivot [86,8]) and the
+  **pectoral fins** (everything right of x 118 under row 35, pivot [118,44]). They rise as the mouth opens (−14° / −12°:
+  the fluke tip travels about 10 px), quiver and beat through the hold, slam down with the snap (+14° / +12°) and wag out
+  over the recoil. Rest pose first and last, 0 px.
+- **Kyogre and Primal Kyogre.** Their fins already beat (loop mode), at the loop's own slow pace. `partsRig.mjs` gained
+  **`loop.cycles`**: the clip covers that many whole loops in its own length. Both rigs use 2 — the wings and the tail fin
+  behind the head beat twice as fast on average and three times as fast at the height of the bite, leaving and rejoining
+  the loop at its own pace; every frame is still a drawn loop frame and the last one is the loop frame before rest (0 px).
+  A separate tail part was not cut for Kyogre: its head pitches through the loop, so the fin behind it is not rigid to
+  anything the tracker can hold.
+- Carvanha's, Feraligatr's and Barraskewda's rigs recut byte-identical after the tool change. Seen in the Level 4 fight
+  (a shiny Wailord, 0.98 s into the clip: jaws wide, flukes lifted, fins flared); console clean.

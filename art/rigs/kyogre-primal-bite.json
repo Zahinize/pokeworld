@@ -1,11 +1,11 @@
 {
-  "note": "Primal Kyogre's bite (2026-12-24, USER DECISION: Primal gets its own cut). Kyogre's bite (art/rigs/kyogre-bite.json) on the Primal sheet: loop mode over its 69-frame loop at 30 ms, the fins beating throughout; the jaw is everything under the glowing lip between x 77 and 128 (the top edge snapped per frame to the lip's cyan), hinged behind the eye [127,41]. It swings open 17° while the body rears 3 px — a dark mouth whose fangs and lips GLOW with the gold of its markings (a gold-lit maw with dark fangs was cut first and read as a checkered belt); held shuddering; snaps shut past rest with a lunge; opens to 70 %; snaps again harder; eases back into the plain loop.",
+  "note": "Primal Kyogre's bite (2026-12-24, USER DECISION: Primal gets its own cut). Kyogre's bite (art/rigs/kyogre-bite.json) on the Primal sheet: loop mode over its 69-frame loop at 30 ms, the fins beating throughout; The clip covers TWO loops in its length (loop.cycles 2; USER REQUEST 2026-12-24: 'move the fin and tail… more lively'): the fins and the tail fin beat twice as fast on average, three times at the height of the bite, leaving and rejoining the loop at its own pace. the jaw is everything under the glowing lip between x 77 and 128 (the top edge snapped per frame to the lip's cyan), hinged behind the eye [127,41]. It swings open 17° while the body rears 3 px — a dark mouth whose fangs and lips GLOW with the gold of its markings (a gold-lit maw with dark fangs was cut first and read as a checkered belt); held shuddering; snaps shut past rest with a lunge; opens to 70 %; snaps again harder; eases back into the plain loop.",
   "src": "public/sprites/pokemon/primal/382.gif",
   "frame": 0,
   "out": "public/sprites/pokemon/idle/primal/382.gif",
   "delay": 3,
   "pad": [3,4],
-  "loop": {"track":[80,38,104,42],"range":13,"rot":0,"parts":["jaw"]},
+  "loop": {"track":[80,38,104,42],"range":13,"rot":0,"parts":["jaw"],"cycles":2},
   "parts": [
     {"name":"body","rect":[0,0,229,63],"pivot":[115,32]},
     {"name":"jaw","poly":[[77,41],[104,41],[104,42],[129,42],[129,80],[77,80]],"pivot":[127,41],"lip":{"colors":["#74ceeb","#639bac","#ebc69e","#bda984"],"search":2}}

@@ -169,7 +169,17 @@ let curParts = rig.parts;   // the geometry in force for the frame being rendere
 // while the listed parts act. Those parts' geometry (poly + pivot) is re-aimed per frame by registering the track
 // region (a rigid piece of the body, e.g. the head without its fins) against the rig frame — the best translation
 // within ±range px and rotation within ±rot degrees of the alpha mask. The clip should be a whole number of loops long.
+// "cycles": n (2026-12-24, Kyogre: "move the fins and tail… more lively") — the clip covers n whole loops in its own
+// length, so the live body moves n× as fast on average: it leaves and rejoins the loop at the loop's own pace and runs
+// fastest in the middle (2n−1 ×), every frame still a drawn loop frame, the last one the loop frame before rest.
 const loopMode = rig.loop ?? null;
+/** The live loop frame under output frame i (see "cycles"). */
+function loopFrame(i) {
+  const n = allFrames.length, F = rig.frames.length, cyc = loopMode.cycles ?? 0;
+  if (!cyc || F < 2) return ((rig.frame ?? 0) + i) % n;
+  const T = cyc * n - 1, u = i / (F - 1), A = (F - 1 - T) / (2 * Math.PI);
+  return ((rig.frame ?? 0) + Math.round(T * u + A * Math.sin(2 * Math.PI * u))) % n;
+}
 const registrations = new Map();
 function register(k) {
   if (registrations.has(k)) return registrations.get(k);
@@ -235,7 +245,7 @@ function renderFrame(fr, fi) {
   // every frame is built from a pristine copy of its source frame: paints first (a painted part keeps its paint), then
   // the backfill parts are cut and their flanks recoloured, then the ownership cut — in loop mode the source frame is
   // the live loop frame and the tracked parts' geometry has been re-aimed
-  const k = loopMode ? ((rig.frame ?? 0) + fi) % allFrames.length : (rig.frame ?? 0);
+  const k = loopMode ? loopFrame(fi) : (rig.frame ?? 0);
   const frameBase = allFrames[k].slice();
   curParts = loopMode ? trackedParts(k) : rig.parts;
   base = frameBase;
@@ -249,7 +259,7 @@ function renderFrame(fr, fi) {
         continue;
       }
       const pixels = Array.isArray(pt) ? pt : pt.pixels;
-      const T = !Array.isArray(pt) && pt.part && loopMode ? register(((rig.frame ?? 0) + fi) % allFrames.length) : null;
+      const T = !Array.isArray(pt) && pt.part && loopMode ? register(loopFrame(fi)) : null;
       const cs = T ? Math.cos(T.th) : 1, sn = T ? Math.sin(T.th) : 0;
       for (const [x, y, color] of pixels) {
         // "@x,y" copies the base pixel there (a skin colour that differs per variant); "#hex" is literal
