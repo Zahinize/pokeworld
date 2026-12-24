@@ -7,9 +7,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
+import { COMBAT, DIVE, PRIMAL, FLOAT_WHALE } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
-import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, IDLE_SURGE, SHINY_REST_FRAME, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
+import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, IDLE_SURGE, SHINY_REST_FRAME, CHARGE_BITE, CHARGE_BITE_LEAD, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
 import { GAME } from '@/data/gameConfig';
 import { skyPartnerScale } from '@/data/sky';
@@ -146,7 +146,9 @@ const tiltMemo = new Map<number, number>();
  *  its rest frame the moment a drawn clip ends; `due` is when the next idle-beat clip is wanted; `start` the render time
  *  it is booked for (the loop's next pass through the rest frame); `playing` the render time the showing clip began
  *  (−1 when none) and `dur` its length. */
-type ClipMemo = { shift: number; due: number; start: number; playing: number; dur: number };
+type ClipMemo = { shift: number; due: number; start: number; playing: number; dur: number; cue: string };   // cue: the charge cue last seen (CHARGE_BITE) — a bite per charge, on its edge
+/** Wailord's lore modes in which no clip plays: it is running for the surface, in the air, bouncing, or a shadow on the sand. */
+const WHALE_NO_CLIP: ReadonlySet<string> = new Set(['run', 'air', 'bounce', 'sound', 'rise']);
 const clipMemo = new Map<number, ClipMemo>();
 if (import.meta.env.DEV) (window as unknown as { __clipMemo: Map<number, ClipMemo> }).__clipMemo = clipMemo;   // dojo checks of the clip timing
 /** Partner pose: true while the partner is clearly swimming TOWARD the trainer (show its face). */
@@ -430,6 +432,42 @@ function faintPose(e: Entity, f: number, rx: number, rz: number): FlourishPose {
       flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
       break;
     }
+    case 'whalefall': {
+      // the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a breath,
+      // then the long fall — straight down, shrinking into the dark. Sized by the body itself (a giant, not a 2.5 m fish)
+      const big = e.species.size;
+      const shudder = Math.exp(-t * 3.2) * Math.sin(t * 34 + e.phase);
+      const roll = smooth((t - 0.3) / 1.7);
+      const breath = t > 0.8 && t < 1.7 ? Math.sin((t - 0.8) / 0.9 * Math.PI) : 0;
+      const fallK = smooth((t - 1.4) / (dur - 1.4)), fall = fallK * fallK;
+      flPose.tilt = f * (Math.PI * roll + 0.1 * Math.sin(t * 2.6) * roll * (1 - fallK)) + 0.05 * shudder;
+      flPose.scale = (1 + 0.035 * shudder + 0.07 * breath) * (1 - 0.14 * fall);
+      flPose.dy = -0.42 * big * fall;
+      const drift = 0.06 * big * fallK;
+      flPose.dx = f * rx * drift + rx * 0.012 * big * shudder; flPose.dz = f * rz * drift + rz * 0.012 * big * shudder;
+      flPose.grey = smooth((t - 1.2) / 1.2);
+      flPose.alpha = t < dur - 1.2 ? 1 : Math.max(0, (dur - t) / 1.2);
+      break;
+    }
+    case 'trench': {
+      // the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light blazes one
+      // last time, gutters out in three flickers, then it tips nose-down and glides into the deep, shrinking as it goes
+      const big = e.species.size;
+      const back = -0.07 * big * (1 - Math.exp(-5 * t)) * (1 - smooth((t - 0.9) / 0.8));
+      const rear = smooth(t / 0.45) * (1 - smooth((t - 1.0) / 0.5));
+      const blaze = smooth((t - 0.2) / 0.3) * (1 - smooth((t - 0.95) / 0.25));
+      const gutter = t > 1.0 && t < 1.75 ? Math.max(0, Math.sin((t - 1.0) / 0.75 * Math.PI * 3)) * (1 - (t - 1.0) / 0.75) : 0;
+      const diveK = smooth((t - 1.45) / (dur - 1.45)), dive = diveK * diveK;
+      flPose.tilt = f * (-0.22 * rear + 0.95 * smooth((t - 1.35) / 0.9)) + 0.03 * Math.sin(t * 40) * blaze;
+      flPose.scale = (1 + 0.11 * rear) * (1 - 0.24 * dive);
+      flPose.glow = 0.75 * blaze + 0.55 * gutter;
+      flPose.dy = 0.05 * big * rear - 0.55 * big * dive;
+      const fwd = back + 0.18 * big * dive;
+      flPose.dx = f * rx * fwd; flPose.dz = f * rz * fwd;
+      flPose.grey = smooth((t - 1.7) / 1.0);
+      flPose.alpha = t < dur - 1.1 ? 1 : Math.max(0, (dur - t) / 1.1);
+      break;
+    }
   }
   return flPose;
 }
@@ -592,17 +630,26 @@ export function PokemonLayer() {
     // frame rather than cut in at once, and when any clip ends the loop's phase is shifted (ClipMemo.shift) so it resumes
     // from that same frame — no pop either way. Hunt-clock bites and casts still cut in at once (violent actions).
     let clipT = 0, clipDur = 0;
+    /** Primal Kyogre's sheet key while it wears the form and the sheet is in (else null: the base form shows). */
+    const primalKey = (e: (typeof eco.alive)[number]): string | null => {
+      if (e.primal?.state !== 'primal') return null;
+      const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal');
+      return session.sheets.has(k) ? k : null;
+    };
     const loopSheet = (e: (typeof eco.alive)[number]) =>
-      session.sheets.get(e.isShiny && session.sheets.has(sheetKey(e.species.id, 'shiny')) ? sheetKey(e.species.id, 'shiny') : e.species.id);
+      session.sheets.get(primalKey(e) ?? (e.isShiny && session.sheets.has(sheetKey(e.species.id, 'shiny')) ? sheetKey(e.species.id, 'shiny') : e.species.id));
     /** The loop's length and the time into it of the rest pose. */
     const loopRest = (e: (typeof eco.alive)[number]): [number, number] => {
       const sh = loopSheet(e);
       if (!sh) return [0, 0];
-      return [sh.frames * sh.frameTime, (e.isShiny ? SHINY_REST_FRAME[e.species.id] ?? 0 : 0) * sh.frameTime];
+      return [sh.frames * sh.frameTime, (e.isShiny ? SHINY_REST_FRAME[primalKey(e) ? `${e.species.id}:primal` : e.species.id] ?? 0 : 0) * sh.frameTime];
     };
     const pickClip = (e: (typeof eco.alive)[number], now: number, m: ClipMemo): string | null => {
       const id = e.species.id, cv = CAST_CLIP[id];
-      const idleV = e.isShiny ? 'shinyidle' : 'idle';   // a shiny's clips are cut from its shiny sheet
+      // a shiny's clips are cut from its shiny sheet; Primal Kyogre's from the Primal sheets (the form is another sprite)
+      const primal = e.primal?.state === 'primal';
+      if (primal && !primalKey(e)) return null;   // the Primal sheet is still on its way: the base form shows, and no clip
+      const idleV = primal ? (e.isShiny ? 'primalshinyidle' : 'primalidle') : e.isShiny ? 'shinyidle' : 'idle';
       if (cv && e.castAt > 0 && now >= e.castAt) {
         const k = sheetKey(id, cv === 'idle' ? idleV : e.isShiny ? 'shinystrike' : 'strike'), sh = session.sheets.get(k);
         if (sh) { clipDur = sh.frames * sh.frameTime; clipT = now - e.castAt; if (clipT < clipDur) return k; }
@@ -614,8 +661,27 @@ export function PokemonLayer() {
       const period = HUNT_BITE_PERIOD[e.state];
       if (period !== undefined) { m.start = -1; clipT = e.stateT % period; return clipT < clipDur ? k : null; }
       if (NO_IDLE_BITE.has(e.state)) { m.start = -1; return null; }
+      const w = eco.bossesActive ? e.whale : undefined;
+      if (e.isBoss) {
+        // never as the dark silhouette in its lair, while reverting, or while Wailord leaps, bounces or sounds
+        if (!eco.bossesActive || e.primal?.state === 'reverting' || (w && WHALE_NO_CLIP.has(w.mode))) { m.start = -1; m.cue = ''; return null; }
+        if (CHARGE_BITE.has(id)) {
+          // the bite on a charge: Wailord as it lands from a breach (the jaws are open through its charge at the team) and as
+          // a gulp charge starts; a boss of the usual charge a moment before its lunge launches. One bite per cue, cut in at once
+          // …and Wailord's Maw on the reef (the Terror of the Reef): the sim opens its jaws on the wilds in its draught at
+          // whale.snapAt and bites SNAP_LEAD s later — the clip's own snap moment — so that cue cuts in even over a beat clip
+          const snap = !!w && now >= w.snapAt && now - w.snapAt < FLOAT_WHALE.SNAP_LEAD;
+          const cue = w ? (w.mode === 'recover' || w.mode === 'rush' || w.mode === 'gulp' ? w.mode : snap ? `snap${w.snapAt}` : '')
+            : e.state === 'charging' && e.stateT >= COMBAT.CHARGE_TELEGRAPH - CHARGE_BITE_LEAD ? 'charge' : '';
+          const playing = m.start >= 0 && time >= m.start && time - m.start < clipDur;
+          if (cue && cue !== m.cue && (!playing || (snap && cue.startsWith('snap') && time - m.start > 0.4))) m.start = time - (snap ? Math.min(0.2, now - w!.snapAt) : 0);
+          m.cue = cue;
+        }
+      }
       if (m.start < 0) {
         if (time < m.due) return null;
+        // in its fight Wailord's beat clip starts only if it is over before the next run for the surface (no jaws agape mid-leap)
+        if (w && now + clipDur > w.bigAt + COMBAT.CHARGE_TELEGRAPH) return null;
         const [L, rest] = loopRest(e);
         const lt = time + e.phase * 10 + m.shift;   // the loop's clock (the shader's uTime + aPhase)
         m.start = L > 0 ? time + (((rest - lt % L) % L) + L) % L : time;   // its next pass through the rest frame
@@ -627,7 +693,7 @@ export function PokemonLayer() {
     const clipKey = (e: (typeof eco.alive)[number], now: number): string | null => {
       const idle = IDLE_BITE_PERIOD[0] + (IDLE_BITE_PERIOD[1] - IDLE_BITE_PERIOD[0]) * ((e.phase * 1.618) % 1);
       let m = clipMemo.get(e.id);
-      if (!m) { m = { shift: 0, due: time + idle * ((e.phase * 2.718) % 1), start: -1, playing: -1, dur: 0 }; clipMemo.set(e.id, m); }
+      if (!m) { m = { shift: 0, due: time + idle * ((e.phase * 2.718) % 1), start: -1, playing: -1, dur: 0, cue: '' }; clipMemo.set(e.id, m); }
       const k = pickClip(e, now, m);
       if (k) {
         // a surge clip (IDLE_SURGE) moves the fish too: the sim's boost runs for the clip's length (Ecosystem)
@@ -643,11 +709,12 @@ export function PokemonLayer() {
     };
     const keyOf = (e: (typeof eco.alive)[number]) => {
       const back = (e.role === 'partner' && partnerShowsBack(e)) || ferryShowsBack(e);
-      // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
-      if (e.primal?.state === 'primal') { const k = sheetKey(e.species.id, e.isShiny ? 'primalshiny' : 'primal'); if (session.sheets.has(k)) return k; }
       // a drawn clip (IDLE_CLIP / CAST_CLIP): its sheet while clipKey says it plays, then the idle loop again — never
-      // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back)
+      // while the back shows (USER FEEDBACK 2026-12-18: a companion turned to face the trainer for its bite, then back).
+      // Form-aware: Primal Kyogre's clip is its own cut (pickClip)
       if (!back) { const k = clipKey(e, eco.time); if (k) return k; }
+      // Primal Kyogre (PRIMAL): its true form's sheet, once it has taken it (a late sheet falls through to the base form)
+      { const k = primalKey(e); if (k) return k; }
       if (e.isShiny) {
         if (back && session.sheets.has(sheetKey(e.species.id, 'shinyback'))) return sheetKey(e.species.id, 'shinyback');
         if (session.sheets.has(sheetKey(e.species.id, 'shiny'))) return sheetKey(e.species.id, 'shiny');

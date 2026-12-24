@@ -282,6 +282,10 @@ class AudioManagerImpl {
   lure() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.5, 0.1, 'sine', f * 0.98, 0, i * 0.25)); }
   /** Wailord's Noble Roar (FLOAT_WHALE): a long whale call falling away, answered a beat later from further off. */
   nobleRoar() { this.tone(150, 2.2, 0.32, 'sine', 62); this.tone(98, 2.6, 0.2, 'triangle', 46, 0, 0.25); this.tone(190, 1.6, 0.1, 'sine', 120, 0.5, 1.5); this.noiseBurst(1.8, 0.1, 300, 0.6, 0.1); }
+  /** Wailord's jaws open on the reef (FLOAT_WHALE, the Maw): the rush of water into them. */
+  draught() { this.noiseBurst(1.1, 0.14, 420, 0.7); this.tone(70, 1.1, 0.12, 'sine', 130); }
+  /** …and shut on what they caught: a heavy clap and a crunch. */
+  chomp() { this.noiseBurst(0.16, 0.34, 1700, 1.2); this.noiseBurst(0.3, 0.26, 320, 0.8, 0.03); this.tone(82, 0.35, 0.24, 'sine', 40); }
   /** Wailord goes under (FLOAT_WHALE, the sounding): one long breath of bubbles sinking away. */
   sounding() { this.noiseBurst(1.1, 0.16, 500, 0.6); this.tone(120, 1.4, 0.14, 'sine', 40); }
   legendary() { this.tone(36, 4, 0.35, 'sine', 48); this.tone(54, 3.5, 0.2, 'triangle', 40, 0, 0.5); this.noiseBurst(3, 0.15, 200, 0.5); }

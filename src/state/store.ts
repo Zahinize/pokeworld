@@ -35,6 +35,11 @@ export interface Toast {
   channel?: 'ko' | 'berry' | 'chest' | 'hunt';
 }
 
+/** A slot of the berry bar (R T Y U I) or the held-item bar (G H J K). */
+export interface SlotTip { bar: 'berry' | 'loot'; i: number }
+/** Holding a slot's key, or pressing on the slot, this long shows its info card instead of using the item. */
+export const SLOT_HOLD_MS = 350;
+
 export interface HudState {
   ballType: BallId;
   /** 'auto' lets the game pick the ball for the current target; manual selection pins. */
@@ -113,6 +118,8 @@ interface AppState {
     roster?: { speciesId: string; dealt: number; taken: number; kills: number; assists: number }[];
   } | null;
   overlay: 'none' | 'mission' | 'collection' | 'pause' | 'settings' | 'howto';
+  /** The berry or held-item slot whose info card is showing (a key, the mouse or a finger held on it — USER 2026-12-24). */
+  slotTip: SlotTip | null;
 
   // actions
   boot(): void;
@@ -148,6 +155,7 @@ interface AppState {
   setMission(m: MissionState | null): void;
   setLevel(levelId: number, seed: number): void;
   setHud(patch: Partial<HudState>): void;
+  setSlotTip(tip: SlotTip | null): void;
   pushToast(t: Omit<Toast, 'id'>): void;
   popToast(id: number): void;
   setLastCatch(c: AppState['lastCatch']): void;
@@ -214,6 +222,7 @@ export const useStore = create<AppState>((set, get) => ({
   lastCatch: null,
   completeStats: null,
   overlay: 'none',
+  slotTip: null,
 
   boot() {
     const { save, status } = loadGame();
@@ -336,6 +345,7 @@ export const useStore = create<AppState>((set, get) => ({
   setPaused(paused) { set({ paused }); },
   setArrival(arrival) { set({ arrival }); },
   setOverlay(overlay) { set({ overlay }); },
+  setSlotTip(tip) { const cur = get().slotTip; if (cur === tip || (cur && tip && cur.bar === tip.bar && cur.i === tip.i)) return; set({ slotTip: tip }); },
   setCompleteStats(completeStats) { set({ completeStats }); },
   setIsTouch(isTouch) { set({ isTouch }); },
   setDemoLive(demoLive) { set({ demoLive }); },

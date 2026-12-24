@@ -554,11 +554,28 @@ Companion buffs (a fired Liechi / Salac) do not survive the resume — the team 
 ### Sets (fixed per level pair, slot i ↔ key i)
 | Slot / key | L1–L2 (trainer & wild reef) | L3–L4 (BOTH active companions) |
 |---|---|---|
-| R | **Nanab** — the wild reef swims at 50% speed for 30 s | **Oran** — +40 HP now |
+| R | **Nanab** — the wild reef swims at 50% speed for 30 s | **Oran** — each companion gets 50% of its own max HP back now |
 | T | **Razz** — catch rolls keep only half their miss chance for 45 s | **Sitrus** (held) — +25% HP under 50% |
 | Y | **Oran** — +40 HP now | **Figy** (held) — +33% HP under 25% |
-| U | **Sitrus** (held) — +25% HP under 50% | **Liechi** (held) — +100 Attack for 60 s under 25% |
-| I | **Figy** (held) — +33% HP under 25% | **Salac** (held) — +50 Speed for 60 s under 25% |
+| U | **Sitrus** (held) — +25% HP under 50% | **Liechi** (held) — +100% of its own Attack and Sp. Atk for 60 s under 25% |
+| I | **Figy** (held) — +33% HP under 25% | **Salac** (held) — +50% of its own speed for 60 s under 25% |
+
+**The companion set works in the companion's own percentages (USER RULING 2026-12-24):** "In Level 3 and Level 4, all the
+equipped berries should have their calculations based on the companion Pokemon percentage and not the trainer. For example, I
+picked up Oran berry and when i applied it on companion Pokémon, it gave them `+40 HP`. Instead, it should give them 50% of
+their HP back. This case should apply for all berries that we equip and apply in L3 and L4." Three berries carried flat numbers;
+measured over the 94 fieldable species (max HP 30–172, Attack 30–186):
+
+| berry | before | worth, on average | now |
+|---|---|---|---|
+| Oran | +40 HP | 45 % of a companion's max HP (23 % of the bulkiest, all of the frailest) | 50 % of its own max HP (`healNow.teamFrac`) |
+| Liechi | +100 Attack and Sp. Atk | +101 % of its better offence (median +87 %; +54 % of the strongest, more than triple for the weakest) | +100 % of its own Attack and Sp. Atk (`atkHeld.frac`; `Entity.atkBonus` is now that share, folded in by `offenseOf`) |
+| Salac | +50 Speed, capped ×1.8 | ×1.56 (median ×1.53) | +50 % of its own speed (`spdHeld.frac`) |
+
+Sitrus and Figy already healed a share of the companion's own max HP at a share of its own HP. The trainer's Oran on L1/L2 is
+unchanged (+40 of the trainer's 100 HP). The hotbar tooltip and the toasts say the percentage (`berryBlurb`, `teamBlurb`).
+Checked: sim (Oran half of each companion's own max HP and capped; Liechi doubles both offences; Salac ×1.5), and in a Level 3
+dive: Kingdra 37 → 98 of 122 and Gyarados 40 → 106 of 132 from one Oran.
 
 - **Nanab** scales every non-partner reef entity's steering target and cruise cap (`Ecosystem.integrate`,
   `wildSpeedMul`) and the raiding birds' sortie cap (`SkyCombat.capOf`). Companions and the Lapras
@@ -574,15 +591,40 @@ Companion buffs (a fired Liechi / Salac) do not survive the resume — the team 
 - The trainer's Sitrus/Figy are checked inside `applyPlayerDamage` right after the hit lands, *before*
   the KO branch — a pinch berry can save the last sliver of a heart (an intentional nod to the fun, not
   the main series). Companion pinch berries are checked on the `BerrySystem` tick.
-- **Liechi** adds a flat +100 to both Attack and Sp. Atk through `offenseOf()` (the entity's `cs` stays
-  immutable); **Salac** multiplies the companion's formation/chase speed by `(speed + 50) / speed`
-  (capped ×1.8). Both last `BERRY_RULES.PINCH_BUFF_SECONDS` (60 s).
+- **Liechi** adds 100 % of the companion's own Attack and Sp. Atk through `offenseOf()` (the entity's `cs` stays
+  immutable); **Salac** multiplies the companion's formation/chase speed by 1.5. Both last
+  `BERRY_RULES.PINCH_BUFF_SECONDS` (60 s). (Until 2026-12-24: a flat +100 and `(speed + 50) / speed` capped ×1.8.)
 
 ### HUD
 - **Berry bar**: five slots with counts, key hints, a gold ring for a held berry and a conic timer for
   a running effect. It stacks just above the ball chip (L1/L2, and the surface in L3/L4) and above the
   companion cards (L3/L4 underwater). Desktop shows it throughout the dive; touch shows it only while
   there is something in it, to keep the phone HUD minimal. `--berry-h` lifts the swap prompt clear of it.
+- **Info cards and the phone pill (USER FEEDBACK 2026-12-24)** — for the berry bar and the held-item bar alike:
+  - **Hold for info.** Holding a slot's key (R T Y U I, G H J K), pressing and holding a slot with the mouse, or
+    tap-and-hold with a finger for `SLOT_HOLD_MS` (350 ms) shows a small card over the slot: the item, what it
+    does (the companion wording on Levels 3 and 4), how many there are and how to use it. A hold uses nothing;
+    a tap still does. So the keys now act on **release**, not on press. A mouse resting on a slot shows the
+    card too (it replaces the browser's own tooltip). After a finger lifts, the card stays 1.4 s. Empty slots
+    answer as well ("None in the bag yet", "Not found yet · open the Treasure Chest").
+  - **Phones and tablets** (every touch device; USER RULING 2026-12-24, "Tablets will also get the top-right
+    pill" — the first build was phones only): the two bars covered the swimming third-person trainer, so they
+    are gone from the bottom of the screen. One pill, **Berries and Held Items**, sits at the top right under
+    the pause row, the mirror of the mission pill at the top left; it appears with the first berry or held item
+    and shows the equipped weapon's icon with a gold rim. A tap opens both rows side by side without pausing; a
+    tap on a slot uses it and closes the panel; holding a slot reads its info on the panel's last line; a tap
+    anywhere else closes it. Desktop keeps the bars at the bottom.
+  - **How to Play** (USER REQUEST 2026-12-24): the Berries card and the Chest loot card each close on a tip
+    line that teaches it — desktop: hold the key or hover for the info, a quick press uses it; touch: where the
+    pill is, tap and hold to read, a quick tap uses it.
+  - **The ball chip on touch (USER FEEDBACK 2026-12-25):** it sat at the bottom centre, over the third-person
+    trainer. On phones and tablets it now sits just left of the slingshot ball, on the same centre line
+    (`.hud.touch .hud-bottom`: right = the slingshot's right + its width + a gap, per breakpoint). Desktop keeps
+    it at the bottom centre. How to Play calls it "the Poké Ball button beside it". Measured in the pane at
+    852×393, 667×375 and 1024×768: the chip ends 10–12 px left of the slingshot, centres within 1 px.
+  - Code: `useSlotHold`, `SlotTipCard`, `ItemPouch`, `usePouch` in `HUD.tsx`; `slotTip` in the store; the key
+    hold in `CameraRig.tsx`. Checked in the pane at desktop, 844×390 (phone) and 1024×768 (tablet) sizes with
+    touch switched on by hand, on Level 1 and Level 3. Not checked: a real phone or tablet, a real finger.
 - Code: `data/berries.ts` (sets, rules), `engine/sim/berries.ts` (`BerrySystem`, store-free; covered in
   `npm run sim`), `GameSession.useBerry/handleBerryEvents/syncBerryHud`, `render/env/BerryLayer.tsx`.
 
@@ -2306,3 +2348,178 @@ part of the tab's figure and was not touched.
 
 Already in good shape and left alone: sprite sheets, cries (capped at 16), synthesised music. Not done because it
 would trade looks for memory: smaller trainer textures, fewer sprite frames, dropping the reef behind the menus.
+
+## The giants' jaw bites — Wailord, Kyogre, Primal Kyogre (2026-12-24)
+
+**Brief (user, 2026-12-24):** idle animations for Wailord and Kyogre at the quality of the other clip species; then, on
+seeing the plan under way: "Make their idle animation intimidating. Give them a nasty jaw bite as part of their idle
+animation." Two decisions by question: the bite also plays **when they charge**, and **Primal Kyogre gets its own cut**.
+
+### The sprites first (the 2026-12-19 rule)
+
+| | Wailord `321.gif` | Kyogre `382.gif` | Primal `primal/382.gif` |
+|---|---|---|---|
+| Canvas, loop | 146×81, 119 f, 3.57 s | 234×55, 75 f, 2.25 s | 230×64, 69 f, 2.07 s |
+| View | three-quarter, snout at the left | three-quarter, snout at the left, fins spread | the same |
+| Mouth | the blue/white line, ~110 px, corner beside the eye [102,48] | the red lip over the white chin, corner behind the eye [131,37] | a glowing cyan lip, corner [127,41] |
+| Body motion in the loop | 1 px | the head PITCHES: the lip rises 7–8 px, the chin grows 16 → 21 rows | the lip rises 10 px |
+| Room under the jaw | none | none | 9 rows |
+| Shiny rest frame | 111 | 43 | 18 (`SHINY_REST_FRAME['kyogre:primal']`) |
+
+- No jaw can drop below the canvas (the game anchors the bottom row), so the gape is made **upward**: the body rears on a
+  top-padded canvas (`pad` [4,17] / [3,10] / [3,4]).
+- Kyogre's fins must keep beating: both Kyogre rigs are **loop mode** at the loop's own 30 ms, one whole loop long.
+- Kyogre's head pitches, so a rigid jaw polygon re-aimed by the tracker is a pixel off on some frames and splits the lip.
+  `partsRig.mjs` gained **`lip`** on a part: the part's top edge is snapped, per column and per frame, to the row after
+  the lowest lip-coloured pixel within ±search rows. The jaw polygon is then simply "everything under the lip between the
+  snout and the mouth corner". It also gained a **`recolor`** paint (an exact colour swapped over the whole frame — the eye's
+  yellow is used by no other pixel, so the flare needs no tracking). Carvanha's, Feraligatr's and Barraskewda's rigs recut
+  byte-identical after the change.
+
+### The three clips (each with a shiny cut)
+
+- **Wailord — The Maw** (`art/rigs/wailord-maw.json`, 45 f × 40 ms = 1.8 s, cut from frame 0). Two parts split along the
+  lip by spans (per column, the first pale pixel from row 30 down): the whole upper body, and the white pleated jaw.
+  A glare (a dark brow slash, the eye red) for 0.24 s; the cave opens over 0.68 s (upper body +11°, jaw −5°, the whale
+  rearing 6 px: about 28 px of gape at the snout); a dark maw with a saw of cream fangs on both jaws (2 px at the base, up
+  to 6 long, every fourth column); held 0.32 s trembling; SNAPS shut past rest in three frames with a 3 px lunge; recoils.
+  The first cut (8.5° / −3.5°, a one-pixel comb every second column) read as a barcode and was widened.
+- **Kyogre — The Sea Basin's bite** (`art/rigs/kyogre-bite.json`, 75 f × 30 ms = 2.25 s). The eye goes white-hot; the chin
+  swings 15° off the lip while the body rears 9 px — a blood-red mouth with white fangs above and below; a shuddering
+  hold; snap with a 2 px lunge; open to 70 %; snap harder (3 px); the jaw eases back and the last frames are the plain loop.
+- **Primal Kyogre** (`art/rigs/kyogre-primal-bite.json`, 69 f × 30 ms = 2.07 s). The same on the Primal sheet, 17°. A
+  gold-lit mouth with dark fangs was cut first and read as a checkered belt; the shipped cut is a **dark mouth whose fangs
+  and lips glow gold**. No eye flare (the eye shares its colours with the markings).
+
+`clipCheck` (now with a form folder and the loop-mode handover figure): Wailord first / last against the rest pose 0 / 0 px
+(normal and shiny); Kyogre and Primal first frame 0 px against rest, last frame 0 px against the loop frame before rest
+(normal and shiny).
+
+### When it plays (`PokemonLayer.pickClip`, `CHARGE_BITE` in personality.ts)
+
+- The idle beat, every 5–6 s, booked for the loop's next pass through its rest frame like every other clip.
+- On a charge, cut in at once, one bite per cue: Wailord as it lands from a breach (its `recover` beat — so the jaws are
+  open through the charge at the team and snap about 0.6 s into it), on a `rush` that starts with no clip playing, and as a
+  `gulp` charge starts; a boss of the usual charge `CHARGE_BITE_LEAD` 0.5 s before its lunge launches (the telegraph's white
+  flash hides the first half second; the gape is wide a third of a second into the lunge).
+- Never while Wailord runs for the surface, is in the air, in a Bounce or sounding; in its fight a beat clip starts only if
+  it is over before the next run. Never while a boss is its lair silhouette or reverting.
+- Primal Kyogre's clip is its own variant (`primalidle` / `primalshinyidle`, `/sprites/pokemon/idle/primal/`), chosen while
+  `e.primal.state === 'primal'`; `loopSheet` / `loopRest` follow the form. The clip sheet is requested from the start of a
+  fated dive. Picture only: `npm run sim` and the fingerprint are unchanged.
+
+### Checked, and not
+
+- Gates: typecheck, check, sim, `sim:hash` identical on all four levels.
+- Browser pane, Level 4: Wailord's Maw on the crash cue at 9 m and at 29 m; Kyogre's bite in its lunge; a shiny Primal
+  Kyogre playing its own cut (clip length 2.07 s); a shiny Kyogre's idle-beat clip booked 1.1 s ahead for its rest frame and
+  played; no clip booked as the lair silhouette, in the air, or while sounding (a beat forced due in each). Console clean.
+- Known look: in a charge a boss already glows toward white (the charge's existing glow), so the mouth's colours are paler
+  there than on the idle beat.
+- Not checked: the Move Dojo (companions there show their backs, so the clip only plays facing the trainer), a caught
+  Wailord or Kyogre as a companion, first person, a real phone, the memory figure after a boss dive (`npm run mem`).
+
+### Fins and tail move through the bite (USER REQUEST 2026-12-24: "Move Wailord and Kyogre's fin and tail during the idle animation. This will make their animation more lively.")
+
+- **Wailord.** Its clip is cut from one frame, so the flukes and the pectoral fins were frozen onto the upper body. They are
+  parts of their own now, drawn under the body and carried by its turn (a child pose: the body's rotation about its hinge
+  taken to the child's own pivot, plus the child's swing): the **tail flukes** (exact rows, pivot [86,8]) and the
+  **pectoral fins** (everything right of x 118 under row 35, pivot [118,44]). They rise as the mouth opens (−14° / −12°:
+  the fluke tip travels about 10 px), quiver and beat through the hold, slam down with the snap (+14° / +12°) and wag out
+  over the recoil. Rest pose first and last, 0 px.
+- **Kyogre and Primal Kyogre.** Their fins already beat (loop mode), at the loop's own slow pace. `partsRig.mjs` gained
+  **`loop.cycles`**: the clip covers that many whole loops in its own length. Both rigs use 2 — the wings and the tail fin
+  behind the head beat twice as fast on average and three times as fast at the height of the bite, leaving and rejoining
+  the loop at its own pace; every frame is still a drawn loop frame and the last one is the loop frame before rest (0 px).
+  A separate tail part was not cut for Kyogre: its head pitches through the loop, so the fin behind it is not rigid to
+  anything the tracker can hold.
+- Carvanha's, Feraligatr's and Barraskewda's rigs recut byte-identical after the tool change. Seen in the Level 4 fight
+  (a shiny Wailord, 0.98 s into the clip: jaws wide, flukes lifted, fins flared); console clean.
+
+### A special KO for the two giants (USER REQUEST 2026-12-24: "Add the special KO animations for Wailord and Kyogre")
+
+Procedural, on the same levers as the other twelve (in-plane tilt, offset, scale, glow, grey drain, fade), but sized by the
+body's real size — the others cap their travel at a 2.5 m body, which would barely move a 9 m whale. Primal Kyogre goes
+down the same way as Kyogre (the kind is by species).
+
+| species | kind | s | what you see |
+|---|---|---|---|
+| Wailord | whalefall | 3.6 | the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a breath, then the long fall — straight down about 3.8 m, shrinking, greying, fading |
+| Kyogre | trench | 3.4 | the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light blazes one last time, gutters out in three flickers, then tips nose-down and glides about 3.6 m into the deep, shrinking as it fades |
+
+The body stays for `faintSeconds` (3.6 / 3.4 s instead of the generic 1.6 s); the defeat itself is announced at the KO as
+before. Checks: typecheck, check, sim pass; `sim:hash` identical on all four levels. Seen in the Level 4 fights with the
+body's `animT` set by hand at three moments each: Wailord mid-roll at 0.9 s, belly-up and greyed at 1.9 s, low and fading at
+2.9 s; Kyogre blazing at 0.7 s, its light guttering at 1.25 s, tipped over, smaller and grey at 2.5 s. Console clean. Not
+watched in real time, and not for Primal Kyogre or a shiny.
+
+## Wailord — the Terror of the Reef (USER REQUEST 2026-12-24)
+
+> "I am really enjoying the havoc Wailord is causing in the reef. To make it truly terrifying, make it attack and kill
+> the fellow wild reef pokemon. Other pokemon will also try to run away from Wailord during the battle."
+
+Built on the Float Whale's fight (`FLOAT_WHALE`, `Ecosystem.whaleTick`); every number below is a constant there.
+
+### It kills the reef
+
+| how | when | to a reef wild |
+|---|---|---|
+| **The Maw** (bite) | as it lands from every breach that a charge follows, and once more in the brawl or off the end of that charge if the jaws will have shut before the next wind-up starts to glow (1.4 s apart at least) | the 3 nearest within 28 m of its mouth are caught in the draught, dragged in over 1.25 s and bitten as the jaws shut: knocked out; +3 % of its max HP per bite |
+| Crushed | the crash of a breach | knocked out, if it is under the falling body and less than 18 m deep |
+| Shock ring | the same crash, as the ring spreads | 40 % of its max HP at full force (the companions' depth falloff) and the same stun |
+| Run down | its charge at the team, a gulp charge (the herd excepted: that is the meal), its ram from below | knocked out |
+| Thrown | the launch of a Bounce | 30 % of its max HP |
+
+- The bite is the jaw clip: the sim opens the jaws at `whale.snapAt` and bites `SNAP_LEAD` (1.25 s) later, which is the
+  clip's own glare + gape + hold; `PokemonLayer.pickClip` starts the clip on that cue, cutting in over a beat clip.
+- A Bounce mid-snap shuts the jaws early, on whoever the draught has already brought to them.
+- Killed Pokémon are bodies: their own knock-out animation, flung from the whale, the usual KO sound; a bite adds a clap
+  and a small shake, the draught a rush of water. No toast (lore toasts stay silent).
+- They are not caught (a KO by the team is the catch on L3/L4; this is not the team's), and they come back through the
+  reef's usual respawn pressure.
+- **Free attacks.** Its prey is still the team: the CAST_EVERY rule (never more than 3 s without an attack on the team)
+  and the 6-second breach beat run on untouched (sim: worst gap 2.5 s, 20 breaches one every 6.0 s).
+- **Nothing answers it.** Its hits on the reef go through `whaleMaul` (never `damageAbs`): no retaliation, no duel, no
+  Mantine family defence; and a wild caught by one of its moves no longer turns on it either (it runs).
+
+### The reef runs
+
+- A wild within 18 m of the fighting whale bolts straight away from it at 1.1 × its burst, breaking off a hunt or a duel
+  with a companion, until it is 28 m clear (2 s at least). Every crash sends everything within 30 m of the splash running
+  for 2.5 s.
+- Not: its pod, a chest's guard, a lured or mission Pokémon, a ferry rider, one in its hole or a funnel, the herd in its
+  ball, one in the draught of its jaws.
+- Only while it fights (not as the silhouette in its lair), and the reef is let go the moment it is down.
+- **The 2026-12-04 ruling (wilds keep attacking during boss fights) stands away from the whale**: a predator out of its
+  reach hunts the team as before, and one that comes back inside 18 m runs again. In practice the wilds near Wailord stop
+  attacking while they flee — in the automated fights their damage to the companions roughly halved.
+
+### Difficulty (the reason for the 3 % a bite)
+
+Level 4 fight in the game, the same automated party of six, the hunting predators on (trainer HP pinned), seeds 11, 42,
+7, 3, 19, 5:
+
+| | Wailord down | its HP left on average | reef killed |
+|---|---|---|---|
+| the feature switched off | 1 of 6 | 35 % | — |
+| on, no heal | 2 of 6 | 18 % | 0–9 (5 on average) |
+| on, +3 % a bite (shipped) | 1 of 6, then 2 of 6 on the final build | 25 %, 22 % | 0–7 (3–4 on average) |
+
+Headless, ten seeds: before 1 of 10, 20.3 s, 5.8 companions lost, 28 % left; shipped 2 of 10, 21.9 s, 5.5 lost, 21 %
+left, 5.8 of the reef killed a fight. These fights turn on a few percent of its HP, so the win counts are noisy; the HP
+left is the steadier measure.
+
+One knock-on fix: a bite's heal could lift it back over `GULP_HP` in the middle of its wait for the One Gulp and call the
+gulp off; once it has waited past `RUSH_AFTER` it now stays committed to its meal.
+
+### Checked, and not
+
+- `npm run typecheck`, `npm run check`, `npm run sim` pass (three new checks: the reef runs / the Maw / crushed, shocked
+  and run down; the party check now also requires reef kills and that no wild turned on it); `npm run sim:hash` identical
+  on all four levels (nothing outside the Wailord fight changed).
+- In the Level 4 fight in the pane: a Sharpedo, a Crawdaunt and a Finizen dragged to its mouth mid-charge; two Tentacool
+  at its open jaws with the rest of their group fleeing; six kills in the first 8 s of a staged fight; console clean on a
+  fresh dive. One test page logged a WebGL context loss after some thirty dives in the pane; replaying that page's steps
+  on a fresh page was clean.
+- Not checked: played by hand in real time (all of the above is stepped), the sounds by ear, a phone, how the bite reads
+  against the wind-up glow at fight distance, Level 3's bosses (untouched).

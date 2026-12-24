@@ -1297,9 +1297,20 @@ for (const levelId of [1, 2]) {
     const ctx = { trainerHp: 100, trainerMaxHp: 100, setTrainerHp: () => {}, partners };
     c.inventory.oran = 1; c.inventory.sitrus = 1; c.inventory.liechi = 1; c.inventory.salac = 1;
     const aHp0 = Math.round(a.maxHp * 0.25);
-    a.hp = aHp0; b.hp = b.maxHp - 10;
+    const bHp0 = Math.round(b.maxHp * 0.3);
+    a.hp = aHp0; b.hp = bHp0;
     c.use(0, ctx);
-    if (a.hp === Math.min(a.maxHp, aHp0 + 40) && b.hp === b.maxHp && c.inventory.oran === 0) ok('berries: one Oran heals both companions 40 (capped)'); else fail(`berries: team Oran off (${a.hp}/${a.maxHp}, ${b.hp}/${b.maxHp})`);
+    // (USER RULING 2026-12-24: the companion set works in the companion's own percentages — Oran is half of ITS max HP, not the trainer's +40)
+    const oranEv = c.drainEvents().filter((e) => e.type === 'apply' && e.id === 'oran');
+    const aGot = a.hp - aHp0, aWant = Math.round(a.maxHp * 0.5), bGot = b.hp - bHp0, bWant = Math.round(b.maxHp * 0.5);
+    // …and capped at max HP: a second one on a companion missing 10 HP gives it those 10
+    c.inventory.oran = 1; b.hp = b.maxHp - 10; a.hp = aHp0 + aGot;
+    c.use(0, ctx);
+    const capEv = c.drainEvents().find((e) => e.type === 'apply' && e.id === 'oran' && e.targetId === b.id);
+    if (aGot === aWant && bGot === bWant && bGot !== 40 && c.inventory.oran === 0 && oranEv.length === 2 && oranEv.every((e) => e.type === 'apply' && e.pct === 50) && b.hp === b.maxHp && capEv?.type === 'apply' && capEv.amount === 10)
+      ok(`berries: one Oran gives each companion half of its OWN max HP back (Sharpedo +${aGot} of ${a.maxHp}, Alomomola +${bGot} of ${b.maxHp}), capped at its max`);
+    else fail(`berries: team Oran off (Sharpedo +${aGot} want ${aWant}; Alomomola +${bGot} want ${bWant}; ${oranEv.length} events; cap ${b.hp}/${b.maxHp})`);
+    a.hp = aHp0 + aGot;
     c.use(1, ctx);
     if (c.heldBy.get(a.id) === 'sitrus' && c.heldBy.get(b.id) === 'sitrus' && c.inventory.sitrus === 0) ok('berries: one Sitrus arms on both companions'); else fail('berries: team Sitrus did not arm both');
     c.drainEvents();
@@ -1307,7 +1318,7 @@ for (const levelId of [1, 2]) {
     c.update(1 / 60, p, world, partners);
     const fired = c.drainEvents().filter((e) => e.type === 'consume');
     if (fired.length === 1 && fired[0].targetId === a.id && a.hp === Math.round(a.maxHp * 0.4) + Math.round(a.maxHp * 0.25) && c.heldBy.get(b.id) === 'sitrus') ok('berries: the hurt companion eats its Sitrus; the healthy one keeps holding'); else fail(`berries: team pinch wrong (${fired.length} fired, a ${a.hp}/${a.maxHp})`);
-    // Liechi: +100 Attack folded into damage, gone after the buff window
+    // Liechi: +100 % of its own Attack and Sp. Atk folded into damage, gone after the buff window
     const move = getMove('bite');
     const rand = () => 0.5;
     a.hp = a.maxHp; b.hp = b.maxHp;
@@ -1316,14 +1327,15 @@ for (const levelId of [1, 2]) {
     c.update(1 / 60, p, world, partners);
     const dBase = computeDamage(a.cs, b.cs, b.maxHp, move, undefined, undefined, rand);
     const dBuff = computeDamage(offenseOf(a), b.cs, b.maxHp, move, undefined, undefined, rand);
-    if (a.atkBonus === 100 && dBuff > dBase) ok(`berries: Liechi adds +100 Attack (bite ${dBase} → ${dBuff})`); else fail(`berries: Liechi did nothing (bonus ${a.atkBonus}, ${dBase} → ${dBuff})`);
+    const off = offenseOf(a), atk2 = off.atk, spAtk2 = off.spAtk;
+    if (a.atkBonus === 1 && atk2 === a.cs.atk * 2 && spAtk2 === a.cs.spAtk * 2 && dBuff > dBase) ok(`berries: Liechi adds +100 % of the companion's own Attack and Sp. Atk (Sharpedo ${a.cs.atk} → ${atk2}, ${a.cs.spAtk} → ${spAtk2}; bite ${dBase} → ${dBuff})`); else fail(`berries: Liechi off (bonus ${a.atkBonus}, atk ${a.cs.atk} → ${atk2}, ${dBase} → ${dBuff})`);
     c.update(BERRY_RULES.PINCH_BUFF_SECONDS + 1, p, world, partners);
     if (a.atkBonus === 0 && c.drainEvents().some((e) => e.type === 'expire' && e.id === 'liechi')) ok(`berries: Liechi wears off after ${BERRY_RULES.PINCH_BUFF_SECONDS}s`); else fail('berries: Liechi never expired');
     // Salac: faster formation swimming, then back to normal
     a.hp = a.maxHp; b.hp = Math.round(b.maxHp * 0.2);
     c.use(4, ctx);
     const spd = b.berrySpd;
-    if (spd > 1 && spd <= 1.8 && b.hp === Math.round(b.maxHp * 0.2)) ok(`berries: Salac lifts speed ×${spd.toFixed(2)} without healing`); else fail(`berries: Salac off (×${spd})`);
+    if (spd === 1.5 && b.hp === Math.round(b.maxHp * 0.2)) ok(`berries: Salac lifts the companion's own speed by 50 % (×${spd.toFixed(2)}) without healing`); else fail(`berries: Salac off (×${spd})`);
     c.update(BERRY_RULES.PINCH_BUFF_SECONDS + 1, p, world, partners);
     if (b.berrySpd === 1) ok('berries: Salac wears off'); else fail('berries: Salac stuck on');
     // benching refunds a held berry; a KO loses it
@@ -2227,7 +2239,7 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
   //    re-ordered every 0.6 s) and a trainer on the move: the CAST_EVERY rule still holds, and the fight is a fight
   {
     const PARTY = ['kingdra', 'gyarados', 'lanturn', 'starmie', 'blastoise', 'feraligatr'];
-    let worstAll = 0; const lines: string[] = []; let lostAll = 0, timeAll = 0, wins = 0; const seeds = [11, 42, 7, 3, 19];
+    let worstAll = 0; const lines: string[] = []; let lostAll = 0, timeAll = 0, wins = 0, reefAll = 0, answerAll = 0; const seeds = [11, 42, 7, 3, 19];
     for (const seed of seeds) {
       const { eco, p, b } = fight(seed, -16, 16);
       const bench = [...PARTY]; const active: (Entity | null)[] = [null, null]; const sendAt = [-1, -1];
@@ -2257,13 +2269,15 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
         if (b.state === 'ko' || b.state === 'removed') { end = 'Wailord down'; wins++; break; }
         if (!active[0] && !active[1] && !bench.length) { end = 'party wiped'; break; }
       }
-      worstAll = Math.max(worstAll, worst); lostAll += lost; timeAll += t;
+      worstAll = Math.max(worstAll, worst); lostAll += lost; timeAll += t; reefAll += b.whale!.kills;
+      answerAll += eco.alive.filter((f) => f.role !== 'partner' && ((f.state === 'retaliate' && f.retaliateTarget === b.id) || f.duelWith === b.id)).length;
       lines.push(`seed ${seed}: ${end} at ${t.toFixed(0)} s, ${lost} companions lost, Wailord at ${Math.round(Math.max(0, b.hp) / b.maxHp * 100)} %`);
     }
     // before the lore (measured 2026-12-23, same party and timing): Wailord down in 2–3 s with no companion lost
-    if (worstAll <= W.CAST_EVERY + 0.02 && timeAll / seeds.length >= 12 && lostAll / seeds.length >= 2)
-      ok(`against a party of six: never more than ${worstAll.toFixed(2)} s without an attack; fights last ${(timeAll / seeds.length).toFixed(0)} s on average and cost ${(lostAll / seeds.length).toFixed(1)} companions (Wailord down in ${wins} of ${seeds.length}) — ${lines.join(' · ')}`);
-    else fail(`whale vs party: worst gap ${worstAll.toFixed(2)} s, mean ${(timeAll / seeds.length).toFixed(0)} s, ${(lostAll / seeds.length).toFixed(1)} lost — ${lines.join(' · ')}`);
+    // (the Terror of the Reef, 2026-12-24: the reef it kills on the way costs the team nothing of the above — and nothing answers it)
+    if (worstAll <= W.CAST_EVERY + 0.02 && timeAll / seeds.length >= 12 && lostAll / seeds.length >= 2 && reefAll >= seeds.length && answerAll === 0)
+      ok(`against a party of six: never more than ${worstAll.toFixed(2)} s without an attack; fights last ${(timeAll / seeds.length).toFixed(0)} s on average and cost ${(lostAll / seeds.length).toFixed(1)} companions (Wailord down in ${wins} of ${seeds.length}); it knocked out ${reefAll} of the reef on the way and no wild turned on it — ${lines.join(' · ')}`);
+    else fail(`whale vs party: worst gap ${worstAll.toFixed(2)} s, mean ${(timeAll / seeds.length).toFixed(0)} s, ${(lostAll / seeds.length).toFixed(1)} lost, reef ${reefAll}, answering ${answerAll} — ${lines.join(' · ')}`);
   }
 
   // d. "when chasing prey": with two companions in reach, its prey is the wounded one
@@ -2459,6 +2473,99 @@ console.log('\nWailord — the Float Whale (FLOAT_WHALE, USER RULING 2026-12-23:
     eco.update(1 / 60, p, 0);
     if (b.stunT <= W.STUN_CAP && b.trap.t === 0) ok(`a 3 s stun on it is cut to ${W.STUN_CAP} s and a Whirlpool cannot hold it`);
     else fail(`whale hold: stun ${b.stunT}, trap ${b.trap.t}`);
+  }
+  // m. THE TERROR OF THE REEF (USER REQUEST 2026-12-24) — the reef runs: wilds beside the fighting whale bolt away from
+  //    it; beside a whale that is not fighting nothing runs; and once it is down the reef is let go
+  {
+    const run = (on: boolean) => {
+      const { eco, p, b, w } = fight(11, -16, 16);
+      eco.update(1 / 60, p, 0);
+      eco.bossesActive = on;
+      const mine = [0, 1, 2, 3, 4, 5].map((i) => { const a = i / 6 * Math.PI * 2; return eco.spawn({ speciesId: i % 2 ? 'horsea' : 'carvanha', role: 'solo', groupIndex: -1, ambient: true, zone: b.zone, pos: { x: b.x + Math.cos(a) * 9, y: b.y + (i % 3 - 1) * 2, z: b.z + Math.sin(a) * 9 } }); });
+      const dist = (f: Entity) => Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z), d0 = mine.map(dist);
+      let scared = 0, away = 0;
+      for (let i = 0; i < 3 * 60; i++) {
+        w.bigAt = eco.time + 99; w.bounceAt = eco.time + 99; w.snapNext = eco.time + 99; // (only its presence is at work here)
+        eco.update(1 / 60, p, 0);
+        if (i === 60) { scared = mine.filter((f) => eco.fear.has(f.id)).length; away = mine.filter((f) => (f.x - b.x) * f.vx + (f.y - b.y) * f.vy + (f.z - b.z) * f.vz > 0 && Math.hypot(f.vx, f.vy, f.vz) > f.species.burst * 0.8).length; }
+      }
+      const gained = mine.map((f, i) => dist(f) - d0[i]);
+      const all = eco.fear.size;
+      eco.knockOut(b);
+      for (let i = 0; i < 60; i++) eco.update(1 / 60, p, 0);
+      return { scared, away, gained: Math.min(...gained), far: mine.filter((f) => dist(f) > W.FEAR_R).length, all, after: eco.fear.size };
+    };
+    const on = run(true), off = run(false);
+    if (on.scared === 6 && on.away === 6 && on.gained > 4 && on.far >= 5 && on.after === 0 && off.scared === 0 && off.all === 0)
+      ok(`the reef runs: six wilds 9 m from the fighting whale all bolted straight away from it at their burst (the slowest had gained ${on.gained.toFixed(0)} m in 3 s, ${on.far} of 6 beyond its ${W.FEAR_R} m; ${on.all} of the reef running in all) — beside a whale that is not fighting none ran, and once it was down the reef was let go`);
+    else fail(`whale fear: fighting ${JSON.stringify(on)}, dormant ${JSON.stringify(off)}`);
+  }
+
+  // n. the Maw: its jaws open on the three nearest wilds, the draught brings them in, and SNAP_LEAD s later all three
+  //    are bitten — knocked out by Wailord (bodies, not swallowed), each feeding it REEF_BITE_HEAL, and nothing fights back
+  {
+    const { eco, p, b, w } = fight(11, -16, 16);
+    eco.update(1 / 60, p, 0);
+    b.hp = Math.round(b.maxHp * 0.7); const hp0 = b.hp;
+    const mine = [0, 1, 2].map((i) => eco.spawn({ speciesId: 'magikarp', role: 'solo', groupIndex: -1, ambient: true, zone: b.zone, pos: { x: b.x + 6 + i * 2, y: b.y + i - 1, z: b.z + 4 - i * 4 } }));
+    const ids = new Set(mine.map((f) => f.id));
+    let snapAt = -1, count = 0, kos = 0, gulps = 0; const bites: number[] = [];
+    for (let i = 0; i < 3 * 60; i++) {
+      w.bigAt = eco.time + 99; w.bounceAt = eco.time + 99; if (snapAt < 0) w.snapNext = eco.time;
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) {
+        if (ev.type === 'bossSnap' && snapAt < 0) { snapAt = eco.time; count = ev.count; }
+        if (ev.type === 'bossMaul' && ev.how === 'bite' && ids.has(ev.victimId)) bites.push(eco.time - snapAt);
+        if (ev.type === 'ko' && ids.has(ev.entityId) && ev.bySpeciesId === 'wailord') kos++;
+        if (ev.type === 'bossGulp') gulps++;
+      }
+      if (bites.length === 3) break;
+    }
+    const answering = eco.alive.filter((f) => f.role !== 'partner' && ((f.state === 'retaliate' && f.retaliateTarget === b.id) || f.duelWith === b.id)).length;
+    const fed = (b.hp - hp0) / b.maxHp;
+    if (count === 3 && bites.length === 3 && bites.every((t) => Math.abs(t - W.SNAP_LEAD) < 0.05) && kos === 3 && w.kills >= 3 && gulps === 0 && Math.abs(fed - 3 * W.REEF_BITE_HEAL) < 0.01 && answering === 0)
+      ok(`the Maw: its jaws opened on the three Magikarp nearest its mouth, the draught brought them in, and ${bites[0].toFixed(2)} s later all three were bitten — knocked out by Wailord (bodies, not swallowed), +${Math.round(fed * 100)} % HP for the three, and nothing turned on it`);
+    else fail(`whale maw: caught ${count}, bites ${JSON.stringify(bites)}, kos ${kos}, kills ${w.kills}, gulps ${gulps}, hp ${hp0} → ${Math.round(b.hp)}, answering ${answering}`);
+  }
+
+  // o. crushed, shocked and run down: a wild under the crash is knocked out (not one below SHOCK_SAFE_DEPTH), one the
+  //    ring reaches near the surface loses REEF_SHOCK_DMG and is stunned; a wild in the lane of its charge takes
+  //    REEF_RAM_DMG, one beside the lane nothing
+  {
+    const hold = (f: Entity, x: number, y: number, z: number) => { f.x = x; f.y = y; f.z = z; f.vx = f.vy = f.vz = 0; f.stunT = 5; };
+    const wild = (eco: Ecosystem, b: Entity) => eco.spawn({ speciesId: 'magikarp', role: 'solo', groupIndex: -1, ambient: true, zone: b.zone, pos: { x: b.x, y: b.y, z: b.z } });
+    // the crash, by its own leap (the last moment of the arc), going down on that breath so that no bite follows
+    const { eco, p, b, w } = fight(11, -30, 40);
+    eco.update(1 / 60, p, 0);
+    const lx = b.x + 5, lz = b.z, top = -Math.max(0.8, b.species.size * 0.45);
+    const under = wild(eco, b), deep = wild(eco, b), ringed = wild(eco, b);
+    hold(under, lx + 2, -6, lz); hold(deep, lx - 2, -(W.SHOCK_SAFE_DEPTH + 4), lz); hold(ringed, lx + 15, -4, lz); ringed.stunT = 0;
+    w.mode = 'air'; w.t = 0; w.dur = 0.2; w.x0 = b.x; w.y0 = top; w.z0 = b.z; w.x1 = lx; w.y1 = top; w.z1 = lz; w.h = 2; w.chain = 0; w.beat = W.SOUND_NTH - 1;
+    const hDeep = deep.hp, hRing = ringed.hp; let crush = 0, stun = -1;
+    for (let i = 0; i < 90; i++) {
+      if (under.state !== 'ko') hold(under, lx + 2, -6, lz); hold(deep, lx - 2, -(W.SHOCK_SAFE_DEPTH + 4), lz);
+      if (ringed.hp >= hRing - 1) { hold(ringed, lx + 15, -4, lz); ringed.stunT = 0; } // (kept in place, unstunned, until the ring arrives: the stun it is left with is the ring's own)
+      eco.update(1 / 60, p, 0);
+      for (const ev of eco.drainEvents()) if (ev.type === 'bossMaul' && ev.how === 'crush' && ev.victimId === under.id) crush++;
+      if (ringed.hp < hRing - 1 && stun < 0) stun = ringed.stunT;
+    }
+    const ringFrac = (hRing - ringed.hp) / ringed.maxHp;
+    // the charge, set off by hand down the +x axis
+    const c = fight(11, -30, 40); c.eco.update(1 / 60, c.p, 0);
+    const inLane = wild(c.eco, c.b), beside = wild(c.eco, c.b);
+    const cy = c.b.y, cx = c.b.x, cz = c.b.z, pr = c.b.species.size * 0.55 + 1.1;
+    c.w.mode = 'rush'; c.w.t = 0; c.w.h = 1; c.w.x0 = 1; c.w.y0 = 0; c.w.z0 = 0; c.w.x1 = cx + 14; c.w.y1 = cy; c.w.z1 = cz; c.w.struck.length = 0; c.w.rushId = -2;
+    const hBeside = beside.hp, hLane = inLane.hp; let ram = 0;
+    for (let i = 0; i < 80 && c.w.mode === 'rush'; i++) {
+      c.w.bounceAt = c.eco.time + 99;
+      if (inLane.state !== 'ko') hold(inLane, cx + 10, cy, cz + 2); hold(beside, cx + 10, cy, cz + pr + 4);
+      c.eco.update(1 / 60, c.p, 0);
+      for (const ev of c.eco.drainEvents()) if (ev.type === 'bossMaul' && ev.how === 'ram' && ev.victimId === inLane.id) ram++;
+    }
+    const laneFrac = (hLane - Math.max(0, inLane.hp)) / inLane.maxHp;
+    if (crush === 1 && under.state === 'ko' && deep.hp >= hDeep - 1 && Math.abs(ringFrac - W.REEF_SHOCK_DMG) < 0.04 && stun > W.SHOCK_STUN - 0.2 && stun <= W.SHOCK_STUN + 0.01 && laneFrac >= Math.min(1, W.REEF_RAM_DMG) - 0.01 && (W.REEF_RAM_DMG < 1 || (ram === 1 && inLane.state === 'ko')) && beside.hp >= hBeside - 1)
+      ok(`crushed, shocked and run down: the Magikarp under its crash was knocked out (the one ${W.SHOCK_SAFE_DEPTH + 4} m down was not touched); the ring took ${Math.round(ringFrac * 100)} % from one at 4 m deep and stunned it ${stun.toFixed(1)} s; its charge took ${Math.round(laneFrac * 100)} % from the one in its lane and nothing from the one ${Math.round(pr + 4)} m to the side`);
+    else fail(`whale on the reef: crush ${crush} (${under.state}), deep ${hDeep} → ${Math.round(deep.hp)}, ring ${ringFrac.toFixed(2)} stun ${stun.toFixed(2)}, lane ${laneFrac.toFixed(2)} ram ${ram} (${inLane.state}), beside ${hBeside} → ${Math.round(beside.hp)}`);
   }
   void RAGE; void CFG;
 }

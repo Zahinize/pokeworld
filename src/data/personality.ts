@@ -123,9 +123,31 @@ export const IDLE_SURGE: Record<string, number> = { basculegion: 2.2 }; // Gyara
 /** SHINY_REST_FRAME (2026-12-19): the frame of a shiny's Showdown loop that matches the NORMAL loop's frame 0 — the rest
  *  pose every drawn clip starts and ends on (the shiny GIFs are separate rips, offset in their cycle; found by alpha-mask
  *  match). The renderer books a shiny's idle clip for the loop's pass through this frame and resumes the loop from it. */
-export const SHINY_REST_FRAME: Record<string, number> = { sharpedo: 38, kingdra: 14, seadra: 12, seaking: 18, poliwrath: 18, greninja: 34, blastoise: 71, feraligatr: 34 };
+export const SHINY_REST_FRAME: Record<string, number> = { sharpedo: 38, kingdra: 14, seadra: 12, seaking: 18, poliwrath: 18, greninja: 34, blastoise: 71, feraligatr: 34,
+  wailord: 111, kyogre: 43, 'kyogre:primal': 18 }; // 'kyogre:primal': the shiny PRIMAL sheet against the Primal loop's frame 0 (the form is its own sprite)
 export const IDLE_CLIP: Record<string, true> = { carvanha: true, sharpedo: true, kingdra: true, seadra: true, seaking: true,
-  barraskewda: true, poliwrath: true, basculegion: true, blastoise: true, feraligatr: true }; // gyarados removed 2026-12-20
+  barraskewda: true, poliwrath: true, basculegion: true, blastoise: true, feraligatr: true, // gyarados removed 2026-12-20
+  wailord: true, kyogre: true }; // the two giants' jaw bites (USER BRIEF 2026-12-24: intimidating, a nasty jaw bite) — see CHARGE_BITE
+/** THE GIANTS' JAW BITES (2026-12-24; USER BRIEF: "Make their idle animation intimidating. Give them a nasty jaw bite").
+ *  - Wailord's Maw (art/rigs/wailord-maw.json, cut from frame 0 — its loop moves one pixel): a glare, then the whole mouth
+ *    opens like a cave along its 110 px lip (the upper body tips back 11°, the pleated jaw falls 5°, the whale rears 6 px:
+ *    the game anchors a sprite's bottom row, so a big gape is made upward on a top-padded canvas), a dark maw with a saw of
+ *    cream fangs on both jaws; held trembling; SNAPS shut past rest with a 3 px lunge; recoils. 1.8 s.
+ *  - Kyogre's bite (art/rigs/kyogre-bite.json, LOOP MODE over its live loop at 30 ms so the fins keep beating; one loop,
+ *    2.25 s): the eye goes white-hot, the white chin swings 15° off the red lip about the mouth corner behind the eye while
+ *    the body rears 9 px — a blood-red mouth with fangs above and below; a shuddering hold; snap; open again; snap harder.
+ *    The loop PITCHES the head 7–8 px, so the jaw's top edge is snapped to the lip's own colour on every frame (partsRig's
+ *    "lip" option) instead of trusting a rigid polygon.
+ *  - Primal Kyogre's bite (art/rigs/kyogre-primal-bite.json; USER DECISION: Primal gets its own cut): the same on the Primal
+ *    sheet — a dark mouth whose fangs and lips glow gold. Its own variants ('primalidle' / 'primalshinyidle') under
+ *    /sprites/pokemon/idle/primal/, chosen while e.primal.state is 'primal'.
+ *  CHARGE_BITE (USER DECISION 2026-12-24: the bite also plays when they charge): for these species the clip also cuts in at
+ *  once on a charge — Wailord as it lands from a breach (so the jaws are open through its charge at the team and snap on the
+ *  way through) and again as a gulp charge starts; a boss of the usual charge CHARGE_BITE_LEAD s before its lunge launches.
+ *  Never while Wailord runs for the surface, is in the air, in a Bounce or sounding, nor while a boss is its lair silhouette
+ *  or reverting (PokemonLayer.pickClip). Picture only. */
+export const CHARGE_BITE: ReadonlySet<string> = new Set(['wailord', 'kyogre']);
+export const CHARGE_BITE_LEAD = 0.5;
 export const CAST_CLIP: Record<string, 'idle' | 'strike'> = { carvanha: 'idle', sharpedo: 'idle', greninja: 'strike' };
 /** The IDLE BITE (USER FEEDBACK 2026-12-18: make the bite part of their idle loop, every 5–6 s, so the trainer sees
  *  the behaviour right away): a species with an IDLE_CLIP plays it once every IDLE_BITE_PERIOD seconds whatever it is
@@ -139,7 +161,7 @@ export const NO_IDLE_BITE: ReadonlySet<string> = new Set(['ko', 'faint', 'caught
  *  trial: the shiny colours carry the form on their own; "Keep, no halo"). Flip to true to bring the halo back. */
 export const SHINY_HALO_PULSE = false;
 /** Species the Move dojo fields AS shinies, so their shiny look and shiny clips can be reviewed (2026-12-18). */
-export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo', 'seadra', 'seaking', 'barraskewda', 'poliwrath', 'basculegion', 'blastoise', 'feraligatr']);
+export const DOJO_SHINY: ReadonlySet<string> = new Set(['kingdra', 'carvanha', 'sharpedo', 'seadra', 'seaking', 'barraskewda', 'poliwrath', 'basculegion', 'blastoise', 'feraligatr', 'wailord', 'kyogre']);
 /** The HUNT BITE (USER FEEDBACK 2026-12-18: show the bite while it chases its prey or the trainer): a species with an
  *  IDLE_CLIP snaps its jaws on a clock while it hunts — every HUNT_BITE_PERIOD seconds of the chase state, the clip
  *  once through, the idle loop between. The clock is the entity's time in its state, so every chase phase OPENS with
@@ -157,15 +179,22 @@ export const HUNT_BITE_PERIOD: Partial<Record<string, number>> = { approach: 1.6
  *  - stagger:   the boxer's count: sways on its feet, slowing, the knees buckle, and it falls flat on its back.
  *  - depart:    the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out.
  *  - topple:    the turtle: knocked over onto its shell, bounces, rocks on the shell's curve until it settles, sinks.
- *  - deathroll: the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash; greys, sinks. */
-export type FaintKind = 'keel' | 'thrash' | 'crumple' | 'float' | 'collapse' | 'spiral' | 'stagger' | 'depart' | 'topple' | 'deathroll';
+ *  - deathroll: the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash; greys, sinks.
+ *  The two giants (USER REQUEST 2026-12-24: "Add the special KO animations for Wailord and Kyogre"), sized by the body's real
+ *  size (the others cap their travel at a 2.5 m body):
+ *  - whalefall: the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a
+ *               breath, then the long fall — it sinks straight down, shrinking into the dark as it fades.
+ *  - trench:    the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light
+ *               blazes one last time, gutters out in three flickers, then it tips nose-down and glides into the deep. */
+export type FaintKind = 'keel' | 'thrash' | 'crumple' | 'float' | 'collapse' | 'spiral' | 'stagger' | 'depart' | 'topple' | 'deathroll' | 'whalefall' | 'trench';
 export const FAINT: Record<string, FaintKind> = {
   kingdra: 'keel', seadra: 'keel', horsea: 'keel',
   carvanha: 'thrash', sharpedo: 'thrash',
   greninja: 'crumple',
   seaking: 'float', gyarados: 'collapse', barraskewda: 'spiral', poliwrath: 'stagger', basculegion: 'depart', blastoise: 'topple', feraligatr: 'deathroll',
+  wailord: 'whalefall', kyogre: 'trench',
 };
-export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1, float: 2.9, collapse: 3.0, spiral: 2.5, stagger: 2.7, depart: 2.8, topple: 2.8, deathroll: 2.6 };
+export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1, float: 2.9, collapse: 3.0, spiral: 2.5, stagger: 2.7, depart: 2.8, topple: 2.8, deathroll: 2.6, whalefall: 3.6, trench: 3.4 };
 export const FAINT_GENERIC_SECONDS = 1.6;
 /** How long a knocked-out body of this species stays before the sim removes it. */
 export function faintSeconds(speciesId: string): number {

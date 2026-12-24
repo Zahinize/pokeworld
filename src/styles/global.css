@@ -710,11 +710,12 @@ a { color: var(--aqua); }
 .toast.event { border-left-color: var(--violet); }
 .toast.miss { border-left-color: var(--gold); }
 /* ---- Berry bar: this heart's berries, stacked just above the ball chip (L1/L2) or the party cards (L3/L4) ---- */
-.berry-bar { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 14px; }
+.berry-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 14px; }
 .berry-slot { position: relative; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.25); display: grid; place-items: center; color: var(--text); transition: transform .12s, background .2s, opacity .2s; }
 .berry-slot img { width: 32px; height: 32px; image-rendering: pixelated; }
-.berry-slot:not(:disabled):hover { background: rgba(255,255,255,.08); }
-.berry-slot:not(:disabled):active { transform: scale(.92); }
+.berry-slot { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.berry-slot:not(.empty):hover { background: rgba(255,255,255,.08); }
+.berry-slot:not(.empty):active { transform: scale(.92); }
 .berry-slot.empty { opacity: .38; }
 .berry-slot.empty.active { opacity: .9; }
 .berry-slot.held { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255,209,102,.5), 0 0 14px rgba(255,209,102,.35); }
@@ -727,6 +728,31 @@ a { color: var(--aqua); }
 /* the loot bar shares the berry bar's look; the equipped weapon glows pink, an armed timer gold (held) */
 .loot-slot.equipped { border-color: #fde047; box-shadow: 0 0 0 1px rgba(253,224,71,.55), 0 0 14px rgba(253,224,71,.4); background: rgba(253,224,71,.1); }
 .loot-slot .cnt { background: #fde68a; color: #422006; }
+/* a slot's info card (USER 2026-12-24): a key, the mouse or a finger held on a berry or a held item shows what it does */
+.slot-tip { position: absolute; z-index: 6; bottom: calc(100% + 12px); left: calc((var(--i) + .5) / var(--n) * 100%); transform: translateX(-50%); width: max-content; max-width: min(270px, 80vw); display: flex; align-items: flex-start; gap: 9px; padding: 8px 11px; border-radius: 12px; text-align: left; background: rgba(6,16,32,.94); border: 1px solid var(--line-strong); box-shadow: 0 10px 28px rgba(0,0,0,.5); animation: tipIn .14s ease both; }
+.slot-tip::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: rgba(6,16,32,.94); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
+.hud .interactive .slot-tip, .hud .interactive .slot-tip * { pointer-events: none; }
+.slot-tip img { width: 28px; height: 28px; flex: none; image-rendering: pixelated; }
+.slot-tip b, .pouch-info b { display: block; font-family: var(--font-display); font-weight: 900; font-size: 12.5px; color: var(--text); }
+.slot-tip .tb, .pouch-info .tb { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.slot-tip .tf, .pouch-info .tf { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 700; color: var(--aqua); }
+@keyframes tipIn { from { opacity: 0 } to { opacity: 1 } }
+/* touch devices (phones and tablets): both bars behind one pill at the top right, the mirror of the mission pill (USER 2026-12-24) */
+.pouch { position: relative; }
+.pouch-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 9px; border-radius: 999px; font-family: var(--font-display); font-weight: 900; font-size: 12px; letter-spacing: .04em; color: var(--aqua); white-space: nowrap; }
+.pouch-pill img { width: 22px; height: 22px; image-rendering: pixelated; }
+.pouch-pill .chev { font-style: normal; font-size: 9px; color: var(--muted); transition: transform .15s; }
+.pouch-pill[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.pouch-pill[aria-expanded="true"] { border-color: rgba(53,208,255,.55); }
+.pouch-pill.armed { border-color: rgba(253,224,71,.6); box-shadow: 0 0 12px rgba(253,224,71,.3); }
+.pouch-panel { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; width: max-content; max-width: calc(100vw - 28px - var(--safe-left) - var(--safe-right)); padding: 8px 10px 8px; border-radius: 14px; display: flex; flex-direction: column; gap: 4px; background: rgba(6,16,32,.92); animation: tipIn .14s ease both; }
+.pouch-groups { display: flex; gap: 14px; } /* side by side: the open panel stays clear of the throw button below it */
+.pouch-h { font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.pouch-row { display: flex; gap: 6px; padding: 5px 3px 4px; }
+.pouch-row { gap: 8px; }
+.hud .pouch-row .berry-slot { width: 46px; height: 46px; border-radius: 11px; }
+.hud .pouch-row .berry-slot img { width: 34px; height: 34px; }
+.pouch-info { width: 0; min-width: 100%; min-height: 52px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 .restore-banner .boost { margin-left: 8px; font-size: 9px; letter-spacing: .08em; padding: 1px 6px; border-radius: 999px; background: rgba(251,191,36,.18); color: #fde68a; border: 1px solid rgba(251,191,36,.45); vertical-align: middle; }
 /* chest pointer: gold, its label above the berry label; the dwell ring counts the 8 s down around the crosshair */
 .chest-ring { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; }
@@ -742,10 +768,6 @@ a { color: var(--aqua); }
 .hud.touch .chest-label { top: calc(50% - 96px); }
 .hud.touch .dwell-ring { width: 60px; height: 60px; margin: -30px 0 0 -30px; }
 .hud.touch .dwell-ring span { font-size: 16px; }
-.hud.touch .berry-bar { gap: 5px; padding: 4px 6px; border-radius: 12px; }
-.hud.touch .berry-slot { width: 34px; height: 34px; border-radius: 9px; }
-.hud.touch .berry-slot img { width: 26px; height: 26px; }
-.hud.touch.berries { --berry-h: 50px; }
 .toast img.item { width: 32px; height: 32px; image-rendering: pixelated; }
 /* berry pointer: a smaller green ring with its label ABOVE the crosshair (the gold target label stays below) */
 .berry-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; }
@@ -796,6 +818,9 @@ a { color: var(--aqua); }
 .htp-strip { display: inline-flex; align-items: center; gap: 2px; vertical-align: -6px; margin: -4px 0 -2px 8px; } /* beside the card title, like the chest */
 .htp-strip .htp-img { margin: 0; }
 .htp-item { white-space: nowrap; }
+/* the hold-for-info tip that closes the berry and held-item cards (USER 2026-12-24) */
+.htp-tip { display: flex; gap: 7px; align-items: flex-start; margin-top: 5px; padding: 4px 9px; border-radius: 9px; background: rgba(53,208,255,.08); border: 1px solid rgba(53,208,255,.26); font-size: 12px; line-height: 1.4; color: var(--muted); }
+.htp-tip svg { flex: none; margin-top: 2px; color: var(--aqua); vertical-align: 0 !important; }
 .htp-item .htp-img { vertical-align: -5px; margin: 0 2px 0 0; }
 .htp-ball { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 700; white-space: nowrap; }
 .htp-ball .pokeball-icon { box-shadow: inset -2px -2px 4px rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.4); }
@@ -955,7 +980,10 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 .hud.touch .mission-panel.compact .head .tot small { font-size: 10px; }
 .hud.touch .mission-panel.compact .progress { height: 3px; }
 .hud.touch .hud-top-right { align-items: flex-end; }
-.hud.touch .hud-bottom { bottom: calc(158px + var(--safe-bottom)); gap: 8px; } /* chip center ~178: the row's middle control */
+.hud.touch .hud-bottom { bottom: calc(158px + var(--safe-bottom)); gap: 8px; } /* chip center ~178: level with the slingshot */
+/* touch (USER FEEDBACK 2026-12-25): the ball chip sat at the bottom centre, over the third-person trainer — it now sits
+   just left of the slingshot ball, on the same centre line. right = the slingshot's right + its width + a gap. */
+.hud.touch .hud-bottom { left: auto; transform: none; align-items: flex-end; right: calc(118px + var(--safe-right)); }
 .hud.touch .ball-chip { padding: 6px 12px; gap: 8px; }
 .hud.touch .target-label { top: calc(50% + 70px); }
 .hud.touch .target-ring { width: 120px; height: 120px; margin: -60px 0 0 -60px; }
@@ -996,11 +1024,21 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .berry-slot { width: 30px; height: 30px; border-radius: 8px; }
   .berry-slot img { width: 22px; height: 22px; }
   .berry-slot .cnt { min-width: 14px; height: 14px; font-size: 9px; right: -4px; top: -5px; }
-  .hud.berries, .hud.touch.berries { --berry-h: 42px; }
+  .hud.berries { --berry-h: 42px; }
+  /* the item pill and its panel at phone size */
+  .pouch-pill { gap: 6px; padding: 4px 10px 4px 7px; font-size: 10px; }
+  .pouch-pill img { width: 18px; height: 18px; }
+  .pouch-row { gap: 6px; }
+  .hud .pouch-row .berry-slot { width: 38px; height: 38px; border-radius: 10px; }
+  .hud .pouch-row .berry-slot img { width: 28px; height: 28px; }
+  .pouch-info { min-height: 44px; padding-top: 5px; font-size: 10.5px; }
+  .pouch-info b { font-size: 11.5px; }
+  .pouch-info .tb { font-size: 10.5px; }
+  .pouch-info .tf { font-size: 9.5px; margin-top: 2px; }
   .hud-bottom { gap: 8px; bottom: calc(10px + var(--safe-bottom)); }
   .ball-chip { padding: 5px 12px; gap: 7px; }
   .ball-chip .count { font-size: 13px; }
-  /* touch controls: phone sizes — joystick left thumb, slingshot right thumb, chip centered below */
+  /* touch controls: phone sizes — joystick left thumb, slingshot right thumb, the ball chip just left of the slingshot */
   .touch-controls .joy { width: 100px; height: 100px; bottom: calc(95px + var(--safe-bottom)); left: calc(26px + var(--safe-left)); }
   .touch-controls .sling-anchor { bottom: calc(109px + var(--safe-bottom)); right: calc(24px + var(--safe-right)); width: 72px; height: 72px; } /* center 145 */
   .touch-controls .attack-anchor { width: 100px; height: 100px; bottom: calc(95px + var(--safe-bottom)); right: calc(26px + var(--safe-right)); }
@@ -1029,7 +1067,7 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .hud.touch .restore-banner .eyebrow { font-size: 8.5px; letter-spacing: .14em; }
   .hud.touch .restore-banner b { font-size: 11px; }
   /* the single ball chip: compact */
-  .hud.touch .hud-bottom { align-items: center; gap: 6px; bottom: calc(127px + var(--safe-bottom)); } /* chip center ~145 */
+  .hud.touch .hud-bottom { gap: 6px; bottom: calc(127px + var(--safe-bottom)); right: calc(106px + var(--safe-right)); } /* chip center ~145, beside the 72 px slingshot */
   .hud.touch .ball-chip { padding: 4px 10px; gap: 6px; }
   .hud.touch .ball-chip .count { font-size: 12px; }
   .hud.touch .ball-chip .mode { font-size: 8.5px; padding: 1px 6px; }
@@ -1056,7 +1094,7 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .touch-controls .joy { bottom: calc(22px + var(--safe-bottom)); left: calc(48px + var(--safe-left)); }
   .touch-controls .sling-anchor { bottom: calc(39px + var(--safe-bottom)); right: calc(40px + var(--safe-right)); } /* center 78 (base 78px ball) */
   .touch-controls .attack-anchor { bottom: calc(22px + var(--safe-bottom)); right: calc(48px + var(--safe-right)); }
-  .hud.touch .hud-bottom { bottom: calc(58px + var(--safe-bottom)); } /* chip center ~78: level with joy + ball */
+  .hud.touch .hud-bottom { bottom: calc(58px + var(--safe-bottom)); right: calc(122px + var(--safe-right)); } /* chip center ~78: level with joy + ball, beside the slingshot */
   .hud.touch .swap-prompt { bottom: calc(132px + var(--berry-h) + var(--safe-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {

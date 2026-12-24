@@ -36,7 +36,7 @@ export interface SpriteSheet {
   fallback: boolean;
 }
 
-export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike' | 'idle' | 'shinystrike' | 'shinyidle';
+export type SpriteVariant = 'front' | 'back' | 'shiny' | 'shinyback' | 'gulping' | 'primal' | 'primalshiny' | 'strike' | 'idle' | 'shinystrike' | 'shinyidle' | 'primalidle' | 'primalshinyidle';
 
 const cache = new Map<string, Promise<SpriteSheet>>();
 
@@ -121,6 +121,8 @@ const VARIANT_PATH: Record<SpriteVariant, string> = {
   strike: '/sprites/pokemon/strike/',
   idle: '/sprites/pokemon/idle/',   // the behaviour clip (IDLE_CLIP): a bite, a peek — partsRig.mjs
   shinyidle: '/sprites/pokemon/idle/shiny/', shinystrike: '/sprites/pokemon/strike/shiny/',   // the same clips cut from the shiny sheet (partsRig.mjs <rig> shiny)
+  // Primal Kyogre's own behaviour clip (2026-12-24): cut from the Primal sheets, since the form is another sprite
+  primalidle: '/sprites/pokemon/idle/primal/', primalshinyidle: '/sprites/pokemon/idle/primal/shiny/',
 };
 
 const EMPTY = new Uint8Array(0);
@@ -290,7 +292,7 @@ async function decode(speciesId: string, variant: SpriteVariant = 'front'): Prom
   // sheets never change: a clip revalidates against the server (a conditional GET, a 304 when unchanged) instead of
   // trusting a stale copy — a browser that held the old cut kept playing it through every reload (USER REPORT
   // 2026-12-18: Sharpedo still showed the dropped bite)
-  const isClip = variant === 'idle' || variant === 'strike' || variant === 'shinyidle' || variant === 'shinystrike';
+  const isClip = variant === 'idle' || variant === 'strike' || variant === 'shinyidle' || variant === 'shinystrike' || variant === 'primalidle' || variant === 'primalshinyidle';
   let buf: ArrayBuffer = await fetchGif(isClip ? 'no-cache' : 'force-cache').catch(() => new ArrayBuffer(0));
   let b: BakedSheet | null = null;
   if (buf.byteLength) { try { b = await bakeAsync(buf); } catch { b = null; } }
@@ -320,7 +322,7 @@ export function loadSpriteSheet(speciesId: string, variant: SpriteVariant = 'fro
       // missing variant → fall back toward the plain front sheet — but never pin the failure: the next
       // dive asks again (a sheet that lands on disk later, or a flaky fetch, must not stay plain for the session)
       cache.delete(key);
-      return variant !== 'front' ? loadSpriteSheet(speciesId, variant === 'shinyback' || variant === 'shinyidle' || variant === 'shinystrike' ? 'shiny' : 'front') : makeFallback(speciesId);
+      return variant !== 'front' ? loadSpriteSheet(speciesId, variant === 'shinyback' || variant === 'shinyidle' || variant === 'shinystrike' ? 'shiny' : variant === 'primalidle' ? 'primal' : variant === 'primalshinyidle' ? 'primalshiny' : 'front') : makeFallback(speciesId);
     });
     cache.set(key, p);
   }

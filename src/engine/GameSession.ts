@@ -29,7 +29,7 @@ import { PlayerController, type InputState } from './player/PlayerController';
 import { createMission, applyCatch, applyBossDefeat, catchPhaseDone, objectiveDone, type MissionState } from './sim/mission';
 import { randomSeed, RNG } from './rng';
 import { BerrySystem } from './sim/berries';
-import { BERRIES, BERRY_KEYS, berrySetKindFor, type BerryId } from '@/data/berries';
+import { BERRIES, BERRY_KEYS, berryBlurb, berrySetKindFor, type BerryId } from '@/data/berries';
 import { ChestSystem } from './sim/chest';
 import { CHEST, CHEST_ICONS, LOOT, LOOT_KEYS, LOOT_ORDER, laserFraction, restockFor, type LootId } from '@/data/chest';
 import { maxHpOf, combatStatsOf, preloadSpeciesData } from '@/pokeapi/client';
@@ -92,6 +92,7 @@ export class GameSession {
   private flockDefendToastAt = 0;
   private orderToastAt = 0;
   private gulpToastAt = 0;
+  private maulSoundAt = 0;
   private whaleToastAt = 0;
   /** The trainer is inside Basculegion's surge lane and not braced (for tests and the HUD). */
   surgeSwept = false;
@@ -1014,7 +1015,7 @@ export class GameSession {
     this.sheetTick -= dt;
     if (this.sheetTick > 0) return;
     this.sheetTick = 1;
-    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike') => {
+    const want = (id: string, variant: 'front' | 'shiny' | 'idle' | 'strike' | 'shinyidle' | 'shinystrike' | 'primalidle' | 'primalshinyidle') => {
       const key = sheetKey(id, variant);
       if (this.sheets.has(key) || !SPECIES[id]) return;
       loadSpriteSheet(id, variant).then((sh) => this.sheets.set(key, sh));
@@ -1024,6 +1025,7 @@ export class GameSession {
       // the drawn clips, a few KB each: the behaviour clip, and a cast clip of its own where there is one — a shiny's
       // are cut from its shiny sheet
       if (IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'shinyidle' : 'idle');
+      if (e.primal?.fated && IDLE_CLIP[e.species.id]) want(e.species.id, e.isShiny ? 'primalshinyidle' : 'primalidle'); // a fated Kyogre: its Primal form's own cut, ready before it reverts
       if (CAST_CLIP[e.species.id] === 'strike') want(e.species.id, e.isShiny ? 'shinystrike' : 'strike');
     }
     if (this.sky) for (const b of this.sky.birds) { if (b.state === 'gone') continue; want(b.speciesId, 'front'); if (b.shiny) want(b.speciesId, 'shiny'); }
@@ -1384,6 +1386,7 @@ export class GameSession {
     const once = (k: string) => { if (toasted.has(k)) return false; toasted.add(k); return true; };
     for (const ev of evs) {
       const B = BERRIES[ev.id]; const fxc = B.effect;
+      const blurb = berryBlurb(ev.id, this.berries.kind); // (the companion set speaks in the companion's own percentages)
       switch (ev.type) {
         case 'spawn':
           this.toast('berry', { kind: 'event', title: 'A berry washed onto the reef', body: 'Search the sea floor — a green pointer picks it up within 50 m.', icon: B.icon, ttl: 5 });
@@ -1391,14 +1394,14 @@ export class GameSession {
         case 'pickup':
           Audio.berryPickup();
           this.pushFx('lure', ev.x, ev.y + 0.3, ev.z, 0.7, B.color);
-          this.toast('berry', { kind: 'catch', title: `${B.name} acquired`, body: `${store.isTouch ? 'Tap it in the berry bar' : `Press ${keyOf(ev.id)}`} · ${B.blurb}`, icon: B.icon, ttl: 5 });
+          this.toast('berry', { kind: 'catch', title: `${B.name} acquired`, body: `${store.isTouch ? 'Tap it in the berry bar' : `Press ${keyOf(ev.id)}`} · ${blurb}`, icon: B.icon, ttl: 5 });
           break;
         case 'apply':
-          if (once(`apply:${ev.id}`)) { Audio.berryEat(); this.toast('berry', { kind: 'info', title: `${B.name} eaten`, body: fxc.type === 'healNow' ? (team ? 'Both companions +40 HP' : '+40 HP') : B.blurb, icon: B.icon, ttl: 4 }); }
+          if (once(`apply:${ev.id}`)) { Audio.berryEat(); this.toast('berry', { kind: 'info', title: `${B.name} eaten`, body: fxc.type === 'healNow' ? (team ? `Each companion +${Math.round(fxc.teamFrac * 100)}% of its HP` : `+${fxc.amount} HP`) : blurb, icon: B.icon, ttl: 4 }); }
           if (ev.amount) { if (ev.targetKind === 'trainer') trainerNumber(`+${ev.amount}`, '#4ade80'); else entityNumber(ev.targetId, `+${ev.amount}`, '#4ade80'); }
           break;
         case 'held':
-          if (once(`held:${ev.id}`)) { Audio.berryEat(); this.toast('berry', { kind: 'info', title: `${B.name} held`, body: `${team ? 'Both companions hold it — ' : ''}${B.blurb.replace('Held: ', '')}`, icon: B.icon, ttl: 4 }); }
+          if (once(`held:${ev.id}`)) { Audio.berryEat(); this.toast('berry', { kind: 'info', title: `${B.name} held`, body: `${team ? 'Both companions hold it — ' : ''}${blurb.replace('Held: ', '')}`, icon: B.icon, ttl: 4 }); }
           break;
         case 'consume': {
           Audio.berryEat();
@@ -1406,7 +1409,7 @@ export class GameSession {
           const color = fxc.type === 'healHeld' ? '#4ade80' : '#7ff0c9';
           if (ev.targetKind === 'trainer') trainerNumber(label, color); else entityNumber(ev.targetId, label, color);
           const who = ev.targetKind === 'trainer' ? 'You' : (ev.targetId !== undefined ? eco?.byId.get(ev.targetId)?.species.name : undefined) ?? 'A companion';
-          const what = fxc.type === 'healHeld' ? `+${ev.amount} HP` : fxc.type === 'atkHeld' ? `+${ev.amount} Attack for ${fxc.duration} s` : fxc.type === 'spdHeld' ? `+${ev.amount} Speed for ${fxc.duration} s` : '';
+          const what = fxc.type === 'healHeld' ? `+${ev.amount} HP` : fxc.type === 'atkHeld' ? `+${ev.amount}% Attack for ${fxc.duration} s` : fxc.type === 'spdHeld' ? `+${ev.amount}% Speed for ${fxc.duration} s` : '';
           this.toast('berry', { kind: 'info', title: `${B.name} kicked in`, body: `${who === 'You' ? 'You ate it' : `${who} ate it`} · ${what}`, icon: B.icon, ttl: 4 });
           break;
         }
@@ -2522,6 +2525,22 @@ export class GameSession {
           const e = eco.byId.get(ev.entityId);
           this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.5);
           if (near(e, 80)) { Audio.bubble(5); if (ev.targetId === -2) Audio.alarm(); }
+          break;
+        }
+        case 'bossSnap': {
+          // the Maw on the reef: water rushing into the opening jaws (the clip itself is the renderer's, on whale.snapAt)
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('lure', ev.x, ev.y, ev.z, 2.2);
+          if (near(e, 80)) Audio.draught();
+          break;
+        }
+        case 'bossMaul': {
+          // a reef Pokémon bitten, crushed or run down by the Float Whale (its own 'ko' event carries the body and the KO sound)
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx(ev.how === 'bite' ? 'hit' : 'splash', ev.x, ev.y, ev.z, Math.max(1.2, ev.size * 1.4), ev.how === 'bite' ? '#ff6b6b' : '#e0f2fe');
+          if (near(e, 80) && (this.elapsed < this.maulSoundAt || this.elapsed - this.maulSoundAt > 0.15)) { this.maulSoundAt = this.elapsed; if (ev.how === 'bite') Audio.chomp(); else Audio.bubble(4); } // (three in one bite: one clap)
+          if (ev.how === 'bite' && near(e, 30)) this.shakeT = Math.max(this.shakeT, 0.2);
+          if (e && ev.healed > 0) this.pushNumber(`+${ev.healed}`, '#7ff0c9', e.x, e.y + e.species.size * 0.6, e.z, false);
           break;
         }
         case 'bossGulpRun': {

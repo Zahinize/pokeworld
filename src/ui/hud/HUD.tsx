@@ -1,11 +1,11 @@
 /** In-game heads-up display: mission panel, status chips, crosshair + target pointer, ball tray, lure, toasts, catch card, overlays. */
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass, Gamepad2, ArrowLeft } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass, Gamepad2, ArrowLeft, Info } from '../components/icons';
 import { COMBAT } from '@/data/combatConfig';
-import { useStore } from '@/state/store';
+import { useStore, SLOT_HOLD_MS, type SlotTip } from '@/state/store';
 import { session } from '@/engine/GameSession';
 import { BALL_ORDER, BALLS } from '@/data/balls';
-import { BERRIES, BERRY_KEYS } from '@/data/berries';
+import { BERRIES, BERRY_KEYS, berryBlurb, isHeldBerry } from '@/data/berries';
 import { CHEST, CHEST_ICONS, LOOT, LOOT_KEYS, LOOT_ORDER } from '@/data/chest';
 import { GAME } from '@/data/gameConfig';
 import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
@@ -126,24 +126,97 @@ function BallChip() {
   );
 }
 
-/** This heart's berries: five fixed slots (R T Y U I), counts, held markers and effect timers. Tap to eat on touch. */
-function BerryBar() {
+/** Touch devices — phones and tablets alike (USER RULING 2026-12-24: "Tablets will also get the top-right pill").
+ *  There the berry and held-item bars leave the bottom of the screen, where they covered the third-person trainer,
+ *  for the "Berries and Held Items" pill at the top right. Desktop keeps the bars. */
+const usePouch = () => useStore((s) => s.isTouch);
+
+/**
+ * Press and hold a slot — mouse or finger — and its info card shows instead of the item being used (USER 2026-12-24).
+ * A mouse resting on a slot shows the card too. `held()` tells the click that follows a hold to do nothing.
+ * (The keys do the same in CameraRig: a tap uses the item, holding the key shows the card.)
+ */
+function useSlotHold() {
+  const st = useRef<{ timer: ReturnType<typeof setTimeout> | null; linger: ReturnType<typeof setTimeout> | null; shown: boolean }>({ timer: null, linger: null, shown: false });
+  useEffect(() => () => { const c = st.current; if (c.timer) clearTimeout(c.timer); if (c.linger) clearTimeout(c.linger); useStore.getState().setSlotTip(null); }, []);
+  const show = (tip: SlotTip) => { const c = st.current; if (c.linger) { clearTimeout(c.linger); c.linger = null; } useStore.getState().setSlotTip(tip); };
+  const end = (e: React.PointerEvent) => {
+    const c = st.current;
+    if (c.timer) { clearTimeout(c.timer); c.timer = null; }
+    if (c.linger) clearTimeout(c.linger);
+    // a finger leaves the card up a moment longer, so it can be read once the hand is out of the way
+    if (e.pointerType === 'touch' && c.shown) c.linger = setTimeout(() => { c.linger = null; useStore.getState().setSlotTip(null); }, 1400);
+    else { c.linger = null; useStore.getState().setSlotTip(null); }
+  };
+  return {
+    held: () => { const was = st.current.shown; st.current.shown = false; return was; },
+    bind: (tip: SlotTip) => ({
+      onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') show(tip); },
+      onPointerDown: () => {
+        const c = st.current; c.shown = false;
+        if (c.timer) clearTimeout(c.timer);
+        c.timer = setTimeout(() => { c.timer = null; c.shown = true; show(tip); }, SLOT_HOLD_MS);
+      },
+      onPointerUp: end, onPointerCancel: end, onPointerLeave: end,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(), // a long press must not open the browser's own menu
+    }),
+  };
+}
+
+/** What a slot's info card says: the item, what it does, how many there are and how to use it. */
+function useSlotInfo(tip: SlotTip | null): { icon: string; name: string; blurb: string; foot: string } | null {
+  const b = useStore((s) => s.hud.berries);
+  const c = useStore((s) => s.hud.chest);
+  const isTouch = useStore((s) => s.isTouch);
+  if (!tip) return null;
+  if (tip.bar === 'berry') {
+    const s = b?.slots[tip.i]; if (!b || !s) return null;
+    const B = BERRIES[s.id];
+    const verb = isHeldBerry(s.id) ? 'hold it' : 'eat it';
+    const have = s.held !== null ? (s.count > 0 ? `Held now · ${s.count} more in the bag` : 'Held now') : s.count > 0 ? `${s.count} in the bag` : 'None in the bag yet';
+    const how = s.count > 0 ? (isTouch ? `tap to ${verb}` : `press ${BERRY_KEYS[tip.i]} to ${verb}`) : 'found on the sea floor';
+    return { icon: B.icon, name: B.name, blurb: berryBlurb(s.id, b.kind), foot: `${have} · ${how}` };
+  }
+  const s = c?.slots[tip.i]; if (!c || !s) return null;
+  const L = LOOT[s.id];
+  const owned = s.count !== null;
+  const gun = s.id === 'ballGun' || s.id === 'laserGun';
+  const verb = gun ? (c.weapon === s.id ? 'put it away' : 'equip it') : 'use it';
+  const foot = owned ? `${c.weapon === s.id ? 'In hand · ' : ''}${s.count} left · ${isTouch ? `tap to ${verb}` : `press ${LOOT_KEYS[tip.i]} to ${verb}`}` : 'Not found yet · open the Treasure Chest';
+  return { icon: L.icon, name: L.name, blurb: L.blurb, foot };
+}
+
+/** The info card of one bar, floating over the slot it describes. */
+function SlotTipCard({ bar, n }: { bar: SlotTip['bar']; n: number }) {
+  const tip = useStore((s) => (s.slotTip?.bar === bar ? s.slotTip : null));
+  const info = useSlotInfo(tip);
+  if (!tip || !info) return null;
+  return (
+    <div className="slot-tip" role="tooltip" style={{ '--i': tip.i, '--n': n } as React.CSSProperties}>
+      <img src={info.icon} alt="" draggable={false} />
+      <div><b>{info.name}</b><span className="tb">{info.blurb}</span><span className="tf">{info.foot}</span></div>
+    </div>
+  );
+}
+
+/** The five berry slots (R T Y U I): counts, held markers and effect timers. Tap to eat, hold to read. */
+function BerrySlots({ onUsed }: { onUsed?: () => void }) {
   const b = useStore((s) => s.hud.berries);
   const isTouch = useStore((s) => s.isTouch);
+  const hold = useSlotHold();
   if (!b) return null;
-  if (isTouch && !b.active) return null; // phones keep the HUD minimal until there is a berry to show
   return (
-    <div className="berry-bar glass interactive" role="toolbar" aria-label="Berries">
+    <>
       {b.slots.map((s, i) => {
         const B = BERRIES[s.id];
         const fx = b.effects.find((e) => e.id === s.id);
         const held = s.held !== null;
         return (
           <button key={s.id} className={`berry-slot ${s.count === 0 ? 'empty' : ''} ${held ? 'held' : ''} ${fx ? 'active' : ''}`}
-            disabled={s.count === 0}
-            title={isTouch ? undefined : `${B.name} · ${B.blurb} · press ${BERRY_KEYS[i]}`}
-            aria-label={`${B.name}: ${s.count} in the bag${held ? ', held' : ''}${fx ? `, active for ${Math.ceil(fx.remaining)} s` : ''}`}
-            onClick={() => session.useBerry(i)}>
+            aria-disabled={s.count === 0}
+            aria-label={`${B.name}: ${s.count} in the bag${held ? ', held' : ''}${fx ? `, active for ${Math.ceil(fx.remaining)} s` : ''}. ${berryBlurb(s.id, b.kind)}`}
+            {...hold.bind({ bar: 'berry', i })}
+            onClick={() => { if (hold.held() || s.count === 0) return; session.useBerry(i); onUsed?.(); }}>
             <img src={B.icon} alt="" draggable={false} />
             {fx && <span className="cdp" style={{ background: `conic-gradient(rgba(5,11,23,.72) ${(1 - fx.remaining / (fx.total || 1)) * 360}deg, transparent 0deg)` }} />}
             {s.count > 0 && <span className="cnt">{s.count}</span>}
@@ -152,32 +225,109 @@ function BerryBar() {
           </button>
         );
       })}
-    </div>
+    </>
   );
 }
 
-/** The treasure chest's loot: four fixed slots (G H J K) — Ball Launcher, Catch Laser, Restock Timer, Blue Heart. Hidden until something is found. */
-function LootBar() {
+/** The four held-item slots (G H J K) — Ball Launcher, Catch Laser, Restock Timer, Blue Heart. Tap to use, hold to read. */
+function LootSlots({ onUsed }: { onUsed?: () => void }) {
   const c = useStore((s) => s.hud.chest);
   const isTouch = useStore((s) => s.isTouch);
-  if (!c || !c.active) return null;
+  const hold = useSlotHold();
+  if (!c) return null;
   return (
-    <div className="berry-bar loot-bar glass interactive" role="toolbar" aria-label="Chest loot">
+    <>
       {c.slots.map((s, i) => {
         const L = LOOT[s.id];
         const owned = s.count !== null;
         const equipped = c.weapon === s.id;
         return (
-          <button key={s.id} className={`berry-slot loot-slot ${owned ? '' : 'empty'} ${equipped ? 'equipped' : ''}`} disabled={!owned}
-            title={isTouch ? undefined : `${L.name} · ${L.blurb} · press ${LOOT_KEYS[i]}`}
-            aria-label={`${L.name}${owned ? `: ${s.count} left` : ': not found yet'}${equipped ? ', equipped' : ''}`}
-            onClick={() => session.useLoot(i)}>
+          <button key={s.id} className={`berry-slot loot-slot ${owned ? '' : 'empty'} ${equipped ? 'equipped' : ''}`} aria-disabled={!owned}
+            aria-label={`${L.name}${owned ? `: ${s.count} left` : ': not found yet'}${equipped ? ', equipped' : ''}. ${L.blurb}`}
+            {...hold.bind({ bar: 'loot', i })}
+            onClick={() => { if (hold.held() || !owned) return; session.useLoot(i); onUsed?.(); }}>
             <img src={L.icon} alt="" draggable={false} />
             {owned && <span className="cnt">{s.count}</span>}
             {!isTouch && <span className="kbd">{LOOT_KEYS[i]}</span>}
           </button>
         );
       })}
+    </>
+  );
+}
+
+/** This heart's berries as a bar (desktop; touch devices have them in the pill at the top right). */
+function BerryBar() {
+  const b = useStore((s) => s.hud.berries);
+  const pouch = usePouch();
+  if (!b || pouch) return null;
+  return (
+    <div className="berry-bar glass interactive" role="toolbar" aria-label="Berries">
+      <BerrySlots />
+      <SlotTipCard bar="berry" n={b.slots.length} />
+    </div>
+  );
+}
+
+/** The treasure chest's loot as a bar. Hidden until something is found (and on touch devices, where the pill has it). */
+function LootBar() {
+  const c = useStore((s) => s.hud.chest);
+  const pouch = usePouch();
+  if (!c || !c.active || pouch) return null;
+  return (
+    <div className="berry-bar loot-bar glass interactive" role="toolbar" aria-label="Held items">
+      <LootSlots />
+      <SlotTipCard bar="loot" n={c.slots.length} />
+    </div>
+  );
+}
+
+/**
+ * Phones and tablets (USER 2026-12-24): the two bars sat over the swimming third-person trainer, so they live behind one pill at the
+ * top right, under the pause row — the mirror of the mission pill at the top left. A tap opens both rows without
+ * pausing; a tap on a slot uses it and closes the panel; holding a slot reads its info on the panel's last line; a tap
+ * anywhere else closes it. Shown from the first berry or held item on, like the bars it replaces.
+ */
+function ItemPouch() {
+  const touch = usePouch();
+  const berriesOn = useStore((s) => !!s.hud.berries?.active);
+  const lootOn = useStore((s) => !!s.hud.chest?.active && s.hud.catchMode);
+  const weapon = useStore((s) => s.hud.chest?.weapon ?? 'hands');
+  const lead = useStore((s) => s.hud.berries?.slots.find((x) => x.count > 0 || x.held !== null)?.id ?? null);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const tip = useStore((s) => s.slotTip);
+  const info = useSlotInfo(open ? tip : null);
+  const shown = touch && (berriesOn || lootOn);
+  useEffect(() => { if (!shown) setOpen(false); }, [shown]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  if (!shown) return null;
+  const icon = weapon !== 'hands' ? LOOT[weapon].icon : lead ? BERRIES[lead].icon : lootOn ? CHEST_ICONS.open : BERRIES.oran.icon;
+  const close = () => setOpen(false);
+  return (
+    <div className="pouch" ref={ref}>
+      <button className={`pouch-pill glass interactive ${weapon !== 'hands' ? 'armed' : ''}`} aria-expanded={open} aria-haspopup="dialog"
+        onClick={() => { Audio.uiClick(); setOpen((o) => !o); }}>
+        <img src={icon} alt="" draggable={false} />
+        <span>Berries and Held Items</span>
+        <i className="chev" aria-hidden>▾</i>
+      </button>
+      {open && (
+        <div className="pouch-panel glass interactive" role="dialog" aria-label="Berries and Held Items">
+          <div className="pouch-groups">
+            {lootOn && <div><div className="pouch-h">Held Items</div><div className="pouch-row"><LootSlots onUsed={close} /></div></div>}
+            {berriesOn && <div><div className="pouch-h">Berries</div><div className="pouch-row"><BerrySlots onUsed={close} /></div></div>}
+          </div>
+          <div className={`pouch-info ${info ? 'on' : ''}`} role="status">
+            {info ? <><b>{info.name}</b><span className="tb">{info.blurb}</span><span className="tf">{info.foot}</span></> : 'Tap to use · hold for info'}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -561,6 +711,7 @@ function StatusChips() {
         <ViewButton isTouch={isTouch} />
         <button className="icon-btn interactive" title="Pause (Esc · P)" onClick={() => { session.pause(); overlay('pause'); document.exitPointerLock?.(); }}><Ic icon={Pause} size={16} />{!isTouch && <span className="kbd key-badge">Esc</span>}</button>
       </div>
+      <ItemPouch />
       {hud.predatorAlert && hud.huntingSpecies && <span className="chip alert"><Ic icon={AlertTriangle} size={13} /> <SpriteImg id={hud.huntingSpecies} size={22} /> {isTouch ? SPECIES[hud.huntingSpecies].name : `${SPECIES[hud.huntingSpecies].name} is hunting nearby`}</span>}
       {lureSeconds > 0 && <span className="chip lure-active"><Ic icon={Sparkles} size={13} /> {isTouch ? '' : 'Lure active · '}{lureSeconds}s</span>}
       {(hud.riding || rideOffered) && (
@@ -595,6 +746,8 @@ function RestoreBanner() {
  * "Veteran shortcuts" drawer are gone (USER FEEDBACK 2026-12-23).
  */
 export function HowToPlay({ isTouch }: { isTouch: boolean }) {
+  // the info cards (USER 2026-12-24): each of the two item cards closes on a tip line that teaches hold-for-info
+  const Tip = ({ children }: { children: React.ReactNode }) => <span className="htp-tip"><Ic icon={Info} size={13} /><span>{children}</span></span>;
   const K = ({ k }: { k: string }) => <span className="kbd">{k}</span>;
   const Keys = ({ ks, sep = '' }: { ks: readonly string[]; sep?: string }) => (
     <span className="htp-keys">{ks.map((k, i) => <span key={k}>{i > 0 && sep && <span className="dim"> {sep} </span>}<K k={k} /></span>)}</span>
@@ -624,7 +777,7 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
       <Step icon={Crosshair} title="Throw">
         {isTouch
-          ? <>Aim and throw from the <b>Poké Ball circle</b> on the right. Tap the <b>centre Poké Ball button</b> to switch between {balls}, otherwise they pick themselves.</>
+          ? <>Aim and throw from the <b>Poké Ball circle</b> on the right. Tap the <b>Poké Ball button beside it</b> to switch between {balls}, otherwise they pick themselves.</>
           : <>Throw a Poké Ball with <b>Left click</b>. Pick {balls} with <Keys ks={['1', '2', '3', '4']} />, otherwise they pick themselves.</>}
       </Step>
 
@@ -638,6 +791,9 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
         Every level washes <b>HP</b>, <b>Speed</b> and <b>Catching</b> berries onto the sea floor. Swim over them to pick them up{isTouch
           ? <>, then tap a berry to eat it when its moment comes.</>
           : <>, then eat one with <Keys ks={['R', 'T', 'Y', 'U', 'I']} /> when its moment comes.</>}
+        <Tip>{isTouch
+          ? <>Open <b>Berries and Held Items</b> at the top right. <b>Tap and hold</b> a berry to read what it does. A quick tap eats it.</>
+          : <><b>Hold its key</b> or hover it for its info. A quick press eats it.</>}</Tip>
       </Step>
 
       <Step icon={Gem} title="Treasure chest" badge={<Img src={CHEST_ICONS.closed} name="Treasure Chest" lg />} wide>
@@ -646,8 +802,11 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
       <Step icon={Zap} title="Chest loot">
         The open chest gives you held items: <Loot id="ballGun" />, <Loot id="laserGun" />, <Loot id="timer" /> and <Loot id="blueHeart" />. {isTouch
-          ? <>Tap one in the loot bar to use it wisely.</>
+          ? <>Tap one to use it wisely.</>
           : <>Use them wisely with <Keys ks={['G', 'H', 'J', 'K']} />.</>}
+        <Tip>{isTouch
+          ? <>They sit under <b>Berries and Held Items</b> too. <b>Tap and hold</b> one to read what it does. A quick tap uses it.</>
+          : <><b>Hold its key</b> or hover it for its info. A quick press uses it.</>}</Tip>
       </Step>
 
       <Step icon={Compass} title="Mission & collection">
@@ -718,7 +877,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
   useEffect(() => { const f = () => setCompact(isTouch || small()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [isTouch]);
   const missionExpanded = overlay === 'mission';
   const berriesHud = useStore((s) => s.hud.berries);
-  const berryBar = !!berriesHud && (!isTouch || berriesHud.active); // the bar's height lifts the swap prompt (--berry-h)
+  const berryBar = !!berriesHud && !isTouch; // the bar's height lifts the swap prompt (--berry-h); touch devices have no bar down there
 
   return (
     <>
