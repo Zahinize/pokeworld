@@ -2393,3 +2393,20 @@ animation." Two decisions by question: the bite also plays **when they charge**,
   anything the tracker can hold.
 - Carvanha's, Feraligatr's and Barraskewda's rigs recut byte-identical after the tool change. Seen in the Level 4 fight
   (a shiny Wailord, 0.98 s into the clip: jaws wide, flukes lifted, fins flared); console clean.
+
+### A special KO for the two giants (USER REQUEST 2026-12-24: "Add the special KO animations for Wailord and Kyogre")
+
+Procedural, on the same levers as the other twelve (in-plane tilt, offset, scale, glow, grey drain, fade), but sized by the
+body's real size — the others cap their travel at a 2.5 m body, which would barely move a 9 m whale. Primal Kyogre goes
+down the same way as Kyogre (the kind is by species).
+
+| species | kind | s | what you see |
+|---|---|---|---|
+| Wailord | whalefall | 3.6 | the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a breath, then the long fall — straight down about 3.8 m, shrinking, greying, fading |
+| Kyogre | trench | 3.4 | the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light blazes one last time, gutters out in three flickers, then tips nose-down and glides about 3.6 m into the deep, shrinking as it fades |
+
+The body stays for `faintSeconds` (3.6 / 3.4 s instead of the generic 1.6 s); the defeat itself is announced at the KO as
+before. Checks: typecheck, check, sim pass; `sim:hash` identical on all four levels. Seen in the Level 4 fights with the
+body's `animT` set by hand at three moments each: Wailord mid-roll at 0.9 s, belly-up and greyed at 1.9 s, low and fading at
+2.9 s; Kyogre blazing at 0.7 s, its light guttering at 1.25 s, tipped over, smaller and grey at 2.5 s. Console clean. Not
+watched in real time, and not for Primal Kyogre or a shiny.

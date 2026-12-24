@@ -432,6 +432,42 @@ function faintPose(e: Entity, f: number, rx: number, rz: number): FlourishPose {
       flPose.alpha = t < dur - 0.9 ? 1 : Math.max(0, (dur - t) / 0.9);
       break;
     }
+    case 'whalefall': {
+      // the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a breath,
+      // then the long fall — straight down, shrinking into the dark. Sized by the body itself (a giant, not a 2.5 m fish)
+      const big = e.species.size;
+      const shudder = Math.exp(-t * 3.2) * Math.sin(t * 34 + e.phase);
+      const roll = smooth((t - 0.3) / 1.7);
+      const breath = t > 0.8 && t < 1.7 ? Math.sin((t - 0.8) / 0.9 * Math.PI) : 0;
+      const fallK = smooth((t - 1.4) / (dur - 1.4)), fall = fallK * fallK;
+      flPose.tilt = f * (Math.PI * roll + 0.1 * Math.sin(t * 2.6) * roll * (1 - fallK)) + 0.05 * shudder;
+      flPose.scale = (1 + 0.035 * shudder + 0.07 * breath) * (1 - 0.14 * fall);
+      flPose.dy = -0.42 * big * fall;
+      const drift = 0.06 * big * fallK;
+      flPose.dx = f * rx * drift + rx * 0.012 * big * shudder; flPose.dz = f * rz * drift + rz * 0.012 * big * shudder;
+      flPose.grey = smooth((t - 1.2) / 1.2);
+      flPose.alpha = t < dur - 1.2 ? 1 : Math.max(0, (dur - t) / 1.2);
+      break;
+    }
+    case 'trench': {
+      // the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light blazes one
+      // last time, gutters out in three flickers, then it tips nose-down and glides into the deep, shrinking as it goes
+      const big = e.species.size;
+      const back = -0.07 * big * (1 - Math.exp(-5 * t)) * (1 - smooth((t - 0.9) / 0.8));
+      const rear = smooth(t / 0.45) * (1 - smooth((t - 1.0) / 0.5));
+      const blaze = smooth((t - 0.2) / 0.3) * (1 - smooth((t - 0.95) / 0.25));
+      const gutter = t > 1.0 && t < 1.75 ? Math.max(0, Math.sin((t - 1.0) / 0.75 * Math.PI * 3)) * (1 - (t - 1.0) / 0.75) : 0;
+      const diveK = smooth((t - 1.45) / (dur - 1.45)), dive = diveK * diveK;
+      flPose.tilt = f * (-0.22 * rear + 0.95 * smooth((t - 1.35) / 0.9)) + 0.03 * Math.sin(t * 40) * blaze;
+      flPose.scale = (1 + 0.11 * rear) * (1 - 0.24 * dive);
+      flPose.glow = 0.75 * blaze + 0.55 * gutter;
+      flPose.dy = 0.05 * big * rear - 0.55 * big * dive;
+      const fwd = back + 0.18 * big * dive;
+      flPose.dx = f * rx * fwd; flPose.dz = f * rz * fwd;
+      flPose.grey = smooth((t - 1.7) / 1.0);
+      flPose.alpha = t < dur - 1.1 ? 1 : Math.max(0, (dur - t) / 1.1);
+      break;
+    }
   }
   return flPose;
 }

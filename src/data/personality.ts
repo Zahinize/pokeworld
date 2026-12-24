@@ -179,15 +179,22 @@ export const HUNT_BITE_PERIOD: Partial<Record<string, number>> = { approach: 1.6
  *  - stagger:   the boxer's count: sways on its feet, slowing, the knees buckle, and it falls flat on its back.
  *  - depart:    the ghost fish: the body stills and greys at once, lists, then the spirit rises, swells and flickers out.
  *  - topple:    the turtle: knocked over onto its shell, bounces, rocks on the shell's curve until it settles, sinks.
- *  - deathroll: the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash; greys, sinks. */
-export type FaintKind = 'keel' | 'thrash' | 'crumple' | 'float' | 'collapse' | 'spiral' | 'stagger' | 'depart' | 'topple' | 'deathroll';
+ *  - deathroll: the crocodile: one and a half violent rolls, slowing, to end belly-up; a last lash; greys, sinks.
+ *  The two giants (USER REQUEST 2026-12-24: "Add the special KO animations for Wailord and Kyogre"), sized by the body's real
+ *  size (the others cap their travel at a 2.5 m body):
+ *  - whalefall: the Float Whale: a shudder through the whole body, a slow heavy roll onto its back, one last swell like a
+ *               breath, then the long fall — it sinks straight down, shrinking into the dark as it fades.
+ *  - trench:    the Sea Basin Pokémon goes back to the trench it sleeps in: thrown back by the blow, it rears and its light
+ *               blazes one last time, gutters out in three flickers, then it tips nose-down and glides into the deep. */
+export type FaintKind = 'keel' | 'thrash' | 'crumple' | 'float' | 'collapse' | 'spiral' | 'stagger' | 'depart' | 'topple' | 'deathroll' | 'whalefall' | 'trench';
 export const FAINT: Record<string, FaintKind> = {
   kingdra: 'keel', seadra: 'keel', horsea: 'keel',
   carvanha: 'thrash', sharpedo: 'thrash',
   greninja: 'crumple',
   seaking: 'float', gyarados: 'collapse', barraskewda: 'spiral', poliwrath: 'stagger', basculegion: 'depart', blastoise: 'topple', feraligatr: 'deathroll',
+  wailord: 'whalefall', kyogre: 'trench',
 };
-export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1, float: 2.9, collapse: 3.0, spiral: 2.5, stagger: 2.7, depart: 2.8, topple: 2.8, deathroll: 2.6 };
+export const FAINT_SECONDS: Record<FaintKind, number> = { keel: 2.6, thrash: 2.2, crumple: 2.1, float: 2.9, collapse: 3.0, spiral: 2.5, stagger: 2.7, depart: 2.8, topple: 2.8, deathroll: 2.6, whalefall: 3.6, trench: 3.4 };
 export const FAINT_GENERIC_SECONDS = 1.6;
 /** How long a knocked-out body of this species stays before the sim removes it. */
 export function faintSeconds(speciesId: string): number {
