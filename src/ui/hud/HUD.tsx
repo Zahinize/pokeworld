@@ -777,7 +777,7 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
       <Step icon={Crosshair} title="Throw">
         {isTouch
-          ? <>Aim and throw from the <b>Poké Ball circle</b> on the right. Tap the <b>centre Poké Ball button</b> to switch between {balls}, otherwise they pick themselves.</>
+          ? <>Aim and throw from the <b>Poké Ball circle</b> on the right. Tap the <b>Poké Ball button beside it</b> to switch between {balls}, otherwise they pick themselves.</>
           : <>Throw a Poké Ball with <b>Left click</b>. Pick {balls} with <Keys ks={['1', '2', '3', '4']} />, otherwise they pick themselves.</>}
       </Step>
 

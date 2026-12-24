@@ -980,7 +980,10 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
 .hud.touch .mission-panel.compact .head .tot small { font-size: 10px; }
 .hud.touch .mission-panel.compact .progress { height: 3px; }
 .hud.touch .hud-top-right { align-items: flex-end; }
-.hud.touch .hud-bottom { bottom: calc(158px + var(--safe-bottom)); gap: 8px; } /* chip center ~178: the row's middle control */
+.hud.touch .hud-bottom { bottom: calc(158px + var(--safe-bottom)); gap: 8px; } /* chip center ~178: level with the slingshot */
+/* touch (USER FEEDBACK 2026-12-25): the ball chip sat at the bottom centre, over the third-person trainer — it now sits
+   just left of the slingshot ball, on the same centre line. right = the slingshot's right + its width + a gap. */
+.hud.touch .hud-bottom { left: auto; transform: none; align-items: flex-end; right: calc(118px + var(--safe-right)); }
 .hud.touch .ball-chip { padding: 6px 12px; gap: 8px; }
 .hud.touch .target-label { top: calc(50% + 70px); }
 .hud.touch .target-ring { width: 120px; height: 120px; margin: -60px 0 0 -60px; }
@@ -1035,7 +1038,7 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .hud-bottom { gap: 8px; bottom: calc(10px + var(--safe-bottom)); }
   .ball-chip { padding: 5px 12px; gap: 7px; }
   .ball-chip .count { font-size: 13px; }
-  /* touch controls: phone sizes — joystick left thumb, slingshot right thumb, chip centered below */
+  /* touch controls: phone sizes — joystick left thumb, slingshot right thumb, the ball chip just left of the slingshot */
   .touch-controls .joy { width: 100px; height: 100px; bottom: calc(95px + var(--safe-bottom)); left: calc(26px + var(--safe-left)); }
   .touch-controls .sling-anchor { bottom: calc(109px + var(--safe-bottom)); right: calc(24px + var(--safe-right)); width: 72px; height: 72px; } /* center 145 */
   .touch-controls .attack-anchor { width: 100px; height: 100px; bottom: calc(95px + var(--safe-bottom)); right: calc(26px + var(--safe-right)); }
@@ -1064,7 +1067,7 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .hud.touch .restore-banner .eyebrow { font-size: 8.5px; letter-spacing: .14em; }
   .hud.touch .restore-banner b { font-size: 11px; }
   /* the single ball chip: compact */
-  .hud.touch .hud-bottom { align-items: center; gap: 6px; bottom: calc(127px + var(--safe-bottom)); } /* chip center ~145 */
+  .hud.touch .hud-bottom { gap: 6px; bottom: calc(127px + var(--safe-bottom)); right: calc(106px + var(--safe-right)); } /* chip center ~145, beside the 72 px slingshot */
   .hud.touch .ball-chip { padding: 4px 10px; gap: 6px; }
   .hud.touch .ball-chip .count { font-size: 12px; }
   .hud.touch .ball-chip .mode { font-size: 8.5px; padding: 1px 6px; }
@@ -1091,7 +1094,7 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .touch-controls .joy { bottom: calc(22px + var(--safe-bottom)); left: calc(48px + var(--safe-left)); }
   .touch-controls .sling-anchor { bottom: calc(39px + var(--safe-bottom)); right: calc(40px + var(--safe-right)); } /* center 78 (base 78px ball) */
   .touch-controls .attack-anchor { bottom: calc(22px + var(--safe-bottom)); right: calc(48px + var(--safe-right)); }
-  .hud.touch .hud-bottom { bottom: calc(58px + var(--safe-bottom)); } /* chip center ~78: level with joy + ball */
+  .hud.touch .hud-bottom { bottom: calc(58px + var(--safe-bottom)); right: calc(122px + var(--safe-right)); } /* chip center ~78: level with joy + ball, beside the slingshot */
   .hud.touch .swap-prompt { bottom: calc(132px + var(--berry-h) + var(--safe-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {

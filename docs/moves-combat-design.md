@@ -617,6 +617,11 @@ dive: Kingdra 37 → 98 of 122 and Gyarados 40 → 106 of 132 from one Oran.
   - **How to Play** (USER REQUEST 2026-12-24): the Berries card and the Chest loot card each close on a tip
     line that teaches it — desktop: hold the key or hover for the info, a quick press uses it; touch: where the
     pill is, tap and hold to read, a quick tap uses it.
+  - **The ball chip on touch (USER FEEDBACK 2026-12-25):** it sat at the bottom centre, over the third-person
+    trainer. On phones and tablets it now sits just left of the slingshot ball, on the same centre line
+    (`.hud.touch .hud-bottom`: right = the slingshot's right + its width + a gap, per breakpoint). Desktop keeps
+    it at the bottom centre. How to Play calls it "the Poké Ball button beside it". Measured in the pane at
+    852×393, 667×375 and 1024×768: the chip ends 10–12 px left of the slingshot, centres within 1 px.
   - Code: `useSlotHold`, `SlotTipCard`, `ItemPouch`, `usePouch` in `HUD.tsx`; `slotTip` in the store; the key
     hold in `CameraRig.tsx`. Checked in the pane at desktop, 844×390 (phone) and 1024×768 (tablet) sizes with
     touch switched on by hand, on Level 1 and Level 3. Not checked: a real phone or tablet, a real finger.
