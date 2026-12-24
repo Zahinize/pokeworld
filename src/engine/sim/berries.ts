@@ -26,11 +26,11 @@ export type BerryTargetKind = 'trainer' | 'entity';
 export type BerryEvent =
   | { type: 'spawn'; id: BerryId; uid: number; x: number; y: number; z: number }
   | { type: 'pickup'; id: BerryId; x: number; y: number; z: number }
-  /** An instant or timed berry took effect (`amount` = HP healed for Oran, per target). */
-  | { type: 'apply'; id: BerryId; targetKind: BerryTargetKind; targetId?: number; amount?: number }
+  /** An instant or timed berry took effect (`amount` = HP healed for Oran, per target; `pct` = the share of a companion's max HP that is). */
+  | { type: 'apply'; id: BerryId; targetKind: BerryTargetKind; targetId?: number; amount?: number; pct?: number }
   /** A held berry was armed on a target. */
   | { type: 'held'; id: BerryId; targetKind: BerryTargetKind; targetId?: number }
-  /** A held berry fired at its threshold (`amount` = HP healed, or the stat points added). */
+  /** A held berry fired at its threshold (`amount` = HP healed, or the percentage of its own stat added: Liechi, Salac). */
   | { type: 'consume'; id: BerryId; targetKind: BerryTargetKind; targetId?: number; amount: number }
   /** A replaced or benched held berry went back into the bag. */
   | { type: 'refund'; id: BerryId }
@@ -221,10 +221,12 @@ export class BerrySystem {
     }
     if (fx.type === 'healNow') {
       if (toTeam) {
+        // each companion gets `teamFrac` of ITS OWN max HP back (USER RULING 2026-12-24) — not the trainer's flat amount
         for (const e of partners) {
-          const amt = Math.min(fx.amount, Math.max(0, Math.round(e.maxHp - e.hp)));
-          e.hp = Math.min(e.maxHp, e.hp + fx.amount);
-          this.events.push({ type: 'apply', id, targetKind: 'entity', targetId: e.id, amount: amt });
+          const heal = Math.round(e.maxHp * fx.teamFrac);
+          const amt = Math.min(heal, Math.max(0, Math.round(e.maxHp - e.hp)));
+          e.hp = Math.min(e.maxHp, e.hp + heal);
+          this.events.push({ type: 'apply', id, targetKind: 'entity', targetId: e.id, amount: amt, pct: Math.round(fx.teamFrac * 100) });
         }
       } else {
         const amt = Math.min(fx.amount, Math.max(0, Math.round(ctx.trainerMaxHp - ctx.trainerHp)));
@@ -282,8 +284,9 @@ export class BerrySystem {
     let amount = 0;
     switch (fx.type) {
       case 'healHeld': amount = Math.round(e.maxHp * fx.frac); e.hp = Math.min(e.maxHp, e.hp + amount); break;
-      case 'atkHeld': amount = fx.amount; e.atkBonus = fx.amount; this.startEffect(id, fx.duration, e.id); break;
-      case 'spdHeld': amount = fx.amount; e.berrySpd = Math.min(SPD_CAP, (e.cs.speed + fx.amount) / Math.max(1, e.cs.speed)); this.startEffect(id, fx.duration, e.id); break;
+      // (both as a share of the holder's own stat — USER RULING 2026-12-24; `amount` reports the percentage)
+      case 'atkHeld': amount = Math.round(fx.frac * 100); e.atkBonus = fx.frac; this.startEffect(id, fx.duration, e.id); break;
+      case 'spdHeld': amount = Math.round(fx.frac * 100); e.berrySpd = Math.min(SPD_CAP, 1 + fx.frac); this.startEffect(id, fx.duration, e.id); break;
       default: return;
     }
     this.events.push({ type: 'consume', id, targetKind: 'entity', targetId: e.id, amount });

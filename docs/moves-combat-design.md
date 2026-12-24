@@ -554,11 +554,28 @@ Companion buffs (a fired Liechi / Salac) do not survive the resume — the team 
 ### Sets (fixed per level pair, slot i ↔ key i)
 | Slot / key | L1–L2 (trainer & wild reef) | L3–L4 (BOTH active companions) |
 |---|---|---|
-| R | **Nanab** — the wild reef swims at 50% speed for 30 s | **Oran** — +40 HP now |
+| R | **Nanab** — the wild reef swims at 50% speed for 30 s | **Oran** — each companion gets 50% of its own max HP back now |
 | T | **Razz** — catch rolls keep only half their miss chance for 45 s | **Sitrus** (held) — +25% HP under 50% |
 | Y | **Oran** — +40 HP now | **Figy** (held) — +33% HP under 25% |
-| U | **Sitrus** (held) — +25% HP under 50% | **Liechi** (held) — +100 Attack for 60 s under 25% |
-| I | **Figy** (held) — +33% HP under 25% | **Salac** (held) — +50 Speed for 60 s under 25% |
+| U | **Sitrus** (held) — +25% HP under 50% | **Liechi** (held) — +100% of its own Attack and Sp. Atk for 60 s under 25% |
+| I | **Figy** (held) — +33% HP under 25% | **Salac** (held) — +50% of its own speed for 60 s under 25% |
+
+**The companion set works in the companion's own percentages (USER RULING 2026-12-24):** "In Level 3 and Level 4, all the
+equipped berries should have their calculations based on the companion Pokemon percentage and not the trainer. For example, I
+picked up Oran berry and when i applied it on companion Pokémon, it gave them `+40 HP`. Instead, it should give them 50% of
+their HP back. This case should apply for all berries that we equip and apply in L3 and L4." Three berries carried flat numbers;
+measured over the 94 fieldable species (max HP 30–172, Attack 30–186):
+
+| berry | before | worth, on average | now |
+|---|---|---|---|
+| Oran | +40 HP | 45 % of a companion's max HP (23 % of the bulkiest, all of the frailest) | 50 % of its own max HP (`healNow.teamFrac`) |
+| Liechi | +100 Attack and Sp. Atk | +101 % of its better offence (median +87 %; +54 % of the strongest, more than triple for the weakest) | +100 % of its own Attack and Sp. Atk (`atkHeld.frac`; `Entity.atkBonus` is now that share, folded in by `offenseOf`) |
+| Salac | +50 Speed, capped ×1.8 | ×1.56 (median ×1.53) | +50 % of its own speed (`spdHeld.frac`) |
+
+Sitrus and Figy already healed a share of the companion's own max HP at a share of its own HP. The trainer's Oran on L1/L2 is
+unchanged (+40 of the trainer's 100 HP). The hotbar tooltip and the toasts say the percentage (`berryBlurb`, `teamBlurb`).
+Checked: sim (Oran half of each companion's own max HP and capped; Liechi doubles both offences; Salac ×1.5), and in a Level 3
+dive: Kingdra 37 → 98 of 122 and Gyarados 40 → 106 of 132 from one Oran.
 
 - **Nanab** scales every non-partner reef entity's steering target and cruise cap (`Ecosystem.integrate`,
   `wildSpeedMul`) and the raiding birds' sortie cap (`SkyCombat.capOf`). Companions and the Lapras
@@ -574,9 +591,9 @@ Companion buffs (a fired Liechi / Salac) do not survive the resume — the team 
 - The trainer's Sitrus/Figy are checked inside `applyPlayerDamage` right after the hit lands, *before*
   the KO branch — a pinch berry can save the last sliver of a heart (an intentional nod to the fun, not
   the main series). Companion pinch berries are checked on the `BerrySystem` tick.
-- **Liechi** adds a flat +100 to both Attack and Sp. Atk through `offenseOf()` (the entity's `cs` stays
-  immutable); **Salac** multiplies the companion's formation/chase speed by `(speed + 50) / speed`
-  (capped ×1.8). Both last `BERRY_RULES.PINCH_BUFF_SECONDS` (60 s).
+- **Liechi** adds 100 % of the companion's own Attack and Sp. Atk through `offenseOf()` (the entity's `cs` stays
+  immutable); **Salac** multiplies the companion's formation/chase speed by 1.5. Both last
+  `BERRY_RULES.PINCH_BUFF_SECONDS` (60 s). (Until 2026-12-24: a flat +100 and `(speed + 50) / speed` capped ×1.8.)
 
 ### HUD
 - **Berry bar**: five slots with counts, key hints, a gold ring for a held berry and a conic timer for

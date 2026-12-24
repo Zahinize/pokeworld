@@ -5,7 +5,7 @@ import { COMBAT } from '@/data/combatConfig';
 import { useStore } from '@/state/store';
 import { session } from '@/engine/GameSession';
 import { BALL_ORDER, BALLS } from '@/data/balls';
-import { BERRIES, BERRY_KEYS } from '@/data/berries';
+import { BERRIES, BERRY_KEYS, berryBlurb } from '@/data/berries';
 import { CHEST, CHEST_ICONS, LOOT, LOOT_KEYS, LOOT_ORDER } from '@/data/chest';
 import { GAME } from '@/data/gameConfig';
 import { SPECIES, baseSpeciesId, isShinyToken, tokenLabel } from '@/data/species';
@@ -141,7 +141,7 @@ function BerryBar() {
         return (
           <button key={s.id} className={`berry-slot ${s.count === 0 ? 'empty' : ''} ${held ? 'held' : ''} ${fx ? 'active' : ''}`}
             disabled={s.count === 0}
-            title={isTouch ? undefined : `${B.name} · ${B.blurb} · press ${BERRY_KEYS[i]}`}
+            title={isTouch ? undefined : `${B.name} · ${berryBlurb(s.id, b.kind)} · press ${BERRY_KEYS[i]}`}
             aria-label={`${B.name}: ${s.count} in the bag${held ? ', held' : ''}${fx ? `, active for ${Math.ceil(fx.remaining)} s` : ''}`}
             onClick={() => session.useBerry(i)}>
             <img src={B.icon} alt="" draggable={false} />

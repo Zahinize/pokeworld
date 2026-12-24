@@ -90,7 +90,7 @@ export interface Entity {
   mcd: [number, number];
   /** Stat stage multipliers with expiry (sim time). */
   atkStage: number; atkStageUntil: number;
-  /** Berry buffs (companions): flat Attack added to both offences, and a speed multiplier (1 = none). */
+  /** Berry buffs (companions): the share of its own Attack and Sp. Atk added to both offences (0 = none, 1 = doubled), and a speed multiplier (1 = none). */
   atkBonus: number; berrySpd: number;
   /** One of the treasure chest's two shiny guardians: never respawns, attacks whoever nears the chest. */
   chestGuard: boolean;

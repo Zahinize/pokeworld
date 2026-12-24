@@ -1297,9 +1297,20 @@ for (const levelId of [1, 2]) {
     const ctx = { trainerHp: 100, trainerMaxHp: 100, setTrainerHp: () => {}, partners };
     c.inventory.oran = 1; c.inventory.sitrus = 1; c.inventory.liechi = 1; c.inventory.salac = 1;
     const aHp0 = Math.round(a.maxHp * 0.25);
-    a.hp = aHp0; b.hp = b.maxHp - 10;
+    const bHp0 = Math.round(b.maxHp * 0.3);
+    a.hp = aHp0; b.hp = bHp0;
     c.use(0, ctx);
-    if (a.hp === Math.min(a.maxHp, aHp0 + 40) && b.hp === b.maxHp && c.inventory.oran === 0) ok('berries: one Oran heals both companions 40 (capped)'); else fail(`berries: team Oran off (${a.hp}/${a.maxHp}, ${b.hp}/${b.maxHp})`);
+    // (USER RULING 2026-12-24: the companion set works in the companion's own percentages — Oran is half of ITS max HP, not the trainer's +40)
+    const oranEv = c.drainEvents().filter((e) => e.type === 'apply' && e.id === 'oran');
+    const aGot = a.hp - aHp0, aWant = Math.round(a.maxHp * 0.5), bGot = b.hp - bHp0, bWant = Math.round(b.maxHp * 0.5);
+    // …and capped at max HP: a second one on a companion missing 10 HP gives it those 10
+    c.inventory.oran = 1; b.hp = b.maxHp - 10; a.hp = aHp0 + aGot;
+    c.use(0, ctx);
+    const capEv = c.drainEvents().find((e) => e.type === 'apply' && e.id === 'oran' && e.targetId === b.id);
+    if (aGot === aWant && bGot === bWant && bGot !== 40 && c.inventory.oran === 0 && oranEv.length === 2 && oranEv.every((e) => e.type === 'apply' && e.pct === 50) && b.hp === b.maxHp && capEv?.type === 'apply' && capEv.amount === 10)
+      ok(`berries: one Oran gives each companion half of its OWN max HP back (Sharpedo +${aGot} of ${a.maxHp}, Alomomola +${bGot} of ${b.maxHp}), capped at its max`);
+    else fail(`berries: team Oran off (Sharpedo +${aGot} want ${aWant}; Alomomola +${bGot} want ${bWant}; ${oranEv.length} events; cap ${b.hp}/${b.maxHp})`);
+    a.hp = aHp0 + aGot;
     c.use(1, ctx);
     if (c.heldBy.get(a.id) === 'sitrus' && c.heldBy.get(b.id) === 'sitrus' && c.inventory.sitrus === 0) ok('berries: one Sitrus arms on both companions'); else fail('berries: team Sitrus did not arm both');
     c.drainEvents();
@@ -1307,7 +1318,7 @@ for (const levelId of [1, 2]) {
     c.update(1 / 60, p, world, partners);
     const fired = c.drainEvents().filter((e) => e.type === 'consume');
     if (fired.length === 1 && fired[0].targetId === a.id && a.hp === Math.round(a.maxHp * 0.4) + Math.round(a.maxHp * 0.25) && c.heldBy.get(b.id) === 'sitrus') ok('berries: the hurt companion eats its Sitrus; the healthy one keeps holding'); else fail(`berries: team pinch wrong (${fired.length} fired, a ${a.hp}/${a.maxHp})`);
-    // Liechi: +100 Attack folded into damage, gone after the buff window
+    // Liechi: +100 % of its own Attack and Sp. Atk folded into damage, gone after the buff window
     const move = getMove('bite');
     const rand = () => 0.5;
     a.hp = a.maxHp; b.hp = b.maxHp;
@@ -1316,14 +1327,15 @@ for (const levelId of [1, 2]) {
     c.update(1 / 60, p, world, partners);
     const dBase = computeDamage(a.cs, b.cs, b.maxHp, move, undefined, undefined, rand);
     const dBuff = computeDamage(offenseOf(a), b.cs, b.maxHp, move, undefined, undefined, rand);
-    if (a.atkBonus === 100 && dBuff > dBase) ok(`berries: Liechi adds +100 Attack (bite ${dBase} → ${dBuff})`); else fail(`berries: Liechi did nothing (bonus ${a.atkBonus}, ${dBase} → ${dBuff})`);
+    const off = offenseOf(a), atk2 = off.atk, spAtk2 = off.spAtk;
+    if (a.atkBonus === 1 && atk2 === a.cs.atk * 2 && spAtk2 === a.cs.spAtk * 2 && dBuff > dBase) ok(`berries: Liechi adds +100 % of the companion's own Attack and Sp. Atk (Sharpedo ${a.cs.atk} → ${atk2}, ${a.cs.spAtk} → ${spAtk2}; bite ${dBase} → ${dBuff})`); else fail(`berries: Liechi off (bonus ${a.atkBonus}, atk ${a.cs.atk} → ${atk2}, ${dBase} → ${dBuff})`);
     c.update(BERRY_RULES.PINCH_BUFF_SECONDS + 1, p, world, partners);
     if (a.atkBonus === 0 && c.drainEvents().some((e) => e.type === 'expire' && e.id === 'liechi')) ok(`berries: Liechi wears off after ${BERRY_RULES.PINCH_BUFF_SECONDS}s`); else fail('berries: Liechi never expired');
     // Salac: faster formation swimming, then back to normal
     a.hp = a.maxHp; b.hp = Math.round(b.maxHp * 0.2);
     c.use(4, ctx);
     const spd = b.berrySpd;
-    if (spd > 1 && spd <= 1.8 && b.hp === Math.round(b.maxHp * 0.2)) ok(`berries: Salac lifts speed ×${spd.toFixed(2)} without healing`); else fail(`berries: Salac off (×${spd})`);
+    if (spd === 1.5 && b.hp === Math.round(b.maxHp * 0.2)) ok(`berries: Salac lifts the companion's own speed by 50 % (×${spd.toFixed(2)}) without healing`); else fail(`berries: Salac off (×${spd})`);
     c.update(BERRY_RULES.PINCH_BUFF_SECONDS + 1, p, world, partners);
     if (b.berrySpd === 1) ok('berries: Salac wears off'); else fail('berries: Salac stuck on');
     // benching refunds a held berry; a KO loses it

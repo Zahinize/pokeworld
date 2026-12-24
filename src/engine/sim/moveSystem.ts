@@ -133,13 +133,15 @@ export function stagesOf(e: Entity) {
   return { atk: e.atkStage, def: e.defStage };
 }
 
-/** A caster's offensive stats with a Liechi Berry's flat Attack folded in (`cs` itself stays untouched). */
+/** A caster's offensive stats with a Liechi Berry's boost folded in — `atkBonus` is a share of its OWN Attack and
+ *  Sp. Atk (1 = doubled; USER RULING 2026-12-24: companion berries work in the companion's percentages). `cs` itself
+ *  stays untouched. */
 const offenseScratch: CombatStats = { maxHp: 0, atk: 0, def: 0, spAtk: 0, spDef: 0, speed: 0 };
 export function offenseOf(e: Entity): CombatStats {
   if (!e.atkBonus) return e.cs;
   const o = offenseScratch;
   o.maxHp = e.cs.maxHp; o.def = e.cs.def; o.spDef = e.cs.spDef; o.speed = e.cs.speed;
-  o.atk = e.cs.atk + e.atkBonus; o.spAtk = e.cs.spAtk + e.atkBonus;
+  o.atk = e.cs.atk * (1 + e.atkBonus); o.spAtk = e.cs.spAtk * (1 + e.atkBonus);
   return o;
 }
 
