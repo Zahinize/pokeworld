@@ -218,6 +218,9 @@ export interface WhaleState {
   protectMult: number; protectId: number;
   /** Amnesia: 0 not yet · 1 running (until `amnesiaUntil`; spDef0 = the Sp. Def to give back) · 2 spent. */
   amnesia: 0 | 1 | 2; amnesiaUntil: number; spDef0: number;
+  /** The Maw on the reef: who is in the draught of its jaws, the sim time they began to open (the renderer's clip cue),
+   *  the earliest the next snap may start — and the reef Pokémon it has knocked out this fight. */
+  snapIds: number[]; snapAt: number; snapNext: number; kills: number;
 }
 
 export type GroupKind = 'school' | 'passive' | 'ambientSchool' | 'drifters' | 'companions' | 'pack' | 'chestGuard';
@@ -314,6 +317,8 @@ export type EcoEvent =
   | { type: 'bossHerd'; entityId: number; phase: 'gather' | 'broken'; count: number; x: number; y: number; z: number }
   | { type: 'bossGulpRun'; entityId: number; herded: number }
   | { type: 'bossRush'; entityId: number; targetId: number; x: number; y: number; z: number; size: number }
+  | { type: 'bossSnap'; entityId: number; count: number; x: number; y: number; z: number }
+  | { type: 'bossMaul'; entityId: number; victimId: number; speciesId: string; how: 'bite' | 'crush' | 'ram' | 'shock' | 'bounce'; healed: number; x: number; y: number; z: number; size: number }
   | { type: 'bossPod'; entityId: number; count: number; roared: number }
   | { type: 'bossProtect'; entityId: number; wailmerId: number; culpritId: number; taken: boolean }
   | { type: 'bossAmnesia'; entityId: number; phase: 'start' | 'end' }

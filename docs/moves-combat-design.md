@@ -2410,3 +2410,74 @@ before. Checks: typecheck, check, sim pass; `sim:hash` identical on all four lev
 body's `animT` set by hand at three moments each: Wailord mid-roll at 0.9 s, belly-up and greyed at 1.9 s, low and fading at
 2.9 s; Kyogre blazing at 0.7 s, its light guttering at 1.25 s, tipped over, smaller and grey at 2.5 s. Console clean. Not
 watched in real time, and not for Primal Kyogre or a shiny.
+
+## Wailord — the Terror of the Reef (USER REQUEST 2026-12-24)
+
+> "I am really enjoying the havoc Wailord is causing in the reef. To make it truly terrifying, make it attack and kill
+> the fellow wild reef pokemon. Other pokemon will also try to run away from Wailord during the battle."
+
+Built on the Float Whale's fight (`FLOAT_WHALE`, `Ecosystem.whaleTick`); every number below is a constant there.
+
+### It kills the reef
+
+| how | when | to a reef wild |
+|---|---|---|
+| **The Maw** (bite) | as it lands from every breach that a charge follows, and once more in the brawl or off the end of that charge if the jaws will have shut before the next wind-up starts to glow (1.4 s apart at least) | the 3 nearest within 28 m of its mouth are caught in the draught, dragged in over 1.25 s and bitten as the jaws shut: knocked out; +3 % of its max HP per bite |
+| Crushed | the crash of a breach | knocked out, if it is under the falling body and less than 18 m deep |
+| Shock ring | the same crash, as the ring spreads | 40 % of its max HP at full force (the companions' depth falloff) and the same stun |
+| Run down | its charge at the team, a gulp charge (the herd excepted: that is the meal), its ram from below | knocked out |
+| Thrown | the launch of a Bounce | 30 % of its max HP |
+
+- The bite is the jaw clip: the sim opens the jaws at `whale.snapAt` and bites `SNAP_LEAD` (1.25 s) later, which is the
+  clip's own glare + gape + hold; `PokemonLayer.pickClip` starts the clip on that cue, cutting in over a beat clip.
+- A Bounce mid-snap shuts the jaws early, on whoever the draught has already brought to them.
+- Killed Pokémon are bodies: their own knock-out animation, flung from the whale, the usual KO sound; a bite adds a clap
+  and a small shake, the draught a rush of water. No toast (lore toasts stay silent).
+- They are not caught (a KO by the team is the catch on L3/L4; this is not the team's), and they come back through the
+  reef's usual respawn pressure.
+- **Free attacks.** Its prey is still the team: the CAST_EVERY rule (never more than 3 s without an attack on the team)
+  and the 6-second breach beat run on untouched (sim: worst gap 2.5 s, 20 breaches one every 6.0 s).
+- **Nothing answers it.** Its hits on the reef go through `whaleMaul` (never `damageAbs`): no retaliation, no duel, no
+  Mantine family defence; and a wild caught by one of its moves no longer turns on it either (it runs).
+
+### The reef runs
+
+- A wild within 18 m of the fighting whale bolts straight away from it at 1.1 × its burst, breaking off a hunt or a duel
+  with a companion, until it is 28 m clear (2 s at least). Every crash sends everything within 30 m of the splash running
+  for 2.5 s.
+- Not: its pod, a chest's guard, a lured or mission Pokémon, a ferry rider, one in its hole or a funnel, the herd in its
+  ball, one in the draught of its jaws.
+- Only while it fights (not as the silhouette in its lair), and the reef is let go the moment it is down.
+- **The 2026-12-04 ruling (wilds keep attacking during boss fights) stands away from the whale**: a predator out of its
+  reach hunts the team as before, and one that comes back inside 18 m runs again. In practice the wilds near Wailord stop
+  attacking while they flee — in the automated fights their damage to the companions roughly halved.
+
+### Difficulty (the reason for the 3 % a bite)
+
+Level 4 fight in the game, the same automated party of six, the hunting predators on (trainer HP pinned), seeds 11, 42,
+7, 3, 19, 5:
+
+| | Wailord down | its HP left on average | reef killed |
+|---|---|---|---|
+| the feature switched off | 1 of 6 | 35 % | — |
+| on, no heal | 2 of 6 | 18 % | 0–9 (5 on average) |
+| on, +3 % a bite (shipped) | 1 of 6, then 2 of 6 on the final build | 25 %, 22 % | 0–7 (3–4 on average) |
+
+Headless, ten seeds: before 1 of 10, 20.3 s, 5.8 companions lost, 28 % left; shipped 2 of 10, 21.9 s, 5.5 lost, 21 %
+left, 5.8 of the reef killed a fight. These fights turn on a few percent of its HP, so the win counts are noisy; the HP
+left is the steadier measure.
+
+One knock-on fix: a bite's heal could lift it back over `GULP_HP` in the middle of its wait for the One Gulp and call the
+gulp off; once it has waited past `RUSH_AFTER` it now stays committed to its meal.
+
+### Checked, and not
+
+- `npm run typecheck`, `npm run check`, `npm run sim` pass (three new checks: the reef runs / the Maw / crushed, shocked
+  and run down; the party check now also requires reef kills and that no wild turned on it); `npm run sim:hash` identical
+  on all four levels (nothing outside the Wailord fight changed).
+- In the Level 4 fight in the pane: a Sharpedo, a Crawdaunt and a Finizen dragged to its mouth mid-charge; two Tentacool
+  at its open jaws with the rest of their group fleeing; six kills in the first 8 s of a staged fight; console clean on a
+  fresh dive. One test page logged a WebGL context loss after some thirty dives in the pane; replaying that page's steps
+  on a fresh page was clean.
+- Not checked: played by hand in real time (all of the above is stepped), the sounds by ear, a phone, how the bite reads
+  against the wind-up glow at fight distance, Level 3's bosses (untouched).

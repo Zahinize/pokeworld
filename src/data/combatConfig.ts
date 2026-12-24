@@ -398,8 +398,8 @@ export const LEGION = {
  * BREACH_HEIGHT m clear over AIR_FOR s (launched BREACH_SPAN m short of the spot above its prey), and the crash. The
  * shock is a ring spreading at SHOCK_SPEED to SHOCK_R: full force within SHOCK_FULL_DEPTH m of the surface, nothing
  * below SHOCK_SAFE_DEPTH. At full force the trainer takes a charge hit, a companion SHOCK_DMG of its max HP and
- * SHOCK_STUN s of stun; reef wilds are herded, not hurt. Anything under the falling body takes
- * the full charge hit at any depth. BREACH_RECOVERY: its softened recovery (other bosses: COMBAT.CHARGE_RECOVERY).
+ * SHOCK_STUN s of stun; a reef wild REEF_SHOCK_DMG and the same stun (see THE TERROR OF THE REEF). Anything of the
+ * team under the falling body takes the full charge hit at any depth. BREACH_RECOVERY: its softened recovery (other bosses: COMBAT.CHARGE_RECOVERY).
  * Under DOUBLE_HP it breaches twice, the second after DOUBLE_WINDUP s and no recovery.
  *
  * THE BEAT (USER RULING 2026-12-23, after seeing it: "I loved the sea surface breach… keep it every 6 seconds so it
@@ -432,6 +432,29 @@ export const LEGION = {
  * burst, and slam any companion within POD_SLAM_R. Hurt one with a companion and Wailord's next move is waived its
  * cooldown, aimed at the culprit and thrown at PROTECT_ATK (PROTECT_KO if the Wailmer was taken) — one move, no stacking.
  *
+ * THE TERROR OF THE REEF (USER REQUEST 2026-12-24: "make it attack and kill the fellow wild reef pokemon. Other pokemon
+ * will also try to run away from Wailord during the battle"). While it fights, the reef is its prey too:
+ * · CRUSHED — a reef wild under the falling body (down to SHOCK_SAFE_DEPTH) is knocked out by the crash; the shock ring
+ *   does REEF_SHOCK_DMG of max HP at full force (the same depth falloff) and stuns as it stuns a companion.
+ * · RUN DOWN — a wild in the lane of its charge at the team, of a gulp charge (the herd excepted: that is its meal) or in
+ *   the column of its ram from below takes REEF_RAM_DMG of its max HP; one at its hide when it Bounces, REEF_BOUNCE_DMG.
+ * · THE MAW — its jaws turn on the reef as it lands from every breach that a charge follows (the bite it carries into
+ *   that charge), and again in the brawl or off the end of the charge, SNAP_EVERY s apart at least and only if they
+ *   will have shut before the next wind-up starts to glow: the SNAP_MAX nearest wilds within SNAP_REACH m of its mouth
+ *   (further than the reef runs: FEAR_CLEAR) are caught in the draught, dragged in over SNAP_LEAD s (the jaw clip's
+ *   glare, gape and hold — the renderer starts the clip on this cue) and bitten as the jaws shut: knocked out. A Bounce
+ *   mid-snap shuts them early, on whoever has already arrived. A free attack: its prey is still the team, and the
+ *   CAST_EVERY rule and the 6-second beat run on untouched. All of these leave bodies (their own knock-out animation,
+ *   flung from it); a BITTEN one also feeds it REEF_BITE_HEAL of its max HP — measured 2026-12-24 in the Level 4 fight
+ *   with the hunting predators on: a reef that runs wears the team down half as much (Wailord was left at 18 % of its
+ *   HP on average instead of 35 %), and at 3 % a bite the same six fights came out as before (25 %, one win in six).
+ * · NOTHING ANSWERS IT — its hits on the reef raise no retaliation, no duel and no family defence.
+ * And the reef RUNS: a wild within FEAR_R m of it bolts straight away from it at FEAR_PACE × its burst — breaking off a
+ * hunt or a duel with a companion — until it is FEAR_CLEAR m clear (FEAR_MIN s at least); every crash sends everything
+ * within SHOCK_R of the splash running for CRASH_FEAR_FOR s. Not the pod, a chest's guard, a lured or mission Pokémon,
+ * one in its hole, the herd in its ball, or one in the draught of its jaws. A wild out of its reach hunts and fights the
+ * team as before (USER RULING 2026-12-04 stands away from the whale).
+ *
  * HARD TO KILL ("the biggest of all Pokémon"; base HP 170). BOSS_TUNING.wailord.hp carries the bulk. AMNESIA (level-up
  * learnset): the first time it drops under AMNESIA_HP its Sp. Def armour refills and its Sp. Def is × AMNESIA_SPDEF for
  * AMNESIA_FOR s.
@@ -450,6 +473,9 @@ export const FLOAT_WHALE = {
   POD_HP: 0.5, POD_SIZE: 2, POD_MAX: 3, POD_FROM: 34, POD_JOIN_R: 80, POD_SCREEN: 5, POD_SPREAD: 5, POD_PACE: 2.2, POD_SLAM_R: 7,
   ROAR_R: 25, ROAR_ATK: 0.8, ROAR_FOR: 10, PROTECT_ATK: 1.3, PROTECT_KO: 1.5,
   AMNESIA_HP: 0.4, AMNESIA_SPDEF: 2, AMNESIA_FOR: 20,
+  FEAR_R: 18, FEAR_CLEAR: 28, FEAR_MIN: 2, FEAR_PACE: 1.1, CRASH_FEAR_FOR: 2.5,
+  REEF_RAM_DMG: 1, REEF_SHOCK_DMG: 0.4, REEF_BOUNCE_DMG: 0.3, REEF_BITE_HEAL: 0.03,
+  SNAP_EVERY: 1.4, SNAP_FIRST: 1, SNAP_REACH: 28, SNAP_MAX: 3, SNAP_LEAD: 1.25, SNAP_PULL: 45,
 };
 
 /** Shiny bosses multiply HP/Attack again on top of BOSS_TUNING: 2× base → 3× total. */

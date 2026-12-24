@@ -92,6 +92,7 @@ export class GameSession {
   private flockDefendToastAt = 0;
   private orderToastAt = 0;
   private gulpToastAt = 0;
+  private maulSoundAt = 0;
   private whaleToastAt = 0;
   /** The trainer is inside Basculegion's surge lane and not braced (for tests and the HUD). */
   surgeSwept = false;
@@ -2523,6 +2524,22 @@ export class GameSession {
           const e = eco.byId.get(ev.entityId);
           this.pushFx('splash', ev.x, ev.y, ev.z, ev.size * 0.5);
           if (near(e, 80)) { Audio.bubble(5); if (ev.targetId === -2) Audio.alarm(); }
+          break;
+        }
+        case 'bossSnap': {
+          // the Maw on the reef: water rushing into the opening jaws (the clip itself is the renderer's, on whale.snapAt)
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx('lure', ev.x, ev.y, ev.z, 2.2);
+          if (near(e, 80)) Audio.draught();
+          break;
+        }
+        case 'bossMaul': {
+          // a reef Pokémon bitten, crushed or run down by the Float Whale (its own 'ko' event carries the body and the KO sound)
+          const e = eco.byId.get(ev.entityId);
+          this.pushFx(ev.how === 'bite' ? 'hit' : 'splash', ev.x, ev.y, ev.z, Math.max(1.2, ev.size * 1.4), ev.how === 'bite' ? '#ff6b6b' : '#e0f2fe');
+          if (near(e, 80) && (this.elapsed < this.maulSoundAt || this.elapsed - this.maulSoundAt > 0.15)) { this.maulSoundAt = this.elapsed; if (ev.how === 'bite') Audio.chomp(); else Audio.bubble(4); } // (three in one bite: one clap)
+          if (ev.how === 'bite' && near(e, 30)) this.shakeT = Math.max(this.shakeT, 0.2);
+          if (e && ev.healed > 0) this.pushNumber(`+${ev.healed}`, '#7ff0c9', e.x, e.y + e.species.size * 0.6, e.z, false);
           break;
         }
         case 'bossGulpRun': {

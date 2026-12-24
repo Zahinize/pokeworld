@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { COMBAT, DIVE, PRIMAL } from '@/data/combatConfig';
+import { COMBAT, DIVE, PRIMAL, FLOAT_WHALE } from '@/data/combatConfig';
 import { sheetKey, SHEET_GLSL, sheetUniforms } from './sprites';
 import { CAST_FLOURISH, DANCE_PERIOD, STRIKE, STRIKE_SECONDS, IDLE_CLIP, CAST_CLIP, IDLE_SURGE, SHINY_REST_FRAME, CHARGE_BITE, CHARGE_BITE_LEAD, HUNT_BITE_PERIOD, IDLE_BITE_PERIOD, NO_IDLE_BITE, SHINY_HALO_PULSE, FAINT, FAINT_SECONDS, FAINT_GENERIC_SECONDS } from '@/data/personality';
 import { floorY } from '@/engine/world/terrain';
@@ -668,9 +668,13 @@ export function PokemonLayer() {
         if (CHARGE_BITE.has(id)) {
           // the bite on a charge: Wailord as it lands from a breach (the jaws are open through its charge at the team) and as
           // a gulp charge starts; a boss of the usual charge a moment before its lunge launches. One bite per cue, cut in at once
-          const cue = w ? (w.mode === 'recover' || w.mode === 'rush' || w.mode === 'gulp' ? w.mode : '')
+          // …and Wailord's Maw on the reef (the Terror of the Reef): the sim opens its jaws on the wilds in its draught at
+          // whale.snapAt and bites SNAP_LEAD s later — the clip's own snap moment — so that cue cuts in even over a beat clip
+          const snap = !!w && now >= w.snapAt && now - w.snapAt < FLOAT_WHALE.SNAP_LEAD;
+          const cue = w ? (w.mode === 'recover' || w.mode === 'rush' || w.mode === 'gulp' ? w.mode : snap ? `snap${w.snapAt}` : '')
             : e.state === 'charging' && e.stateT >= COMBAT.CHARGE_TELEGRAPH - CHARGE_BITE_LEAD ? 'charge' : '';
-          if (cue && cue !== m.cue && !(m.start >= 0 && time >= m.start && time - m.start < clipDur)) m.start = time;
+          const playing = m.start >= 0 && time >= m.start && time - m.start < clipDur;
+          if (cue && cue !== m.cue && (!playing || (snap && cue.startsWith('snap') && time - m.start > 0.4))) m.start = time - (snap ? Math.min(0.2, now - w!.snapAt) : 0);
           m.cue = cue;
         }
       }
