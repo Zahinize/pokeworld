@@ -737,10 +737,10 @@ a { color: var(--aqua); }
 .slot-tip .tb, .pouch-info .tb { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
 .slot-tip .tf, .pouch-info .tf { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 700; color: var(--aqua); }
 @keyframes tipIn { from { opacity: 0 } to { opacity: 1 } }
-/* phones: both bars behind one pill at the top right, the mirror of the mission pill (USER 2026-12-24) */
+/* touch devices (phones and tablets): both bars behind one pill at the top right, the mirror of the mission pill (USER 2026-12-24) */
 .pouch { position: relative; }
-.pouch-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border-radius: 999px; font-family: var(--font-display); font-weight: 900; font-size: 10px; letter-spacing: .04em; color: var(--aqua); white-space: nowrap; }
-.pouch-pill img { width: 18px; height: 18px; image-rendering: pixelated; }
+.pouch-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 9px; border-radius: 999px; font-family: var(--font-display); font-weight: 900; font-size: 12px; letter-spacing: .04em; color: var(--aqua); white-space: nowrap; }
+.pouch-pill img { width: 22px; height: 22px; image-rendering: pixelated; }
 .pouch-pill .chev { font-style: normal; font-size: 9px; color: var(--muted); transition: transform .15s; }
 .pouch-pill[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .pouch-pill[aria-expanded="true"] { border-color: rgba(53,208,255,.55); }
@@ -749,12 +749,10 @@ a { color: var(--aqua); }
 .pouch-groups { display: flex; gap: 14px; } /* side by side: the open panel stays clear of the throw button below it */
 .pouch-h { font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .pouch-row { display: flex; gap: 6px; padding: 5px 3px 4px; }
-.pouch-row .berry-slot { width: 38px; height: 38px; border-radius: 10px; }
-.pouch-row .berry-slot img { width: 28px; height: 28px; }
-.pouch-info { width: 0; min-width: 100%; min-height: 44px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim); }
-.pouch-info b { font-size: 11.5px; }
-.pouch-info .tb { font-size: 10.5px; }
-.pouch-info .tf { font-size: 9.5px; margin-top: 2px; }
+.pouch-row { gap: 8px; }
+.hud .pouch-row .berry-slot { width: 46px; height: 46px; border-radius: 11px; }
+.hud .pouch-row .berry-slot img { width: 34px; height: 34px; }
+.pouch-info { width: 0; min-width: 100%; min-height: 52px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 .restore-banner .boost { margin-left: 8px; font-size: 9px; letter-spacing: .08em; padding: 1px 6px; border-radius: 999px; background: rgba(251,191,36,.18); color: #fde68a; border: 1px solid rgba(251,191,36,.45); vertical-align: middle; }
 /* chest pointer: gold, its label above the berry label; the dwell ring counts the 8 s down around the crosshair */
 .chest-ring { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; }
@@ -770,10 +768,6 @@ a { color: var(--aqua); }
 .hud.touch .chest-label { top: calc(50% - 96px); }
 .hud.touch .dwell-ring { width: 60px; height: 60px; margin: -30px 0 0 -30px; }
 .hud.touch .dwell-ring span { font-size: 16px; }
-.hud.touch .berry-bar { gap: 5px; padding: 4px 6px; border-radius: 12px; }
-.hud.touch .berry-slot { width: 34px; height: 34px; border-radius: 9px; }
-.hud.touch .berry-slot img { width: 26px; height: 26px; }
-.hud.touch.berries { --berry-h: 50px; }
 .toast img.item { width: 32px; height: 32px; image-rendering: pixelated; }
 /* berry pointer: a smaller green ring with its label ABOVE the crosshair (the gold target label stays below) */
 .berry-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; }
@@ -824,6 +818,9 @@ a { color: var(--aqua); }
 .htp-strip { display: inline-flex; align-items: center; gap: 2px; vertical-align: -6px; margin: -4px 0 -2px 8px; } /* beside the card title, like the chest */
 .htp-strip .htp-img { margin: 0; }
 .htp-item { white-space: nowrap; }
+/* the hold-for-info tip that closes the berry and held-item cards (USER 2026-12-24) */
+.htp-tip { display: flex; gap: 7px; align-items: flex-start; margin-top: 5px; padding: 4px 9px; border-radius: 9px; background: rgba(53,208,255,.08); border: 1px solid rgba(53,208,255,.26); font-size: 12px; line-height: 1.4; color: var(--muted); }
+.htp-tip svg { flex: none; margin-top: 2px; color: var(--aqua); vertical-align: 0 !important; }
 .htp-item .htp-img { vertical-align: -5px; margin: 0 2px 0 0; }
 .htp-ball { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 700; white-space: nowrap; }
 .htp-ball .pokeball-icon { box-shadow: inset -2px -2px 4px rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.4); }
@@ -1024,7 +1021,17 @@ input[type=range] { accent-color: var(--aqua); width: 150px; }
   .berry-slot { width: 30px; height: 30px; border-radius: 8px; }
   .berry-slot img { width: 22px; height: 22px; }
   .berry-slot .cnt { min-width: 14px; height: 14px; font-size: 9px; right: -4px; top: -5px; }
-  .hud.berries, .hud.touch.berries { --berry-h: 42px; }
+  .hud.berries { --berry-h: 42px; }
+  /* the item pill and its panel at phone size */
+  .pouch-pill { gap: 6px; padding: 4px 10px 4px 7px; font-size: 10px; }
+  .pouch-pill img { width: 18px; height: 18px; }
+  .pouch-row { gap: 6px; }
+  .hud .pouch-row .berry-slot { width: 38px; height: 38px; border-radius: 10px; }
+  .hud .pouch-row .berry-slot img { width: 28px; height: 28px; }
+  .pouch-info { min-height: 44px; padding-top: 5px; font-size: 10.5px; }
+  .pouch-info b { font-size: 11.5px; }
+  .pouch-info .tb { font-size: 10.5px; }
+  .pouch-info .tf { font-size: 9.5px; margin-top: 2px; }
   .hud-bottom { gap: 8px; bottom: calc(10px + var(--safe-bottom)); }
   .ball-chip { padding: 5px 12px; gap: 7px; }
   .ball-chip .count { font-size: 13px; }

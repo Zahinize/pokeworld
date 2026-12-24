@@ -1,6 +1,6 @@
 /** In-game heads-up display: mission panel, status chips, crosshair + target pointer, ball tray, lure, toasts, catch card, overlays. */
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass, Gamepad2, ArrowLeft } from '../components/icons';
+import { Ic, OBJECTIVE_ICONS, Target, Sparkles, Shiny, Hourglass, Swords, User, AlertTriangle, LifeBuoy, BookOpen, Settings, Play, Pause, Sun, Moon, Sunset, Smartphone, Heart, Waves, Crosshair, Gem, Zap, Map, Compass, Gamepad2, ArrowLeft, Info } from '../components/icons';
 import { COMBAT } from '@/data/combatConfig';
 import { useStore, SLOT_HOLD_MS, type SlotTip } from '@/state/store';
 import { session } from '@/engine/GameSession';
@@ -126,15 +126,10 @@ function BallChip() {
   );
 }
 
-const isSmallScreen = () => window.innerWidth < 760 || window.innerHeight < 560;
-/** A phone (touch and a small screen). There the berry and held-item bars leave the bottom of the screen, where they
- *  covered the third-person trainer, for the "Berries and Held Items" pill at the top right (USER 2026-12-24). */
-function usePhone() {
-  const isTouch = useStore((s) => s.isTouch);
-  const [small, setSmall] = useState(isSmallScreen);
-  useEffect(() => { const f = () => setSmall(isSmallScreen()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
-  return isTouch && small;
-}
+/** Touch devices — phones and tablets alike (USER RULING 2026-12-24: "Tablets will also get the top-right pill").
+ *  There the berry and held-item bars leave the bottom of the screen, where they covered the third-person trainer,
+ *  for the "Berries and Held Items" pill at the top right. Desktop keeps the bars. */
+const usePouch = () => useStore((s) => s.isTouch);
 
 /**
  * Press and hold a slot — mouse or finger — and its info card shows instead of the item being used (USER 2026-12-24).
@@ -261,13 +256,11 @@ function LootSlots({ onUsed }: { onUsed?: () => void }) {
   );
 }
 
-/** This heart's berries as a bar (desktop and tablets; a phone has them in the pill at the top right). */
+/** This heart's berries as a bar (desktop; touch devices have them in the pill at the top right). */
 function BerryBar() {
   const b = useStore((s) => s.hud.berries);
-  const isTouch = useStore((s) => s.isTouch);
-  const phone = usePhone();
-  if (!b || phone) return null;
-  if (isTouch && !b.active) return null; // touch keeps the HUD minimal until there is a berry to show
+  const pouch = usePouch();
+  if (!b || pouch) return null;
   return (
     <div className="berry-bar glass interactive" role="toolbar" aria-label="Berries">
       <BerrySlots />
@@ -276,11 +269,11 @@ function BerryBar() {
   );
 }
 
-/** The treasure chest's loot as a bar. Hidden until something is found (and on a phone, where the pill has it). */
+/** The treasure chest's loot as a bar. Hidden until something is found (and on touch devices, where the pill has it). */
 function LootBar() {
   const c = useStore((s) => s.hud.chest);
-  const phone = usePhone();
-  if (!c || !c.active || phone) return null;
+  const pouch = usePouch();
+  if (!c || !c.active || pouch) return null;
   return (
     <div className="berry-bar loot-bar glass interactive" role="toolbar" aria-label="Held items">
       <LootSlots />
@@ -290,13 +283,13 @@ function LootBar() {
 }
 
 /**
- * Phones (USER 2026-12-24): the two bars sat over the swimming third-person trainer, so they live behind one pill at the
+ * Phones and tablets (USER 2026-12-24): the two bars sat over the swimming third-person trainer, so they live behind one pill at the
  * top right, under the pause row — the mirror of the mission pill at the top left. A tap opens both rows without
  * pausing; a tap on a slot uses it and closes the panel; holding a slot reads its info on the panel's last line; a tap
  * anywhere else closes it. Shown from the first berry or held item on, like the bars it replaces.
  */
 function ItemPouch() {
-  const phone = usePhone();
+  const touch = usePouch();
   const berriesOn = useStore((s) => !!s.hud.berries?.active);
   const lootOn = useStore((s) => !!s.hud.chest?.active && s.hud.catchMode);
   const weapon = useStore((s) => s.hud.chest?.weapon ?? 'hands');
@@ -305,7 +298,7 @@ function ItemPouch() {
   const ref = useRef<HTMLDivElement>(null);
   const tip = useStore((s) => s.slotTip);
   const info = useSlotInfo(open ? tip : null);
-  const shown = phone && (berriesOn || lootOn);
+  const shown = touch && (berriesOn || lootOn);
   useEffect(() => { if (!shown) setOpen(false); }, [shown]);
   useEffect(() => {
     if (!open) return;
@@ -753,6 +746,8 @@ function RestoreBanner() {
  * "Veteran shortcuts" drawer are gone (USER FEEDBACK 2026-12-23).
  */
 export function HowToPlay({ isTouch }: { isTouch: boolean }) {
+  // the info cards (USER 2026-12-24): each of the two item cards closes on a tip line that teaches hold-for-info
+  const Tip = ({ children }: { children: React.ReactNode }) => <span className="htp-tip"><Ic icon={Info} size={13} /><span>{children}</span></span>;
   const K = ({ k }: { k: string }) => <span className="kbd">{k}</span>;
   const Keys = ({ ks, sep = '' }: { ks: readonly string[]; sep?: string }) => (
     <span className="htp-keys">{ks.map((k, i) => <span key={k}>{i > 0 && sep && <span className="dim"> {sep} </span>}<K k={k} /></span>)}</span>
@@ -794,8 +789,11 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
       <Step icon={Heart} title="Berries" badge={<span className="htp-strip">{Object.values(BERRIES).map((b) => <Img key={b.id} src={b.icon} name={b.name} />)}</span>}>
         Every level washes <b>HP</b>, <b>Speed</b> and <b>Catching</b> berries onto the sea floor. Swim over them to pick them up{isTouch
-          ? <>, then tap a berry to eat it when its moment comes. Hold a berry to read what it does.</>
-          : <>, then eat one with <Keys ks={['R', 'T', 'Y', 'U', 'I']} /> when its moment comes. Hold a key to read what its berry does.</>}
+          ? <>, then tap a berry to eat it when its moment comes.</>
+          : <>, then eat one with <Keys ks={['R', 'T', 'Y', 'U', 'I']} /> when its moment comes.</>}
+        <Tip>{isTouch
+          ? <>Open <b>Berries and Held Items</b> at the top right. <b>Tap and hold</b> a berry to read what it does. A quick tap eats it.</>
+          : <><b>Hold its key</b> or hover it for its info. A quick press eats it.</>}</Tip>
       </Step>
 
       <Step icon={Gem} title="Treasure chest" badge={<Img src={CHEST_ICONS.closed} name="Treasure Chest" lg />} wide>
@@ -804,8 +802,11 @@ export function HowToPlay({ isTouch }: { isTouch: boolean }) {
 
       <Step icon={Zap} title="Chest loot">
         The open chest gives you held items: <Loot id="ballGun" />, <Loot id="laserGun" />, <Loot id="timer" /> and <Loot id="blueHeart" />. {isTouch
-          ? <>Tap one to use it wisely, or hold it to read what it does. On a phone, both live under <b>Berries and Held Items</b> at the top right.</>
-          : <>Use them wisely with <Keys ks={['G', 'H', 'J', 'K']} />. Hold a key to read what its item does.</>}
+          ? <>Tap one to use it wisely.</>
+          : <>Use them wisely with <Keys ks={['G', 'H', 'J', 'K']} />.</>}
+        <Tip>{isTouch
+          ? <>They sit under <b>Berries and Held Items</b> too. <b>Tap and hold</b> one to read what it does. A quick tap uses it.</>
+          : <><b>Hold its key</b> or hover it for its info. A quick press uses it.</>}</Tip>
       </Step>
 
       <Step icon={Compass} title="Mission & collection">
@@ -876,8 +877,7 @@ export function HUD({ onQuit }: { onQuit: () => void }) {
   useEffect(() => { const f = () => setCompact(isTouch || small()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [isTouch]);
   const missionExpanded = overlay === 'mission';
   const berriesHud = useStore((s) => s.hud.berries);
-  const phone = usePhone();
-  const berryBar = !!berriesHud && (!isTouch || berriesHud.active) && !phone; // the bar's height lifts the swap prompt (--berry-h); a phone has no bar down there
+  const berryBar = !!berriesHud && !isTouch; // the bar's height lifts the swap prompt (--berry-h); touch devices have no bar down there
 
   return (
     <>

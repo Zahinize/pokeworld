@@ -607,13 +607,17 @@ dive: Kingdra 37 → 98 of 122 and Gyarados 40 → 106 of 132 from one Oran.
     a tap still does. So the keys now act on **release**, not on press. A mouse resting on a slot shows the
     card too (it replaces the browser's own tooltip). After a finger lifts, the card stays 1.4 s. Empty slots
     answer as well ("None in the bag yet", "Not found yet · open the Treasure Chest").
-  - **Phones** (touch and a window under 760 px wide or 560 px tall): the two bars covered the swimming
-    third-person trainer, so they are gone from the bottom of the screen. One pill, **Berries and Held Items**,
-    sits at the top right under the pause row, the mirror of the mission pill at the top left; it appears with
-    the first berry or held item and shows the equipped weapon's icon with a gold rim. A tap opens both rows
-    side by side without pausing; a tap on a slot uses it and closes the panel; holding a slot reads its info
-    on the panel's last line; a tap anywhere else closes it. Tablets and desktop keep the bars at the bottom.
-  - Code: `useSlotHold`, `SlotTipCard`, `ItemPouch`, `usePhone` in `HUD.tsx`; `slotTip` in the store; the key
+  - **Phones and tablets** (every touch device; USER RULING 2026-12-24, "Tablets will also get the top-right
+    pill" — the first build was phones only): the two bars covered the swimming third-person trainer, so they
+    are gone from the bottom of the screen. One pill, **Berries and Held Items**, sits at the top right under
+    the pause row, the mirror of the mission pill at the top left; it appears with the first berry or held item
+    and shows the equipped weapon's icon with a gold rim. A tap opens both rows side by side without pausing; a
+    tap on a slot uses it and closes the panel; holding a slot reads its info on the panel's last line; a tap
+    anywhere else closes it. Desktop keeps the bars at the bottom.
+  - **How to Play** (USER REQUEST 2026-12-24): the Berries card and the Chest loot card each close on a tip
+    line that teaches it — desktop: hold the key or hover for the info, a quick press uses it; touch: where the
+    pill is, tap and hold to read, a quick tap uses it.
+  - Code: `useSlotHold`, `SlotTipCard`, `ItemPouch`, `usePouch` in `HUD.tsx`; `slotTip` in the store; the key
     hold in `CameraRig.tsx`. Checked in the pane at desktop, 844×390 (phone) and 1024×768 (tablet) sizes with
     touch switched on by hand, on Level 1 and Level 3. Not checked: a real phone or tablet, a real finger.
 - Code: `data/berries.ts` (sets, rules), `engine/sim/berries.ts` (`BerrySystem`, store-free; covered in
