@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { session } from '@/engine/GameSession';
-import { useStore } from '@/state/store';
+import { useStore, SLOT_HOLD_MS, type SlotTip } from '@/state/store';
 import { BALL_ORDER } from '@/data/balls';
 import { BERRY_CODES } from '@/data/berries';
 import { LOOT_CODES } from '@/data/chest';
@@ -30,6 +30,7 @@ export function CameraRig() {
     canvasElement = gl.domElement;
     const el = gl.domElement;
     const store = useStore.getState;
+    const slotHolds = new Map<string, { tip: SlotTip; shown: boolean; timer: ReturnType<typeof setTimeout> }>();
     const onKeyDown = (e: KeyboardEvent) => {
       shift.current = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
       if (e.repeat) return;
@@ -45,8 +46,14 @@ export function CameraRig() {
       }
       if (e.code === 'Tab') { e.preventDefault(); if (session.phase === 'playing' || session.phase === 'paused') s.setOverlay(s.overlay === 'mission' ? 'none' : 'mission'); }
       if (e.code === 'KeyE') session.activateLure();
-      { const bi = (BERRY_CODES as readonly string[]).indexOf(e.code); if (bi >= 0) session.useBerry(bi); } // R T Y U I: eat a berry
-      { const li = (LOOT_CODES as readonly string[]).indexOf(e.code); if (li >= 0) session.useLoot(li); } // G H J K: chest loot
+      // R T Y U I (berries) and G H J K (held items): a tap uses the item on release; holding the key shows its
+      // info card instead and uses nothing (USER 2026-12-24)
+      { const bi = (BERRY_CODES as readonly string[]).indexOf(e.code), li = (LOOT_CODES as readonly string[]).indexOf(e.code);
+        if (bi >= 0 || li >= 0) {
+          const tip: SlotTip = bi >= 0 ? { bar: 'berry', i: bi } : { bar: 'loot', i: li };
+          const h = { tip, shown: false, timer: setTimeout(() => { h.shown = true; store().setSlotTip(tip); }, SLOT_HOLD_MS) };
+          slotHolds.set(e.code, h);
+        } }
       if (e.code === 'KeyM' && (session.phase === 'playing' || session.phase === 'paused')) { const st = store(); st.setSettings({ missionCollapsed: !st.save.settings.missionCollapsed }); }
       if (e.code === 'KeyC' && session.playing) { s.setOverlay('collection'); session.pause(); document.exitPointerLock?.(); }
       if (e.code === 'KeyP') { if (session.playing) { session.pause(); s.setOverlay('pause'); document.exitPointerLock?.(); } }
@@ -66,8 +73,17 @@ export function CameraRig() {
       if (e.code === 'KeyV' && (session.phase === 'playing' || session.phase === 'paused') && !session.arena) { const st = store(); st.setSettings({ view: st.save.settings.view === 'third' ? 'first' : 'third' }); }
       if (e.code === 'Space' || e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
     };
-    const onKeyUp = (e: KeyboardEvent) => { keys.current.delete(e.code); shift.current = e.shiftKey && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight'; };
-    const onBlur = () => { keys.current.clear(); shift.current = false; };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keys.current.delete(e.code); shift.current = e.shiftKey && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight';
+      const h = slotHolds.get(e.code);
+      if (h) {
+        clearTimeout(h.timer); slotHolds.delete(e.code);
+        if (h.shown) store().setSlotTip(null);
+        else if (h.tip.bar === 'berry') session.useBerry(h.tip.i); else session.useLoot(h.tip.i);
+      }
+    };
+    const dropHolds = () => { for (const h of slotHolds.values()) clearTimeout(h.timer); if (slotHolds.size) { slotHolds.clear(); store().setSlotTip(null); } };
+    const onBlur = () => { keys.current.clear(); shift.current = false; dropHolds(); };
     const onMouseMove = (e: MouseEvent) => {
       shift.current = e.shiftKey; // keeps sprint in sync even if a Shift keyup was swallowed by the OS/browser
       if (document.pointerLockElement !== el) return;
@@ -100,6 +116,7 @@ export function CameraRig() {
       window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur);
       document.removeEventListener('mousemove', onMouseMove); el.removeEventListener('mousedown', onMouseDown);
       el.removeEventListener('contextmenu', onContext); document.removeEventListener('pointerlockchange', onLockChange); document.removeEventListener('visibilitychange', onVisibility);
+      dropHolds();
       canvasElement = null;
     };
   }, [gl]);

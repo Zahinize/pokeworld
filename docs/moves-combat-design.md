@@ -600,6 +600,22 @@ dive: Kingdra 37 → 98 of 122 and Gyarados 40 → 106 of 132 from one Oran.
   a running effect. It stacks just above the ball chip (L1/L2, and the surface in L3/L4) and above the
   companion cards (L3/L4 underwater). Desktop shows it throughout the dive; touch shows it only while
   there is something in it, to keep the phone HUD minimal. `--berry-h` lifts the swap prompt clear of it.
+- **Info cards and the phone pill (USER FEEDBACK 2026-12-24)** — for the berry bar and the held-item bar alike:
+  - **Hold for info.** Holding a slot's key (R T Y U I, G H J K), pressing and holding a slot with the mouse, or
+    tap-and-hold with a finger for `SLOT_HOLD_MS` (350 ms) shows a small card over the slot: the item, what it
+    does (the companion wording on Levels 3 and 4), how many there are and how to use it. A hold uses nothing;
+    a tap still does. So the keys now act on **release**, not on press. A mouse resting on a slot shows the
+    card too (it replaces the browser's own tooltip). After a finger lifts, the card stays 1.4 s. Empty slots
+    answer as well ("None in the bag yet", "Not found yet · open the Treasure Chest").
+  - **Phones** (touch and a window under 760 px wide or 560 px tall): the two bars covered the swimming
+    third-person trainer, so they are gone from the bottom of the screen. One pill, **Berries and Held Items**,
+    sits at the top right under the pause row, the mirror of the mission pill at the top left; it appears with
+    the first berry or held item and shows the equipped weapon's icon with a gold rim. A tap opens both rows
+    side by side without pausing; a tap on a slot uses it and closes the panel; holding a slot reads its info
+    on the panel's last line; a tap anywhere else closes it. Tablets and desktop keep the bars at the bottom.
+  - Code: `useSlotHold`, `SlotTipCard`, `ItemPouch`, `usePhone` in `HUD.tsx`; `slotTip` in the store; the key
+    hold in `CameraRig.tsx`. Checked in the pane at desktop, 844×390 (phone) and 1024×768 (tablet) sizes with
+    touch switched on by hand, on Level 1 and Level 3. Not checked: a real phone or tablet, a real finger.
 - Code: `data/berries.ts` (sets, rules), `engine/sim/berries.ts` (`BerrySystem`, store-free; covered in
   `npm run sim`), `GameSession.useBerry/handleBerryEvents/syncBerryHud`, `render/env/BerryLayer.tsx`.
 
