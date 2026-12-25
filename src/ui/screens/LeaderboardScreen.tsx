@@ -14,6 +14,8 @@ import { LEVELS } from '@/data/levels';
 import { tokenLabel } from '@/data/species';
 import { GLOBAL_BOARDS, LEVEL_BOARDS, SPECIES_TOTAL, fmtValue, type BoardDef } from './boards';
 import { Ic, ArrowLeft, LogIn, Info, ChevronRight } from '../components/icons';
+import { DEEP } from '../theme';
+import { DeepWindow, DeepChip, Head } from '../components/DeepWindow';
 
 /** The (i) beside a board title: tap or click to open a short note, tap anywhere else to close it. */
 function InfoTip({ title, text }: { title: string; text: string }) {
@@ -53,7 +55,7 @@ function BoardRow<K extends string>({ def, r, rank, mine, onOpen }: { def: Board
   const detail = def.key === 'speciesCollectors' ? `/ ${SPECIES_TOTAL} species` : r.detail;
   const party = PARTY_BOARDS.has(def.key) && r.party?.length ? r.party.slice(0, 6) : null;
   return (
-    <div className="row between lb-row" style={{
+    <div className={`row between lb-row${mine ? ' mine' : ''}`} style={{
       padding: '6px 10px', borderRadius: 10, marginBottom: 2,
       background: mine ? 'rgba(53,208,255,.14)' : i % 2 ? 'rgba(255,255,255,.03)' : 'transparent',
       border: mine ? '1px solid rgba(53,208,255,.4)' : '1px solid transparent',
@@ -85,10 +87,10 @@ function Board<K extends string>({ def, rows, me, levelId }: { def: BoardDef<K>;
   const openBoard = useStore((s) => s.openBoard);
   const shown = rows.slice(0, BOARD_PREVIEW);
   return (
-    <Panel style={{ padding: 18 }}>
+    <Panel className="dw-board" style={{ padding: 18 }}>
       <div className="row" style={{ marginBottom: 10 }}>
         <Ic icon={icon} size={20} color="var(--aqua)" />
-        <b style={{ fontFamily: 'var(--font-display)' }}>{title}</b>
+        <b className="lb-title" style={{ fontFamily: 'var(--font-display)' }}>{title}</b>
         <InfoTip title={title} text={blurb} />
       </div>
       {rows.length === 0 && <p className="dim small" style={{ margin: 0 }}>No trainers on this board yet — be the first!</p>}
@@ -167,6 +169,38 @@ export function LeaderboardScreen() {
   useEffect(() => { apiLeaderboard().then((d) => setData(d ?? 'error')); }, []);
 
   const levelRows = data !== null && data !== 'error' ? data.levels?.[String(levelId)] ?? {} : {};
+  // the Deepwater preview: one tab at a time — the world's boards, or one level's
+  const [tab, setTab] = useState<'global' | 'level'>('global');
+
+  if (DEEP) {
+    const level = LEVELS.find((l) => l.id === levelId);
+    return (
+      <>
+        <OceanBackdrop />
+        <DeepWindow title="Hall of Fame" active="leaderboard" onClose={() => setScreen('worlds')} closeLabel="Back to Worlds"
+          chips={<>
+            <DeepChip on={tab === 'global'} onClick={() => setTab('global')}>The Sea World</DeepChip>
+            {LEVELS.map((lv) => <DeepChip key={lv.id} on={tab === 'level' && lv.id === levelId} title={lv.subtitle} onClick={() => { setTab('level'); setLevelId(lv.id); }}>Level {lv.id}</DeepChip>)}
+          </>}
+          footer={status !== 'authed'
+            ? <><span className="dw-tip"><span>You are diving as a guest. Sign in to claim your place on the boards.</span></span><button className="btn primary" onClick={() => { Audio.uiClick(); setScreen('login'); }}><Ic icon={LogIn} size={12} /> Sign in</button></>
+            : <span className="dw-tip"><span>Signed in as <b>{user?.displayName}</b>. Your own rows carry the brass mark.</span></span>}>
+          {data === null && <p className="dw-it">Fetching the Hall of Fame…</p>}
+          {data === 'error' && <p className="dw-it">The Hall of Fame is unavailable. Check your connection and try again.</p>}
+          {data !== null && data !== 'error' && (
+            <section className="dw-sec">
+              <Head title={tab === 'global' ? 'Across the Sea World' : level?.subtitle ?? `Level ${levelId}`} note={`Top ${BOARD_PREVIEW} on each board`} />
+              <div className="dw-boards">
+                {tab === 'global'
+                  ? GLOBAL_BOARDS.map((b) => <Board key={b.key} def={b} rows={data.boards[b.key] ?? []} me={me} />)
+                  : LEVEL_BOARDS.map((b) => <Board key={`${levelId}-${b.key}`} def={b} rows={levelRows[b.key] ?? []} me={me} levelId={levelId} />)}
+              </div>
+            </section>
+          )}
+        </DeepWindow>
+      </>
+    );
+  }
 
   return (
     <>

@@ -9,6 +9,16 @@ import { Wordmark } from '../components/Wordmark';
 import { SoundToggle } from '../components/SoundToggle';
 import { nextLevelId } from '@/state/nextLevel';
 import { Audio } from '@/audio/AudioManager';
+import { DEEP } from '../theme';
+import { DeepWindow, Dial, Head } from '../components/DeepWindow';
+import { TrainerStage } from '../components/TrainerStage';
+import { WorldPainting } from '../art/WorldArt';
+import { LEVELS } from '@/data/levels';
+import { DEX_SIZE } from '@/data/species';
+import { fmtTime } from '../components/common';
+import { Check, Lock, ChevronRight } from '../components/icons';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => void; onResume: () => void }) {
   const save = useStore((s) => s.save);
@@ -22,6 +32,71 @@ export function MainMenu({ onPlay, onResume }: { onPlay: (levelId: number) => vo
   const run = save.currentRun;
   const caughtSpecies = deriveCounts(save).distinctSpecies; // distinct species: a shiny form is the same species (USER FEEDBACK 2026-12-13: "110 / 103")
   const { id: nextLevel, worldDone } = nextLevelId(save);
+  if (DEEP) {
+    // The Deepwater preview (USER REQUEST 2026-12-25): the same doors, in the window. The dive owns the main column
+    // (the world's painting in a double frame), three brass dials read the lifetime figures, the four levels are the
+    // legs of a voyage, and the trainer's own diver stands past the window's right edge.
+    const live = run && run.total > 0 ? run : null;
+    const level = getLevel(live ? live.levelId : nextLevel);
+    const playable = LEVELS.filter((l) => l.status === 'playable');
+    const cleared = save.progression.completedLevels;
+    return (
+      <>
+        <OceanBackdrop />
+        <DeepWindow title="Sea World" icon={Waves} active="menu" onClose={() => setScreen('start')} closeLabel="Home"
+          art={trainer ? <TrainerStage picked={trainer.id} ids={[trainer.id]} className="dw-diver" fov={31} /> : undefined}
+          footer={<>
+            <span className="dw-tip"><Ic icon={Lightbulb} size={13} /><span><b className="tag">Tip</b> Explore the reef, observe the ecosystem, catch what the mission asks for.</span></span>
+            <span className="dw-foot-right">{loadStatus === 'recovered' && <span className="badge gold">Save recovered</span>}<SoundToggle /></span>
+          </>}>
+          <section className="dw-dive">
+            <WorldPainting world="sea" />
+            <div className="dw-dive-body">
+              <div className="dw-label">{live ? 'Dive in progress' : worldDone ? 'World complete' : 'Next dive'}</div>
+              <h2 className="dw-display">{level.subtitle}</h2>
+              <div className="dw-sub dw-it">Sea World, Level {ROMAN[level.id - 1] ?? level.id}</div>
+              {live && (
+                <div className="dw-meter" role="progressbar" aria-valuemin={0} aria-valuemax={live.total} aria-valuenow={live.caught}>
+                  <span><b>{live.caught}</b> of {live.total} mission catches</span>
+                  <i><em style={{ width: `${Math.max(1.5, Math.round((live.caught / live.total) * 100))}%` }} /></i>
+                </div>
+              )}
+              <div className="dw-actions">
+                {live
+                  ? <button className="btn primary big" onClick={() => { Audio.uiConfirm(); onResume(); }}><Ic icon={Play} size={14} /> Resume dive</button>
+                  : <button className="btn primary big" onClick={() => { Audio.uiConfirm(); onPlay(nextLevel); }}><Ic icon={Waves} size={14} /> {worldDone ? 'Replay Level 1' : 'Dive in'}</button>}
+                <button className="btn ghost big" onClick={() => { Audio.uiClick(); setScreen('collection'); }}><Ic icon={BookOpen} size={14} /> Collection</button>
+              </div>
+            </div>
+          </section>
+          <section className="dw-figures" aria-label="Lifetime">
+            <div className="dw-figure"><Dial value={caughtSpecies} max={DEX_SIZE} /><b>{caughtSpecies}<small>of {DEX_SIZE}</small></b><span>Species caught</span></div>
+            <div className="dw-figure"><Dial value={save.stats.totalCaught} /><b>{save.stats.totalCaught.toLocaleString()}</b><span>Pokémon caught</span></div>
+            <div className="dw-figure"><Dial value={cleared.length} max={playable.length} /><b>{cleared.length}<small>of {playable.length}</small></b><span>Levels cleared</span></div>
+          </section>
+          <section className="dw-sec">
+            <Head title="The voyage" note="Best time" />
+            <div className="dw-voyage">
+              {playable.map((l) => {
+                const open = l.id <= save.progression.unlockedLevel;
+                const done = cleared.includes(l.id);
+                const best = save.progression.bestTimes[String(l.id)];
+                return (
+                  <button key={l.id} type="button" className={`dw-leg ${done ? 'done' : open ? 'now' : ''}`} disabled={!open} onClick={() => { Audio.uiConfirm(); onPlay(l.id); }}
+                    aria-label={`Level ${l.id}, ${l.subtitle}: ${done ? 'cleared' : open ? 'open' : 'locked'}`}>
+                    <span className="seal"><Ic icon={done ? Check : open ? ChevronRight : Lock} size={12} /></span>
+                    <span className="num">{ROMAN[l.id - 1] ?? l.id}</span>
+                    <span className="t">{l.subtitle}</span>
+                    <span className="v">{best ? <><i>best</i>{fmtTime(best)}</> : done ? 'Cleared' : open ? <i>Open water</i> : <i>Uncharted</i>}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </DeepWindow>
+      </>
+    );
+  }
   return (
     <>
       <OceanBackdrop />

@@ -2523,3 +2523,61 @@ gulp off; once it has waited past `RUSH_AFTER` it now stays committed to its mea
   on a fresh page was clean.
 - Not checked: played by hand in real time (all of the above is stepped), the sounds by ear, a phone, how the bite reads
   against the wind-up glow at fight distance, Level 3's bosses (untouched).
+
+## "Deepwater" — a dark theme, in PREVIEW behind a dev switch (USER REQUEST 2026-12-25)
+
+The user shared another designer's dark game UI and asked for a design pass in that spirit on **Landing, Menu,
+Profile and Leaderboard**, with screenshots; if they like it, the whole game follows. Their answers: the single
+accent is **gold**, titles use a **soft serif**. Deepwater is PokeWorld's own look (its own palette, shapes,
+ornament and type); the reference lent its discipline, not its art, text or layout.
+
+**History.** The first design (flat blue-black tiles, plain hairlines, capsule buttons, a pearl pill for the current
+page) was **dropped by the user the same day as ordinary** ("nothing close to the premium UI I showed you"). The
+second, below, is built as a made object: a ship's instrument case.
+
+**How to see it (dev builds only).** `?theme=deepwater` turns it on for the tab, `?theme=off` turns it off;
+`?theme=deepwater#system` is the system sheet. `src/ui/theme.ts` sets `<html data-theme="deepwater">`, loads
+`src/styles/theme-deepwater.css` and the serif (Fraunces) only then. Every rule in that stylesheet sits inside one
+`:root[data-theme="deepwater"]` block. A production build contains none of it (checked: no `dw-window`,
+`theme-deepwater` or `Fraunces` in the built files).
+
+**The five rules.**
+1. *Material.* Petrol ink lit from above, a sea chart's depth contours and a fine grain under everything; surfaces
+   are bevelled, never flat.
+2. *Brass is the only accent*, and it is a metal: a foil gradient on rules, plates, dials and marks. Colour comes
+   from the art (Pokémon, avatars, frames, the world painting). Inside this theme gold supersedes the coral
+   call-to-action ruling of 2026-12-07; trophies keep their metals.
+3. *Frames.* What matters is framed twice (an outer rule and an inner one), with an engraved bracket in each corner
+   and a keystone on the top edge.
+4. *Lettering.* Titles, names and figures in the serif (italic for the quiet line under a title); labels in small
+   wide capitals; label and value joined by a dotted leader. The yellow wordmark is unchanged.
+5. *Plates.* A button is a riveted plate: brass for the one primary action, ink with a brass rule for the rest. The
+   page you are on is a brass-ruled plate with a lozenge marker.
+
+**Tokens.** Ink `#060c0e` / `#0d181b` / `#132328` / `#1a2f35`; ivory `#f2ebdc`, text `#ece5d6`, quiet `#a7b2ac`,
+dim `#8a9b96`; brass `#f9e7b4` → `#dcae52` → `#8f6522`; states kelp `#7ed0a4`, coral `#e97a6c`. Measured contrast
+on the window: text 14.4, quiet 8.3, dim 6.2 (4.8 on a raised tile), ink on brass 8.9.
+
+**Pieces** (`src/ui/components/DeepWindow.tsx`): `DeepWindow` (title bar with the compass rose and the engraved
+rule, the nav rail with the trainer's medallion in a compass bezel, main, optional detail, footer, art past the right
+edge), `Frame`, `Rule`, `Head`, `Dial`, `CompassRose`, `DeepChip`. On a phone the rail is an icon strip along the
+bottom and windows go edge to edge.
+
+**The four pages.**
+- *Landing:* the welcome card as a framed case; tabs as engraved capitals with a brass underline; one brass plate.
+- *Menu* (`MainMenu.tsx`): the next dive on the world's painting in a double frame, three brass dials (species,
+  Pokémon, levels), the four levels as the legs of a voyage (roman numerals, a seal for cleared / open / locked),
+  the trainer's own diver past the window's edge (`TrainerStage` gained a `fov` prop for headroom).
+- *Profile* (`ProfileScreen.tsx`): the identity plate with three dials, the lifetime ledger beside the level
+  records, boss teams, partner career. The card's five sections were lifted into pieces shared by both layouts.
+- *Leaderboard* (`LeaderboardScreen.tsx`): The Sea World / Level 1–4 as chips in the title bar; boards as tiles
+  with a brass medallion, the leader's row set larger.
+
+**Not themed yet.** Worlds, Levels, Collection, Settings, the single-board page, the mission brief, the pause menu
+and the in-dive HUD. The rail links to them and they look as before.
+
+**Checked.** Typecheck and `npm run check`. With the switch off: no `data-theme`, no theme stylesheet, no serif
+request, no `dw-` element; the rendered HTML of Menu, Profile and the landing card is byte-identical to the commit
+before, and the Leaderboard differs only by the three added class names. Screenshots by `scripts/shots.mjs`
+(headless Chrome; the Menu is shot with SAMPLE progress staged in a throwaway profile) at 1440×900 and 390×844.
+Not checked: a real phone; the avatar and frame pickers inside the themed Profile; keyboard-only navigation.
