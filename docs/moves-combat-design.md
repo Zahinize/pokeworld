@@ -2598,10 +2598,15 @@ Not checked: a real phone; the avatar and frame pickers inside the themed Profil
 - **Framed cases** (`Panel` adds `.dw-framed` and the corner brackets to `strong`, `framed`, `trainer-panel` and
   `brief` panels; no brackets on a panel that scrolls): the pause menu, How to Play, the mission brief, trainer pick,
   the reset dialog, the results and defeat panels, the boss intro. The sign-in card wears the landing card's frame.
-- **The HUD** is ink glass with a brass rule rather than a solid case, and every control keeps its size: mission
-  panel, chips, the round buttons with their key badges, vitals, ball chip, berry and held-item bars, the info card,
-  the "Berries and Held Items" pill and panel, toasts, tutorial banner, hints, touch controls. Companion cards keep
-  their type colours.
+- **The in-dive HUD and the touch controls are NOT themed (USER RULING 2026-12-25, the same day):** "keep the
+  Desktop, Mobile and Tablet in-game controls transparent. If they become black, the game will lose its 3D ecosystem
+  feeling." A first version of this pass had restyled them as dark ink glass; that was taken out. Inside `.hud` and
+  `.touch-controls` the theme sets its tokens back to their old values, and the theme's shared pieces (tiles, plates,
+  badges, key caps, progress bars) are scoped with `:where(.screen, .overlay, .dw-stage, .dw-sheet-stage)` so they
+  never reach in. Dialogs opened during a dive (pause, How to Play, settings, the mission overlay, the boss intro)
+  stay themed. Measured: with the theme on, all 223 HUD elements on desktop and all 230 on touch (the item panel
+  open) have the same computed colours, backgrounds, borders, radii, fonts, shadows, sizes and blur as with
+  `?theme=classic`.
 - **Trainer card fix (USER REPORT 2026-12-25):** with the avatar picker open the identity plate collapsed into a
   narrow column (the picker was a flex sibling). The plate is now a grid: who and dials on the first row, the picker
   across the full width below. Pickers, the segmented control and the switch are styled.
