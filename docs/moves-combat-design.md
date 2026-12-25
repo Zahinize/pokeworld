@@ -2624,3 +2624,16 @@ Not checked: a real phone; the avatar and frame pickers inside the themed Profil
   menu were started and then dropped for now — the beta launch comes first. Nothing of it is in the tree; the
   unfinished work (faces baked into the model build, three new standing moves, the loop) is kept as a patch in the
   git-ignored `data/wip/trainer-expressions-2026-12-26.patch`, poses untuned and unreviewed.
+
+## Battle report: the MVP badge and upright phones (USER REPORT 2026-12-26)
+
+- **The badge.** In the party's battle report (results and defeat, Levels 3 and 4) the "★ MVP" badge beside a long
+  name was squeezed until the star and the word sat on two lines. The badge no longer shrinks or breaks
+  (`flex: none; white-space: nowrap`); a long name wraps instead. Measured 49×17 px and one line at 1280×800,
+  768×1024, 852×393, 375×812 and 320×640, in Deepwater and in the classic look.
+- **Upright phones (found while measuring).** The results and defeat screens have no rotate gate, and on a phone
+  held upright the panel was wider than the screen (448 px on a 375 px screen), cutting off KOs and Assists. The
+  name column can now shrink (`minmax(0, 1fr)`); at 520 px and narrower the panel and the report use tighter
+  padding and columns, the name may wrap and the badge drops under it; under 360 px the sprite column is hidden.
+  At 375 px and 320 px the panel fits with every column and header visible and no sideways scroll.
+- **Not checked:** the defeat screen was not staged on its own (it draws the same report component); a real phone.
