@@ -125,6 +125,45 @@ const SHOTS = [
   { name: '20-dive-hud-phone', view: { width: 852, height: 393, dsf: 3, mobile: true }, hash: '', run: `${TOUCH} ${DIVE(1, L1_ITEMS)} document.querySelector('.pouch-pill')?.click();`, wait: 2500 },
 ];
 
+/**
+ * The phone sets (USER REPORT 2026-12-26: the theme was not responsive on a phone held on its side). Every page at
+ * three sizes; the notch and the home indicator are simulated by setting the game's safe-area variables, since a
+ * desktop Chrome has none:
+ *   p-ls-*  932×430  an iPhone 14 Pro Max on its side (59 px either side, 21 px below)
+ *   p-ss-*  667×375  a small phone on its side
+ *   p-pt-*  430×932  the same iPhone upright (59 px above, 34 px below)
+ *   t-ls-*  1024×768 and t-pt-* 768×1024: a tablet, both ways
+ * `node scripts/shots.mjs --only p-ls` runs one set; `--only p-ls-menu` one page of it.
+ */
+const SAFE = (t, r, b, l) => `html:root { --safe-top: ${t}px; --safe-right: ${r}px; --safe-bottom: ${b}px; --safe-left: ${l}px; }`;
+const PHONES = [
+  ['p-ls', { width: 932, height: 430, dsf: 2, mobile: true, css: SAFE(0, 59, 21, 59) }],
+  ['p-ss', { width: 667, height: 375, dsf: 2, mobile: true }],
+  ['p-pt', { width: 430, height: 932, dsf: 2, mobile: true, css: SAFE(59, 0, 34, 0) }],
+  ['t-ls', { width: 1024, height: 768, dsf: 1, mobile: true }],   // a tablet on its side
+  ['t-pt', { width: 768, height: 1024, dsf: 1, mobile: true }],   // and upright
+];
+const ROSTER = `[{ speciesId: 'basculegion__shiny', dealt: 1962, taken: 313, kills: 10, assists: 14 }, { speciesId: 'gyarados__shiny', dealt: 1521, taken: 277, kills: 12, assists: 7 }, { speciesId: 'kyogre__shiny', dealt: 456, taken: 169, kills: 2, assists: 0 }, { speciesId: 'walrein', dealt: 105, taken: 0, kills: 0, assists: 1 }, { speciesId: 'lapras', dealt: 0, taken: 170, kills: 0, assists: 0 }, { speciesId: 'basculegion', dealt: 0, taken: 0, kills: 0, assists: 0 }]`;
+const PAGES = [
+  ['landing', `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 300)); pwUI.getState().setScreen('start');`, 4500],
+  ['menu', `${STAGE} pwUI.getState().setScreen('menu');`, 2500],
+  ['worlds', `${STAGE} pwUI.getState().setScreen('worlds');`, 2000],
+  ['levels', `${STAGE} pwUI.getState().setScreen('levels');`, 2000],
+  ['collection', `${STAGE} pwUI.getState().setScreen('collection');`, 2500],
+  ['dex-entry', `${STAGE} pwUI.getState().setScreen('collection'); for (let i = 0; i < 40 && !document.querySelector('.dex-card'); i++) await new Promise((r) => setTimeout(r, 250)); document.querySelector('.dex-card').click();`, 2500],
+  ['leaderboard', `${STAGE} pwUI.getState().setScreen('leaderboard'); for (let i = 0; i < 40 && !document.querySelector('.dw-board .lb-row'); i++) await new Promise((r) => setTimeout(r, 250));`, 2000],
+  ['profile', `${STAGE} pwUI.getState().openProfile(null);`, 2500],
+  ['card-public', `${STAGE} pwUI.getState().setScreen('leaderboard'); for (let i = 0; i < 40 && !document.querySelector('.dw-board .lb-name'); i++) await new Promise((r) => setTimeout(r, 250)); document.querySelector('.dw-board .lb-name').click();`, 3000],
+  ['settings', `${STAGE} pwUI.getState().setScreen('settings');`, 2000],
+  ['trainer-pick', `${STAGE} pwUI.getState().setScreen('trainer');`, 5000],
+  ['sign-in', `${STAGE} pwUI.getState().setScreen('login');`, 2000],
+  ['mission-brief', `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 800)); document.querySelector('.dw-dive .btn.primary').click();`, 7000],
+  ['results', `${STAGE} pwUI.getState().setCompleteStats({ levelId: 3, total: 11, caught: 11, timeSec: 216, ballsUsed: 0, roster: ${ROSTER} }); pwUI.getState().setScreen('complete');`, 1500],
+  ['pause', `${TOUCH} ${DIVE(1, L1_ITEMS)} pw.pause(); pwUI.getState().setOverlay('pause');`, 1500],
+  ['how-to-play', `${TOUCH} ${DIVE(1, L1_ITEMS)} pw.pause(); pwUI.getState().setOverlay('howto');`, 1500],
+];
+for (const [tag, view] of PHONES) for (const [page, run, wait] of PAGES) SHOTS.push({ name: `${tag}-${page}`, view, hash: '', run, wait });
+
 for (const s of SHOTS) {
   if (only && !s.name.includes(only)) continue;
   await P('Emulation.setDeviceMetricsOverride', { width: s.view.width, height: s.view.height, deviceScaleFactor: s.view.dsf, mobile: s.view.mobile });
@@ -132,6 +171,7 @@ for (const s of SHOTS) {
   if (classic && s.hash) continue; // the system sheet exists only in the theme
   await P('Page.navigate', { url: `${BASE}?theme=${classic ? 'off' : 'deepwater'}${s.hash}` });
   await until(s.boot ?? `window.pwUI && pwUI.getState().screen !== 'loading' && ${classic ? '!document.documentElement.dataset.theme' : "document.documentElement.dataset.theme === 'deepwater'"}`, 60, `${s.name}: the page`);
+  if (s.view.css) await js(`const st = document.createElement('style'); st.textContent = ${JSON.stringify(s.view.css)}; document.head.appendChild(st);`);
   if (s.run) await js(s.run);
   if (s.ready && !classic) await until(s.ready, 30, `${s.name}: its content`);
   await sleep(s.wait);
