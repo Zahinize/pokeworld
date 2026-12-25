@@ -2616,3 +2616,11 @@ Not checked: a real phone; the avatar and frame pickers inside the themed Profil
   `data-theme`, no `dw-` element, accent and buttons compute to the old colours.
 - **Not checked.** The results and defeat screens, the boss bar and boss intro, the single-board page, the frame
   picker, tablets, a real phone, keyboard-only navigation. `npm run sim` was not run (no simulation code changed).
+- **Home in the rail (USER REQUEST 2026-12-26):** the window's rail opens with **Home** (house icon), above
+  Sea World; it leads to the landing page from every window and is never the "current" item. On phones the bottom
+  strip has eight items (44 px each at 375 px wide, no label clipped). Checked in the Browser pane on the menu and
+  the Hall of Fame, desktop and 375×812.
+- **Set aside (USER RULING 2026-12-26):** three own faces and a motivating move per trainer for the picker and the
+  menu were started and then dropped for now — the beta launch comes first. Nothing of it is in the tree; the
+  unfinished work (faces baked into the model build, three new standing moves, the loop) is kept as a patch in the
+  git-ignored `data/wip/trainer-expressions-2026-12-26.patch`, poses untuned and unreviewed.

@@ -18,15 +18,17 @@ import { getTrainer } from '@/data/trainers';
 import { ownAvatar } from '@/net/sync';
 import { Audio } from '@/audio/AudioManager';
 import { Avatar } from './common';
-import { Ic, Waves, Globe, Map, BookOpen, Trophy, User, Settings, X } from './icons';
+import { Ic, Home, Waves, Globe, Map, BookOpen, Trophy, User, Settings, X } from './icons';
 import { CompassRose, Frame, Rule } from './Ornament';
 
 export { CompassRose, Frame, Rule, Head, Dial } from './Ornament';
 
 export type RailKey = 'menu' | 'worlds' | 'levels' | 'collection' | 'leaderboard' | 'profile' | 'settings';
 
-/** `short` is the label on a phone, where the rail is a strip of seven along the bottom. */
-const RAIL: { key: RailKey; label: string; short: string; icon: typeof Waves }[] = [
+/** `short` is the label on a phone, where the rail is a strip along the bottom. Home leads the list: it is the way
+ *  back to the landing page from every window, and never the page you are on (USER REQUEST 2026-12-26). */
+const RAIL: { key: RailKey | 'home'; label: string; short: string; icon: typeof Waves }[] = [
+  { key: 'home', label: 'Home', short: 'Home', icon: Home },
   { key: 'menu', label: 'Sea World', short: 'Sea', icon: Waves },
   { key: 'worlds', label: 'Worlds', short: 'Worlds', icon: Globe },
   { key: 'levels', label: 'Levels', short: 'Levels', icon: Map },
@@ -61,10 +63,10 @@ export function DeepWindow({ title, icon, active, chips, footer, detail, art, on
   const { status, user } = useAuth();
   const trainer = getTrainer(save.trainer?.id);
   const name = status === 'authed' && user ? user.displayName : trainer?.name ?? 'Trainer';
-  const go = (key: RailKey) => {
+  const go = (key: RailKey | 'home') => {
     Audio.uiClick();
     if (key === active) return;
-    if (key === 'profile') openProfile(null); else setScreen(key);
+    if (key === 'profile') openProfile(null); else setScreen(key === 'home' ? 'start' : key);
   };
   return (
     <div className="dw-stage">
