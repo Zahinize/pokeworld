@@ -23,6 +23,11 @@ import type { MissionObjective } from '@/engine/ecosystem/generator';
 
 const ObjectiveIcon = ({ kind, size = 14 }: { kind: MissionObjective['kind']; size?: number }) => <Ic icon={OBJECTIVE_ICONS[kind] ?? Target} size={size} />;
 
+/** The dialog's main button takes the keyboard focus (Enter and Esc work at once) WITHOUT scrolling to it: on a short
+ *  screen `autoFocus` opened How to Play at its last line, the Back button (USER REPORT 2026-12-26). A stable
+ *  function, so React calls it once, when the button mounts. */
+const focusNoScroll = (el: HTMLButtonElement | null) => { el?.focus({ preventScroll: true }); };
+
 function ObjectiveRow({ o, risk, index, siblings }: { o: MissionObjective; risk: boolean; index: number; siblings: number }) {
   const done = objectiveDone(o);
   const label = siblings > 1 ? `${o.label} ${String.fromCharCode(65 + index)}` : o.label;
@@ -642,7 +647,7 @@ function BossIntro() {
         <h2 className="title boss-intro-title">{intro.bosses.map((b) => (b.shiny ? `Shiny ${SPECIES[b.speciesId].name}` : SPECIES[b.speciesId].name)).join(' & ')}</h2>
         <p className="subtitle boss-intro-text">{intro.text}</p>
         <p className="muted small boss-intro-tip">{anyShiny ? 'A shiny ruler — three times the power, three times the glory. Defeat it and its shiny form joins your collection forever.' : 'They hit hard and charge without mercy. Keep moving, command your companions, and swap reserves when they fall.'}</p>
-        <button className="btn primary big block" autoFocus onClick={() => { Audio.uiConfirm(); session.startBossBattle(); requestPointerLock(); }}><Ic icon={Swords} size={16} /> I'm ready — battle!</button>
+        <button className="btn primary big block" ref={focusNoScroll} onClick={() => { Audio.uiConfirm(); session.startBossBattle(); requestPointerLock(); }}><Ic icon={Swords} size={16} /> I'm ready — battle!</button>
       </Panel>
     </div>
   );
@@ -858,7 +863,7 @@ function HowToPlayOverlay() {
         <div className="eyebrow">Paused</div>
         <h2 className="title" style={{ fontSize: 28, margin: '4px 0 12px' }}>How to Play</h2>
         <HowToPlay isTouch={isTouch} />
-        <button className="btn ghost big block" style={{ marginTop: 14 }} onClick={back} autoFocus><Ic icon={ArrowLeft} size={16} /> Back {!isTouch && <span className="kbd">Esc</span>}</button>
+        <button className="btn ghost big block" style={{ marginTop: 14 }} onClick={back} ref={focusNoScroll}><Ic icon={ArrowLeft} size={16} /> Back {!isTouch && <span className="kbd">Esc</span>}</button>
       </Panel>
     </div>
   );
@@ -982,7 +987,7 @@ export function ControlsPrompt({ onDive, isTouch }: { onDive: () => void; isTouc
         <h2 className="title" style={{ fontSize: 28, margin: '4px 0 12px' }}>How to Play</h2>
         <HowToPlay isTouch={isTouch} />
         <p className="muted small" style={{ margin: '10px 0 12px' }}>{isTouch ? 'Balls pick themselves for whatever you aim at. Catch the Pokémon your mission asks for — and watch out for predators.' : 'Your mouse will be captured while you play; press Esc to pause at any time.'}</p>
-        <button className="btn primary big block" onClick={() => { Audio.uiConfirm(); dive(); }} autoFocus><Ic icon={Play} size={16} /> Dive in {!isTouch && <span className="kbd">Enter</span>}</button>
+        <button className="btn primary big block" onClick={() => { Audio.uiConfirm(); dive(); }} ref={focusNoScroll}><Ic icon={Play} size={16} /> Dive in {!isTouch && <span className="kbd">Enter</span>}</button>
       </Panel>
     </div>
   );

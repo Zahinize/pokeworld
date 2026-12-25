@@ -2624,3 +2624,56 @@ Not checked: a real phone; the avatar and frame pickers inside the themed Profil
   menu were started and then dropped for now — the beta launch comes first. Nothing of it is in the tree; the
   unfinished work (faces baked into the model build, three new standing moves, the loop) is kept as a patch in the
   git-ignored `data/wip/trainer-expressions-2026-12-26.patch`, poses untuned and unreviewed.
+
+## Battle report: the MVP badge and upright phones (USER REPORT 2026-12-26)
+
+- **The badge.** In the party's battle report (results and defeat, Levels 3 and 4) the "★ MVP" badge beside a long
+  name was squeezed until the star and the word sat on two lines. The badge no longer shrinks or breaks
+  (`flex: none; white-space: nowrap`); a long name wraps instead. Measured 49×17 px and one line at 1280×800,
+  768×1024, 852×393, 375×812 and 320×640, in Deepwater and in the classic look.
+- **Upright phones (found while measuring).** The results and defeat screens have no rotate gate, and on a phone
+  held upright the panel was wider than the screen (448 px on a 375 px screen), cutting off KOs and Assists. The
+  name column can now shrink (`minmax(0, 1fr)`); at 520 px and narrower the panel and the report use tighter
+  padding and columns, the name may wrap and the badge drops under it; under 360 px the sprite column is hidden.
+  At 375 px and 320 px the panel fits with every column and header visible and no sideways scroll.
+- **Not checked:** the defeat screen was not staged on its own (it draws the same report component); a real phone.
+
+## Deepwater on phones: a layout for a phone held on its side (USER REPORT 2026-12-26)
+
+Play-tested by the user on an iPhone 14 Pro Max: upright looked fine, on its side the theme "was designed for
+desktop and fighting for its life". Cause: the phone layout switched on by WIDTH only (≤ 860 px), so 932×430 got the
+whole desktop window, with 34 px margins, in 348 px of height.
+
+- **Three layouts now** (`src/styles/theme-deepwater.css`):
+  - desktop and tablets (unchanged);
+  - **NARROW** — an upright phone: `(max-width: 860px) and (min-height: 541px), (max-width: 559px)` (the old ≤ 860 px
+    rules, which now step aside for a short, wide screen);
+  - **SHORT** — a phone on its side: `(max-height: 540px) and (min-width: 560px)`, with a few extra rules up to
+    800 px wide for small phones (667×375).
+- **SHORT, the window.** Height is the scarce side, so the window runs to the screen's edges inside the notch and the
+  home indicator (`--safe-*`), the title bar is 40 px and the footer 30 px, and the rail stays at the LEFT (142 px,
+  eight rows sharing the height) rather than becoming a strip along the bottom. The medallion, the keystone and the
+  diver art are hidden.
+- **SHORT, the pages.** Menu: the voyage card is a band, the three dials and the four legs one row each (the whole
+  page fits 932×430). Trainer card: face, name and dials on one line. Hall of Fame: two boards side by side (one on
+  small phones). Worlds and Levels: one row of cards sized to the height. Collection: denser tiles; an entry keeps
+  its picture beside the text (the global ≤ 540 px rule stacked a 140 px picture over it). Settings: tighter rows.
+- **Outside the window, SHORT.** Sign-in: wordmark beside the card, the card fits the height. Trainer picker: stage
+  at the left, cards and button at the right. Results and defeat with a battle report: summary left, report right,
+  no scrolling. Every `.screen` and `.overlay` starts at the top when it does not fit (it was centred, which cut
+  its top off beyond reach) and dialogs stay inside the safe area.
+- **Hall of Fame rows (all sizes).** In a narrow board the trainer's NAME was squeezed to nothing under the avatar.
+  Boards are size containers: at 340 px and narrower the secondary figure ("92 species") is dropped and a team shows
+  its first three portraits, so the name keeps its room. Desktop boards (391 px) are unchanged.
+- **Also fixed.** The Collection window filled only 760 px of an upright phone (`.dw-window.wide` out-ranked the
+  full-height rule). How to Play, the pre-dive card and the boss intro focused their button with `autoFocus`, which
+  on a short screen opened them scrolled to the last line; they now focus without scrolling (`focusNoScroll`,
+  HUD.tsx). Level status badges never break in two.
+- **In-dive HUD and touch controls: untouched** (USER RULING 2026-12-25).
+- **Tool.** `node scripts/shots.mjs --only p-ls` (932×430 with the notch simulated), `p-ss` (667×375), `p-pt`
+  (430×932), `t-ls` / `t-pt` (tablet): sixteen pages each.
+- **Checked.** All sixteen pages at 932×430, 667×375 and 430×932; six pages on a tablet both ways; Menu, Trainer
+  card, Hall of Fame and Levels at 1440×900 (unchanged). Typecheck, `npm run check`, a production build.
+- **Not checked.** A real phone (the notch and home indicator are simulated; Safari's own toolbars are not); the
+  single-board page, the avatar and frame pickers and the defeat screen in the new layout; `npm run sim` (no
+  simulation code changed).
