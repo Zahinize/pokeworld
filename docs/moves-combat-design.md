@@ -2581,3 +2581,33 @@ request, no `dw-` element; the rendered HTML of Menu, Profile and the landing ca
 before, and the Leaderboard differs only by the three added class names. Screenshots by `scripts/shots.mjs`
 (headless Chrome; the Menu is shot with SAMPLE progress staged in a throwaway profile) at 1440×900 and 390×844.
 Not checked: a real phone; the avatar and frame pickers inside the themed Profile; keyboard-only navigation.
+
+### Deepwater is the game's look (USER RULING 2026-12-25: "The new theme looks great! Let's apply it everywhere")
+
+- **Default on.** `src/ui/theme.ts`: `DEEP` is always true in a production build; in dev `?theme=classic` shows the
+  look before it (kept for the tab), `?theme=deepwater` brings the theme back. The classic branches of the rebuilt
+  screens stay in the code as a safety net until the user says to delete them. The stylesheet is imported statically
+  (every rule still inside the one `:root[data-theme="deepwater"]` block) and the serif loads from `index.html`.
+- **Tokens reach everything.** The theme re-points the game's own tokens on the root (`--text`, `--muted`, `--line`,
+  `--panel`, `--aqua` …), so menus, dialogs and the HUD follow without being rewritten. For that, the accent's 54
+  literal `rgba(53,208,255,…)` uses in `global.css` became `rgba(var(--aqua-rgb), …)`; the classic look computes to
+  the same colours (checked).
+- **In the window frame** (`DeepWindow`, with the rail): Menu, Worlds, Levels, Collection, Settings, Hall of Fame,
+  one board in full, Trainer card. Collection and Settings reuse their views; the theme hides the view's own title and
+  Back button (`.view-head`).
+- **Framed cases** (`Panel` adds `.dw-framed` and the corner brackets to `strong`, `framed`, `trainer-panel` and
+  `brief` panels; no brackets on a panel that scrolls): the pause menu, How to Play, the mission brief, trainer pick,
+  the reset dialog, the results and defeat panels, the boss intro. The sign-in card wears the landing card's frame.
+- **The HUD** is ink glass with a brass rule rather than a solid case, and every control keeps its size: mission
+  panel, chips, the round buttons with their key badges, vitals, ball chip, berry and held-item bars, the info card,
+  the "Berries and Held Items" pill and panel, toasts, tutorial banner, hints, touch controls. Companion cards keep
+  their type colours.
+- **Trainer card fix (USER REPORT 2026-12-25):** with the avatar picker open the identity plate collapsed into a
+  narrow column (the picker was a flex sibling). The plate is now a grid: who and dials on the first row, the picker
+  across the full width below. Pickers, the segmented control and the switch are styled.
+- **Ornament** moved to `src/ui/components/Ornament.tsx` (no dependency on `common.tsx`, so `Panel` can use it).
+- **Checked.** Typecheck, `npm run check`, a production build. `node scripts/shots.mjs` captures twenty screens
+  (desktop 1440×900, phone 390×844 and 852×393) into `data/design/deepwater/`. Classic (`?theme=classic`): no
+  `data-theme`, no `dw-` element, accent and buttons compute to the old colours.
+- **Not checked.** The results and defeat screens, the boss bar and boss intro, the single-board page, the frame
+  picker, tablets, a real phone, keyboard-only navigation. `npm run sim` was not run (no simulation code changed).

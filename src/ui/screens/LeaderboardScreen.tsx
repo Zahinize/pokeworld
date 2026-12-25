@@ -119,6 +119,33 @@ export function BoardScreen() {
   }, [view]);
   const back = () => { Audio.uiClick(); setScreen('leaderboard'); };
   const pinned = data && data !== 'error' && data.me && data.me.rank > data.rows.length ? data.me : null;
+  if (DEEP) return (
+    <>
+      <OceanBackdrop />
+      <DeepWindow title={def?.title ?? 'Board'} active="leaderboard" onClose={() => setScreen('leaderboard')} closeLabel="Back to the Hall of Fame"
+        footer={<>
+          <span className="dw-tip"><span>{level ? `Level ${level.id}, ${level.subtitle}` : 'Across the Sea World'}{data && data !== 'error' ? ` · ${data.total} trainer${data.total === 1 ? '' : 's'}${data.total > data.rows.length ? `, top ${data.rows.length} shown` : ''}` : ''}</span></span>
+          {data && data !== 'error' && data.me && <span className="badge gold">You are #{data.me.rank}</span>}
+        </>}>
+        {def && <p className="dw-it" style={{ fontSize: 15 }}>{def.blurb}</p>}
+        {!def && <p className="dw-it">No such board.</p>}
+        {def && data === null && <p className="dw-it">Fetching the board…</p>}
+        {def && data === 'error' && <p className="dw-it">Board unavailable. Check your connection and try again.</p>}
+        {def && data !== null && data !== 'error' && (
+          <Panel className="dw-board full" style={{ padding: 18 }}>
+            <div className="row" style={{ marginBottom: 10 }}><Ic icon={def.icon} size={20} color="var(--aqua)" /><b className="lb-title">{def.title}</b></div>
+            {data.rows.length === 0 && <p className="dim small" style={{ margin: 0 }}>No trainers on this board yet. Be the first.</p>}
+            {data.rows.map((r, i) => <BoardRow key={r.username} def={def} r={r} rank={i + 1} mine={me !== null && r.username === me} onOpen={openProfile} />)}
+            {pinned && user && (
+              <div className="lb-pinned">
+                <BoardRow def={def} r={{ username: user.username, displayName: user.displayName, value: pinned.value }} rank={pinned.rank} mine onOpen={openProfile} />
+              </div>
+            )}
+          </Panel>
+        )}
+      </DeepWindow>
+    </>
+  );
   return (
     <>
       <OceanBackdrop />

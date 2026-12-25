@@ -90,14 +90,39 @@ const SETTLE = `await document.fonts.ready; await new Promise((r) => setTimeout(
 const DESK = { width: 1440, height: 900, dsf: 2, mobile: false };
 const PHONE = { width: 390, height: 844, dsf: 3, mobile: true };
 
+/** Into a dive: the level prepared, the pre-dive card dismissed, the trainer safe, a few items in the bag. */
+const DIVE = (level, extra = '') => `${STAGE}
+  await pw.prepare(${level}, 11); pwUI.getState().setScreen('play'); pw.start();
+  for (let i = 0; i < 40 && !document.querySelector('.controls-prompt .btn.primary'); i++) await new Promise((r) => setTimeout(r, 250));
+  document.querySelector('.controls-prompt .btn.primary')?.click();
+  await new Promise((r) => setTimeout(r, 600)); pw.resume?.(); pw.calmT = 9999;
+  Object.assign(pw.berries.inventory, { oran: 3, sitrus: 1 });
+  ${extra}
+  for (let i = 0; i < 120; i++) pw.update(1 / 60);`;
+const L1_ITEMS = `Object.assign(pw.berries.inventory, { nanab: 2, razz: 1 }); pw.chest.loot = { ballGun: { pokeball: 10, greatball: 5, ultraball: 4, masterball: 3 }, laserGun: 20, timer: 2, blueHeart: null };`;
+const TOUCH = `pwUI.getState().setIsTouch(true);`;
+
 const SHOTS = [
-  { name: '1-landing', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 300)); pwUI.getState().setScreen('start');`, wait: 6500 },
-  { name: '2-menu', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu');`, wait: 6000, ready: `document.querySelector('.dw-art canvas')` },
-  { name: '3-profile', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('leaderboard'); for (let i = 0; i < 40 && !document.querySelector('.dw-board .lb-name'); i++) await new Promise((r) => setTimeout(r, 250)); document.querySelector('.dw-board .lb-name').click();`, wait: 3500, ready: `document.querySelector('.dw-id')` },
-  { name: '4-leaderboard', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('leaderboard');`, wait: 3500, ready: `document.querySelector('.dw-board .lb-row')` },
-  { name: '5-system-sheet', view: { ...DESK, height: 1050 }, hash: '#system', run: '', wait: 1500, boot: `document.querySelector('.dw-sheet')` },
-  { name: '6-landing-phone', view: PHONE, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 300)); pwUI.getState().setScreen('start');`, wait: 6500 },
-  { name: '7-menu-phone', view: PHONE, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu');`, wait: 4500, ready: `document.querySelector('.dw-voyage')` },
+  { name: '01-landing', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 300)); pwUI.getState().setScreen('start');`, wait: 6500 },
+  { name: '02-menu', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu');`, wait: 6000, ready: `document.querySelector('.dw-art canvas')` },
+  { name: '03-profile', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('leaderboard'); for (let i = 0; i < 40 && !document.querySelector('.dw-board .lb-name'); i++) await new Promise((r) => setTimeout(r, 250)); document.querySelector('.dw-board .lb-name').click();`, wait: 3500, ready: `document.querySelector('.dw-id')` },
+  { name: '04-leaderboard', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('leaderboard');`, wait: 3500, ready: `document.querySelector('.dw-board .lb-row')` },
+  { name: '05-worlds', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('worlds');`, wait: 3000 },
+  { name: '06-levels', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('levels');`, wait: 2500 },
+  { name: '07-collection', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('collection');`, wait: 3500 },
+  { name: '08-settings', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('settings');`, wait: 2500 },
+  { name: '09-trainer-pick', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('trainer');`, wait: 6000 },
+  { name: '10-sign-in', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('login');`, wait: 3000 },
+  { name: '11-mission-brief', view: DESK, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 800)); document.querySelector('.dw-dive .btn.primary').click();`, wait: 9000 },
+  { name: '12-dive-hud', view: DESK, hash: '', run: DIVE(1, L1_ITEMS), wait: 2500 },
+  { name: '13-pause', view: DESK, hash: '', run: `${DIVE(1, L1_ITEMS)} pw.pause(); pwUI.getState().setOverlay('pause');`, wait: 1500 },
+  { name: '14-how-to-play', view: DESK, hash: '', run: `${DIVE(1, L1_ITEMS)} pw.pause(); pwUI.getState().setOverlay('howto');`, wait: 1500 },
+  { name: '15-dive-party', view: DESK, hash: '', run: DIVE(3, `pw.setParty(['kingdra', 'gyarados', 'sharpedo']); pw.player.y = -12;`), wait: 2500 },
+  { name: '16-system-sheet', view: { ...DESK, height: 1050 }, hash: '#system', run: '', wait: 1500, boot: `document.querySelector('.dw-sheet')` },
+  { name: '17-landing-phone', view: PHONE, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu'); await new Promise((r) => setTimeout(r, 300)); pwUI.getState().setScreen('start');`, wait: 6500 },
+  { name: '18-menu-phone', view: PHONE, hash: '', run: `${STAGE} pwUI.getState().setScreen('menu');`, wait: 4500, ready: `document.querySelector('.dw-voyage')` },
+  { name: '19-collection-phone', view: PHONE, hash: '', run: `${STAGE} pwUI.getState().setScreen('collection');`, wait: 3500 },
+  { name: '20-dive-hud-phone', view: { width: 852, height: 393, dsf: 3, mobile: true }, hash: '', run: `${TOUCH} ${DIVE(1, L1_ITEMS)} document.querySelector('.pouch-pill')?.click();`, wait: 2500 },
 ];
 
 for (const s of SHOTS) {

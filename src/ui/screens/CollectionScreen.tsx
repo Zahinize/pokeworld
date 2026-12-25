@@ -17,6 +17,9 @@ type DexSort = 'dex' | 'hp' | 'atk' | 'speed' | 'shiny' | 'sky';
 const SORT_SUFFIX: Record<'hp' | 'atk' | 'speed', string> = { hp: 'HP', atk: 'Atk', speed: 'Spd' };
 
 /** A token's battle stat as the party screen shows it: boss trophies at their tuned values, shinies at double strength. */
+import { DEEP } from '../theme';
+import { DeepWindow } from '../components/DeepWindow';
+
 function dexStat(token: string, key: 'hp' | 'atk' | 'speed'): number {
   const base = baseSpeciesId(token);
   const st = combatStatsOf(base);
@@ -166,7 +169,7 @@ export function CollectionView({ onClose, embedded = false }: { onClose: () => v
   ) : null;
   return (
     <Panel className={embedded ? 'panel wide strong' : ''} style={{ padding: 22, maxHeight: embedded ? 'calc(100vh - 40px)' : 'calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))', overflow: 'auto', width: embedded ? undefined : '100%' }}>
-      <div className="row between wrap" style={{ marginBottom: 14 }}>
+      <div className="row between wrap view-head" style={{ marginBottom: 14 }}>
         <div>
           <div className="eyebrow">Field Guide</div>
           <h1 className="title" style={{ fontSize: 'clamp(24px,4vw,38px)' }}>Collection</h1>
@@ -215,6 +218,17 @@ export function CollectionView({ onClose, embedded = false }: { onClose: () => v
 
 export function CollectionScreen() {
   const setScreen = useStore((s) => s.setScreen);
+  // Deepwater: the field guide in the window. The view's own title and Back button are hidden by the theme (the
+  // window carries both); its count and its sort stay as the toolbar.
+  if (DEEP) return (
+    <>
+      <OceanBackdrop />
+      <DeepWindow title="Collection" active="collection" className="wide" onClose={() => setScreen('menu')} closeLabel="Back to the Sea World"
+        footer={<span className="dw-tip"><span>Catch a Pokémon to add it to the field guide. Shiny forms have pages of their own.</span></span>}>
+        <CollectionView onClose={() => setScreen('menu')} />
+      </DeepWindow>
+    </>
+  );
   return (
     <>
       <OceanBackdrop />

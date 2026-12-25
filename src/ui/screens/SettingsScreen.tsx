@@ -5,6 +5,9 @@ import { OceanBackdrop, Panel, Switch, Segmented } from '../components/common';
 import { Audio } from '@/audio/AudioManager';
 import { TRAINERS } from '@/data/trainers';
 
+import { DEEP } from '../theme';
+import { DeepWindow } from '../components/DeepWindow';
+
 export function SettingsView({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
   const settings = useStore((s) => s.save.settings);
   const trainerId = useStore((s) => s.save.trainer?.id);
@@ -14,7 +17,7 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
   const [confirmReset, setConfirmReset] = useState(false);
   return (
     <Panel className={embedded ? 'panel strong' : ''} style={{ padding: 22, width: embedded ? undefined : '100%', maxHeight: 'calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom))', overflow: 'auto' }}>
-      <div className="row between" style={{ marginBottom: 10 }}>
+      <div className="row between view-head" style={{ marginBottom: 10 }}>
         <div><div className="eyebrow">Settings</div><h1 className="title" style={{ fontSize: 'clamp(24px,4vw,36px)' }}>Options</h1></div>
         <button className="btn ghost" onClick={() => { Audio.uiClick(); onClose(); }}>{embedded ? '✕ Close' : '← Back'}</button>
       </div>
@@ -62,6 +65,15 @@ export function SettingsView({ onClose, embedded = false }: { onClose: () => voi
 export function SettingsScreen() {
   const setScreen = useStore((s) => s.setScreen);
   const back = useStore((s) => s.settingsReturn);
+  if (DEEP) return (
+    <>
+      <OceanBackdrop />
+      <DeepWindow title="Settings" active="settings" onClose={() => setScreen(back, 'menu')} closeLabel="Back"
+        footer={<span className="dw-tip"><span>Settings are kept with your trainer on this device.</span></span>}>
+        <SettingsView onClose={() => setScreen(back, 'menu')} />
+      </DeepWindow>
+    </>
+  );
   return (
     <>
       <OceanBackdrop />

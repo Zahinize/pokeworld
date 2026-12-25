@@ -13,6 +13,8 @@ import { Audio } from '@/audio/AudioManager';
 import { Ic, Home, Trophy, LogIn, LogOut, Waves, Trees, Flame } from '../components/icons';
 import { WorldPainting, WORLD_ART, type WorldId } from '../art/WorldArt';
 import type { CSSProperties, PointerEvent } from 'react';
+import { DEEP } from '../theme';
+import { DeepWindow, Head } from '../components/DeepWindow';
 
 const WORLDS: { id: WorldId; icon: typeof Waves; name: string; blurb: string; status: 'playable' | 'comingSoon' }[] = [
   { id: 'sea', icon: Waves, name: 'Sea World', blurb: 'Four levels of living reef — schools, predators, bosses and the open sky above the waves.', status: 'playable' },
@@ -35,6 +37,46 @@ export function WorldsScreen() {
   const { status, user, offline, logout } = useAuth();
   const trainer = save.trainer ? getTrainer(save.trainer.id) : undefined;
 
+  const grid = (
+    <div className="level-grid">
+      {WORLDS.map((w) => {
+        const open = w.status === 'playable';
+        return (
+          <button key={w.id} className={`card world-card ${open ? 'clickable open' : 'locked'}`} disabled={!open}
+            title={w.blurb} aria-label={`${w.name} — ${w.blurb}`} style={{ ['--wglow' as string]: WORLD_ART[w.id].glow } as CSSProperties}
+            onPointerMove={open ? parallax : undefined} onPointerLeave={open ? settle : undefined}
+            onClick={() => { if (!open) return; Audio.uiConfirm(); setScreen('menu'); }}>
+            <WorldPainting world={w.id} />
+            <span className="wcap">
+              <b><Ic icon={w.icon} size={15} /> {w.name}</b>
+          {DEEP && <span className="wblurb">{w.blurb}</span>}
+              {open
+                ? <span className="badge green">Level {save.progression.unlockedLevel} unlocked</span>
+                : <span className="badge">Coming soon</span>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+  // Deepwater: the worlds in the window; the account line and its door sit in the footer.
+  if (DEEP) return (
+    <>
+      <OceanBackdrop />
+      <DeepWindow title="Worlds" active="worlds" onClose={() => setScreen('start')} closeLabel="Home"
+        footer={<>
+          <span className="dw-tip"><span>{status === 'authed' && user ? <>Signed in as <b>{user.displayName}</b>, on the Hall of Fame.</> : 'Diving as a guest: progress is kept on this device only.'}{offline ? ' Offline.' : ''}</span></span>
+          {status === 'authed'
+            ? <button className="btn ghost" onClick={() => { Audio.uiClick(); void logout(); setScreen('login'); }}><Ic icon={LogOut} size={12} /> Log out</button>
+            : <button className="btn primary" onClick={() => { Audio.uiClick(); setScreen('login'); }}><Ic icon={LogIn} size={12} /> Sign in</button>}
+        </>}>
+        <section className="dw-sec">
+          <Head title="Where will you explore?" note={`${WORLDS.filter((w) => w.status === 'playable').length} of ${WORLDS.length} open`} />
+          {grid}
+        </section>
+      </DeepWindow>
+    </>
+  );
   return (
     <>
       <OceanBackdrop />
@@ -65,25 +107,7 @@ export function WorldsScreen() {
           <Panel style={{ padding: 22 }}>
             <div className="eyebrow">Choose your world</div>
             <h1 className="title" style={{ fontSize: 'clamp(24px,4vw,38px)', marginBottom: 14 }}>Where will you explore?</h1>
-            <div className="level-grid">
-              {WORLDS.map((w) => {
-                const open = w.status === 'playable';
-                return (
-                  <button key={w.id} className={`card world-card ${open ? 'clickable open' : 'locked'}`} disabled={!open}
-                    title={w.blurb} aria-label={`${w.name} — ${w.blurb}`} style={{ ['--wglow' as string]: WORLD_ART[w.id].glow } as CSSProperties}
-                    onPointerMove={open ? parallax : undefined} onPointerLeave={open ? settle : undefined}
-                    onClick={() => { if (!open) return; Audio.uiConfirm(); setScreen('menu'); }}>
-                    <WorldPainting world={w.id} />
-                    <span className="wcap">
-                      <b><Ic icon={w.icon} size={15} /> {w.name}</b>
-                      {open
-                        ? <span className="badge green">Level {save.progression.unlockedLevel} unlocked</span>
-                        : <span className="badge">Coming soon</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {grid}
           </Panel>
         </div>
       </div>
