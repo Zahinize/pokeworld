@@ -9,7 +9,7 @@ import {
   Lock, Map, Medal, Moon, Pause, Play, Search, Settings, Shield, Sparkles, Star,
   Sun, Sunset, Swords, Target, Timer, Trees, Trophy, Wand2, Waves, Wind, Zap,
   AlertTriangle, LifeBuoy, LogIn, LogOut, User, ArrowLeft, Smartphone, Heart, Maximize, Minimize,
-  Crosshair, Skull, Info, Save, UserPlus, X, Mail, ChevronRight, Gamepad2, Volume2, VolumeX, Music, Lightbulb,
+  Crosshair, Skull, Info, Save, UserPlus, X, Mail, ChevronRight, Gamepad2, Volume2, VolumeX, Music, Lightbulb, Check,
 } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import { forwardRef, type CSSProperties } from 'react';
@@ -19,7 +19,7 @@ export function Ic({ icon: I, size = 16, color, style }: { icon: LucideIcon; siz
 }
 
 export {
-  Lightbulb,
+  Lightbulb, Check,
   Anchor, BookOpen, Bird, Compass, Crown, Fish, Flame, Gem, Globe, Home, Hourglass,
   Lock, Map, Medal, Moon, Pause, Play, Search, Settings, Shield, Sparkles, Star,
   Sun, Sunset, Swords, Target, Timer, Trees, Trophy, Wand2, Waves, Wind, Zap,

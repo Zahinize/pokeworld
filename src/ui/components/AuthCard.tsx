@@ -24,6 +24,8 @@ import { Ic, Zap, Save, Trophy, Play, Home, LogOut, Waves, User, ChevronRight } 
 import { DEX_SIZE } from '@/data/species';
 import { LEVELS } from '@/data/levels';
 import { seasonActive } from '@/data/season';
+import { DEEP } from '../theme';
+import { Frame, Rule, CompassRose } from './DeepWindow';
 
 type Tab = 'play' | 'login' | 'signup';
 const PERK_ICON = { zap: Zap, save: Save, trophy: Trophy } as const;
@@ -129,7 +131,8 @@ export function AuthCard({ mode, onPlay, onResume, onDone }: {
 
   return (
     <div className={`auth-card glass strong ${mode} ${seasonActive() ? 'festive' : ''}`}>
-      <div className="auth-ribbon"><span className="pokeball-icon" aria-hidden /> <span>{greeting}</span></div>
+      {DEEP && <Frame />}
+      <div className="auth-ribbon">{DEEP && <CompassRose />}<span className="pokeball-icon" aria-hidden /> <span>{greeting}</span>{DEEP && <Rule className="long" />}</div>
       {tabs.length > 0 && (
         <div className="pill-tabs" role="tablist">
           {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={`pill ${tab === t.id ? 'on' : ''}`} onClick={() => pick(t.id)}

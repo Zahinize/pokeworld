@@ -10,6 +10,8 @@ import { PORTRAITS } from '@/data/portraitManifest';
 import type { TrainerConfig } from '@/data/types';
 import { BALLS } from '@/data/balls';
 import type { BallId } from '@/data/types';
+import { DEEP } from '../theme';
+import { Frame } from './Ornament';
 
 /** Gold, silver, bronze — the leaderboard's top three, on the boards and the landing card alike. */
 export const MEDAL_COLORS = ['#ffd166', '#c9d3e0', '#d29a6b'];
@@ -148,6 +150,12 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 }
 
 export function Panel({ children, className = '', style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
+  // Deepwater: a dialog or a feature panel (`strong`, `framed`) is a framed case — the double rule, and the engraved
+  // corner brackets unless the panel scrolls (they would scroll away with its content)
+  if (DEEP && /(^|\s)(strong|framed|trainer-panel|brief)(\s|$)/.test(className)) {
+    const scrolls = style?.overflow === 'auto' || style?.overflowY === 'auto';
+    return <div className={`glass ${className} dw-framed`} style={style}>{!scrolls && <Frame inside />}{children}</div>;
+  }
   return <div className={`glass ${className}`} style={style}>{children}</div>;
 }
 

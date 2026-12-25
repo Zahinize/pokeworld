@@ -2523,3 +2523,104 @@ gulp off; once it has waited past `RUSH_AFTER` it now stays committed to its mea
   on a fresh page was clean.
 - Not checked: played by hand in real time (all of the above is stepped), the sounds by ear, a phone, how the bite reads
   against the wind-up glow at fight distance, Level 3's bosses (untouched).
+
+## "Deepwater" — a dark theme, in PREVIEW behind a dev switch (USER REQUEST 2026-12-25)
+
+The user shared another designer's dark game UI and asked for a design pass in that spirit on **Landing, Menu,
+Profile and Leaderboard**, with screenshots; if they like it, the whole game follows. Their answers: the single
+accent is **gold**, titles use a **soft serif**. Deepwater is PokeWorld's own look (its own palette, shapes,
+ornament and type); the reference lent its discipline, not its art, text or layout.
+
+**History.** The first design (flat blue-black tiles, plain hairlines, capsule buttons, a pearl pill for the current
+page) was **dropped by the user the same day as ordinary** ("nothing close to the premium UI I showed you"). The
+second, below, is built as a made object: a ship's instrument case.
+
+**How to see it (dev builds only).** `?theme=deepwater` turns it on for the tab, `?theme=off` turns it off;
+`?theme=deepwater#system` is the system sheet. `src/ui/theme.ts` sets `<html data-theme="deepwater">`, loads
+`src/styles/theme-deepwater.css` and the serif (Fraunces) only then. Every rule in that stylesheet sits inside one
+`:root[data-theme="deepwater"]` block. A production build contains none of it (checked: no `dw-window`,
+`theme-deepwater` or `Fraunces` in the built files).
+
+**The five rules.**
+1. *Material.* Petrol ink lit from above, a sea chart's depth contours and a fine grain under everything; surfaces
+   are bevelled, never flat.
+2. *Brass is the only accent*, and it is a metal: a foil gradient on rules, plates, dials and marks. Colour comes
+   from the art (Pokémon, avatars, frames, the world painting). Inside this theme gold supersedes the coral
+   call-to-action ruling of 2026-12-07; trophies keep their metals.
+3. *Frames.* What matters is framed twice (an outer rule and an inner one), with an engraved bracket in each corner
+   and a keystone on the top edge.
+4. *Lettering.* Titles, names and figures in the serif (italic for the quiet line under a title); labels in small
+   wide capitals; label and value joined by a dotted leader. The yellow wordmark is unchanged.
+5. *Plates.* A button is a riveted plate: brass for the one primary action, ink with a brass rule for the rest. The
+   page you are on is a brass-ruled plate with a lozenge marker.
+
+**Tokens.** Ink `#060c0e` / `#0d181b` / `#132328` / `#1a2f35`; ivory `#f2ebdc`, text `#ece5d6`, quiet `#a7b2ac`,
+dim `#8a9b96`; brass `#f9e7b4` → `#dcae52` → `#8f6522`; states kelp `#7ed0a4`, coral `#e97a6c`. Measured contrast
+on the window: text 14.4, quiet 8.3, dim 6.2 (4.8 on a raised tile), ink on brass 8.9.
+
+**Pieces** (`src/ui/components/DeepWindow.tsx`): `DeepWindow` (title bar with the compass rose and the engraved
+rule, the nav rail with the trainer's medallion in a compass bezel, main, optional detail, footer, art past the right
+edge), `Frame`, `Rule`, `Head`, `Dial`, `CompassRose`, `DeepChip`. On a phone the rail is an icon strip along the
+bottom and windows go edge to edge.
+
+**The four pages.**
+- *Landing:* the welcome card as a framed case; tabs as engraved capitals with a brass underline; one brass plate.
+- *Menu* (`MainMenu.tsx`): the next dive on the world's painting in a double frame, three brass dials (species,
+  Pokémon, levels), the four levels as the legs of a voyage (roman numerals, a seal for cleared / open / locked),
+  the trainer's own diver past the window's edge (`TrainerStage` gained a `fov` prop for headroom).
+- *Profile* (`ProfileScreen.tsx`): the identity plate with three dials, the lifetime ledger beside the level
+  records, boss teams, partner career. The card's five sections were lifted into pieces shared by both layouts.
+- *Leaderboard* (`LeaderboardScreen.tsx`): The Sea World / Level 1–4 as chips in the title bar; boards as tiles
+  with a brass medallion, the leader's row set larger.
+
+**Not themed yet.** Worlds, Levels, Collection, Settings, the single-board page, the mission brief, the pause menu
+and the in-dive HUD. The rail links to them and they look as before.
+
+**Checked.** Typecheck and `npm run check`. With the switch off: no `data-theme`, no theme stylesheet, no serif
+request, no `dw-` element; the rendered HTML of Menu, Profile and the landing card is byte-identical to the commit
+before, and the Leaderboard differs only by the three added class names. Screenshots by `scripts/shots.mjs`
+(headless Chrome; the Menu is shot with SAMPLE progress staged in a throwaway profile) at 1440×900 and 390×844.
+Not checked: a real phone; the avatar and frame pickers inside the themed Profile; keyboard-only navigation.
+
+### Deepwater is the game's look (USER RULING 2026-12-25: "The new theme looks great! Let's apply it everywhere")
+
+- **Default on.** `src/ui/theme.ts`: `DEEP` is always true in a production build; in dev `?theme=classic` shows the
+  look before it (kept for the tab), `?theme=deepwater` brings the theme back. The classic branches of the rebuilt
+  screens stay in the code as a safety net until the user says to delete them. The stylesheet is imported statically
+  (every rule still inside the one `:root[data-theme="deepwater"]` block) and the serif loads from `index.html`.
+- **Tokens reach everything.** The theme re-points the game's own tokens on the root (`--text`, `--muted`, `--line`,
+  `--panel`, `--aqua` …), so menus, dialogs and the HUD follow without being rewritten. For that, the accent's 54
+  literal `rgba(53,208,255,…)` uses in `global.css` became `rgba(var(--aqua-rgb), …)`; the classic look computes to
+  the same colours (checked).
+- **In the window frame** (`DeepWindow`, with the rail): Menu, Worlds, Levels, Collection, Settings, Hall of Fame,
+  one board in full, Trainer card. Collection and Settings reuse their views; the theme hides the view's own title and
+  Back button (`.view-head`).
+- **Framed cases** (`Panel` adds `.dw-framed` and the corner brackets to `strong`, `framed`, `trainer-panel` and
+  `brief` panels; no brackets on a panel that scrolls): the pause menu, How to Play, the mission brief, trainer pick,
+  the reset dialog, the results and defeat panels, the boss intro. The sign-in card wears the landing card's frame.
+- **The in-dive HUD and the touch controls are NOT themed (USER RULING 2026-12-25, the same day):** "keep the
+  Desktop, Mobile and Tablet in-game controls transparent. If they become black, the game will lose its 3D ecosystem
+  feeling." A first version of this pass had restyled them as dark ink glass; that was taken out. Inside `.hud` and
+  `.touch-controls` the theme sets its tokens back to their old values, and the theme's shared pieces (tiles, plates,
+  badges, key caps, progress bars) are scoped with `:where(.screen, .overlay, .dw-stage, .dw-sheet-stage)` so they
+  never reach in. Dialogs opened during a dive (pause, How to Play, settings, the mission overlay, the boss intro)
+  stay themed. Measured: with the theme on, all 223 HUD elements on desktop and all 230 on touch (the item panel
+  open) have the same computed colours, backgrounds, borders, radii, fonts, shadows, sizes and blur as with
+  `?theme=classic`.
+- **Trainer card fix (USER REPORT 2026-12-25):** with the avatar picker open the identity plate collapsed into a
+  narrow column (the picker was a flex sibling). The plate is now a grid: who and dials on the first row, the picker
+  across the full width below. Pickers, the segmented control and the switch are styled.
+- **Ornament** moved to `src/ui/components/Ornament.tsx` (no dependency on `common.tsx`, so `Panel` can use it).
+- **Checked.** Typecheck, `npm run check`, a production build. `node scripts/shots.mjs` captures twenty screens
+  (desktop 1440×900, phone 390×844 and 852×393) into `data/design/deepwater/`. Classic (`?theme=classic`): no
+  `data-theme`, no `dw-` element, accent and buttons compute to the old colours.
+- **Not checked.** The results and defeat screens, the boss bar and boss intro, the single-board page, the frame
+  picker, tablets, a real phone, keyboard-only navigation. `npm run sim` was not run (no simulation code changed).
+- **Home in the rail (USER REQUEST 2026-12-26):** the window's rail opens with **Home** (house icon), above
+  Sea World; it leads to the landing page from every window and is never the "current" item. On phones the bottom
+  strip has eight items (44 px each at 375 px wide, no label clipped). Checked in the Browser pane on the menu and
+  the Hall of Fame, desktop and 375×812.
+- **Set aside (USER RULING 2026-12-26):** three own faces and a motivating move per trainer for the picker and the
+  menu were started and then dropped for now — the beta launch comes first. Nothing of it is in the tree; the
+  unfinished work (faces baked into the model build, three new standing moves, the loop) is kept as a patch in the
+  git-ignored `data/wip/trainer-expressions-2026-12-26.patch`, poses untuned and unreviewed.

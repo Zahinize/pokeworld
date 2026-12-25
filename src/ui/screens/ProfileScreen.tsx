@@ -19,7 +19,9 @@ import { FRAME_TINT } from '../components/AvatarFrame';
 import { LEVELS } from '@/data/levels';
 import { Audio } from '@/audio/AudioManager';
 import { OceanBackdrop, Panel, Avatar, Portrait, SpriteImg, Segmented, TrainerAvatar, fmtTime } from '../components/common';
-import { Ic, ArrowLeft, Shiny, Lock, Target, BookOpen, Sparkles, Waves, Anchor, Shield, Gem, Crosshair, Swords, Skull, Timer, Fish, User, Trophy } from '../components/icons';
+import { Ic, ArrowLeft, Shiny, Lock, Target, BookOpen, Sparkles, Waves, Anchor, Shield, Gem, Crosshair, Swords, Skull, Timer, Fish, User, Trophy, LogIn } from '../components/icons';
+import { DEEP } from '../theme';
+import { DeepWindow, Head, Dial } from '../components/DeepWindow';
 
 interface Tile { icon: typeof Target; label: string; value: string; sub?: string }
 interface Partner { t: string; dealt: number; taken?: number; kos: number; dives: number }
@@ -142,6 +144,132 @@ export function ProfileScreen() {
     void navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); });
   };
 
+  // The card's five sections, built once and laid out twice: the classic page below, and the Deepwater window.
+  const idInner = card && (
+    <>
+      <div className="row wrap" style={{ gap: 18, alignItems: 'center' }}>
+        <Avatar avatar={card.avatar} frame={card.frame} size={104} title={FRAME_RULES[card.frame].label} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <span className="profile-name">{card.displayName}</span>
+            <span className="badge gold"><Ic icon={Trophy} size={12} /> {card.title}</span>
+            {own && status === 'guest' && <span className="badge">Guest</span>}
+          </div>
+          <div className="muted small" style={{ marginTop: 4 }}>
+            {card.username ? `@${card.username} · ` : ''}
+            {card.since ? `Trainer since ${monthYear(card.since)}${card.sinceNote ? ` ${card.sinceNote}` : ''}` : 'Trainer'}
+            {own && ` · Level ${save.progression.unlockedLevel} unlocked`}
+            {!own && card.inputs.completedLevels.length > 0 && ` · ${card.inputs.completedLevels.length} of ${LEVELS.length} levels cleared`}
+          </div>
+          <div className="muted small" style={{ marginTop: 2 }}>Frame: <b style={{ color: 'var(--text)' }}>{FRAME_RULES[card.frame].label}</b> · {FRAME_RULES[card.frame].hint}</div>
+          {own && (
+            <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+              <button className={`btn ghost ${picker === 'avatar' ? 'on' : ''}`} style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); setPicker(picker === 'avatar' ? 'none' : 'avatar'); }}><Ic icon={User} size={14} /> Change avatar</button>
+              <button className={`btn ghost ${picker === 'frame' ? 'on' : ''}`} style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); setPicker(picker === 'frame' ? 'none' : 'frame'); }}><Ic icon={Sparkles} size={14} /> Change frame</button>
+              {card.username && <button className="btn ghost" style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); copyLink(); }}>{copied ? 'Link copied' : 'Copy card link'}</button>}
+              {!card.username && <span className="dim small">Sign in to share your card and show it on the leaderboard.</span>}
+            </div>
+          )}
+        </div>
+      </div>
+      {own && picker === 'avatar' && <AvatarPicker save={save} current={card.avatar} onPick={(avatar) => setProfile({ ...save.profile, avatar })} />}
+      {own && picker === 'frame' && <FramePicker avatar={card.avatar} current={card.frame} inputs={card.inputs} onPick={(frame) => setProfile({ ...save.profile, frame })} />}
+    </>
+  );
+  const lifetime = card && (
+    <div className="stat-tiles">
+      {card.tiles.map((t) => (
+        <div key={t.label} className="stat-tile">
+          <Ic icon={t.icon} size={16} color="var(--aqua)" />
+          <b>{t.value}</b>
+          <span>{t.label}</span>
+          {t.sub && <small className="dim">{t.sub}</small>}
+        </div>
+      ))}
+    </div>
+  );
+  const records = card && (
+    <Panel style={{ padding: '10px 14px' }}>
+      <div className="lvl-rec head"><span>Level</span><span><Ic icon={Timer} size={12} /> Best time</span><span><Ic icon={Crosshair} size={12} /> Fewest balls</span><span><Ic icon={Fish} size={12} /> Biggest haul</span><span><Ic icon={Shield} size={12} /> Flawless</span></div>
+      {card.levels.map((l) => {
+        const cleared = card.inputs.completedLevels.includes(l.id);
+        return (
+          <div key={l.id} className={`lvl-rec ${cleared ? '' : 'dim'}`}>
+            <span><b>L{l.id}</b> <span className="muted">{l.name}</span></span>
+            <span>{l.bestTime ? fmtTime(l.bestTime) : '—'}</span>
+            <span>{l.bestBalls > 0 ? l.bestBalls : '—'}</span>
+            <span>{l.bestHaul > 0 ? l.bestHaul : '—'}</span>
+            <span>{l.flawless > 0 ? `${l.flawless}×` : '—'}</span>
+          </div>
+        );
+      })}
+    </Panel>
+  );
+  const hasBoss = !!card && (card.bossTeams.kyogre.length > 0 || card.bossTeams.wailord.length > 0);
+  const bosses = card && (
+    <Panel style={{ padding: '12px 14px' }}>
+      <div className="muted small" style={{ marginBottom: 8 }}>The latest {BOSS_CATCHES_KEPT} teams that caught each boss, newest first.</div>
+      {(['kyogre', 'wailord'] as const).map((b) => card.bossTeams[b].length ? (
+        <div key={b} className="bteams">
+          <span className="bteams-boss"><Ic icon={b === 'kyogre' ? Waves : Anchor} size={14} color="var(--aqua)" /> <b>{b === 'kyogre' ? 'Kyogre' : 'Wailord'}</b> <span className="muted small">caught with</span></span>
+          <ol className="bteams-list">
+            {card.bossTeams[b].map((c, i) => (
+              <li key={i} className="bteam">
+                <span className="lb-party spaced" role="img" aria-label={c.party.map(tokenLabel).join(', ')}>
+                  {c.party.map((t, k) => <Portrait key={k} token={t} emotion={i === 0 ? 'Joyous' : 'Happy'} size={34} />)}
+                </span>
+                <span className="bteam-when muted small">{c.at === null ? 'earlier' : <time dateTime={new Date(c.at).toISOString()}>{whenCaught(c.at)}</time>}{i === 0 && c.at !== null ? <span className="badge" style={{ marginLeft: 8 }}>Latest</span> : null}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null)}
+    </Panel>
+  );
+  const career = card && (
+    <Panel style={{ padding: '12px 14px' }}>
+      {card.career.partners.length === 0 ? (
+        <p className="muted small" style={{ margin: 0 }}>{own ? 'Dive with a party (Level 3 and 4) and your partners\' lifetime damage, knock-outs and favourite moves show up here.' : 'No party dives on record yet.'}</p>
+      ) : <PartnerCareer career={card.career} own={own} />}
+    </Panel>
+  );
+
+  if (DEEP) {
+    // The Deepwater preview (USER REQUEST 2026-12-25): the trainer's passport. The identity plate on top, the
+    // lifetime ledger beside the level records, then the boss teams and the partners' career.
+    return (
+      <>
+        <OceanBackdrop />
+        <DeepWindow title={own ? 'Trainer card' : 'Trainer card'} active={own ? 'profile' : undefined} onClose={() => setScreen(from === 'profile' ? 'menu' : from)} closeLabel="Back"
+          footer={own && !card?.username
+            ? <><span className="dw-tip"><span>Sign in to share your card and show it in the Hall of Fame.</span></span><button className="btn primary" onClick={() => { Audio.uiClick(); setScreen('login'); }}><Ic icon={LogIn} size={12} /> Sign in</button></>
+            : <span className="dw-tip"><span>{card?.username ? <>The card of <em>@{card.username}</em>, open to every trainer.</> : 'A trainer of the Sea World.'}</span></span>}>
+          {!own && remote === null && <p className="dw-it">Fetching the trainer card…</p>}
+          {!own && remote === 'missing' && <p className="dw-it">No trainer called @{subject}. The card may have been removed.</p>}
+          {!own && remote === 'error' && <p className="dw-it">Trainer card unavailable. Check your connection and try again.</p>}
+          {card && (
+            <>
+              <section className="dw-id">
+                {idInner}
+                <div className="dw-id-dials" aria-label="At a glance">
+                  <div><Dial value={card.inputs.distinctSpecies} max={DEX_SIZE} size={58} /><b>{card.inputs.distinctSpecies}</b><span>Species</span></div>
+                  <div><Dial value={card.inputs.completedLevels.length} max={LEVELS.length} size={58} /><b>{card.inputs.completedLevels.length}<small>of {LEVELS.length}</small></b><span>Levels</span></div>
+                  <div><Dial value={card.inputs.shinyCaught} size={58} /><b>{card.inputs.shinyCaught.toLocaleString()}</b><span>Shinies</span></div>
+                </div>
+              </section>
+              <div className="dw-cols">
+                <section className="dw-sec"><Head title="Lifetime" />{lifetime}</section>
+                <section className="dw-sec"><Head title="Level records" />{records}</section>
+              </div>
+              {hasBoss && <section className="dw-sec"><Head title="Boss teams" note={`Latest ${BOSS_CATCHES_KEPT}`} />{bosses}</section>}
+              <section className="dw-sec"><Head title="Partner career" />{career}</section>
+            </>
+          )}
+        </DeepWindow>
+      </>
+    );
+  }
+
   return (
     <>
       <OceanBackdrop />
@@ -162,94 +290,24 @@ export function ProfileScreen() {
           {card && (
             <>
               <Panel className="profile-card" style={{ padding: 22 }}>
-                <div className="row wrap" style={{ gap: 18, alignItems: 'center' }}>
-                  <Avatar avatar={card.avatar} frame={card.frame} size={104} title={FRAME_RULES[card.frame].label} />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="row wrap" style={{ gap: 8 }}>
-                      <span className="profile-name">{card.displayName}</span>
-                      <span className="badge gold"><Ic icon={Trophy} size={12} /> {card.title}</span>
-                      {own && status === 'guest' && <span className="badge">Guest</span>}
-                    </div>
-                    <div className="muted small" style={{ marginTop: 4 }}>
-                      {card.username ? `@${card.username} · ` : ''}
-                      {card.since ? `Trainer since ${monthYear(card.since)}${card.sinceNote ? ` ${card.sinceNote}` : ''}` : 'Trainer'}
-                      {own && ` · Level ${save.progression.unlockedLevel} unlocked`}
-                      {!own && card.inputs.completedLevels.length > 0 && ` · ${card.inputs.completedLevels.length} of ${LEVELS.length} levels cleared`}
-                    </div>
-                    <div className="muted small" style={{ marginTop: 2 }}>Frame: <b style={{ color: 'var(--text)' }}>{FRAME_RULES[card.frame].label}</b> · {FRAME_RULES[card.frame].hint}</div>
-                    {own && (
-                      <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
-                        <button className={`btn ghost ${picker === 'avatar' ? 'on' : ''}`} style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); setPicker(picker === 'avatar' ? 'none' : 'avatar'); }}><Ic icon={User} size={14} /> Change avatar</button>
-                        <button className={`btn ghost ${picker === 'frame' ? 'on' : ''}`} style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); setPicker(picker === 'frame' ? 'none' : 'frame'); }}><Ic icon={Sparkles} size={14} /> Change frame</button>
-                        {card.username && <button className="btn ghost" style={{ minHeight: 34 }} onClick={() => { Audio.uiClick(); copyLink(); }}>{copied ? 'Link copied' : 'Copy card link'}</button>}
-                        {!card.username && <span className="dim small">Sign in to share your card and show it on the leaderboard.</span>}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {own && picker === 'avatar' && <AvatarPicker save={save} current={card.avatar} onPick={(avatar) => setProfile({ ...save.profile, avatar })} />}
-                {own && picker === 'frame' && <FramePicker avatar={card.avatar} current={card.frame} inputs={card.inputs} onPick={(frame) => setProfile({ ...save.profile, frame })} />}
+                {idInner}
               </Panel>
 
               <div className="eyebrow" style={{ margin: '18px 0 8px' }}>Lifetime</div>
-              <div className="stat-tiles">
-                {card.tiles.map((t) => (
-                  <div key={t.label} className="stat-tile">
-                    <Ic icon={t.icon} size={16} color="var(--aqua)" />
-                    <b>{t.value}</b>
-                    <span>{t.label}</span>
-                    {t.sub && <small className="dim">{t.sub}</small>}
-                  </div>
-                ))}
-              </div>
+              {lifetime}
 
               <div className="eyebrow" style={{ margin: '18px 0 8px' }}>Level records</div>
-              <Panel style={{ padding: '10px 14px' }}>
-                <div className="lvl-rec head"><span>Level</span><span><Ic icon={Timer} size={12} /> Best time</span><span><Ic icon={Crosshair} size={12} /> Fewest balls</span><span><Ic icon={Fish} size={12} /> Biggest haul</span><span><Ic icon={Shield} size={12} /> Flawless</span></div>
-                {card.levels.map((l) => {
-                  const cleared = card.inputs.completedLevels.includes(l.id);
-                  return (
-                    <div key={l.id} className={`lvl-rec ${cleared ? '' : 'dim'}`}>
-                      <span><b>L{l.id}</b> <span className="muted">{l.name}</span></span>
-                      <span>{l.bestTime ? fmtTime(l.bestTime) : '—'}</span>
-                      <span>{l.bestBalls > 0 ? l.bestBalls : '—'}</span>
-                      <span>{l.bestHaul > 0 ? l.bestHaul : '—'}</span>
-                      <span>{l.flawless > 0 ? `${l.flawless}×` : '—'}</span>
-                    </div>
-                  );
-                })}
-              </Panel>
+              {records}
 
-              {(card.bossTeams.kyogre.length || card.bossTeams.wailord.length) ? (
+              {hasBoss ? (
                 <>
                   <div className="eyebrow" style={{ margin: '18px 0 8px' }}>Boss teams</div>
-                  <Panel style={{ padding: '12px 14px' }}>
-                    <div className="muted small" style={{ marginBottom: 8 }}>The latest {BOSS_CATCHES_KEPT} teams that caught each boss, newest first.</div>
-                    {(['kyogre', 'wailord'] as const).map((b) => card.bossTeams[b].length ? (
-                      <div key={b} className="bteams">
-                        <span className="bteams-boss"><Ic icon={b === 'kyogre' ? Waves : Anchor} size={14} color="var(--aqua)" /> <b>{b === 'kyogre' ? 'Kyogre' : 'Wailord'}</b> <span className="muted small">caught with</span></span>
-                        <ol className="bteams-list">
-                          {card.bossTeams[b].map((c, i) => (
-                            <li key={i} className="bteam">
-                              <span className="lb-party spaced" role="img" aria-label={c.party.map(tokenLabel).join(', ')}>
-                                {c.party.map((t, k) => <Portrait key={k} token={t} emotion={i === 0 ? 'Joyous' : 'Happy'} size={34} />)}
-                              </span>
-                              <span className="bteam-when muted small">{c.at === null ? 'earlier' : <time dateTime={new Date(c.at).toISOString()}>{whenCaught(c.at)}</time>}{i === 0 && c.at !== null ? <span className="badge" style={{ marginLeft: 8 }}>Latest</span> : null}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    ) : null)}
-                  </Panel>
+                  {bosses}
                 </>
               ) : null}
 
               <div className="eyebrow" style={{ margin: '18px 0 8px' }}>Partner career</div>
-              <Panel style={{ padding: '12px 14px' }}>
-                {card.career.partners.length === 0 ? (
-                  <p className="muted small" style={{ margin: 0 }}>{own ? 'Dive with a party (Level 3 and 4) and your partners\' lifetime damage, knock-outs and favourite moves show up here.' : 'No party dives on record yet.'}</p>
-                ) : <PartnerCareer career={card.career} own={own} />}
-              </Panel>
+              {career}
             </>
           )}
         </div>

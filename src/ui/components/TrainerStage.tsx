@@ -57,11 +57,11 @@ function StageTrainer({ id, index, count, picked, onPick, spin }: { id: string; 
   );
 }
 
-export function TrainerStage({ picked, onPick, className = 'trainer-stage', ids, spin }: { picked: string | null; onPick?: (id: string) => void; className?: string; ids?: string[]; spin?: boolean }) {
+export function TrainerStage({ picked, onPick, className = 'trainer-stage', ids, spin, fov = 26 }: { picked: string | null; onPick?: (id: string) => void; className?: string; ids?: string[]; spin?: boolean; /** The camera's field of view: wider leaves headroom over a raised hand. */ fov?: number }) {
   const list = ids ?? TRAINERS.map((t) => t.id);
   return (
     <Canvas className={className} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
-      camera={{ fov: 26, near: 0.1, far: 40, position: [0, 1.02, 5.4] }}
+      camera={{ fov, near: 0.1, far: 40, position: [0, 1.02, 5.4] }}
       onCreated={({ camera, gl }) => { camera.lookAt(0, 0.92, 0); gl.setClearColor(0x000000, 0); gl.domElement.addEventListener('webglcontextrestored', trainerContextRestored); }}>
       <ambientLight intensity={1.25} />
       <directionalLight position={[-2.6, 4.2, 5]} intensity={2.0} />
