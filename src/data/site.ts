@@ -27,5 +27,5 @@ export const SITE = {
   ] as { label: string; href: string; credits?: string }[],
   /** The builders' line at the end of the footer (USER COPY 2026-12-09): the names stand out in the display face;
    *  a name with an `href` links out. */
-  builders: { lead: '3D OpenWorld fangame built by', names: [{ name: 'Zahin', href: 'https://x.com/zahinize' }, { name: 'Neha' }] as { name: string; href?: string }[] },
+  builders: { lead: '3D open-world fangame built by', names: [{ name: 'Zahin', href: 'https://x.com/zahinize' }, { name: 'Neha' }] as { name: string; href?: string }[] },
 };
